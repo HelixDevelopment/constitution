@@ -1,7 +1,7 @@
 # Audit records: index
 
 **Revision:** 1
-**Last modified:** 2026-12-27T00:00:00Z
+**Last modified:** 2026-12-27T01:00:00Z
 
 Index of every Markdown document under `docs/audit/`. This file exists so that no document below is an orphan (§11.4.212):
 `docs/README.md` links this directory, and a directory link resolves to its `README.md`.

@@ -23,7 +23,7 @@ on 2026-12-27 under Roadmap-Item `CON-PENDING-AUDIT-DOCS` because the decisions 
 - Test 800 B2: update the test to expect relinking (the CON-655 behaviour stays).
 - Environment-only retest failures: add environment pass-through to the retest launch (not SKIP).
 - CON-668 is NOT an L7 invariant; provisional class, listed in the changelog.
-- `huge_blockers.tsv`: the operator states no huge blocker is open; write a header-only file via a PR. `UNCONFIRMED:` whether that file has landed; it is operator-only.
+- `huge_blockers.tsv`: the operator states no huge blocker is open; write a header-only file via a PR. The file `docs/qa/release-evidence/huge_blockers.tsv` is on `main` since PR #116 (commit `939b0fc05`), carrying the operator's answer "No blocker is open"; it is maintained by hand from now on.
 
 ## Still open then
 

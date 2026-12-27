@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 24 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-27T00:00:00Z |
+| Last modified | 2026-12-27T01:00:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -12,7 +12,7 @@
 ## Table of contents
 
 - [REV 24 — 2026-12-27 state refresh (READ FIRST)](#rev-24--2026-12-27-state-refresh-read-first)
-- [REV 22 — 2026-12-09 night wrap-up (superseded in parts by REV 24)](#rev-22--2026-12-09-night-wrap-up-read-first)
+- [REV 22 — 2026-12-09 night wrap-up (superseded in parts by REV 24)](#rev-22--2026-12-09-night-wrap-up-superseded-in-parts-by-rev-24)
 - [READ THIS FIRST](#read-this-first)
 - [CURRENT STATE](#current-state)
   - [Read these five sections first](#read-these-five-sections-first)
@@ -68,11 +68,12 @@ REV 23 (2026-12-24) had no context-efficiency news; this revision adds it.
   index and L2 cards), #143 (WP12 consumer mode), #144 (f7 carrier-script classes), #145 (WP11 operator trims tooling, no real
   files touched), #146 (WP2 generated L0 core and footprint gate). Earlier in the window: triage PRs #73 to #130 (g6 ledger
   #83, CON-650 `install.sh` #82, the retest and triage series).
-- **Open PRs (not on `main`):** #147 (WP3 shadow-mode router; **NO-GO**, superseded by the structural replacement #152),
-  #152 (WP3 structural replacement: router risk scan, PROVISIONAL), #150 (WP4 delivery hook, ledger, blocking table, gate
-  `CM-CONTEXT-DELIVERY`), #148 (WP8 live A/B comparison harness, no live run), #149 (WP12 follow-ups B1, B2, T2, R4, R5), #151
-  (WP5b thin carrier generator and context mode, draft), #135 (verdict-cache adapter, no verdict reused). Review states are
-  **relayed**; read each PR before relying on this list.
+- **Open PRs (not on `main`), review states per the review reports (re-read each PR before relying on this):** #147 (WP3 shadow-mode router) is
+  **NO-GO and superseded** by the structural replacement #152 (WP3 router risk scan, PROVISIONAL, in review). #150 (WP4 delivery hook, ledger,
+  blocking table, gate `CM-CONTEXT-DELIVERY`) is **stacked on #147's branch**, so it must be re-based onto #152's result before it can land.
+  #148 (WP8 live A/B comparison harness, no live run) was NO-GO at round 4 and is in an extra round 5. #149 (WP12 follow-ups) was NO-GO at round 4
+  and #151 (WP5b thin carrier generator, draft) at round 3; both are being replaced by new structural items (in progress). #135 (verdict-cache
+  adapter, no verdict reused) was NO-GO at round 4. Under the P4 stop (hard stop after 3 rounds) none of these is "in review until GO".
 - **Context-efficiency work-package status (plan `docs/superpowers/plans/2026-12-24-context-efficiency.md`):** WP0, WP1, WP2,
   WP5a, WP6, WP7, WP11 (phase 1), WP12 on `main`; WP3 (#152), WP4 (#150), WP5b (#151), WP8 (#148) in review; WP9 (flip) and WP10 (hook
   registration) not started. The four carriers (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) are still full size (about
@@ -103,7 +104,7 @@ Before tagging, re-derive the state: run the release engine's readiness command 
 
 ### Operator-only items (agents must not do these)
 
-`docs/qa/release-evidence/huge_blockers.tsv` (operator states no huge blocker is open; header-only file), the engine-written QA
+the engine-written QA
 approval file `docs/qa/release-evidence/engine-written-qa-approval.txt` (real approved-by and decision fields), the credential rotations
 CON-498, CON-574 and CON-645, manual QA itself (§11.4.185), and the V75 materials. Two operator messages (2026-12-02, 2026-12-18) carried
 credentials in plain text in session transcripts; rotation is not recorded (`CON-PENDING-AUDIT-CREDENTIAL-ROTATION`).
@@ -119,9 +120,9 @@ tracker by this change; the placeholders are listed in that file.
 
 ### Resume order (then STOP)
 
-1. Land only reviewed PRs, each its own PR with a merge commit (§11.4.297); merge #152 or its successor, #150, #149, #151, #148 as they reach GO.
+1. Land only reviewed PRs, each its own PR with a merge commit (§11.4.297); #152 first, then #150 (after re-basing), and the structural replacements of #149, #151, #148 and #135 as they reach GO.
 2. Finish the four carriers (WP5b, WP9, WP10) and run the live before/after comparison (WP8) within the approved cap.
-3. Give the ALL-CAPS notice. 4. Re-run the retest on the final tree. 5. Operator: huge-blockers file, QA approval file, manual QA.
+3. Give the ALL-CAPS notice. 4. Re-run the retest on the final tree. 5. Operator: QA approval file, manual QA. (`docs/qa/release-evidence/huge_blockers.tsv` is already on `main` since PR #116, commit `939b0fc05`: header only plus the operator's recorded 2026-12-23 answer "No blocker is open"; maintained by hand from now on.)
 6. Tag `helixconstitution-v74`, tell the operator, then STOP and wait for V75 materials (the Phase 7 LLM Catalog loop follows the release only if the operator wants it; the stop order wins until they say).
 
 ## REV 22 — 2026-12-09 night wrap-up (superseded in parts by REV 24)

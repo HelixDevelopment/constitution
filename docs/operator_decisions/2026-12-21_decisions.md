@@ -37,4 +37,4 @@ on 2026-12-27 under Roadmap-Item `CON-PENDING-AUDIT-DOCS` because the decisions 
 
 ## Operator-only items open after these decisions
 
-`docs/qa/release-evidence/huge_blockers.tsv` (see 2026-12-23), the QA approval file, and the rotations CON-498, CON-574 and CON-645.
+the QA approval file (`huge_blockers.tsv` landed later, see 2026-12-23), and the rotations CON-498, CON-574 and CON-645.

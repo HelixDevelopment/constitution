@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 6 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-27T00:00:00Z |
+| Last modified | 2026-12-27T01:00:00Z |
 | Status | active; **reconstruction** for requests before 2026-12-05 (§1); **measured capture** from 2026-12-07 onward (§1.1) |
 | Anchor | §11.4.208 (project-local, append-only, newest-first operator-request ledger) with §11.4.210 (capture must be mechanical) |
 | Scope | Requests the operator made **to this repository** (HelixDevelopment/HelixConstitution, the helix constitution canon). Requests the operator made to a *consuming* project about this repository are recorded by that project and summarised here only where this repository's own record cites them |
@@ -100,7 +100,7 @@ states them. Request text is paraphrased unless the row says **verbatim**. Repea
 "keep it up, check progress") are folded into one row per day. No credential, password, host login or account name
 appears in any row, and none may be added: one operator message of 2026-12-02 and one of 2026-12-18 contained
 credentials in plain text; those values are in the transcripts only and their rotation is not recorded (gap
-`W3-07`/`A49`, §11.4.10). Rows of 2026-12-10 to 2026-12-12 are absent: no source read by the audit covered them
+`W3-07`/`A49`, §11.4.10). Rows of 2026-12-10 to 2026-12-12, 2026-12-17 and 2026-12-25 are absent: no source read by the audit covered them, although the memory notes show operator activity on 2026-12-17 and 2026-12-25
 (**UNKNOWN**, not "no requests"). Coverage after this revision is still far below the roughly 400 operator prompts of
 2026-12-03 to 2026-12-09 and the 222 genuine messages of 2026-12-15 to 2026-12-26 that the audit counted.
 

@@ -39,4 +39,4 @@ The operator said (quoted in the memory note, **verbatim there**): "You can rele
 
 ## Still operator-only
 
-The huge-blockers register (see 2026-12-23), the QA approval file, and the credential rotations CON-498, CON-574, CON-645.
+The QA approval file (the huge-blockers register landed 2026-12-23, see that record), and the credential rotations CON-498, CON-574, CON-645.
