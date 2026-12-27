@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-26T18:00:00Z |
+| Last modified | 2026-12-28T00:50:00Z |
 | Status | active |
 
 ## Table of contents
@@ -13,6 +13,7 @@
 - [Results](#results)
 - [Round 2 (review of PR 151)](#round-2-review-of-pr-151)
 - [Round 3 (review of PR 151, findings D1 to D7)](#round-3-review-of-pr-151-findings-d1-to-d7)
+- [Round 4 (structural fix of the write path, findings N1 to N7)](#round-4-structural-fix-of-the-write-path-findings-n1-to-n7)
 - [Honest gaps](#honest-gaps)
 
 ## What was run
@@ -52,7 +53,7 @@ The real carriers are not flipped. Owed before the flip: the 11 `adapt` rows; th
 
 Fixed as classes in `scripts/context/carrier_generate.py`; every number below was measured in this round (files in this directory).
 
-- **D1 (overwrite of newer text).** Before a rollback, a recovery or a forward write replaces anything, every journalled file (the four roots, the four full-text files or links, `carrier_forms.tsv`) must be in one of the two states the journal knows (old or new sha256, expected link target). Otherwise the run exits 2 naming the file, overwrites nothing and keeps the journal; `--abandon-journal` sets a journal aside without restoring or deleting anything. A rollback first copies what it replaces to `<git-dir>/helix-carrier-backups/<time>-<pid>-rollback/`, and a finished or undone run keeps its journal copies there as `...-done` / `...-undone` (newest 3 kept). Tests: C29 (kill, then edit), C30 (git checkout and newer committed canon), C31 and C31d (edit while the writer runs), C32 (backup), C40 (edited declaration). Not closed: the few milliseconds between the check and the replace.
+- **D1 (overwrite of newer text).** Before a rollback, a recovery or a forward write replaces anything, every journalled file (the four roots, the four full-text files or links, `carrier_forms.tsv`) must be in one of the two states the journal knows (old or new sha256, expected link target). Otherwise the run exits 2 naming the file, overwrites nothing and keeps the journal; `--abandon-journal` sets a journal aside without restoring or deleting anything. A rollback first copies what it replaces to `<git-dir>/helix-carrier-backups/<time>-<pid>-rollback/`, and a finished or undone run keeps its journal copies there as `...-done` / `...-undone` (newest 3 kept). Tests: C29 (kill, then edit), C30 (git checkout and newer committed canon), C31 and C31d (edit while the writer runs), C32 (backup), C40 (edited declaration). The window between the check and the replace is closed in round 4 (see below).
 - **D2 (`--emit`).** An existing target is overwritten only when it is a regular file with the generated-thin marker; full carriers of any checkout, tracked carriers of a submodule, links and directories are refused before anything is written (C33).
 - **D3 (journal drop).** A journal is retired by ONE rename of its directory; a directory without `journal.json` is removed by the next `--write`; `drop_journal` removes `journal.json` first (C34).
 - **D4 (F9).** `tests/context/test_carrier_generate.sh` builds every fixture from the FULL text of the carriers (root files, or `carriers/full/*.full.md` on a flipped checkout). On a throwaway clone with the flip committed: **165 passed, 0 failed** (`test_carrier_generate_round3_flipped_clone.txt`); on this branch: **165 passed, 0 failed** (`test_carrier_generate_round3.txt`). Round 2 recorded 101 passed, 27 failed there.
@@ -60,6 +61,32 @@ Fixed as classes in `scripts/context/carrier_generate.py`; every number below wa
 - **Matrix subset (committed thin tree, rev a3a20a1c4, cap 1500 s; `thin_tree_matrix_round3_subset.tsv`):** SAME-PASS for `cm_carrier_script_classes`, `cm_pr_delivery_account_name_free`, `test_status_summary_archive` (39/0 full and thin) and `tests/context/test_carrier_generate.sh` (165/0 full, 165/0 thin: the F9 row). Exit 0. Only these four scripts were run in round 3; the other matrix rows were not re-run.
 - **D6.** On a tree with no recorded sha256 the tool prints a NOTE on stderr (C39); detection of a truncated full text needs a recorded sha256, so it is a documented WP9 precondition, not a fix. Once a write recorded it, a truncated full text fails `--check` (C39b). `--check` on a read-only git directory still needs the lock (exit 2), and `carrier_forms.tsv` mode 0600 becomes 0644: not changed.
 - **D7.** Corrected: the guide and docstring on `--emit` (it does not read the journal), the table reason of `context_mode.sh` (it imports when the carriers are thin), "the checkout is not touched" (a DIR inside the checkout is written), and the table reason of the generator test.
+
+## Round 4 (structural fix of the write path, findings N1 to N7)
+
+New item `CON-PENDING-CTXOPT-WP5B-STRUCT`, branch `task/v74-ctx-wp5b-struct`, supersedes PR 151 (which stays open). The write path of `scripts/context/carrier_generate.py` is a compare-and-swap state machine: no file of the journal is replaced unless its current content is one the journal knows, re-checked after the lock is taken, again in `write_journal`, and again at the replace (`renameat2` exchange, then the displaced file is re-fingerprinted and exchanged back on an unknown state). Details: `docs/scripts/carrier_generate.md`.
+
+- **N1** (edit between plan and journal lost): plan snapshot re-verified in `write_journal` and before each replace. Checks C41 to C42i (edit between plan and journal, at every replace point, link re-pointed, `carrier_forms.tsv` edit) and the RACE fuzz scenario (28 points, edit intact every time).
+- **N2** (prune deleted abandoned journals): only `done`, `undone` and `rollback` copies are pruned (newest 3); `abandoned` and `leftover` are never pruned (C43 and following).
+- **N3** (reviewer mutants): R3A to R3G adopted, plus 23 new mutants N01 to N23 and 9 rewritten old ones; the harness holds 72 mutants.
+- **N4** (temps after SIGKILL): `recover()` removes temps with a known sha and copies the others to a `-leftover` directory (C45, C45d; also temps inside a rollback backup directory, found by the fuzz).
+- **N5** (`--emit`): refuses thin files that carry operator notes and roots of other flipped checkouts (C46 and following).
+- **N6** (untruthful messages): every refusal states what was changed and how to recover; "nothing overwritten" is printed only when true.
+- **N7** (rollback dirs): one rollback directory per journal.
+
+Measured in this round, on the final tool code:
+
+- `tests/context/test_carrier_generate.sh`: **211 passed, 0 failed** (`test_carrier_generate_round4.txt`; about 38 minutes under host load 30 to 66).
+- Interrupt fuzz (`tests/context/test_carrier_generate_interrupt.sh`, `interrupt_fuzz_round4.txt`), 0 bad everywhere: SIGKILL full to cards 53 points at stride 1 (code before the last clean_temps fix; re-run at stride 3: 18 points), SIGKILL cards to full 20 (stride 3), SIGKILL mid-write 13 (stride 6), SIGTERM full to cards 18 (stride 3), SIGINT cards to full 10 (stride 6), SIGHUP full to core 9 (stride 6), recovery interrupted by SIGKILL 17 (full to cards, stride 6) and 9 (cards to full, stride 12), ENOSPC 20 points, editor race 28 points, `--abandon-journal` interrupted by SIGKILL 3 and SIGTERM 3 points. The full text survived at every point. The first recovery-interrupt run found a real defect (a killed backup copy left a temp in a rollback directory: fixed in `clean_temps`).
+- `scripts/gates/cm_carrier_script_classes.sh`: PASS (337 files).
+
+## Round 4 gaps (stated, not hidden)
+
+- **The full mutation pass is NOT complete.** It was started after the last code edit (`tests/context/test_carrier_generate_mutation.sh`, 72 mutants plus a control and a RED run) and was still running when this PR was opened: the control and RED passed and 19 mutants were killed, none survived so far (`mutation_run_round4_partial.txt`). At host load 30 to 45 one mutant takes 10 to 20 minutes, so the rest needs many hours. The pass continues in the background; its verdict is not recorded here. M43, R3E, R3E2 and N22 were suspected to be partly equivalent under the exchange check; that is UNCONFIRMED until the pass reports them.
+- Fuzz points were taken at strides 3 to 12 (not every point) except one stride-1 run on the earlier code. SIGTERM, SIGINT and SIGHUP recovery-interrupt scenarios were NOT run on the final code.
+- The generator test on a flipped throwaway clone, the thin-tree matrix subset and `compute_badges.sh --check` were NOT run in round 4.
+- Where `renameat2` is unavailable (or `HELIX_CARRIER_GENERATE_NO_EXCHANGE=1`) the replace falls back to `os.replace` and the microsecond window between the last check and the rename remains; a NOTE is printed once.
+- The ABANDON re-run and the ENOSPC/RACE run logs were not all kept as files (ABANDON not).
 
 ## Honest gaps
 
