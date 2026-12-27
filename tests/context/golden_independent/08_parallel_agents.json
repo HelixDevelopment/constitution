@@ -1,0 +1,19 @@
+{
+ "id": 8,
+ "name": "parallel_agents",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "want to spin up 5 subagents in parallel in one repo, how do we avoid them stepping on each other"
+ },
+ "required": [
+  "11.4.176",
+  "11.4.58",
+  "11.4.183"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

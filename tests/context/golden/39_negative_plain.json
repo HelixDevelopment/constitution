@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": true,
+ "forbidden": [
+  "11.4.113",
+  "11.4.224",
+  "11.4.10"
+ ],
+ "id": 39,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "negative_plain",
+ "note": "",
+ "payload": {
+  "prompt": "What is a good recipe for a quick dinner with rice and vegetables"
+ },
+ "required": [],
+ "split": "holdout",
+ "window": "unknown"
+}

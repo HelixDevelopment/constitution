@@ -1,0 +1,151 @@
+ls
+ls -la
+ls -la scripts/gates/
+ls scripts/gates/ | head
+cat README.md
+head -50 docs/guides/full_suite_runner_guide.md
+tail -f /var/log/syslog
+git status
+git status --short
+git diff
+git diff --stat HEAD~1
+git log --oneline -5
+git log --format=%H -1
+git show HEAD --stat
+git branch -a
+git branch --show-current
+git tag -l
+git tag -l 'v74*'
+git tag --sort=-v:refname
+git merge-base HEAD origin/main
+git rev-parse HEAD
+git fetch --all --prune
+git ls-remote origin refs/heads/main
+git add -A
+git add config/context/action_classes.json
+git commit -m "docs: update the guide"
+git checkout -b task/x
+git switch main
+git stash list
+git remote -v
+git config --get remote.origin.url
+git blame -L 1,20 scripts/context/router.py
+git worktree list
+git submodule status
+git cherry -v origin/main
+git rev-list --count origin/main..HEAD
+find . -name '*.py'
+find . -name '*.py' -newer README.md
+find scripts -type f -name '*.sh' | wc -l
+find . -maxdepth 2 -type d
+grep -rn "def main" scripts/context
+grep -c pass tests/context/test_router.sh
+rg -n "shadow" scripts
+rg --files | head
+wc -l scripts/context/router.py
+sed -n 1,40p scripts/context/router.py
+sed -n '100,140p' scripts/context/router.py
+awk '{print $1}' config/full_suite_manifest.tsv | sort | uniq -c
+sort -u names.txt
+diff a.txt b.txt
+cut -d: -f1 /etc/passwd
+tr a-z A-Z < in.txt
+python3 -c "print(1+1)"
+python3 -m pytest tests/unit -q
+python3 scripts/context/router.py --check-data
+python3 -I tests/context/router_cases.py
+python3 -m json.tool config/context/budgets.json
+bash tests/context/test_router.sh
+bash -n scripts/context/router.py
+bash scripts/gates/cm_context_router.sh
+shellcheck scripts/gates/cm_context_router.sh
+make build
+make test
+make lint
+npm test
+npm run build
+npm install --save-dev typescript
+yarn install
+pip install -r requirements.txt
+pip list
+go build ./...
+go test ./... -count=1
+cargo build --release
+cargo test
+mvn -q test
+./gradlew assembleDebug
+docker ps
+docker images
+docker logs web --tail 50
+podman ps -a
+podman logs db
+kubectl get pods
+kubectl describe pod web-1
+systemctl status nginx
+journalctl -u nginx -n 50
+ps aux | grep python
+top -b -n 1 | head -20
+free -m
+df -h
+du -sh docs
+uname -a
+whoami
+date
+env | sort
+echo hello
+echo "building $(date)"
+printf '%s\n' a b c
+cd scripts && ls
+cd /tmp && pwd
+mkdir -p build/out
+touch build/out/x.txt
+cp README.md /tmp/README.copy
+mv draft.md notes.md
+rm out.txt
+rm -f build/out/x.txt
+ln -s a b
+chmod +x scripts/run.sh
+chmod 644 notes.md
+tar czf /tmp/out.tgz docs
+tar tzf /tmp/out.tgz
+unzip -l archive.zip
+curl -s https://example.org/health
+curl -sS -o /dev/null -w '%{http_code}' https://example.org
+wget -q https://example.org/file.txt
+ping -c 1 example.org
+ssh -V
+jq '.version' package.json
+jq -r '.cards[].id' progressive/cards.json | head
+xargs -n1 echo < list.txt
+ls | xargs -n1 basename
+export PATH="$HOME/bin:$PATH"
+source venv/bin/activate
+timeout 60 python3 slow.py
+nice -n 15 bash tests/context/test_router.sh
+for f in *.md; do echo "$f"; done
+for f in tests/context/*.py; do python3 -m py_compile "$f"; done
+while read -r l; do echo "$l"; done < list.txt
+if [ -f README.md ]; then echo yes; fi
+test -f README.md && echo ok
+[ -d docs ] && ls docs
+which python3
+type git
+command -v shellcheck
+gh pr view 147 --json state
+gh pr list --state open
+gh pr checks 147
+gh issue list
+gh run list
+ls $(git rev-parse --show-toplevel)
+cat $(git rev-parse --git-dir)/HEAD
+basename $(pwd)
+echo $HOME
+echo "$PWD" | tee /tmp/p.txt
+sleep 5
+true
+date +%s > /tmp/t0
+EOF_DUMMY=1 python3 x.py
+LANG=C sort names.txt
+ls -la ~/.config
+man ls
+less README.md

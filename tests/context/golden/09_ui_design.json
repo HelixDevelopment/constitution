@@ -1,0 +1,19 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 9,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "ui_design",
+ "note": "",
+ "payload": {
+  "prompt": "Redesign the dashboard page layout with a dark theme and design tokens"
+ },
+ "required": [
+  "11.4.162",
+  "11.4.216"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

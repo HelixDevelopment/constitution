@@ -1,0 +1,49 @@
+ok   baseline (unmutated copy) passes: 57 passed, 0 failed
+KILLED   drop-push-row (31 passed, 26 failed)
+KILLED   unresolved-as-empty (48 passed, 9 failed)
+KILLED   budget-drops-must (52 passed, 5 failed)
+KILLED   ignore-path-input (55 passed, 2 failed)
+KILLED   declaration-removes (56 passed, 1 failed)
+KILLED   no-nfkc (56 passed, 1 failed)
+KILLED   no-truncate (55 passed, 2 failed)
+KILLED   never-blocked (55 passed, 2 failed)
+KILLED   fallback-never-set (51 passed, 6 failed)
+KILLED   substring-match (56 passed, 1 failed)
+KILLED   window-inverted (55 passed, 2 failed)
+KILLED   logs-prompt-text (54 passed, 3 failed)
+KILLED   enforce-accepted (56 passed, 1 failed)
+KILLED   timestamp-in-output (56 passed, 1 failed)
+KILLED   data-check-skips-must-limit (56 passed, 1 failed)
+KILLED   unreadable-catalog-allows-delete (55 passed, 2 failed)
+KILLED   class-order-by-name (56 passed, 1 failed)
+KILLED   should-not-excluding-must (56 passed, 1 failed)
+KILLED   R1-no-substitution-inspection (56 passed, 1 failed)
+KILLED   R2-indirect-never-flagged (56 passed, 1 failed)
+KILLED   R3-credential-path-commands-off (56 passed, 1 failed)
+SURVIVED R4-budget-not-enforced
+KILLED   R5-pending-dropped (55 passed, 2 failed)
+KILLED   R6a-find-delete-row-gone (56 passed, 1 failed)
+KILLED   R6b-rsync-delete-row-gone (56 passed, 1 failed)
+KILLED   R7-gh-release-row-gone (56 passed, 1 failed)
+KILLED   R8-failclosed-loses-git (56 passed, 1 failed)
+KILLED   R9-wrappers-not-stripped (56 passed, 1 failed)
+KILLED   R10-declared-unknown-id-silent (56 passed, 1 failed)
+KILLED   R11-non-latin-check-off (56 passed, 1 failed)
+KILLED   R12-catalog-hash-constant (56 passed, 1 failed)
+KILLED   ids-cap-not-enforced (56 passed, 1 failed)
+KILLED   risk-unclassified-silent (56 passed, 1 failed)
+KILLED   failclosed-escapes-not-read (56 passed, 1 failed)
+KILLED   failclosed-event-not-logged (56 passed, 1 failed)
+SURVIVED salt-file-world-readable
+KILLED   log-file-world-readable (56 passed, 1 failed)
+KILLED   log-hash-unsalted (56 passed, 1 failed)
+SURVIVED empty-class-table-accepted
+KILLED   command-not-capped (56 passed, 1 failed)
+
+37 killed, 3 survived
+
+--- re-run after two added checks (budget bites, salt file mode) of the two survivors:
+KILLED   R4-budget-not-enforced (56 passed, 1 failed)
+KILLED   salt-file-world-readable (56 passed, 1 failed)
+2 killed, 0 survived
+--- empty-class-table-accepted was removed as a redundant mutant (required-classes check rejects an empty table independently); 39 mutants killed in total.

@@ -1,0 +1,19 @@
+{
+ "id": 11,
+ "name": "new_gate",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "adding a new pre-build gate that checks the manifest, plus its mutation test"
+ },
+ "required": [
+  "11.4.201",
+  "11.4.227",
+  "1.1"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

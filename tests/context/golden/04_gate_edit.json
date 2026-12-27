@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 4,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "gate_edit",
+ "note": "",
+ "payload": {
+  "prompt": "Add a new pre-build gate with its paired mutation test for the propagation of an anchor"
+ },
+ "required": [
+  "11.4.227",
+  "11.4.201",
+  "1.1"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

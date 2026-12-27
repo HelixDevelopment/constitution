@@ -1,0 +1,18 @@
+{
+ "id": 13,
+ "name": "podman_pg",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "need to run postgres in a container, docker or podman?"
+ },
+ "required": [
+  "11.4.161",
+  "11.4.76"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

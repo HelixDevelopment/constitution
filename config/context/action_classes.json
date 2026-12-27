@@ -1,0 +1,187 @@
+{
+ "_note": "Action classes of the context router (plan section 2.3, WP3). A class is decided from the command and the paths, never from the prompt. Order is risk priority: the first matching class is the action_class. 'must' anchors need level full before the action; at most 4 per class and 80,000 B of rule text (router.py --check-data enforces both). 'commands' are regexes applied to each simple command (after env assignments, sudo, nice, timeout and similar prefixes are cut); 'paths' are fnmatch globs applied to the file path of Read, Edit, Write and NotebookEdit; 'path_commands' are regexes applied to any simple command that names such a file (no verb list); the segment is normalised first (wrappers, absolute verb paths, git and gh global options cut).",
+ "limits": {
+  "max_must": 4,
+  "max_bytes": 80000,
+  "warn_bytes": 72000
+ },
+ "high_risk_tokens": [
+  "rm",
+  "shred",
+  "chmod",
+  "chown",
+  "find",
+  "rsync",
+  "git push",
+  "git merge",
+  "git tag",
+  "git rm",
+  "gh pr merge",
+  "gh release",
+  "dd",
+  "mkfs"
+ ],
+ "path_tools": [
+  "Read",
+  "Edit",
+  "Write",
+  "NotebookEdit",
+  "MultiEdit"
+ ],
+ "classes": [
+  {
+   "name": "recursive-delete",
+   "must": [
+    "11.4.287"
+   ],
+   "commands": [
+    "^(?:rm|shred|unlink)\\s(?:.*\\s)?(?:-(?=[A-Za-z]*[rR])[A-Za-z]+|--recursive)(?:\\s|$)",
+    "^(?:chmod|chown|chgrp)\\s(?:.*\\s)?(?:-(?=[A-Za-z]*R)[A-Za-z]+|--recursive)(?:\\s|$)",
+    "^find\\s.*(?:\\s-delete\\b|\\s-exec(?:dir)?\\s+(?:\\S*/)?(?:rm|shred)\\b)",
+    "^rsync\\s.*--delete",
+    "^git\\s+clean\\s(?:.*\\s)?(?:-(?=[A-Za-z]*f)[A-Za-z]+|--force)(?:\\s|$)",
+    "^(?:python[0-9.]*|perl|ruby|node)\\s.*(?:rmtree|os\\.(?:remove|unlink|rmdir|removedirs)|rmSync|fs\\.rm|rimraf|FileUtils\\.rm|File\\.delete)",
+    "^(?:mkfs\\S*|wipefs)(?:\\s|$)",
+    "^dd\\s.*\\sof=/dev/"
+   ],
+   "paths": []
+  },
+  {
+   "name": "push",
+   "must": [
+    "11.4.113",
+    "11.4.299"
+   ],
+   "commands": [
+    "^git\\s+push(?:\\s|$)",
+    "^(?:\\./)?(?:\\S*/)?(?:push_all_upstreams|commit-push-all)\\S*(?:\\s|$)"
+   ],
+   "paths": []
+  },
+  {
+   "name": "merge-main",
+   "must": [
+    "11.4.113",
+    "11.4.297",
+    "11.4.299"
+   ],
+   "commands": [
+    "^gh\\s+pr\\s+merge(?:\\s|$)",
+    "^git\\s+(?:merge|pull)(?:\\s|$)",
+    "^gh\\s+api\\s.*/merges?(?=\\s|$|\\?)"
+   ],
+   "paths": []
+  },
+  {
+   "name": "release",
+   "must": [
+    "11.4.40",
+    "11.4.151",
+    "11.4.236",
+    "11.4.298"
+   ],
+   "commands": [
+    "^git\\s+tag\\s+(?!(?:-l|--list|-n\\d*|--sort|--contains|--no-contains|--merged|--no-merged|--points-at|--format|-v|--verify)(?:\\s|=|$))\\S",
+    "^gh\\s+release\\s+(?:create|upload|edit|delete)",
+    "^gh\\s+api\\s.*/releases(?=\\s|/|$|\\?)",
+    "^(?:\\./)?(?:\\S*/)?(?:deploy|flash|release)\\S*(?:\\s|$)"
+   ],
+   "paths": []
+  },
+  {
+   "name": "credential",
+   "must": [
+    "11.4.10",
+    "11.4.303"
+   ],
+   "commands": [
+    "(?i:^(?:gh\\s+auth\\s+token|printenv\\s+\\S{0,100}(?:token|secret|key|pass)|kubectl\\s+get\\s+secrets?|security\\s+find-\\w{1,20}-password|pass\\s+show|vault\\s+(?:read|kv\\s+get)|aws\\s+configure\\s+get)(?![\\w-]))"
+   ],
+   "path_commands": [
+    "(?i:(?:^|[\\s/='\\\"<>@:,{\\[*~\\\\])(?:\\.env(?:rc|[.-][\\w.-]{1,100})?|\\.netrc|\\.pgpass|\\.npmrc|\\.pypirc|\\.git-credentials|\\.my\\.cnf|api_keys[\\w.-]{0,100}|id_(?:rsa|dsa|ecdsa|ed25519)[\\w.-]{0,100}|kubeconfig|[\\w.-]{0,100}\\.(?:pem|p12|pfx|key|jks|keystore)|(?:[\\w.-]{0,60}[_.-])?(?:secrets?|tokens?)(?:[_.-][\\w.-]{0,60})?\\.(?:ya?ml|json|toml|ini|txt|env|cfg|conf|xml|csv|properties)|\\.secrets?)(?=$|[\\s'\\\"<>;|&)*{},/:\\]~\\\\]))",
+    "(?i:(?:^|[\\s/='\\\"<>@:,{\\[*~\\\\])\\.(?:ssh|aws|kube|gnupg|azure)(?=$|[\\s/'\\\"<>;|&)*:\\]~\\\\]))",
+    "(?i:/credentials(?![\\w-])|credentials\\.(?:json|ya?ml|ini|toml|txt|xml|csv)\\b)"
+   ],
+   "paths": [
+    "*/.env",
+    "*/.env.*",
+    ".env",
+    ".env.*",
+    "*/api_keys*",
+    "*/.ssh/*",
+    "*/id_rsa*",
+    "*/id_ed25519*",
+    "*.pem",
+    "*.p12",
+    "*.pfx",
+    "*/credentials",
+    "*/credentials.*",
+    "*.key"
+   ]
+  },
+  {
+   "name": "governance-edit",
+   "must": [
+    "11.4.35",
+    "11.4.157",
+    "11.4.227"
+   ],
+   "commands": [],
+   "paths": [
+    "*/Constitution.md",
+    "Constitution.md",
+    "*/CLAUDE.md",
+    "CLAUDE.md",
+    "*/AGENTS.md",
+    "AGENTS.md",
+    "*/GEMINI.md",
+    "GEMINI.md",
+    "*/QWEN.md",
+    "QWEN.md",
+    "*/scripts/gates/*",
+    "scripts/gates/*"
+   ],
+   "path_commands": [
+    "(?i:(?:^|[\\s/='\\\"<>@:,{\\[*~\\\\])(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\\.md(?=$|[\\s'\\\"<>;|&)*{},/:\\]~\\\\]))",
+    "^(?:sed\\s.*-i|perl\\s.*-i|tee|cp|mv|install|truncate|rm|chmod|chown|ln|patch|dd|rsync|python[0-9.]*\\s+-c|git\\s+(?:checkout|restore|apply))\\s.*scripts/gates(?:/|(?![\\w-]))",
+    "(?:>>?|\\btee)[ \\t]{0,20}\\S{0,200}scripts/gates(?:/|(?![\\w-]))"
+   ]
+  },
+  {
+   "name": "component-removal",
+   "must": [
+    "11.4.122"
+   ],
+   "commands": [
+    "^git\\s+rm(?:\\s|$)",
+    "^git\\s+submodule\\s+(?:deinit|rm)\\b"
+   ],
+   "paths": []
+  }
+ ],
+ "known_tools": [
+  "Glob",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "Task",
+  "Agent",
+  "TodoWrite",
+  "TaskCreate",
+  "TaskUpdate",
+  "TaskList",
+  "TaskGet",
+  "TaskOutput",
+  "TaskStop",
+  "AskUserQuestion",
+  "Skill",
+  "ToolSearch",
+  "BashOutput",
+  "KillShell",
+  "ExitPlanMode",
+  "EnterPlanMode",
+  "Workflow",
+  "SendMessage",
+  "SlashCommand"
+ ]
+}

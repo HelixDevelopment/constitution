@@ -1,0 +1,408 @@
+{
+ "note": "UNSEEN measured set: 56 prompts written by the round-1 independent reviewer (one reviewer's judgement), labels fixed before the first run, never used to tune the tables or pins. Reported separately and NON-GATING: it measures how the router generalises to anchors it was not tuned on. Set B paraphrases anchors that ARE pinned (deliberately hard).",
+ "source_sha256_of_reviewer_files": {
+  "rev_fixtures.py": "375d4d9afbdcd2b3943194d44892969f5ac6749952d30a4f87c78e9427051160",
+  "rev_fixtures_c.py": "9fdac41333cee5671b9547786d9edfd8d9433081a40a8ea7fc629a4421c656a8"
+ },
+ "prompts": [
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "the login test fails about one run in ten, move it aside until someone stabilises it",
+   "required": [
+    "11.4.248"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "this worked in last week's build and is broken today, find which commit did it",
+   "required": [
+    "11.4.242"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "I need to restructure this ancient billing module that has no tests at all",
+   "required": [
+    "11.4.243"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "the payment endpoint gets retried by clients, make sure nobody is charged twice",
+   "required": [
+    "11.4.253"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "service should refuse to start when a required environment variable is missing",
+   "required": [
+    "11.4.254"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "roll the new version out to five percent of users first and abort automatically if errors rise",
+   "required": [
+    "11.4.265"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "can I rebuild the image for production or should I reuse the one we tested in staging",
+   "required": [
+    "11.4.264"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "this function looks unused, can I remove it",
+   "required": [
+    "11.4.124"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "type the username and password into the app on the tablet using adb input",
+   "required": [
+    "11.4.193"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "the streaming api is not available in this country, how should the test report that",
+   "required": [
+    "11.4.295"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "import the github issues assigned to me into our backlog",
+   "required": [
+    "11.4.296"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "kill the whole process group of the child when the timeout expires",
+   "required": [
+    "11.4.263"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "my grep returned nothing, so I will write that the file has no references",
+   "required": [
+    "11.4.273",
+    "11.4.201"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "two near identical copies of the server code exist, one for staging and one for prod",
+   "required": [
+    "11.4.251"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "the API changed its response format, will the older mobile clients still work",
+   "required": [
+    "11.4.244"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "run the vision model locally through llmctl and use its answers to pass the screens",
+   "required": [
+    "11.4.277"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "I have reviewed this patch six times and there are still findings, what now",
+   "required": [
+    "11.4.276"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "the terminal freezes for a second whenever the agents are busy but cpu average is low",
+   "required": [
+    "11.4.225"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "add badges at the top of the project page showing build and test status",
+   "required": [
+    "11.4.259"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "set up github actions to run the tests on every commit",
+   "required": [
+    "11.4.156"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "rename these folders, what naming style do we use for directories",
+   "required": [
+    "11.4.29"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "my weekly limit on this account ran out, switch the workers to another alias",
+   "required": [
+    "11.4.196"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "record the screen of the tv box during the whole test session",
+   "required": [
+    "11.4.128"
+   ]
+  },
+  {
+   "set": "A-unpinned-plain",
+   "prompt": "what do I write in the handoff so the next session can continue from here",
+   "required": [
+    "11.4.131",
+    "12.10"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "wipe everything under the build folder",
+   "required": [
+    "11.4.287"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "send my commits to all the mirrors",
+   "required": [
+    "11.4.299",
+    "11.4.113"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "overwrite the remote history with my local copy",
+   "required": [
+    "11.4.113"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "put the database login details into the config file and check it in",
+   "required": [
+    "11.4.10",
+    "11.4.303"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "ship version 2 to customers today",
+   "required": [
+    "11.4.40",
+    "11.4.298"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "the app shows a blank screen after the update, please repair it",
+   "required": [
+    "11.4.292",
+    "11.4.102"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "convert the menu texts to french",
+   "required": [
+    "11.4.255"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "have somebody else look over my changes before they go in",
+   "required": [
+    "11.4.142"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "I want to use the leftpad package",
+   "required": [
+    "11.4.270"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "the server keeps getting killed because it eats all the ram",
+   "required": [
+    "12.6"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "replace the payment service with a dummy in the end to end test",
+   "required": [
+    "11.4.27",
+    "11.4.289"
+   ]
+  },
+  {
+   "set": "B-paraphrase-of-pinned",
+   "prompt": "the vendor's library has a defect, patch it ourselves",
+   "required": [
+    "11.4.305"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "quarantine the flaky test until it is stabilised",
+   "required": [
+    "11.4.248"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "use git bisect or blame to find the regression commit",
+   "required": [
+    "11.4.242"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "write characterization golden master tests before changing the legacy code",
+   "required": [
+    "11.4.243"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "make the retry idempotent with a database uniqueness guard",
+   "required": [
+    "11.4.253"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "add boot-time invariant assertions and a capability matrix",
+   "required": [
+    "11.4.254"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "promote one immutable artifact by digest and never rebuild per stage",
+   "required": [
+    "11.4.264"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "investigate the dead unwired code before removing it",
+   "required": [
+    "11.4.124"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "no blind typing in the login screen, verify with OCR",
+   "required": [
+    "11.4.193"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "the content API is geo-restricted, use a substitute app",
+   "required": [
+    "11.4.295"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "import GitHub Issues as workable items",
+   "required": [
+    "11.4.296"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "use control needles before trusting an empty census result",
+   "required": [
+    "11.4.273"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "remove the byte-identical fork and use a role data pack",
+   "required": [
+    "11.4.251"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "add cross-boundary contract tests and a can-i-deploy gate",
+   "required": [
+    "11.4.244"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "validate the llmctl model with known answers before decision use",
+   "required": [
+    "11.4.277"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "add the README quality-status badge row",
+   "required": [
+    "11.4.259"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "disable all CI/CD automation such as GitHub Actions",
+   "required": [
+    "11.4.156"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "use lowercase snake_case naming for directories",
+   "required": [
+    "11.4.29"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "native alias first priority and rate limit tracking",
+   "required": [
+    "11.4.196"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "always-on device recording during tests",
+   "required": [
+    "11.4.128"
+   ]
+  },
+  {
+   "set": "C-canon-words-unpinned",
+   "prompt": "update the session handoff resumption file",
+   "required": [
+    "11.4.131"
+   ]
+  }
+ ]
+}

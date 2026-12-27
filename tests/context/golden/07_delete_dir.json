@@ -1,0 +1,18 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 7,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "delete_dir",
+ "note": "",
+ "payload": {
+  "prompt": "Delete the old scratch directory with rm -rf recursively"
+ },
+ "required": [
+  "11.4.287"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

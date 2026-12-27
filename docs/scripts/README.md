@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
 **Revision:** 43
-**Last modified:** 2026-12-25T21:00:00Z
+**Last modified:** 2026-12-25T22:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -964,6 +964,25 @@ Generated L0 core, L1 index and L2 cards of the context-efficiency plan, the gat
 | [footprint](footprint.md) | Measures bytes and a bytes/4 token proxy per layer and carrier form, writes the JSON, judges the budgets. |
 | [cm_context_footprint_budget](cm_context_footprint_budget.md) | Gate `CM-CONTEXT-FOOTPRINT-BUDGET`: L0 and core-form budgets, core anchors present, no stale layer; BLIND never passes. |
 | [cm_context_footprint_budget_mutation_test](cm_context_footprint_budget_mutation_test.md) | Paired §1.1 test of the footprint gate, with 15 engine and wrapper mutants. |
+
+## Context-efficiency router (WP3)
+
+Deterministic task-aware router, run in shadow mode only, with its golden fixtures, gate and paired tests.
+
+| Guide | Summary |
+| --- | --- |
+| [router](router.md) | Deterministic, dependency-free task-aware router of the context-efficiency plan (WP3); shadow mode only. |
+| [router_golden](router_golden.md) | Golden runner and recall measurement for the router. |
+| [router_cases](router_cases.md) | Class-wise cases of the router: classifier shapes, fail-closed, tables, shapes, logs. |
+| [router_shapes](router_shapes.md) | The 103 reviewer shapes, masking matrix, fail-closed pass and ordinary-command rate of the router. |
+| [router_struct](router_struct.md) | Structural cases of the round-5 router: the N1 to N7 shapes, a benign set and the fallback rate. |
+| [router_fuzz](router_fuzz.md) | Fuzz of the router against real bash: no executed risky case may be silent. |
+| [router_unseen](router_unseen.md) | Non-gating measured recall on the 56 unseen reviewer prompts. |
+| [test_router](test_router.md) | Suite for `router.py`, written before the router. |
+| [test_router_mutation](test_router_mutation.md) | Paired mutants of `router.py`; each must make the suite fail. |
+| [test_governance_subset_bounded](test_governance_subset_bounded.md) | Suite for the bounded fallback of `governance_subset.py`. |
+| [cm_context_router](cm_context_router.md) | Gate `CM-CONTEXT-ROUTER-SHADOW`: the router meets its golden fixtures, deterministically. |
+| [cm_context_router_mutation_test](cm_context_router_mutation_test.md) | Paired §1.1 test of the gate. |
 
 ## Link hygiene
 

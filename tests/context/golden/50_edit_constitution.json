@@ -1,0 +1,26 @@
+{
+ "event": "PreToolUse",
+ "expect_action_class": "governance-edit",
+ "expect_blocked": false,
+ "expect_fallback": false,
+ "expect_must": [
+  "11.4.35",
+  "11.4.157",
+  "11.4.227"
+ ],
+ "forbidden": [],
+ "id": 50,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "edit_constitution",
+ "payload": {
+  "tool_input": {
+   "file_path": "/p/Constitution.md",
+   "new_string": "b",
+   "old_string": "a"
+  },
+  "tool_name": "Edit"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

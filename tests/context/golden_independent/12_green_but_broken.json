@@ -1,0 +1,19 @@
+{
+ "id": 12,
+ "name": "green_but_broken",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "all tests green but QA says the feature doesnt work. what proof do I need before saying it works"
+ },
+ "required": [
+  "11.4",
+  "11.4.5",
+  "11.4.108"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

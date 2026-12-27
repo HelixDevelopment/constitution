@@ -1,0 +1,18 @@
+{
+ "id": 17,
+ "name": "no_stubs_typo",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "wat rule says no stubs or mocks in integration tests"
+ },
+ "required": [
+  "11.4.27",
+  "11.4.289"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}
