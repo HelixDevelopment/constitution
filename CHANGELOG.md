@@ -1,5 +1,11 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Cleanup of tracked scratch files (not a release; Roadmap-Item CON-PENDING-CLEANUP-2026-12-16; PROVISIONAL, independent review owed)
+
+- **Removed (operator decision 2026-12-16, via `git rm`):** `docs/workable_items.db.bak-con678` (a tracked tracker-DB backup) and the three empty `paired_red.norm`, `paired_run1.norm`, `paired_run2.norm` at the repository root. History checked first (§11.4.124): the three `.norm` files came from one auto-commit, the backup from one QA commit; the only tracked referrers are two prose notes in `docs/qa/gates_main_7d2677ed_2026-12-09/README.md` (historical evidence, left unchanged) and no script, test or gate reads any of the four.
+- **`.gitignore`:** `/paired_*.norm` and `/docs/workable_items.db.bak-*` so they are not tracked again.
+- **Owed, not done here:** masking the local account name in tracked text (540 tracked files mention it) belongs to the existing masking vehicle `vehicle/mask-local-paths` (CON-584, review NO-GO round 4, round 5 owed); the tracker-DB part must go through the workable-items engine with history rows and was not run. The demotion of the 31 stale In-progress rows is a DB change and was not run.
+
 #### Context efficiency WP2: generated L0 core and footprint gate (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review owed)
 
 - **WP2 round 2 (PR 146 review R1, NO-GO with 7 important findings; this entry also states what changed in the core):**
