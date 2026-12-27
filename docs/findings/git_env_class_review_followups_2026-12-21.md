@@ -27,6 +27,8 @@ Record the full `cm_host_limits_derived_mutation_test.sh` rc (`hl_mut.rc` under 
 
 The three empty stray root `paired_*.norm` files should be removed rather than special-cased by exact path.
 
+Closed: the files were removed (CON-PENDING-CLEANUP-2026-12-16) and the exact-path exception was deleted from the census with its fixtures.
+
 ## CON-PENDING-GIT-ENV-TS-FORM (carried F4, minor)
 
 `pi-constitution.ts` reason misfit in the exemption row (the row text now admits it).

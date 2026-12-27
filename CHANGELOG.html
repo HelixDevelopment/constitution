@@ -457,20 +457,29 @@ backup) and the three empty <code>paired_red.norm</code>,
 <code>paired_run1.norm</code>, <code>paired_run2.norm</code> at the
 repository root. History checked first (§11.4.124): the three
 <code>.norm</code> files came from one auto-commit, the backup from one
-QA commit; the only tracked referrers are two prose notes in
-<code>docs/qa/gates_main_7d2677ed_2026-12-09/README.md</code>
-(historical evidence, left unchanged) and no script, test or gate reads
-any of the four.</li>
+QA commit; the DB backup has no referrer in any script, test, config or
+gate. The three <code>.norm</code> files were named by
+<code>scripts/validation/git_env_class_census.py</code> (an exact-path
+empty-file exception, <code>STRAY_EMPTY_PATHS</code>) and by one block
+of <code>tests/test_git_env_class.sh</code>; both are removed in this
+change (the exception was dead once the files are gone, census output is
+unchanged), and the historical notes in
+<code>docs/qa/gates_main_7d2677ed_2026-12-09/README.md</code> (three
+mentions) and a captured QA log still name the files and are left
+unchanged as evidence.</li>
 <li><strong><code>.gitignore</code>:</strong>
 <code>/paired_*.norm</code> and
 <code>/docs/workable_items.db.bak-*</code> so they are not tracked
 again.</li>
 <li><strong>Owed, not done here:</strong> masking the local account name
-in tracked text (540 tracked files mention it) belongs to the existing
-masking vehicle <code>vehicle/mask-local-paths</code> (CON-584, review
-NO-GO round 4, round 5 owed); the tracker-DB part must go through the
-workable-items engine with history rows and was not run. The demotion of
-the 31 stale In-progress rows is a DB change and was not run.</li>
+in tracked text (539 tracked files mention it at this head) belongs to
+the existing masking vehicle <code>vehicle/mask-local-paths</code>
+(CON-584; reviews NO-GO through round 6, the latest on
+<code>vehicle/mask-local-paths-structural-v3</code>); the tracker-DB
+part must go through the workable-items engine with history rows and was
+not run. The demotion of the stale In-progress rows (31 by the operator
+decision; the tracker DB at this head holds 29 In progress rows in all)
+is a DB change and was not run.</li>
 </ul>
 <h4
 id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
