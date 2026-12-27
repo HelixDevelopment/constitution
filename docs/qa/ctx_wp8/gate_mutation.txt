@@ -28,6 +28,7 @@ ok   adjacent literals live flag -> FAIL            rc=1 | VERDICT	FAIL
 ok   joined list live flag -> FAIL                  rc=1 | VERDICT	FAIL
 ok   format-string live flag -> FAIL                rc=1 | VERDICT	FAIL
 ok   backslash-newline live flag -> FAIL            rc=1 | VERDICT	FAIL
+ok   backslash-newline indented live flag (no space before the backslash) -> FAIL rc=1 | VERDICT	FAIL
 ok   dash-dash fragment in a harness test -> FAIL   rc=1 | VERDICT	FAIL
 ok   dash-dash literal in a file that does not name the harness -> PASS rc=0 | VERDICT	PASS
 ok   engine timeout ceiling removed -> FAIL         rc=1 | VERDICT	FAIL
@@ -48,6 +49,8 @@ KILLED   ceiling-check-dropped
 KILLED   cap-range-widened
 KILLED   fable-check-dropped
 KILLED   live-flag-check-dropped
+KILLED   live-flag-spaced-variant-dropped
+KILLED   live-flag-joined-variant-dropped
 KILLED   live-flag-normalisation-dropped
 KILLED   sonnet-tier-required-dropped
 KILLED   consecutive-bounds-check-dropped
@@ -70,4 +73,4 @@ KILLED   timeout-bound-dropped
 KILLED   timeout-ceiling-check-dropped
 KILLED   plan-step-ignored
 
-44 passed/killed, 0 failed
+45 passed/killed, 0 failed

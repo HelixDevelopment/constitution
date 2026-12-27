@@ -30,7 +30,7 @@ LIVE_AB=/path/to/copy/live_ab.py bash tests/context/test_live_ab.sh   # test a m
 ```
 
 ## Output and exit codes
-Round 4 adds the signal, setsid-grandchild, timeout-ceiling, unusable-binary, empty-ledger and survivor cases (292 in total). One PASS/FAIL line per case, then `SUMMARY N cases, M failed`; exit 0 only when none failed.
+Round 4 adds the signal, setsid-grandchild, timeout-ceiling, unusable-binary, empty-ledger and survivor cases; round 5 adds the empty-scan streak, twelve repeated normal ends, escape-form redaction, timeout snapshot, the reap guards, SIGQUIT / ignored SIGHUP and the 10**400 timeout (316 in total). One PASS/FAIL line per case, then `SUMMARY N cases, M failed`; exit 0 only when none failed.
 
 ## Edge cases
 Test-first: `docs/qa/ctx_wp8/red_missing_tool.txt` records the run against a missing tool. The suite proves the harness logic, not any live behaviour; the live comparison is not made.

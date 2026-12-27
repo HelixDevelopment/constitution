@@ -29,7 +29,7 @@ bash scripts/gates/cm_live_ab_harness_mutation_test.sh
 ```
 
 ## Output and exit codes
-Round 4: 44 cases and 27 mutants (assembled live-flag forms, the timeout bound and its code ceiling). `ok`/`FAIL` per case, KILLED/SURVIVED per mutant, a final count; exit 0 only when all pass.
+Round 5: 45 cases and 28 mutants (round 4: 44 and 27; new: the indented backslash-newline live flag) (assembled live-flag forms, the timeout bound and its code ceiling). `ok`/`FAIL` per case, KILLED/SURVIVED per mutant, a final count; exit 0 only when all pass.
 
 ## Edge cases
 Gate-level checks use a labelled stub engine (gate-logic fixture) so the gate's own checks decide, not the engine's earlier refusal.

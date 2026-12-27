@@ -11,6 +11,8 @@ Exit      : 0 ok | 1 verdict error | 2 refused by a guard (policy, cap, unreadab
             usage error | 3 incomplete (bound, rate limit, consecutive invalid or failed runs; partial results kept)
             | 4 SKIP (a real dependency is absent; never a pass) | 5 unusable binary (unreadable, or its --version
             hangs or fails to start; nothing was started)
+            | 128+N when signal N (SIGINT 130, SIGTERM 143, SIGHUP 129, SIGQUIT 131) ended the harness
+            (a SIGHUP that was ignored at start, as under nohup, stays ignored)
 Evidence  : machine-written JSON records. Token figures come only from the provider's own usage fields
             (parsed by session_usage.py). bytes/4 appears only under a key named `proxy`, labelled.
 Honest    : see docs/guides/context_live_ab.md. A record made by a fixture runner is labelled
@@ -233,7 +235,11 @@ def bound_of(limits, key, default):
 def timeout_of(limits):
     """The per-run timeout: a positive finite number of seconds, at most MAX_TIMEOUT_S, else a refusal (no unbounded run)."""
     v = limits.get("per_run_timeout_s")
-    if (not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or v <= 0 or v > MAX_TIMEOUT_S):
+    try:
+        ok = isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0 < v <= MAX_TIMEOUT_S
+    except OverflowError:                                     # an integer too large for a float (10**400)
+        ok = False
+    if not ok:
         raise Refused("per_run_timeout_s must be a positive finite number of seconds, at most %d" % MAX_TIMEOUT_S)
     return v
 
@@ -319,16 +325,27 @@ def child_env(limits, env, fake_home, run_id=None):
 _WORDLIKE = re.compile(rb"sk-[a-z0-9]+(?:-[a-z0-9]+){2,}")
 
 
+_ESCAPE_END = re.compile(rb"(?:\\+[nrtbf]|\\u[0-9a-fA-F]{4}|%[0-9a-fA-F]{2})$")
+
+
+def _uuidlike(g):
+    """A segment of eight or more hex-looking characters that holds a digit (a UUID part, a hash): never an ordinary word."""
+    return any(len(seg) >= 8 and re.fullmatch(rb"[0-9a-f]+", seg) and re.search(rb"[0-9]", seg) for seg in g.split(b"-"))
+
+
 def _subn_keys(raw):
     """SECRET_RE substitution, except that an ordinary hyphenated lowercase word that merely ends in `sk` (for example
     `task-v74-context-efficiency-plan`) is left alone: a bare `sk-` match directly after a lowercase letter whose whole
-    text is lowercase letters, digits and hyphens with at least three segments. A real key is never all lowercase words."""
+    text is lowercase letters, digits and hyphens with at least three segments. A letter that is the end of an
+    escape (a JSON `\\n`, `\\t`, `\\u000a`, a `%0a`) is not a word letter, and a segment that looks like a UUID part or a hash is
+    never a word: both keep the match redacted."""
     cnt = [0]
 
     def f(m):
         g = m.group(0)
         if (g.startswith(b"sk-") and not g.startswith((b"sk-ant-", b"sk-or-", b"sk-proj-")) and m.start() > 0
-                and raw[m.start() - 1:m.start()].islower() and raw[m.start() - 1:m.start()].isalpha() and _WORDLIKE.fullmatch(g)):
+                and raw[m.start() - 1:m.start()].islower() and raw[m.start() - 1:m.start()].isalpha() and _WORDLIKE.fullmatch(g)
+                and not _ESCAPE_END.search(raw[max(0, m.start() - 8):m.start()]) and not _uuidlike(g)):
             return g
         cnt[0] += 1
         return REDACTED
@@ -643,7 +660,12 @@ def _is_ours(pid):
 def _marked(pid, run_id, home):
     """True when the process environment carries this run's random marker or this run's private fake HOME."""
     env = _environ_of(pid)
-    if env is None:
+    for _ in range(3):                                      # empty while the process is in its exec: read again
+        if env != b"":
+            break
+        time.sleep(0.005)
+        env = _environ_of(pid)
+    if not env:
         return False
     items = env.split(b"\0")
     return (RUN_ID_VAR.encode() + b"=" + run_id.encode()) in items or (b"HOME=" + home.encode()) in items
@@ -719,12 +741,28 @@ def _alive(pid):
         return False
 
 
+EMPTY_SCANS = 6              # consecutive empty scans before "nothing is left" is believed
+EMPTY_SCAN_GAP_S = 0.02      # between two scans; the whole confirmation window is about 0.1 s
+
+
+def _scan_settled(run_id, home, snap):
+    """Pids of the run still alive. An empty answer is believed only after EMPTY_SCANS empty scans in a row, because a
+    process that is inside its exec has an empty /proc/PID/environ and is missed by a single scan."""
+    for i in range(EMPTY_SCANS):
+        pids = [p for p in run_pids(run_id, home, snap) if _alive(p)]
+        if pids:
+            return pids
+        if i < EMPTY_SCANS - 1:
+            time.sleep(EMPTY_SCAN_GAP_S)
+    return []
+
+
 def reap_run(run_id, home, snap=None, grace=1.0):
     """End every process of the run, also those that started their own session: SIGTERM, a short grace, SIGKILL.
     Only pids of this user that carry the run marker (or are descendants of the run's child) are signalled."""
     for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, 0.0)):
         for _ in range(3):                                 # a process may start another while the first is signalled
-            pids = [p for p in run_pids(run_id, home, snap) if _alive(p)]
+            pids = _scan_settled(run_id, home, snap)
             if not pids:
                 return
             for p in pids:
@@ -763,10 +801,12 @@ def _on_signal(signum, frame):
 
 
 def install_signal_handlers():
-    """SIGINT, SIGTERM and SIGHUP end the active run's processes, then exit 128+signal. Main thread only.
+    """SIGINT, SIGTERM, SIGHUP (unless ignored at start, as under nohup) and SIGQUIT end the active run's processes, then exit 128+signal. Main thread only.
     Returns the previous handlers (restore_signal_handlers puts them back)."""
     old = {}
-    for sg in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    for sg in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
+        if sg == signal.SIGHUP and signal.getsignal(sg) == signal.SIG_IGN:
+            continue                                       # started under nohup: keep ignoring the hang-up
         old[sg] = signal.signal(sg, _on_signal)
     return old
 
@@ -797,7 +837,7 @@ class RealRunner:
     scrubbed environment and only after the name and hash match the declared identity.
 
     Process lifetime: the child has its own session and process group, a random run marker in its environment and a
-    parent-death signal. On a timeout, a normal end, an exception, SIGINT, SIGTERM, SIGHUP (handlers installed by
+    parent-death signal. On a timeout, a normal end, an exception, SIGINT, SIGTERM, SIGQUIT, SIGHUP (handlers installed by
     cmd_run) and interpreter exit, its group is killed and every process of this user that carries the run marker or
     this run's private HOME is ended (SIGTERM, then SIGKILL). Not covered: a descendant that clears its environment and
     left the tree, and every descendant when the harness itself is killed with SIGKILL (only the direct child dies)."""
@@ -844,6 +884,7 @@ class RealRunner:
         ACTIVE[run_id] = {"proc": None, "home": home}
         t0 = time.time()
         proc = None
+        snap = None
         try:
             proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home, run_id),
                                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -854,6 +895,7 @@ class RealRunner:
                 return {"rc": proc.returncode, "stdout": so, "stderr": se, "timed_out": False,
                         "elapsed_s": round(time.time() - t0, 2)}
             except subprocess.TimeoutExpired:
+                snap = snapshot_tree(proc.pid)                 # BEFORE the kill: a setsid descendant with a cleared environment
                 _kill_group(proc)                              # the child and everything in its group
                 try:
                     so, se = proc.communicate(timeout=10)
@@ -863,9 +905,8 @@ class RealRunner:
                         "elapsed_s": round(time.time() - t0, 2)}
         finally:
             try:
-                snap = None
                 if proc is not None and proc.poll() is None:   # any exit path, BaseException included
-                    snap = snapshot_tree(proc.pid)
+                    snap = {**snapshot_tree(proc.pid), **(snap or {})}
                     _kill_group(proc)
                     try:
                         proc.wait(timeout=10)

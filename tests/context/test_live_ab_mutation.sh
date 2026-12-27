@@ -229,9 +229,8 @@ mut parent-death-signal-dropped 'prctl(1, int(signal.SIGKILL), 0, 0, 0)' 'prctl(
 mut atexit-cleanup-dropped 'atexit.register(cleanup_all)' 'pass'
 mut run-marker-and-home-scan-dropped '    return (RUN_ID_VAR.encode() + b"=" + run_id.encode()) in items or (b"HOME=" + home.encode()) in items' '    return False'
 mut signal-handlers-not-installed-by-cmd-run '    old_handlers = install_signal_handlers()' '    old_handlers = {}'
-mut timeout-ceiling-dropped ' or v <= 0 or v > MAX_TIMEOUT_S):' ' or v <= 0):'
+mut timeout-ceiling-dropped ' and math.isfinite(v) and 0 < v <= MAX_TIMEOUT_S' ' and math.isfinite(v) and 0 < v'
 mut timeout-not-checked-in-preflight '    timeout_of(limits)' '    pass'
-mut timeout-non-finite-accepted 'not math.isfinite(v) or ' ''
 mut combined-bad-run-streak-dropped '        if bad_run >= max(max_inv, max_fail):' '        if False:'
 mut empty-ledger-without-head-accepted '        elif os.path.exists(self.path):' '        elif False:'
 mut unreadable-binary-not-unusable '            raise Unusable("the claude binary cannot be read (%s)" % e.__class__.__name__)' '            raise'
@@ -241,11 +240,36 @@ mut pid-guard-in-is-ours-dropped '    if not isinstance(pid, int) or isinstance(
     try:
         return os.stat' '    try:
         return os.stat'
+# ---- round 5 (extra final round): U1 to U9 and the reviewer mutants RA to RI of round 4 (adopted)
+mut reap-one-empty-scan-only '    for i in range(EMPTY_SCANS):' '    for i in range(1):'
+mut reap-empty-scan-count-lowered 'EMPTY_SCANS = 6 ' 'EMPTY_SCANS = 1 '
+mut reap-scan-gap-skipped '            time.sleep(EMPTY_SCAN_GAP_S)' '            return []'
+mut environ-empty-not-read-again '        if env != b"":
+            break' '        if True:
+            break'
+mut word-exemption-after-escape '                and not _ESCAPE_END.search(raw[max(0, m.start() - 8):m.start()]) and not _uuidlike(g)):' '                and not _uuidlike(g)):'
+mut word-exemption-for-uuid-like '                and not _ESCAPE_END.search(raw[max(0, m.start() - 8):m.start()]) and not _uuidlike(g)):' '                and not _ESCAPE_END.search(raw[max(0, m.start() - 8):m.start()])):'
+mut timeout-snapshot-not-taken '                snap = snapshot_tree(proc.pid)                 # BEFORE the kill' '                snap = None'
+mut sighup-ignored-still-taken-over '        if sg == signal.SIGHUP and signal.getsignal(sg) == signal.SIG_IGN:' '        if False:'
+mut sigquit-not-handled 'signal.SIGHUP, signal.SIGQUIT):' 'signal.SIGHUP):'
+mut timeout-overflow-not-caught '    except OverflowError:' '    except KeyError:'
+mut ra-own-user-check-dropped 'st_uid == os.getuid()' 'st_uid >= 0'
+mut rb-start-time-check-dropped 'if _start_time(p) == st}' 'if True}'
+mut rc-sigkill-stage-dropped '((signal.SIGTERM, grace), (signal.SIGKILL, 0.0))' '((signal.SIGTERM, grace),)'
+mut rd-marker-matched-as-prefix '(RUN_ID_VAR.encode() + b"=" + run_id.encode()) in items or' 'any(i.startswith(RUN_ID_VAR.encode() + b"=" + run_id.encode()) for i in items) or'
+mut rd-home-matched-as-prefix 'or (b"HOME=" + home.encode()) in items' 'or any(i.startswith(b"HOME=" + home.encode()) for i in items)'
+mut re-snapshot-always-empty '    for p in _descendants(root_pid):' '    for p in []:'
+mut rh-version-timeout-raised 'VERSION_TIMEOUT_S = 30 ' 'VERSION_TIMEOUT_S = 3000 '
+mut ri-private-home-match-dropped 'or (b"HOME=" + home.encode()) in items' 'or False'
+mut self-pid-not-excluded-from-ours 'pid <= 1 or pid == os.getpid():' 'pid <= 1:'
 # Equivalent (not listed): running the own-run pass before the whole-token patterns gives the same bytes, because the own-run pass now consumes the trailing token characters itself; the order is kept for clarity.
 # Equivalent mutants considered and NOT listed (each is subsumed by a second defence, so no test can tell them apart):
 #  - dropping the group kill in the `finally` of a run (the marker and tree-snapshot scan of reap_run ends the child and its descendants; measured: survived the suite, 2026-12-27);
 #  - a signal handler that does not call cleanup_all before raising SystemExit (the unwinding `finally` and the atexit hook do the same; measured: survived);
 #  - dropping only the PAYG_FLOOR_PREFIX test in preflight (check_floor already refuses any subscription prefix that could match an API-shaped token);
+#  - timeout-kills-only-the-direct-child (round 5): the tree snapshot is now taken BEFORE the kill on a timeout and reap_run ends every descendant of it, so the group kill is a second defence for every descendant the snapshot or the marker can see; measured: survived;
+#  - dropping only the `math.isfinite` test of timeout_of (round 5: `0 < v <= MAX_TIMEOUT_S` is already False for nan and inf);
+#  - RF of round 4 (streak uses min) has no counterpart: the scan now needs an empty answer EMPTY_SCANS times in a row, and reap-one-empty-scan-only / reap-scan-gap-skipped kill the variants;
 #  - dropping only the first (isApiErrorMessage + 429) branch of rate_limit_signal (the bare 429 branch returns the same stop);
 #  - allowing abbreviations on the root parser only (the root takes no options of its own);
 #  - not redacting stderr (stderr is never stored; it is only read for the rate-limit text);

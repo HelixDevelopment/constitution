@@ -11,7 +11,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           file under tests/ passes the live flag (any shell form, quoted or not, any abbreviation, comment lines skipped), that
 #           per_run_timeout_s is a positive finite number of at most 3600 seconds and the engine keeps that ceiling.
 #           Seen: the flag as a plain word, with split or doubled quotes, with backslashes, joined by a plus (with or without
-#           spaces), by adjacent literals (also over lines), by a backslash-newline. Refused conservatively (a file that names live_ab is refused
+#           spaces), by adjacent literals (also over lines), by a backslash-newline (the continuation is tried joined and as a space). Refused conservatively (a file that names live_ab is refused
 #           when it contains one): a dash-dash literal that stops at `--`, `--l`, `--li` or `--liv`, a join over a list holding
 #           a bare `-` or `--` literal, and `--` followed by a format or variable placeholder.
 #           Stated limits (NOT seen): a flag assembled by a call (chr, bytes, base64, a computed list, printf with a variable
@@ -107,7 +107,8 @@ for dp, dn, fn in os.walk(tests_root):
         rel = os.path.relpath(fp, root)
         body = "\n".join("" if l.lstrip().startswith("#") else l for l in txt.splitlines())
         t1 = CONT.sub("", body)
-        if FLAG.search(JOIN.sub("", t1)) or FLAG.search(NORM.sub("", t1)): bad.append("%s passes the live flag in an assembled form" % rel); continue
+        variants = (t1, CONT.sub(" ", body))  # continuation joined, continuation as a space (the next line stays a separate word)
+        if any(FLAG.search(JOIN.sub("", v)) or FLAG.search(NORM.sub("", v)) for v in variants): bad.append("%s passes the live flag in an assembled form" % rel); continue
         if "live_ab" in t1 and any(rx.search(t1) for rx in FRAG): bad.append("%s assembles an argument from a dash-dash fragment (refused conservatively)" % rel)
 for b in bad: print("FAIL " + b)
 sys.exit(1 if bad else 0)

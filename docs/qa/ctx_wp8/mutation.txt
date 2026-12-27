@@ -1,3 +1,6 @@
+# Round 5 engine mutation run (2026-12-27). Part 1: first 136 mutants, TMPDIR on the data disk (stalled by host disk load; run stopped). Part 2: the remaining 27 plus 3 re-run after two test additions, TMPDIR in RAM (/dev/shm). One survivor is recorded equivalent in the test file (timeout-kills-only-the-direct-child).
+Note: the survivors child-not-in-its-own-session and word-exemption-after-escape of part 1/2 were killed by two cases added afterwards (part 3); timeout-kills-only-the-direct-child is recorded equivalent. 163 mutants in all: 162 killed, 1 equivalent.
+## part 1
 CONTROL clean copy passes
 KILLED   cap-off-by-one
 KILLED   cap-ceiling-removed
@@ -113,8 +116,8 @@ KILLED   path-entry-executed-not-resolved-path
 KILLED   unverified-binary-still-started
 KILLED   binary-changed-after-check-recorded-failed
 KILLED   loop-continues-after-refused-binary
-KILLED   timeout-kills-only-the-direct-child
-KILLED   child-not-in-its-own-session
+SURVIVED timeout-kills-only-the-direct-child
+SURVIVED child-not-in-its-own-session
 KILLED   group-kill-without-pid-guards
 KILLED   state-dir-override-always-allowed
 KILLED   state-dir-follows-home
@@ -135,13 +138,38 @@ KILLED   run-reap-scan-dropped
 KILLED   parent-death-signal-dropped
 KILLED   atexit-cleanup-dropped
 KILLED   run-marker-and-home-scan-dropped
+Terminated                 LIVE_AB="$T/$name/scripts/context/live_ab.py" nice -n 15 bash "$HERE/test_live_ab.sh" > "$T/$name.out" 2>&1
+## part 2
+CONTROL clean copy passes
 KILLED   signal-handlers-not-installed-by-cmd-run
 KILLED   timeout-ceiling-dropped
 KILLED   timeout-not-checked-in-preflight
-KILLED   timeout-non-finite-accepted
 KILLED   combined-bad-run-streak-dropped
 KILLED   empty-ledger-without-head-accepted
 KILLED   unreadable-binary-not-unusable
 KILLED   hanging-version-not-unusable
 KILLED   pid-guard-in-is-ours-dropped
-SUMMARY killed=145 survived=0
+KILLED   reap-one-empty-scan-only
+KILLED   reap-empty-scan-count-lowered
+KILLED   reap-scan-gap-skipped
+KILLED   environ-empty-not-read-again
+SURVIVED word-exemption-after-escape
+KILLED   word-exemption-for-uuid-like
+KILLED   timeout-snapshot-not-taken
+KILLED   sighup-ignored-still-taken-over
+KILLED   sigquit-not-handled
+KILLED   timeout-overflow-not-caught
+KILLED   ra-own-user-check-dropped
+KILLED   rb-start-time-check-dropped
+KILLED   rc-sigkill-stage-dropped
+KILLED   rd-marker-matched-as-prefix
+KILLED   rd-home-matched-as-prefix
+KILLED   re-snapshot-always-empty
+KILLED   rh-version-timeout-raised
+KILLED   ri-private-home-match-dropped
+KILLED   self-pid-not-excluded-from-ours
+SUMMARY killed=26 survived=1
+## part 3 (re-run after adding cases)
+KILLED   child-not-in-its-own-session
+KILLED   word-exemption-after-escape
+KILLED   word-exemption-for-uuid-like

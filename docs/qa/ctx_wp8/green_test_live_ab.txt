@@ -285,6 +285,8 @@ PASS q8-group-kill-is-sigkill-a-term-ignoring-member-dies
 PASS t1-sigint-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
 PASS t1-sigterm-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
 PASS t1-sighup-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
+PASS t1-sigquit-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
+PASS t1-the-child-runs-in-its-own-session
 PASS t1-harness-killed-with-sigkill-the-child-dies-by-parent-death-signal
 PASS t1-exception-in-communicate-ends-the-child-and-the-setsid-grandchild
 PASS t1-interpreter-exit-during-a-run-ends-the-child-and-the-setsid-grandchild
@@ -331,4 +333,26 @@ PASS t8-hanging-version-probe-is-unusable-after-its-timeout
 PASS t8-main-maps-it-to-exit-5-without-a-traceback
 PASS t9-empty-ledger-without-head-refuses
 PASS t9-no-files-at-all-is-a-new-count
-SUMMARY 292 cases, 0 failed
+PASS u1-twelve-normal-ends-each-end-the-background-setsid-process
+PASS u1-a-process-seen-only-on-the-fourth-scan-is-found
+PASS u1-empty-is-believed-only-after-the-declared-number-of-empty-scans
+PASS u1-an-environ-that-is-empty-during-exec-is-read-again
+PASS u2-a-uuid-key-after-every-escape-form-is-redacted
+PASS u2-a-lowercase-key-after-an-escape-is-redacted-by-the-escape-rule-alone
+PASS u2-the-same-key-after-a-real-letter-is-still-kept-as-a-word
+PASS u2-ordinary-words-after-an-escape-are-still-handled-as-before
+PASS u2-two-segment-word-is-not-exempt
+PASS u2-hex-segment-with-a-digit-is-never-a-word
+PASS u4-timeout-kills-a-setsid-grandchild-with-a-cleared-environment-through-the-snapshot
+PASS u5-a-process-of_another-user-is-never-ours-and-never-found
+PASS u5-a-snapshot-pid-with-a-changed-start-time-is-not-signalled
+PASS u5-a-marked-process-that-ignores-sigterm-is-ended-by-sigkill
+PASS u5-a-longer-marker-or-a-sub-directory-home-is-not-signalled-but-the-exact-marker-is
+PASS u5-a-process-with-only-the-private-home-is-ended
+PASS u5-the-snapshot-holds-the-live-descendants-of-the-child
+PASS u5-version-probe-timeout-is-bounded
+PASS u5-reap-never-signals-a-bystander-pid-1-or-itself
+PASS u6-an-ignored-sighup-stays-ignored-and-sigquit-is-handled
+PASS u6-a-default-sighup-is-taken-over
+PASS u8-a-timeout-of-ten-to-the-400-is-refused-cleanly
+SUMMARY 316 cases, 0 failed

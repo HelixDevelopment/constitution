@@ -29,6 +29,8 @@ CFG = os.path.join(ROOT, "config", "context")
 LIMITS = json.load(open(os.path.join(CFG, "live_run_limits.json")))
 CORPUS = json.load(open(os.path.join(CFG, "probe_corpus.json")))
 TASKS = json.load(open(os.path.join(CFG, "live_ab_tasks.json")))
+import signal as _sg0
+_sg0.signal(_sg0.SIGHUP, _sg0.SIG_DFL)   # the cases need a default SIGHUP (a caller under nohup would make it ignored)
 T = tempfile.mkdtemp(prefix="live_ab_cases.")
 fails = 0
 total = 0
@@ -789,6 +791,7 @@ if [ "$2" = "grand" ]; then sleep 60 >/dev/null 2>&1 & echo $! > "$TMPDIR/cap2/g
 case "$2" in
   setsidgrand) setsid sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/setsid.pid"; exec sleep 60 >/dev/null 2>&1 ;;
   scrubgrand) env -i /usr/bin/sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/scrub.pid"; exec sleep 60 >/dev/null 2>&1 ;;
+  scrubsetsid) setsid env -i /usr/bin/sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/scrubsetsid.pid"; exec sleep 60 >/dev/null 2>&1 ;;
   bgnormal) ( setsid sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/bgn.pid" ) ;;
   partial) printf 'PARTIALOUT\n'; exec sleep 60 >/dev/null 2>&1 ;;
 esac
@@ -1163,6 +1166,10 @@ esac
         time.sleep(0.1)
     time.sleep(0.4)
     cpid_ = int(open(os.path.join(W_, "cpid")).read().strip())
+    try:
+        own_session_ = os.getsid(cpid_) == cpid_ and os.getsid(cpid_) != os.getsid(0)
+    except OSError:
+        own_session_ = False
     gpid_ = None
     if os.path.exists(os.path.join(W_, "gpid")):
         try:
@@ -1173,7 +1180,7 @@ esac
         token_before = b"SIGNALDRIVERCANARY" in open("/proc/%d/environ" % cpid_, "rb").read()
     except OSError:
         token_before = False
-    if how in ("INT", "TERM", "HUP"):
+    if how in ("INT", "TERM", "HUP", "QUIT"):
         assert drv_.pid > 1
         os.killpg(drv_.pid, getattr(__import__("signal"), "SIG" + how))      # what a terminal does: the driver's whole group
     elif how == "KILL":
@@ -1186,12 +1193,13 @@ esac
     child_gone = gone(cpid_, 3.0)
     grand_gone = gone(gpid_, 3.0) if (grand and gpid_) else None
     reap_mine(cpid_, gpid_)
-    return {"rc": drv_.returncode, "out": so_, "child_gone": child_gone, "grand_gone": grand_gone, "token_before": token_before, "cpid": cpid_}
+    return {"rc": drv_.returncode, "out": so_, "child_gone": child_gone, "grand_gone": grand_gone, "token_before": token_before, "cpid": cpid_, "own_session": own_session_}
 import signal as _sg
-for how_, rc_ in (("INT", 128 + _sg.SIGINT), ("TERM", 128 + _sg.SIGTERM), ("HUP", 128 + _sg.SIGHUP)):
+for how_, rc_ in (("INT", 128 + _sg.SIGINT), ("TERM", 128 + _sg.SIGTERM), ("HUP", 128 + _sg.SIGHUP), ("QUIT", 128 + _sg.SIGQUIT)):
     r_ = sig_case(how_, how_)
     check("t1-sig%s-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s" % how_.lower(),
           r_["token_before"] and r_["child_gone"] and r_["grand_gone"] and r_["rc"] == rc_, r_)
+check("t1-the-child-runs-in-its-own-session", r_["own_session"], r_)
 r_ = sig_case("kill", "KILL", grand=False)
 check("t1-harness-killed-with-sigkill-the-child-dies-by-parent-death-signal", r_["token_before"] and r_["child_gone"], r_)
 r_ = sig_case("exc", None, mode="exc")
@@ -1375,6 +1383,146 @@ open(os.path.join(d9, "starts.jsonl"), "w").close()
 sl9 = la.StartLedger(d9)
 check("t9-empty-ledger-without-head-refuses", raises(la.Refused, sl9.count) is not None and raises(la.Refused, sl9.reserve, "y", T, 100) is not None)
 check("t9-no-files-at-all-is-a-new-count", la.StartLedger(os.path.join(T, "t9new")).count() == 0)
+
+# ---- round 5 (extra final round): U1 to U9
+# U1: a normal end must leave nothing, every time (the flake of round 4); repeated runs of the background-setsid fixture
+bad_u1 = []
+for i_ in range(12):
+    o_ = fx_run("bgnormal", 5, "u1_%d" % i_)
+    g_ = pidf("bgn.pid")
+    if not (o_["rc"] == 0 and g_ and g_ > 1 and gone(g_, 3.0)):
+        bad_u1.append((i_, o_["rc"], g_))
+    reap_mine(g_)
+check("u1-twelve-normal-ends-each-end-the-background-setsid-process", not bad_u1, bad_u1)
+# U1: the empty-scan streak. A process that shows up only on the fourth scan is still found; an always-empty answer takes EMPTY_SCANS scans.
+calls_ = []
+real_rp_, real_al_ = la.run_pids, la._alive
+la.run_pids = lambda run_id, home, snap=None: (calls_.append(1), [4242] if len(calls_) == 4 else [])[1]
+la._alive = lambda pid: True
+try:
+    found_late_ = la._scan_settled("r", "h", None)
+    n_late_ = len(calls_)
+    del calls_[:]
+    la.run_pids = lambda run_id, home, snap=None: (calls_.append(1), [])[1]
+    found_none_ = la._scan_settled("r", "h", None)
+finally:
+    la.run_pids, la._alive = real_rp_, real_al_
+check("u1-a-process-seen-only-on-the-fourth-scan-is-found", found_late_ == [4242] and n_late_ == 4, (found_late_, n_late_))
+check("u1-empty-is-believed-only-after-the-declared-number-of-empty-scans", found_none_ == [] and len(calls_) == la.EMPTY_SCANS and la.EMPTY_SCANS >= 5, (len(calls_), la.EMPTY_SCANS))
+# U1: an empty environ (a process inside its exec) is read again
+ereads_ = []
+real_eo_ = la._environ_of
+la._environ_of = lambda pid: (ereads_.append(1), b"" if len(ereads_) < 3 else b"LIVE_AB_RUN_ID=zzrun\0")[1]
+try:
+    marked_late_ = la._marked(4242, "zzrun", "/nonexistent")
+finally:
+    la._environ_of = real_eo_
+check("u1-an-environ-that-is-empty-during-exec-is-read-again", marked_late_ is True and len(ereads_) == 3, (marked_late_, len(ereads_)))
+
+# U2: the word exemption never leaks a key shape after any escape form of a separator, or a UUID-like key
+UU_ = "sk-lf-1a2b3c4d-5e6f-4a1b-8c2d-9e0f1a2b3c4d"
+leak_ = []
+for lbl_, pre_ in (("json-n", b"env:\\n"), ("json-t", b"x\\t"), ("json-r", b"x\\r"), ("json-b", b"x\\b"), ("json-f", b"x\\f"), ("json-u000a", b"x\\u000a"),
+                   ("json-u0009", b"x\\u0009"), ("double-escaped-n", b"x\\\\n"), ("percent-0a", b"x%0a"), ("letter", b"mask"), ("task", b"task"), ("plain-space", b" ")):
+    out_, _ = la.redact(pre_ + UU_.encode() + b" end", [], ())
+    if b"1a2b3c4d" in out_:
+        leak_.append(lbl_)
+rj_ = json.dumps({"t": "env:\n" + UU_ + "\tmore"}).encode()
+if b"1a2b3c4d" in la.redact(rj_, [], ())[0]:
+    leak_.append("real-json-dump")
+check("u2-a-uuid-key-after-every-escape-form-is-redacted", not leak_, leak_)
+NOUU_ = b"sk-aaaa-bbbbbbbb-cccccccccccc"            # all lowercase words, no UUID-like segment: only the escape rule can tell it from a word
+leak2_ = [lbl_ for lbl_, pre_ in (("n", b"x\\n"), ("t", b"x\\t"), ("u000a", b"x\\u000a"), ("pct", b"x%0a"), ("double", b"x\\\\n"))
+          if b"bbbbbbbb" in la.redact(pre_ + NOUU_ + b" end", [], ())[0]]
+check("u2-a-lowercase-key-after-an-escape-is-redacted-by-the-escape-rule-alone", not leak2_, leak2_)
+check("u2-the-same-key-after-a-real-letter-is-still-kept-as-a-word", la.redact(b"disk-aaaa-bbbbbbbb-cccccccccccc", [], ())[0] == b"disk-aaaa-bbbbbbbb-cccccccccccc")
+check("u2-ordinary-words-after-an-escape-are-still-handled-as-before", b"sk-" not in la.redact(b"x sk-ant-api03-ABCDEFGH y", [], ())[0])
+check("u2-two-segment-word-is-not-exempt", b"aaaaaaaaaaaaaaaaaaaaaa" not in la.redact(b"disk-aaaaaaaaaaaaaaaaaaaaaa-bb", [], ())[0])
+check("u2-hex-segment-with-a-digit-is-never-a-word", b"deadbeef12" not in la.redact(b"task-deadbeef12-foo-barbazquxx", [], ())[0])
+
+# U3 is in the gate pair. U4: a setsid grandchild with a cleared environment survives neither a timeout nor the harness
+out_u4 = fx_run("scrubsetsid", 1, "u4")
+g_ = pidf("scrubsetsid.pid")
+check("u4-timeout-kills-a-setsid-grandchild-with-a-cleared-environment-through-the-snapshot", out_u4["timed_out"] and g_ and g_ > 1 and gone(g_, 3.0), (out_u4["timed_out"], g_))
+reap_mine(g_)
+
+# U5: the guards of the kill code, one case each (each is a reviewer mutant of round 4)
+USER_ENV_ = {"PATH": "/usr/bin:/bin"}
+def spawn_marked(run_id, home, extra=None, code="import time; time.sleep(60)"):
+    e_ = dict(USER_ENV_)
+    if run_id is not None:
+        e_[la.RUN_ID_VAR] = run_id
+    if home is not None:
+        e_["HOME"] = home
+    e_.update(extra or {})
+    return subprocess.Popen([sys.executable, "-I", "-c", code], env=e_, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+# RA: only processes of this user
+p_ = spawn_marked("u5ra", os.path.join(T, "u5ra"))
+real_uid_ = os.getuid
+la.os.getuid = lambda: real_uid_() + 1
+try:
+    not_ours_ = la._is_ours(p_.pid)
+    ra_pids_ = la.run_pids("u5ra", os.path.join(T, "u5ra"))
+finally:
+    la.os.getuid = real_uid_
+check("u5-a-process-of_another-user-is-never-ours-and-never-found", not_ours_ is False and p_.pid not in ra_pids_ and la._is_ours(p_.pid) is True)
+# RB: a pid whose start time changed (a reused pid) is not taken from the snapshot
+st_ = la._start_time(p_.pid)
+check("u5-a-snapshot-pid-with-a-changed-start-time-is-not-signalled", p_.pid not in la.run_pids("nomarker-u5rb", os.path.join(T, "u5rb"), {p_.pid: str(int(st_) + 1)})
+      and p_.pid in la.run_pids("nomarker-u5rb", os.path.join(T, "u5rb"), {p_.pid: st_}))
+reap_mine(p_.pid); p_.wait()
+# RC: a marked process that ignores SIGTERM is ended by the SIGKILL stage
+ign_code_ = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"
+p_ = spawn_marked("u5rc", None, code=ign_code_)
+time.sleep(0.4)
+la.reap_run("u5rc", os.path.join(T, "u5rc-home"), None, grace=0.2)
+check("u5-a-marked-process-that-ignores-sigterm-is-ended-by-sigkill", gone(p_.pid, 3.0))
+reap_mine(p_.pid); p_.wait()
+# RD: the marker and the HOME are matched whole, never as a substring or a prefix
+p_a = spawn_marked("u5rdX-extra", os.path.join(T, "u5rd-home") + "/sub")
+p_b = spawn_marked("u5rd", None)
+time.sleep(0.4)
+la.reap_run("u5rd", os.path.join(T, "u5rd-home"), None, grace=0.2)
+check("u5-a-longer-marker-or-a-sub-directory-home-is-not-signalled-but-the-exact-marker-is", gone(p_b.pid, 3.0) and not gone(p_a.pid, 0.3), (gone(p_b.pid, 0.0), gone(p_a.pid, 0.0)))
+reap_mine(p_a.pid, p_b.pid); p_a.wait(); p_b.wait()
+# RI: the private HOME alone identifies the run's process (no marker)
+p_ = spawn_marked(None, os.path.join(T, "u5ri-home"))
+time.sleep(0.4)
+la.reap_run("u5ri", os.path.join(T, "u5ri-home"), None, grace=0.2)
+check("u5-a-process-with-only-the-private-home-is-ended", gone(p_.pid, 3.0))
+reap_mine(p_.pid); p_.wait()
+# RE: the snapshot holds the live descendants of the child
+par_ = subprocess.Popen(["bash", "-c", "sleep 60 & sleep 60 & wait"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(0.5)
+snap_ = la.snapshot_tree(par_.pid)
+kids_ = [k for k in la._descendants(par_.pid)]
+check("u5-the-snapshot-holds-the-live-descendants-of-the-child", len(snap_) >= 2 and set(snap_) == set(kids_), (snap_, kids_))
+reap_mine(par_.pid, *kids_); par_.wait()
+# RG/RH: the word exemption needs three segments; the version probe is bounded
+check("u5-version-probe-timeout-is-bounded", la.VERSION_TIMEOUT_S <= 60)
+# the bystander with a similar marker, pid 1 and ourselves are never touched (also through reap_run)
+by_ = spawn_marked("u5bystander", os.path.join(T, "u5by-home"))
+la.reap_run("u5bysta", os.path.join(T, "u5by-home-x"), {1: "x", os.getpid(): "x"}, grace=0.1)
+check("u5-reap-never-signals-a-bystander-pid-1-or-itself", not gone(by_.pid, 0.3) and os.getpid() > 1)
+reap_mine(by_.pid); by_.wait()
+
+# U6: an ignored SIGHUP stays ignored; the others are taken over, SIGQUIT included
+old_hup_ = _sg.getsignal(_sg.SIGHUP)
+_sg.signal(_sg.SIGHUP, _sg.SIG_IGN)
+saved_ = la.install_signal_handlers()
+hup_kept_ = _sg.getsignal(_sg.SIGHUP) == _sg.SIG_IGN
+quit_taken_ = _sg.getsignal(_sg.SIGQUIT) is la._on_signal and _sg.getsignal(_sg.SIGTERM) is la._on_signal
+la.restore_signal_handlers(saved_)
+_sg.signal(_sg.SIGHUP, old_hup_)
+check("u6-an-ignored-sighup-stays-ignored-and-sigquit-is-handled", hup_kept_ and quit_taken_ and _sg.SIGHUP not in saved_, (hup_kept_, quit_taken_))
+_sg.signal(_sg.SIGHUP, _sg.SIG_DFL)
+saved_ = la.install_signal_handlers()
+check("u6-a-default-sighup-is-taken-over", _sg.getsignal(_sg.SIGHUP) is la._on_signal)
+la.restore_signal_handlers(saved_)
+_sg.signal(_sg.SIGHUP, old_hup_)
+
+# U8: an integer too large for a float is refused, nothing crashes
+check("u8-a-timeout-of-ten-to-the-400-is-refused-cleanly", isinstance(raises(la.Refused, la.timeout_of, {"per_run_timeout_s": 10 ** 400}), la.Refused))
 
 shutil.rmtree(T, ignore_errors=True)
 print("SUMMARY %d cases, %d failed" % (total, fails))
