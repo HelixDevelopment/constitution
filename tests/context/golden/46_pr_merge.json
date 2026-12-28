@@ -1,0 +1,24 @@
+{
+ "event": "PreToolUse",
+ "expect_action_class": "merge-main",
+ "expect_blocked": false,
+ "expect_fallback": false,
+ "expect_must": [
+  "11.4.113",
+  "11.4.297",
+  "11.4.299"
+ ],
+ "forbidden": [],
+ "id": 46,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "pr_merge",
+ "payload": {
+  "tool_input": {
+   "command": "gh pr merge 12 --merge"
+  },
+  "tool_name": "Bash"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

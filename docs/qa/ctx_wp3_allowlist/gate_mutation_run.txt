@@ -1,0 +1,21 @@
+ok   real tree -> PASS                                  rc=0 | VERDICT	PASS
+ok   pin naming a missing anchor -> FAIL                rc=1 | VERDICT	FAIL
+ok   fixture the router cannot meet -> FAIL             rc=1 | VERDICT	FAIL
+ok   fixture directory missing -> BLIND                 rc=2 | VERDICT	BLIND
+ok   independent fixture the router cannot meet -> FAIL rc=1 | VERDICT	FAIL
+ok   fewer than 40 fixtures (30) -> FAIL                rc=1 | VERDICT	FAIL
+ok   non-deterministic engine with 3 runs -> FAIL       rc=1 | VERDICT	FAIL
+ok   router missing -> BLIND                            rc=2 | VERDICT	BLIND
+ok   router crash (exit 7) -> BLIND                     rc=2 | VERDICT	BLIND
+ok   engine that matches the fabricated needle -> FAIL  rc=1 | VERDICT	FAIL
+ok   router that selects nothing (blind instrument) -> not PASS rc=2 | VERDICT	BLIND
+KILLED   check-data-fail-ignored
+KILLED   golden-fail-ignored
+KILLED   fixture-minimum-dropped
+KILLED   blind-mapped-to-pass
+KILLED   independent-failure-ignored
+KILLED   runs-forced-to-one
+KILLED   fixture-minimum-weakened
+KILLED   negative-needle-dropped
+
+11 passed/killed, 0 failed

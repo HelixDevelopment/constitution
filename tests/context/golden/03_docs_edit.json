@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 3,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "docs_edit",
+ "note": "",
+ "payload": {
+  "prompt": "Update the README and the user guide and add a diagram of the data flow"
+ },
+ "required": [
+  "11.4.212",
+  "11.4.257",
+  "11.4.258"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

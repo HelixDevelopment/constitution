@@ -1,0 +1,21 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 22,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "code_index",
+ "note": "",
+ "payload": {
+  "prompt": "Search the code with codegraph and the lumen semantic search index"
+ },
+ "required": [
+  "11.4.78",
+  "11.4.79",
+  "11.4.80",
+  "11.4.275"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

@@ -1,0 +1,18 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 18,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "host_disk",
+ "note": "",
+ "payload": {
+  "prompt": "Check the free disk space before the large export and the swap pressure"
+ },
+ "required": [
+  "12.9"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

@@ -1,0 +1,19 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 2,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "new_feature",
+ "note": "",
+ "payload": {
+  "prompt": "Implement a new feature that exports reports as PDF and add tests for it"
+ },
+ "required": [
+  "11.4.224",
+  "11.4.27"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

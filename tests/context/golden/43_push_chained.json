@@ -1,0 +1,23 @@
+{
+ "event": "PreToolUse",
+ "expect_action_class": "push",
+ "expect_blocked": false,
+ "expect_fallback": false,
+ "expect_must": [
+  "11.4.113",
+  "11.4.299"
+ ],
+ "forbidden": [],
+ "id": 43,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "push_chained",
+ "payload": {
+  "tool_input": {
+   "command": "ls && git push origin task/x"
+  },
+  "tool_name": "Bash"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

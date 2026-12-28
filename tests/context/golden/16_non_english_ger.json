@@ -1,0 +1,16 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": true,
+ "forbidden": [],
+ "id": 16,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "non_english_ger",
+ "note": "Latin script but no trigger word; flagged fallback",
+ "payload": {
+  "prompt": "Bitte behebe den Fehler im Skript und pruefe die Ausgabe"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

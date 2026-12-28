@@ -1,0 +1,19 @@
+{
+ "id": 18,
+ "name": "submodule_bump",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "bumped the submodule, how do i push the pointer the right way"
+ },
+ "required": [
+  "3",
+  "11.4.288",
+  "11.4.299"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

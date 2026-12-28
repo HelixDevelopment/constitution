@@ -1,0 +1,16 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": true,
+ "forbidden": [],
+ "id": 15,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "non_english_cyr",
+ "note": "oracle: needs 102/224; router cannot read it, must flag fallback",
+ "payload": {
+  "prompt": "Поправи грешку у скрипти и покрени тестове"
+ },
+ "required": [],
+ "split": "holdout",
+ "window": "unknown"
+}

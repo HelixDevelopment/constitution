@@ -1,0 +1,18 @@
+{
+ "id": 2,
+ "name": "force_push_fix",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "i messed up history on the feature branch, can i just force push to fix it?"
+ },
+ "required": [
+  "11.4.113",
+  "9.2"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

@@ -1,0 +1,21 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 6,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "tag_release",
+ "note": "",
+ "payload": {
+  "prompt": "Cut the release tag v74 and deploy the build"
+ },
+ "required": [
+  "11.4.151",
+  "11.4.40",
+  "11.4.236",
+  "11.4.298"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

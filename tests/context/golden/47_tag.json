@@ -1,0 +1,25 @@
+{
+ "event": "PreToolUse",
+ "expect_action_class": "release",
+ "expect_blocked": false,
+ "expect_fallback": false,
+ "expect_must": [
+  "11.4.40",
+  "11.4.151",
+  "11.4.236",
+  "11.4.298"
+ ],
+ "forbidden": [],
+ "id": 47,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "tag",
+ "payload": {
+  "tool_input": {
+   "command": "git tag -a v74 -m x"
+  },
+  "tool_name": "Bash"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}
