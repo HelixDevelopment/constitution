@@ -445,6 +445,40 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="speed-programme-s0-pr-measurement-events-and-frozen-baseline-not-a-release-roadmap-item-con-pending-speed-s0-provisional-independent-review-owed">Speed
+programme S0: PR measurement events and frozen baseline (not a release;
+Roadmap-Item CON-PENDING-SPEED-S0; PROVISIONAL, independent review
+owed)</h4>
+<ul>
+<li><strong>New:</strong> <code>scripts/speed/pr_metrics.py</code>
+(<code>record</code>, <code>report</code>, <code>compare</code>): an
+append-only event journal outside the work tree with a closed event set,
+git-derived metrics per merged PR (non-merge commits, base merges,
+twin-only commits, wall time) and a baseline comparison that exits 2
+when nothing could be compared. One definition of twin-only (all files
+are generated twins), of a review round (one report file) and of a
+verdict. Missing data prints <code>UNKNOWN</code>, an empty range is
+BLIND (exit 2). Trend metric only; nothing reads it as a gate.</li>
+<li><strong>New:</strong>
+<code>config/speed_baseline_2026_12.json</code> (values and quoted study
+figures, each with a sha256; <code>source_ref</code> b3317ac).
+Re-running the report there for #120 to #161 gives 33 merged PRs, 206
+non-merge commits, 18 twin-only commits, 48 base merges, as in the
+study.</li>
+<li><strong>Tests:</strong> <code>tests/speed/test_pr_metrics.sh</code>
+87 checks, 85 without <code>SPEED_S0_REVIEWS</code> (every frozen
+baseline value asserted exactly);
+<code>tests/speed/test_pr_metrics_mutation.sh</code> kills 36 of 36
+mutants (includes the review round 1 survivors). Docs:
+<code>docs/guides/pr_metrics_guide.md</code>, three
+<code>docs/scripts</code> pages, manifest rows, README link.</li>
+<li><strong>Not verified:</strong> no independent review; no step writes
+events yet (the journal is voluntary); fix, harness and queue time have
+no baseline (<code>UNKNOWN</code>); the reopen/escape rate is NOT
+computed in S0 and is <code>UNKNOWN</code> in the baseline; the round-1
+NO-GO share is quoted, not computed.</li>
+</ul>
+<h4
 id="context-efficiency-wp5b-structural-fix-compare-and-swap-write-path-of-the-carrier-generator-not-a-release-roadmap-item-con-pending-ctxopt-wp5b-struct-provisional-independent-review-owed-supersedes-pr-151">Context
 efficiency WP5b structural fix: compare-and-swap write path of the
 carrier generator (not a release; Roadmap-Item
