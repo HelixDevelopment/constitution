@@ -1,0 +1,4 @@
+Counts note (2026-12-28, PR 156 round 2 follow-up N4)
+- green_test_live_ab.txt, mutation.txt, gate_mutation.txt, gate_real_tree.txt are the round-1 logs: 321 cases, 169 engine mutants, 45 gate-test cases.
+- Current counts: 324 cases (green_test_live_ab_324.txt), 48 gate-test cases of which 30 mutants (gate_mutation_48_30.txt, run in the default placement and again with the checkout under TMPDIR, both 0 failed), gate on the real tree PASS (gate_real_tree_after_round2.txt).
+- 172 engine mutants: the full 172-mutant run was NOT repeated (about 77 minutes); only the three new mutants (X1, X2, X5) were run, by the author and by the round-2 reviewer. No complete 172 log exists.

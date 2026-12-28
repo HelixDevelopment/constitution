@@ -130,7 +130,7 @@ want "gate-level: consecutive bound 9999 (stub engine) -> FAIL" 1 "$GATE" "$T/in
 want "gate-level: no sonnet tier (stub engine) -> FAIL" 1 "$GATE" "$T/onlyopus" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "unreadable plan record -> BLIND" 2 "$GATE" "$T/good" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py"
 want "ambient engine override, no test mode, broken tree -> still FAIL" 1 "$GATE" "$T/noceil" CM_LIVE_AB_ENGINE="$T/good/scripts/context/live_ab.py"
-want "ambient engine override, test mode on, path outside the temp root, broken tree -> still FAIL" 1 "$GATE" "$T/noceil" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$REAL/scripts/context/live_ab.py"
+want "ambient engine override, test mode on, path outside the temp root, broken tree -> still FAIL" 1 "$GATE" "$T/noceil" TMPDIR="$T" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$REAL/scripts/context/live_ab.py"
 want "ambient engine override, test mode on, broken tree, plan of a good engine under the temp root -> honoured (the declared seam)" 0 "$GATE" "$T/noceil" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/good/scripts/context/live_ab.py"
 want "limits file missing -> BLIND" 2 "$GATE" "$T/nolimits" X=1
 want "engine missing -> BLIND" 2 "$GATE" "$T/noengine" X=1

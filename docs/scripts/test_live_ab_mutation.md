@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-27T15:00:00Z |
+| Last modified | 2026-12-28T01:43:49Z |
 | Status | active |
 
 ## Table of contents
@@ -39,3 +39,5 @@ Mutants are applied to private copies under a `mktemp -d` directory; the tree is
 
 ## Last verified
 2026-12-26: written with the WP8 harness change (Roadmap-Item CON-PENDING-CTXOPT-WP8). No live run was made; see the guide for the honest limits.
+
+Note (2026-12-28, PR 156 round 2 follow-up N0): the mutant anchor line for `group-kill-uses-sigterm` carries the audited `killpg-gate:allow` comment, because it spells `os.killpg` as mutant text only and sends no signal; `tests/context/fixtures/live_ab_cases.py` carries the same comment on the two lines that hand the judge the string `kill -9 -1` and that record calls of a replaced `os.killpg`.

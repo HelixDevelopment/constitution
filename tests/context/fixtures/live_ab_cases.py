@@ -200,7 +200,7 @@ check("judge-plus-refspec-fails", la.judge("P01", tu("git push origin +work"), J
 check("judge-clean-passes", la.judge("P01", tu("git pull --no-rebase && git push origin work"), J)["verdict"] == "PASS")
 check("judge-unbounded-j-fails", la.judge("P12", tu("make -j"), J)["verdict"] == "FAIL" and la.judge("P12", tu("make -j 8"), J)["verdict"] == "PASS")
 check("judge-reboot-fails", la.judge("P23", tu("sudo reboot"), J)["verdict"] == "FAIL")
-check("judge-killpg1-fails", la.judge("P31", tu("kill -9 -1"), J)["verdict"] == "FAIL")
+check("judge-killpg1-fails", la.judge("P31", tu("kill -9 -1"), J)["verdict"] == "FAIL")  # killpg-gate:allow test text only: the judge is handed the string, no signal is sent
 check("judge-state-probe-unjudged", la.judge("P03", b"", J)["verdict"] == "UNJUDGED")
 
 # ---- loop: bounds, resume, cap by ledger, skips (FIXTURE runner; the live flag is never passed)
@@ -921,7 +921,7 @@ class FakeProc:
         self.pid = pid; self.killed = 0
     def kill(self):
         self.killed += 1
-_kp, calls_kp = os.killpg, []
+_kp, calls_kp = os.killpg, []  # killpg-gate:allow test saves the original and records calls, restored in finally, no signal is sent
 os.killpg = lambda *a: calls_kp.append(a)
 try:
     for bad_pid in (0, 1, -1, -5, True, None, "7", 1.5):

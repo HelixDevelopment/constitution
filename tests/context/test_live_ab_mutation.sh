@@ -217,7 +217,7 @@ mut redaction-own-run-trailing-chars-kept '        while j < len(raw) and (raw[j
             j += 1                          # a different key that shares the head: consume its remaining token characters
 ' ''
 # ---- round 4: survivors of round 3 and the process-cleanup, signal, timeout and ledger features
-mut group-kill-uses-sigterm '            os.killpg(pgid, signal.SIGKILL)' '            os.killpg(pgid, signal.SIGTERM)'
+mut group-kill-uses-sigterm '            os.killpg(pgid, signal.SIGKILL)' '            os.killpg(pgid, signal.SIGTERM)'  # killpg-gate:allow mutant text only, no signal is sent
 mut timeout-output-dropped '                return {"rc": None, "stdout": so or b"", "stderr": se or b"", "timed_out": True,' '                return {"rc": None, "stdout": b"", "stderr": se or b"", "timed_out": True,'
 mut redaction-own-run-only-first-run '        pos, n = j, n + 1' '        pos, n = j, n + 1
         break'

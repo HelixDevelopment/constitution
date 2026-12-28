@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-27T15:00:00Z |
+| Last modified | 2026-12-28T01:43:49Z |
 | Status | active |
 
 ## Table of contents
@@ -39,3 +39,5 @@ Gate-level checks use a labelled stub engine (gate-logic fixture) so the gate's 
 
 ## Last verified
 2026-12-26: written with the WP8 harness change (Roadmap-Item CON-PENDING-CTXOPT-WP8). No live run was made; see the guide for the honest limits.
+
+Note (2026-12-28, PR 156 round 2 follow-up N1): the case "path outside the temp root" now runs with `TMPDIR` set to the test's own scratch directory, so the checkout path is outside the temp root wherever the checkout lives (it failed when the checkout was under `TMPDIR`).
