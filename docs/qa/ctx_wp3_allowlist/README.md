@@ -27,7 +27,7 @@ router.
 
 | File | Content |
 | --- | --- |
-| `shell_allow_mutation_run.txt` | round 3: control + 76 mutants of `shell_allow.py` (the 12 table mutants of the PR 161 round-1 review adopted, plus the variable, path, version, gate, `cd`, option-value, `/dev/tcp`, `ps`, `grep -r`, `rg --hidden`, `touch` mutants): 69 KILLED + control, 0 survivors; plus 16 of them killed by the default 300-run real-program check (`rpmutant` pass); four mutants are killed by cases only, reasons in the mutation guide |
+| `shell_allow_mutation_run.txt` | round 3: control + 76 mutants of `shell_allow.py` (the 12 table mutants of the PR 161 round-1 review adopted, plus the variable, path, version, gate, `cd`, option-value, `/dev/tcp`, `ps`, `grep -r`, `rg --hidden`, `touch` mutants): 76 KILLED + control, 0 survivors (92 KILLED lines in the log: the 76 plus 16 real-program kills); the 16 are the mutants killed by the default 300-run real-program check (`rpmutant` pass); four mutants are killed by cases only, reasons in the mutation guide |
 | `gate_mutation_run.txt` | paired test of the gate: 8 mutants KILLED, 11 of 11 checks ok, every mutant line captured |
 | `fuzz_and_rates_run.txt` | round 4: real-program check, both fuzz oracles with seeds and counts, plus the rate measurement line (the rates themselves are re-measured with the rate script of the review corpus and stated in the table below) |
 | `red_realprog_old_module.txt` | RED: the real-program check against the round-1 module: 15 violations (`git branch -v nb`, `git tag --sort=x v9`, `git show -U --output=f`, `systemctl ... --host`, `pip list --log=f`, ...) |
@@ -35,8 +35,8 @@ router.
 Other results of the final head (one test at a time, `nice -n 15`):
 
 - `tests/context/test_router.sh`: 62 passed, 0 failed (adds the quick real-program check, 300 runs).
-- `tests/context/shell_allow_cases.py`: 957 cases, 0 failed.
-- `tests/context/shell_allow_realprog.py 3000`: analysed 1181664, safe 33026, executed 3013, 14 skipped (program absent), violations 0; network isolation unavailable here, so 689 network-verb runs were skipped (stated in the output).
+- `tests/context/shell_allow_cases.py`: 959 cases, 0 failed.
+- `tests/context/shell_allow_realprog.py 3000`: analysed 1181664, safe 33026, executed 3013, 14 skipped (program absent), violations 0; network isolation unavailable here, so 671 network-verb runs were skipped (stated in the output).
 - `tests/context/test_governance_subset_bounded.sh`: 12 passed, 0 failed.
 - Gate `cm_context_router.sh`: VERDICT PASS (59 golden fixtures recall 1.0, 36 independent fixtures recall 1.0, p95 about 0.17 s).
 - Unseen reviewer prompts (non-gating): recall 0.3651 (23 of 63), unchanged from PR 152 and disclosed.

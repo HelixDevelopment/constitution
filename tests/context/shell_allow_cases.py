@@ -59,7 +59,7 @@ UNKNOWN = [
     # PR 161 round-4 repair (Q1 to Q3, P7): git sort keys start gpg (no sort option is modelled any more), npm writes logs, docker top prints environments
     "git for-each-ref --sort=signature", "git for-each-ref --sort=signature:grade", "git for-each-ref --sort signature:key", "git for-each-ref --sort=refname",
     "git branch --sort=signature --list", "git branch --list --sort=-committerdate", "git tag --sort=signature -l", "git tag -l --sort=refname",
-    "npm --help", "npm --version", "docker top c auxe", "podman top c", "git log -1 --format=%GK", "git log -1 --oneline --format=%GK",
+    "npm --help", "npm --version", "docker top c auxe", "podman top c", "git log -1 --format=%GK", "git log --format=%GK -1", "git log -1 --oneline --format=%GK",
     "printf -- 'x%n' PATH", "printf -vPATH x", "printf -v PATH x",
     # P4: the eleven mutants of the round-3 review
     "[ -v x ]", "systemctl stop x", "gh run delete 1", "hostname evil", "scripts/gates/../../x.sh", "node --test", "git --paginate log",

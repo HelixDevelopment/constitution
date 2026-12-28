@@ -15,8 +15,10 @@ Purpose : decide, from the command text alone, whether a Bash command is `safe` 
                option is left out, not modelled (touch, mkdir, git add/fetch, grep -r, kubectl, npx, go ...).
           The tables are exercised against the real programs by tests/context/shell_allow_realprog.py over a stratified
           sample and a list of pinned effect shapes; that is a sample, not a proof.
-          "safe" means: the text starts no unlisted program, writes no file and opens no connection as far as the tables
-          and that sample can show. It does NOT mean the OUTPUT is free of secrets (git log -p, ps -ef, a tracked .env), a
+          "safe" means: the text starts no unlisted program, writes no file of the project and opens no connection as far as the tables
+          and that sample can show. A listed tool may still create its OWN first-use state (a podman storage database and the
+          setuid newuidmap helper, `podman --version` creating a config directory, a gh device-id file, a java hsperfdata
+          file under /tmp); that is a documented residual, not modelled. It does NOT mean the OUTPUT is free of secrets (git log -p, ps -ef, a tracked .env), a
           listed network client (gh) or `systemctl status` may still reach a network, and a helper named in repository
           configuration (diff.external, textconv, a pager) is outside the text.
           EVERYTHING else is `unknown`: an unlisted command, an unlisted option, an expansion ($, `, ~ in a command
