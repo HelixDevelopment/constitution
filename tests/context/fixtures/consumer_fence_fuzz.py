@@ -75,6 +75,15 @@ VOCABS.append(['- > a', '  > ===', '- > - # h', '- > 1. # h', '- > - ***', '- > 
 VOCABS.append(['<x a=>', '<x 1>', '<x / >', '<path to repo, e.g. ~/src>', '<x a=b>', '<x-y>', '</x-y>', '<search>', '<source>', '[a]: b', '[a]:', '[a', '[a] b', '===', '2. x', '2. [b]:',
                '01. [a]:', '\t  text', '\t  ```', '  \t```', '- step one', 'Some text', '  ```', '```', '', '-\ta', '\t- b', '\t\t```', '> - ', '> - [a]:', '> ```', '> a',
                '> ***', '>     c', '> - # h', '> <div>', '- <!-- c -->', 'text', '-      c', '- * * *', '      text', 'lazy'])
+# round 6 (review of round 5, F1): block quote paragraph, lazy lines, underlines and item starts in every order, with fences in and after the items
+VOCABS.append(['> a', '> note', '>', 'more text', 'lazy', '===', '==', '=', '--', '-', '---', '- ', '2. x', '2. Second step', '3.', '1.', '1. a', '- a', '<x-y>', '  ```', '   ```bash',
+               '```', '', '# h', '    c', '- ```', '  - a', 'a\\'])
+VOCABS.append(['> a', '===', '-', '  ```', '```', '<x-y>', '', '2. b'])
+VOCABS.append(['> a', 'b', '-', '--', '2. b', '3.', '  ```', '   ```', '```', '<x-y>', ''])
+VOCABS.append(['> a', 'b', '===', '2. b', '  ```', '   ```', '```', '<x-y>', '', '- a'])
+# entries may hold several lines (a quote paragraph with its underline or lazy line is one draw), so the shapes of the round-6 review are reached by chance
+VOCABS.append(['> a\n===', '> a\n-', '> a\n--', '> a\nb', '> note\nmore text', '2. Second step', '<x-y>\n```', '   ```bash\n   cmd', '  ```', '```', '', '- a', '3.', '1. a'])
+VOCABS.append(['> a\n===', '> a\nb\n===', '> a\nb\n-', '> a\n-', '<x-y>', '```', '  ```', '', '2. b', '3.', 'x'])
 VOCABS.append(['-\ta', '-\tb', '\t- c', '\t\t- d', '\ttext', '  \ttext', '\t```', '- a', '', 'text', '1.\tx', '\t1. y', '```', '> quote', '[note] text'])
 
 def main():

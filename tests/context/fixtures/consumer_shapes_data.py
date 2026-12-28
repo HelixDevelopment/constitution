@@ -497,11 +497,32 @@ FENCE_SHAPES = [
     ('R5 quote with bold then import', '> **Note**\n\n@@IMP@@\n', True),
     ('R5 search block then fence', '<search>\n```\n\n@@IMP@@\n```\n', True),
     ('R5 source block after paragraph', 'x\n<source>\n```\n\n@@IMP@@\n```\n', False),
+    # round 6 (review of round 5, F1): a line without `>` after a block quote paragraph is lazy text, never a setext underline (`=`, `-`, `--`) and never an
+    # item start that the reader forgot after one lazy line. The verdict is the consensus of markdown-it (py, js), commonmark.js, marked and micromark; pandoc differs on `=`
+    ('R6 quote then = then t7 fence', '> a\n===\n<x-y>\n```\n\n@@IMP@@\n```\n', False),
+    ('R6 quote then == then t7 fence', '> a\n==\n<x-y>\n```\n\n@@IMP@@\n```\n', False),
+    ('R6 quote then -- then t7 fence', '> a\n--\n<x-y>\n```\n\n@@IMP@@\n```\n', False),
+    ('R6 quote then = CRLF', '> a\r\n===\r\n<x-y>\r\n```\r\n\r\n@@IMP@@\r\n```\r\n', False),
+    ('R6 quote lazy then = then t7 fence', '> a\nb\n===\n<x-y>\n```\n\n@@IMP@@\n```\n', False),
+    ('R6 quote lazy then code-indent then = then t7', '> a\n    b\n===\n<x-y>\n```\n\n@@IMP@@\n```\n', False),
+    ('R6 quote then - then item fence', '> a\n-\n  ```\n```\n@@IMP@@\n```\n', False),
+    ('R6 quote lazy then - then item fence', '> a\nb\n-\n  ```\n```\n@@IMP@@\n```\n', False),
+    ('R6 quote lazy then 2. item fence', '> note\nmore text\n2. Second step\n   ```bash\n   cmd\n```\n@@IMP@@\n```\n', False),
+    ('R6 quote lazy lazy then 2. item fence', '> note\nmore\nmore\n2. Second step\n   ```bash\n   cmd\n```\n@@IMP@@\n```\n', False),
+    ('R6 quote lazy then empty 3. item fence', '> note\nmore\n3.\n   ```\n```\n@@IMP@@\n```\n', False),
+    ('R6 quote lazy then 1. item then import', '> note\nmore\n1. a\n\n@@IMP@@\n', True),
+    ('R6 quote lazy then - item then import', '> note\nmore\n- a\n\n@@IMP@@\n', True),
+    ('R6 quote lazy then blank then import', '> note\nmore\n\n@@IMP@@\n', True),
+    ('R6 quote lazy then import', '> note\nmore\n@@IMP@@\n', True),
+    ('R6 quote lazy then --- then import', '> note\nmore\n---\n@@IMP@@\n', True),
+    ('R6 quote then --- then import', '> a\n---\n@@IMP@@\n', True),
+    ('R6 quote lazy lazy blank then 2. item then import', '> note\nmore\nmore\n\n2. x\n\n@@IMP@@\n', True),
+    ('R6 quote lazy hash then 2. fence', '> a\n# h\n2. b\n\n   ```\n@@IMP@@\n   ```\n', True),
 ]
 
 # Fence shapes where the reader REFUSES an import CommonMark counts (the safe side, documented in the guide and the CHANGELOG): the import follows an HTML
 # block start inside a list item or a quote, or a fence that opens inside a quote. Any other false refusal is a failure of the suite.
-SAFE_REFUSALS = {'R4 quote with a tilde fence start then import', 'R2-1 quote item lazy then fence', 'item quote lazy list-fence', 'html in item then import', 'html in quote then import', 'quote in list', 'rev2 nested quote', 'rev2 quote fence blank', 'rev2 quote fence end', 'list in quote', 'rev2 quote list fence', 'rev2 linkdef', 'R4 quote after item text then import (the quote is a block start)', 'R4 quoted one-line pre block then blank then import', 'R4 quote in list-item then html-pre then import', 'R5 ld after para', 'R5 quote li -'}
+SAFE_REFUSALS = {'R4 quote with a tilde fence start then import', 'R2-1 quote item lazy then fence', 'item quote lazy list-fence', 'html in item then import', 'html in quote then import', 'quote in list', 'rev2 nested quote', 'rev2 quote fence blank', 'rev2 quote fence end', 'list in quote', 'rev2 quote list fence', 'rev2 linkdef', 'R4 quote after item text then import (the quote is a block start)', 'R4 quoted one-line pre block then blank then import', 'R4 quote in list-item then html-pre then import', 'R5 ld after para', 'R5 quote li -', 'R5 quote setext 2.', 'R5 quote setext 2 lazy', 'R5 quote setext - 2', 'R5 quote setext - text'}
 
 # Safe-side refusals that are pinned: the reader MUST refuse these (a documented refusal that silently turns into an acceptance is a change of the contract
 # the guide states, and the mutant that drops the refusal must fail the suite).

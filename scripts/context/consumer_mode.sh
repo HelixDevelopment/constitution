@@ -198,13 +198,13 @@ function wsw(str, col0,   i, c, w) {
   for (i = 1; i <= length(str); i++) { c = substr(str, i, 1); if (c == " ") w++; else if (c == "\t") w += 4 - ((col0 + w) % 4); else break }
   return w
 }
-# strip_cols(str, n): remove n columns of leading white space
 # xtab(str): the leading white space with its tabs expanded to 4-column stops (so a tab never leaves a part-used tab behind when columns are removed)
 function xtab(str,   i, c, w) {
   w = 0
   for (i = 1; i <= length(str); i++) { c = substr(str, i, 1); if (c == " ") w++; else if (c == "\t") w += 4 - (w % 4); else break }
   return sprintf("%" w "s", "") substr(str, i)
 }
+# strip_cols(str, n): remove n columns of leading white space
 function strip_cols(str, n,   i, c, w) {
   w = 0
   for (i = 1; i <= length(str) && w < n; i++) { c = substr(str, i, 1); if (c == " ") w++; else if (c == "\t") w += 4 - (w % 4); else break }
@@ -237,6 +237,8 @@ function strip_cols(str, n,   i, c, w) {
         fl = substr(fl, lead + 1); col = base + lead
         # a line of only = or only - under a paragraph of the same container is a setext underline (it never opens a list item)
         if (para && d == d0 && (fl ~ /^=+[ \t\r]*$/ || fl ~ /^-+[ \t\r]*$/)) und = 1
+        # after a BLOCK QUOTE paragraph such a line is not an underline (it is lazy text, or `-` an empty item): parsers differ (pandoc reads `===` as an underline), so refuse; `---` is a break for all
+        if (und && qp && !isbreak(fl)) rawseen = 1
         if (!isbreak(fl) && !und) {
           while (!isbreak(fl) && match(fl, /^([-*+]|[0-9]+[.)])/)) {
             mw = RLENGTH; mtxt = substr(fl, 1, mw)
@@ -267,7 +269,8 @@ function strip_cols(str, n,   i, c, w) {
       if (!bs && para && d < d0) d = d0
       lastempty = (ismk && empty)
       # a paragraph opens only on text: a heading, a break, a quote or an HTML block is none, so the next unindented line closes the item
-      if (!code) qp = 0
+      # (a plain text line without `>` after a quote paragraph is a lazy continuation: the quote paragraph stays open, so a later underline or empty / non-1 marker is refused as well)
+      if (!code && !(qp && para && !ismk && !und && hk == 0 && !isheading(fl) && !isbreak(fl) && fl !~ /^>/)) qp = 0
       # a block quote inside a list item, or a fence inside any quote, ends the lazy-continuation model: refuse from here on (a quote whose last line is not paragraph text, such as code, a heading or a nested item, closes the item for a following unindented line in CommonMark)
       if (!code && fl ~ /^>/ && (d > 0 || qrefuse(fl))) rawseen = 1
       if (ismk) para = (!empty && !x5 && !(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3))   # a quote in an item is refused above (rawseen), its paragraph state is moot
