@@ -445,6 +445,54 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp3-allow-list-replacement-of-the-routers-text-risk-scan-not-a-release-roadmap-item-con-pending-ctxopt-wp3-allowlist-supersedes-pr-152-provisional-independent-review-owed">Context
+efficiency WP3: allow-list replacement of the router's text risk scan
+(not a release; Roadmap-Item CON-PENDING-CTXOPT-WP3-ALLOWLIST;
+supersedes PR 152; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>Why:</strong> the round-3 review of PR 152 (NO-GO, hard
+stop) found a regression only fuzzing showed and two classes of unlisted
+shell spellings the router stayed silent on: a text deny-list cannot
+enumerate shell. Operator decision: structural replacement. PR 152 stays
+open and unmerged.</li>
+<li><strong>Change:</strong> <code>scripts/context/shell_allow.py</code>
+(new, standard library only) parses a Bash command under a small strict
+grammar and calls it <code>safe</code> only when every command word is
+on an allow-list with a modelled flag shape; everything else (unknown
+commands, unparseable quoting, heredocs, <code>$'..'</code>, comments
+with code, <code>case</code>, process substitution, wrappers,
+interpreters, writes, command substitution, brace expansion,
+credential-looking variables or paths) is <code>unknown</code>.
+<code>scripts/context/router.py</code> drops the scanner: a command that
+is not proven safe gets <code>command:not-allow-listed</code> or
+<code>command:unparseable</code> and the bounded fallback; an
+unterminated quote with a class or risk token is <code>blocked</code>.
+<code>should_complete</code> stays false, shadow mode only, no hook
+calls the router. Preserved from PR 152: the bounded fallback in
+<code>governance_subset.py</code> with its test, data tables, gate
+<code>CM-CONTEXT-ROUTER-SHADOW</code> with its paired test, golden,
+independent and unseen sets.</li>
+<li><strong>Tests (new):</strong> <code>shell_allow_cases.py</code> (437
+cases, 0 failed, reviewer shapes assembled from fragments),
+<code>shell_allow_fuzz.py</code> (every text-safe verdict executed in
+real bash with logging stubs: seeds 11, 21, 22 at N=20000, safe 2237,
+2230, 2353, 0 violations), <code>router_fuzz.py</code> (real bash with a
+marker function, three modes, N=3000 each, silent 0),
+<code>test_shell_allow_mutation.sh</code> (14 mutants, all killed),
+<code>test_router.sh</code> 61 of 61,
+<code>test_governance_subset_bounded.sh</code> 12 of 12, gate paired
+test 11 of 11. Evidence: <code>docs/qa/ctx_wp3_allowlist/</code>.</li>
+<li><strong>Measured, honestly:</strong> the false-unknown (benign
+command flagged) rate is 41.7 % on the project's 151 ordinary commands
+and 57.9 % on the reviewers' 261 benign commands; PR 152 was 2.6 % there
+because it was silent on unlisted shapes. Unseen-prompt recall is
+unchanged at 0.3651.</li>
+<li><strong>Not claimed:</strong> no live hook or session; the per-verb
+flag tables are tested by known-answer cases and mutation, not by
+running the real programs; residual classes are listed in
+<code>docs/scripts/router.md</code>; independent review is owed.</li>
+</ul>
+<h4
 id="context-efficiency-wp8-structural-replacement-of-pr-148-live-ab-comparison-harness-not-a-release-roadmap-item-con-pending-ctxopt-wp8-struct-provisional-independent-review-owed-no-live-run-was-made">Context
 efficiency WP8 (structural replacement of PR 148): live A/B comparison
 HARNESS (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP8-STRUCT;
