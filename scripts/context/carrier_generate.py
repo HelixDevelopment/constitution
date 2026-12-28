@@ -436,6 +436,14 @@ def swap_in(tmp, path, expect, label, keep, on_swap=None, on_undo=None):
         signal.pthread_sigmask(signal.SIG_SETMASK, held)
 
 
+def note_kept(exc, keep):
+    """Remember on the exception which temp files were kept because they hold bytes the journal does not know, so
+    the final message names them whatever else (a stop signal, a failed undo) replaced the original error."""
+    if keep:
+        have = getattr(exc, "kept", [])
+        exc.kept = have + [k for k in keep if k not in have]
+
+
 def atomic_write(path, data, mode, root=None, expect=None, on_swap=None, on_undo=None):
     """Create the file exclusively next to the target (O_EXCL, O_NOFOLLOW, random name), fsync, rename in
     (compare-and-swap against `expect`, see swap_in), fsync the directory, read back and compare. Never writes
@@ -458,6 +466,9 @@ def atomic_write(path, data, mode, root=None, expect=None, on_swap=None, on_undo
             os.close(fd)
         swap_in(tmp, path, expect, "replace:" + os.path.basename(path), keep, on_swap, on_undo)
         fsync_dir(d)
+    except BaseException as exc:
+        note_kept(exc, keep)
+        raise
     finally:
         if not keep:
             try:
@@ -479,6 +490,9 @@ def atomic_link(path, target, root=None, expect=None, on_swap=None, on_undo=None
         os.symlink(target, tmp)
         swap_in(tmp, path, expect, "link:" + os.path.basename(path), keep, on_swap, on_undo)
         fsync_dir(d)
+    except BaseException as exc:
+        note_kept(exc, keep)
+        raise
     finally:
         if not keep:
             try:
@@ -887,8 +901,8 @@ def changed_tail(ctx):
     """The honest statement of what this run already replaced."""
     if not ctx.changed:
         return "Nothing was overwritten by this run."
-    return ("This run had ALREADY replaced %s (their previous bytes are in the journal); the file(s) named above were "
-            "not touched." % ", ".join(ctx.changed))
+    return ("This run had ALREADY replaced %s (their previous bytes are in the journal); no other file was touched "
+            "by this run." % ", ".join(ctx.changed))
 
 
 def require_known_state(ctx, rec, what):
@@ -1210,6 +1224,10 @@ def write(ctx, forms_lines, forms, form, names, spec):
         finally:
             for s, h in saved.items():
                 signal.signal(s, h)
+        kept = getattr(exc, "kept", [])
+        if kept:
+            msg += (". File(s) kept because they hold bytes the journal does not know: %s (the next --write copies them "
+                    "to a never-pruned leftover directory before it removes them)" % ", ".join(kept))
         raise Broken(msg)
     try:
         retire_journal(ctx, "done")
@@ -1415,7 +1433,7 @@ def main(argv):
             tmps = find_temps(ctx)
             if tmps:
                 print("carrier_generate: NOTE: %d temp file(s) of an interrupted run found (%s); the next --write "
-                      "removes them" % (len(tmps), ", ".join(os.path.relpath(t, root) for t in tmps[:4])), file=sys.stderr)
+                      "copies each one whose bytes the journal does not know to a never-pruned leftover directory and then removes it" % (len(tmps), ", ".join(os.path.relpath(t, root) for t in tmps[:4])), file=sys.stderr)
             if form != "full" and not skip_layer:
                 layer_check(root)
             bad = check(ctx, forms, form, names, accept)

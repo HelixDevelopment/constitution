@@ -503,4 +503,116 @@ first_root = next(i for i, e in enumerate(ev) if e[0] == "rename")
 report("R2-F8 the git directory is fsynced (the journal's directory entry) before the first root file is replaced",
        ("dir", gd) in ev[:first_root], str(ev[:first_root + 1]))
 
+# ------------------------------------------------------------------------------------- round 2 review: N1, N2, N5
+# N1: an edit in the window, a second edit while it is undone, and a stop signal: the error must name the kept file
+d = tree("n1a", M_FULL)
+
+
+def hook_n1(m):
+    real = m._renameat2
+    cnt = [0]
+
+    def r2(s, t, f):
+        if not t.endswith("/QWEN.md"):
+            return real(s, t, f)
+        cnt[0] += 1
+        if cnt[0] == 1:
+            open(t, "ab").write(b"\nEDIT-N1A\n")
+            return real(s, t, f)
+        r = real(s, t, f)                       # the undo
+        open(s, "ab").write(b"\nEDIT-N1B\n")      # a second edit lands in the file the undo left at the temp name
+        os.kill(os.getpid(), signal.SIGTERM)    # and a stop signal, held back until the proof is done
+        return r
+    m._renameat2 = r2
+
+
+rc = fork_run(d, w("core"), hook_n1, os.path.join(W, "n1a.err"))
+err = open(os.path.join(W, "n1a.err")).read()
+kept = [x for x in where(d, b"EDIT-N1B") if os.path.basename(x).startswith(".QWEN.md.cg-")]
+report("R2-N1a edit + second edit + SIGTERM: exit 2, the second edit is in a kept temp file, and the message NAMES that file",
+       rc == 2 and len(kept) == 1 and os.path.basename(kept[0]) in err, "rc=%s kept=%s err=%s" % (rc, kept, err[-400:]))
+d = tree("n1c", M_FULL)
+open(d + "/.QWEN.md.cg-0123456789abcdef", "wb").write(b"unknown bytes")
+rc, out = cli(d, "--form", "full", "--carrier", "all", "--check")
+report("R2-N1c --check says the next --write COPIES a temp file with unknown bytes to a never-pruned directory (it does not only 'remove')",
+       "never-pruned" in out and "copies" in out, out[-400:])
+
+# N2a: atomic_link keeps the displaced file, also when a second edit arrives while the link swap is undone
+d = os.path.join(T, "n2a")
+os.makedirs(d, exist_ok=True)
+m = load()
+lp = os.path.join(d, "L.md")
+if os.path.lexists(lp):
+    os.unlink(lp)
+os.symlink("known-target", lp)
+real2 = m._renameat2
+calls = [0]
+
+
+def r2l(s, t, f):
+    calls[0] += 1
+    if calls[0] == 1:
+        os.unlink(t)
+        open(t, "wb").write(b"operator edit")
+        return real2(s, t, f)
+    r = real2(s, t, f)
+    os.unlink(s)                                  # the link the undo left at the temp name is replaced by an edit
+    open(s, "wb").write(b"SECOND-EDIT")
+    return r
+
+
+m._renameat2 = r2l
+try:
+    m.atomic_link(lp, "new-target", None, {"link:known-target"})
+    err = ""
+except m.Changed as exc:
+    err = str(exc)
+m._renameat2 = real2
+left = [f for f in os.listdir(d) if f != "L.md"]
+report("R2-N2a atomic_link: a second edit during the undo keeps the file that holds it, and the error names it",
+       len(left) == 1 and b"SECOND-EDIT" in rd(os.path.join(d, left[0])) and left[0] in err, "left=%s err=%s" % (left, err))
+
+# N2b: --accept-root-change with several noted roots keeps a copy of EVERY one
+d = tree("n2b", M_CORE)
+for n in ("CLAUDE", "AGENTS", "GEMINI"):
+    open(d + "/%s.md" % n, "ab").write(("\nNOTE-N2B-%s\n" % n).encode())
+rc, out = cli(d, *w("cards", "--accept-root-change"))
+miss = [n for n in ("CLAUDE", "AGENTS", "GEMINI") if not [x for x in where(d, ("NOTE-N2B-%s" % n).encode()) if "-replaced" in x]]
+report("R2-N2b --accept-root-change with three noted roots: a '-replaced' copy of each", rc == 0 and not miss, "rc=%s miss=%s" % (rc, miss))
+
+# N2c: without renameat2 the replaced file is still reported to the caller
+d = os.path.join(T, "n2c")
+os.makedirs(d, exist_ok=True)
+m = load()
+p = os.path.join(d, "X.md")
+open(p, "wb").write(b"known")
+ev2 = []
+os.environ["HELIX_CARRIER_GENERATE_NO_EXCHANGE"] = "1"
+try:
+    m.atomic_write(p, b"new", 0o644, expect={"sha:" + sh(b"known")}, on_swap=lambda: ev2.append("swap"))
+finally:
+    del os.environ["HELIX_CARRIER_GENERATE_NO_EXCHANGE"]
+report("R2-N2c the plain-rename fallback tells the caller the file was replaced", ev2 == ["swap"] and rd(p) == b"new", str(ev2))
+
+# N5: the message of a failed write must not say a file was replaced and also that the named files were not touched
+d = tree("n5", M_FULL)
+
+
+def hook_n5(m):
+    real = m._renameat2
+    cnt = [0]
+
+    def r2(s, t, f):
+        cnt[0] += 1
+        if cnt[0] == 2:
+            open(t, "ab").write(b"\nEDIT-N5\n")
+        return real(s, t, f)
+    m._renameat2 = r2
+
+
+rc = fork_run(d, w("core"), hook_n5, os.path.join(W, "n5.err"))
+err = open(os.path.join(W, "n5.err")).read()
+report("R2-N5 a message that lists replaced files does not also say 'the file(s) named above were not touched'",
+       rc != 0 and "ALREADY replaced" in err and "named above were not touched" not in err, "rc=%s err=%s" % (rc, err[-500:]))
+
 sys.exit(1 if FAILED else 0)

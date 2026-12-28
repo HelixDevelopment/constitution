@@ -260,5 +260,67 @@ mut R2-F6-undo-not-reported                 'if on_undo:
             on_undo()'
 mut R2-F7-retention-over-all-kinds          'and m.group(1) == kind]' 'and m.group(1) in PRUNABLE]'
 mut R2-F8-journal-dir-entry-not-fsynced     'fsync_dir(ctx.gitdir)   # the directory entry of the journal is durable before any root file is replaced' 'pass'
+mut R3-Q1-link-drops-kept-displaced-file '"link:" + os.path.basename(path), keep, on_swap, on_undo)
+        fsync_dir(d)
+    except BaseException as exc:
+        note_kept(exc, keep)
+        raise
+    finally:
+        if not keep:' '"link:" + os.path.basename(path), keep, on_swap, on_undo)
+        fsync_dir(d)
+    except BaseException as exc:
+        note_kept(exc, keep)
+        raise
+    finally:
+        if True:'
+mut R3-Q2-write-drops-kept-displaced-file '"replace:" + os.path.basename(path), keep, on_swap, on_undo)
+        fsync_dir(d)
+    except BaseException as exc:
+        note_kept(exc, keep)
+        raise
+    finally:
+        if not keep:' '"replace:" + os.path.basename(path), keep, on_swap, on_undo)
+        fsync_dir(d)
+    except BaseException as exc:
+        note_kept(exc, keep)
+        raise
+    finally:
+        if True:'
+mut R3-Q3-sighup-not-held '_SIGS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)' '_SIGS = (signal.SIGINT, signal.SIGTERM)'
+mut R3-Q4-signal-mask-never-restored '        signal.pthread_sigmask(signal.SIG_SETMASK, held)' '        pass'
+mut R3-Q5-recorded-root-not-accepted '    if rec:
+        known.add(rec)' '    if False:
+        known.add(rec)'
+mut R3-Q6-only-last-noted-root-kept 'ctx.unknown_root[name] = rb' 'ctx.unknown_root = {name: rb}'
+mut R3-Q7-emit-without-expect 'expect=expect[n])' 'expect=None)'
+mut R3-Q8-fallback-replace-not-reported '            os.replace(tmp, path)
+            if on_swap:
+                on_swap()' '            os.replace(tmp, path)'
+mut R3-N1-write-does-not-note-kept-files '    except BaseException as exc:
+        note_kept(exc, keep)
+        raise
+    finally:
+        if not keep:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    back = read_bytes(path)' '    except BaseException as exc:
+        pass
+        raise
+    finally:
+        if not keep:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    back = read_bytes(path)'
+mut R3-N1-final-message-omits-kept-files '        if kept:
+            msg +=' '        if False:
+            msg +='
+mut R3-N1-check-wording-says-removes 'copies each one whose bytes the journal does not know to a never-pruned leftover directory and then removes it' 'removes them'
+mut R3-N5-contradicting-tail 'no other file was touched "
+            "by this run.' 'the file(s) named above were "
+            "not touched.'
 echo "RESULT: $((n-fails)) of $n mutations killed"
 [ "$fails" -eq 0 ]
