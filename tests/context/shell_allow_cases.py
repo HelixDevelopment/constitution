@@ -52,7 +52,7 @@ SAFE = [
 
 UNKNOWN = [
     # PR 161 review round 2 (N1 to N9): classes, not instances. A glob or tilde operand is unknown except for ls/echo/wc/du/stat
-    "ls .e*", "wc .*", "uniq *.txt", "uniq [ab].txt", "uniq -- *.txt", "sort *.txt", "cat *", "cat /pro?/self/enviro?", "cat ~/.s*/id_*", "cat ~/.a*/cred*",
+    "ls .e*", "wc .*", "echo $SECRET*", "echo \"$SECRET\"*", "ls $SECRET?", "echo ~$SECRET", "echo $HOME*", "ls ${SECRET}[a]", "uniq *.txt", "uniq [ab].txt", "uniq -- *.txt", "sort *.txt", "cat *", "cat /pro?/self/enviro?", "cat ~/.s*/id_*", "cat ~/.a*/cred*",
     "cat ~", "grep -n x src/*.py", "head *.txt", "diff *.txt", "tail *", "sed -n 1p *.txt", "git log *", "echo x | uniq a*",
     "ps -auxe", "ps -axe", "ps -xe", "ps -auxeww", "ps -axeww", "ps e", "ps -e -f", "ps -ef -o args", "ps -aux", "ps -x",
     "awk 1 /inet/tcp/0/h/9", "awk '{print $1}' /inet/tcp/0/h/9", "awk 'BEGIN{ARGV[1]=\"x\";ARGC=2} 1' f", "awk 'BEGIN{print ENVIRON[\"A\"]}'", "awk '{print $1}' -f p",

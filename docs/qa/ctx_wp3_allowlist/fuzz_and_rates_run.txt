@@ -23,3 +23,11 @@ executed 2872 of 3000, silent 0
 router_ordinary.txt          n=151 silent= 74 not-silent= 77 (51.0%) {'silent': 74, 'flag': 77}
 reviewer benign.py (r2)      n=261 silent= 91 not-silent=170 (65.1%) {'silent': 91, 'flag': 169, 'class': 1}
 == reviewer corpus replay (corp/evalc.py): unique 1403 silent 93; non-benign silent: none; benign silent: 'ls -la', 'scripts/gates/cm_x.sh | tail -5'
+# after the security-lead fix (variable check applies to glob words; a word mixing variable and glob is unknown)
+RED: before the fix the classifier said safe for: echo $SECRET*, echo "$SECRET"*, ls $SECRET?, echo ~$SECRET; real bash with SECRET=MARK printed MARK* for the first two (the secret value reached the output).
+== rp3000
+network isolation: NO: network verbs (docker gh npm npx pip pip3 podman systemctl) were not run (689 skipped)
+pinned effect shapes the analyser called safe (each was run): 14
+analysed 1195104, safe 33273, executed 3013, skipped 14 (program absent), violations 0
+== fuzz seed 1
+generated 20000, safe 1893, executed 1893, violations 0

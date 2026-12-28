@@ -79,6 +79,7 @@ mutant brace-expansion-allowed '_@%+=:,./~*?[]^!-")' '_@%+=:,./~*?[]^{}!-")'
 mutant sed-in-place-allowed $'return False                  # -i, -f, -z? --in-place, --file, -s? (unlisted)' 'i += 1; continue'
 mutant option-safe-includes-find 'type which seq sleep".split())' 'type which seq sleep find sed git".split())'
 # round 3 (PR 161 review round 2: classes, not instances)
+mutant glob-mixes-variable 'if isinstance(a, Pat) and "$" in str(a):' 'if False:'
 mutant glob-operand-any-verb 'if isinstance(a, Pat) and verb not in GLOB_SAFE:' 'if False:'
 mutant glob-safe-includes-uniq 'GLOB_SAFE = frozenset("echo ls wc du stat".split())' 'GLOB_SAFE = frozenset("echo ls wc du stat uniq sort cat grep".split())'
 mutant tilde-not-glob 'or (c == "~" and not have)' ''

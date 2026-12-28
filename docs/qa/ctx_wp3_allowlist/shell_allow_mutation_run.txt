@@ -42,6 +42,7 @@ KILLED   comment-swallows-rest
 KILLED   brace-expansion-allowed
 KILLED   sed-in-place-allowed
 KILLED   option-safe-includes-find
+KILLED   glob-mixes-variable
 KILLED   glob-operand-any-verb
 KILLED   glob-safe-includes-uniq
 KILLED   tilde-not-glob
@@ -70,4 +71,4 @@ KILLED   rp:redirect-any-file (real-program check, 300 runs)
 KILLED   rp:touch-allowed (real-program check, 300 runs)
 KILLED   rp:glob-operand-any-verb (real-program check, 300 runs)
 KILLED   rp:go-version-allowed (real-program check, 300 runs)
-mutants: killed/other 57, failed 0; real-program-killed 15, failed 0
+mutants: killed/other 58, failed 0; real-program-killed 15, failed 0

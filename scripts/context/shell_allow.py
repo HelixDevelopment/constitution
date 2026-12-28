@@ -863,8 +863,10 @@ def check_simple(argv, cd_seen=False):
     for a in args:
         if isinstance(a, Pat) and verb not in GLOB_SAFE:
             return False, "a glob or tilde operand: the shell turns it into other words (options, secret paths, a second file for a writer)"
-        if isinstance(a, Exp) and not isinstance(a, Pat) and any(m not in SAFE_VARS for m in VAR_NAME.findall(str(a))):
+        if isinstance(a, Exp) and any(m not in SAFE_VARS for m in VAR_NAME.findall(str(a))):
             return False, "a variable outside the harmless list"
+        if isinstance(a, Pat) and "$" in str(a):
+            return False, "a word that mixes a variable with a glob or tilde"
         if secret_word(a):
             return False, "a path that can hold credentials or open a connection"
     if ASSIGN.match(verb):
