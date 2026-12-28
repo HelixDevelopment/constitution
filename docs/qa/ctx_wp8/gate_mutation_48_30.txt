@@ -46,6 +46,8 @@ ok   ambient engine override, test mode on, path outside the temp root, broken t
 ok   ambient engine override, test mode on, broken tree, plan of a good engine under the temp root -> honoured (the declared seam) rc=0 | VERDICT	PASS
 ok   limits file missing -> BLIND                   rc=2 | VERDICT	BLIND
 ok   engine missing -> BLIND                        rc=2 | VERDICT	BLIND
+SURVIVED(expected, control) control-unmutated-copy
+SURVIVED(expected, control) control-noop-extra-space
 KILLED   fail-mapped-to-pass
 KILLED   blind-mapped-to-pass
 KILLED   ceiling-check-dropped

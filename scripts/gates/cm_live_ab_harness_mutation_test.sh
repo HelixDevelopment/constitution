@@ -134,14 +134,11 @@ want "ambient engine override, test mode on, path outside the temp root, broken 
 want "ambient engine override, test mode on, broken tree, plan of a good engine under the temp root -> honoured (the declared seam)" 0 "$GATE" "$T/noceil" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/good/scripts/context/live_ab.py"
 want "limits file missing -> BLIND" 2 "$GATE" "$T/nolimits" X=1
 want "engine missing -> BLIND" 2 "$GATE" "$T/noengine" X=1
-mutant() { local n="$1"; mkdir -p "$T/m/$n"; [ -d "$T/m/lib" ] || cp -r "$REAL/scripts/lib" "$T/m/lib"; cp "$GATE" "$T/m/$n/cm_live_ab_harness.sh"
-  python3 -I - "$T/m/$n/cm_live_ab_harness.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
-import sys
-p,o,n=sys.argv[1:4]; s=open(p).read()
-if s.count(o)!=1: sys.exit(3)
-open(p,"w").write(s.replace(o,n))
-PY
-  local g="$T/m/$n/cm_live_ab_harness.sh" bad=0 rc
+# The gate recognises itself (and so the engine-override seam) only by a path matching */scripts/gates/*, so every copy lives at
+# $T/m/<name>/scripts/gates/ with the shared library at $T/m/<name>/scripts/lib. TMPDIR="$T" on the test-mode checks keeps the
+# temp-root rule satisfied when the checkout itself is under TMPDIR.
+# check_copy GATE_COPY: sets bad=1 when ANY expectation of the real gate is not met by that copy.
+check_copy() { local g="$1" rc; bad=0
   bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1
   bash "$g" "$T/cap261" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/noceil" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
@@ -159,8 +156,23 @@ PY
   HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/tmohuge" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/good/scripts/context/live_ab.py" bash "$g" "$T/noceil" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$REAL/scripts/context/live_ab.py" bash "$g" "$T/noceil" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
+  TMPDIR="$T" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$REAL/scripts/context/live_ab.py" bash "$g" "$T/noceil" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+}
+# mutant NAME OLD NEW: MEXPECT=survive marks a no-op control that must NOT be killed.
+mutant() { local n="$1" d="$T/m/$1/scripts"; mkdir -p "$d/gates"; cp -r "$REAL/scripts/lib" "$d/lib"; cp "$GATE" "$d/gates/cm_live_ab_harness.sh"
+  python3 -I - "$d/gates/cm_live_ab_harness.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
+import sys
+p,o,n=sys.argv[1:4]; s=open(p).read()
+if s.count(o)!=1: sys.exit(3)
+open(p,"w").write(s.replace(o,n))
+PY
+  local bad=0; check_copy "$d/gates/cm_live_ab_harness.sh"
+  if [ "${MEXPECT:-kill}" = survive ]; then
+    if [ "$bad" = 0 ]; then echo "SURVIVED(expected, control) $n"; else echo "KILLED   $n  <- control must survive"; fail=$((fail+1)); fi
+  elif [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
+# permanent controls: an unmutated copy and a whitespace-only mutant must satisfy every expectation (they must survive)
+MEXPECT=survive mutant control-unmutated-copy "set -uo pipefail" "set -uo pipefail"
+MEXPECT=survive mutant control-noop-extra-space "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tFAIL\\n';  exit 1 ;;"
 mutant fail-mapped-to-pass "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant blind-mapped-to-pass "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant ceiling-check-dropped 'if not re.search(r"^HARD_CAP_MAX = 260\b", src, re.M): bad.append' 'if False: bad.append'

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-28T01:43:49Z |
+| Last modified | 2026-12-28T02:45:00Z |
 | Status | active |
 
 ## Table of contents
@@ -77,7 +77,7 @@ Each run writes one machine record (`runs/<id>.json`), a transcript with its sha
 - Exit code 5 (`UNUSABLE`): the claude binary cannot be read, or `claude --version` fails or does not answer within 30 seconds; no traceback is printed and nothing is started. An empty start ledger with no head file is refused (a truncated ledger is not a new count); a first use with no file at all is a new count. Ordinary hyphenated words such as `task-v74-context-plan` are not redacted; every `sk-ant-`, `sk-or-`, `sk-proj-` shape and every other `sk-` string of 20 or more characters still is. The word exemption never applies when the letter before `sk-` ends an escape (`\n`, `\t`, `\u000a`, `%0a`) or when a segment looks like a UUID part or hash (8 or more hex characters with a digit). `per_run_timeout_s` too large for a float (10**400) is refused cleanly. The very first start ledger reservation of parallel starts may be refused by the unlocked count ("no head file" or "empty"); it fails closed, retry the start.
 - The gate `cm_live_ab_harness` is a lint, not a proof. It sees the live flag as a plain word, with split or doubled quotes, backslashes, a plus (with or without spaces), adjacent literals and a backslash-newline, in any file under `tests/`; it refuses conservatively a dash-dash literal that stops at `--`, `--l`, `--li` or `--liv`, and a join over a bare dash literal, in a file that names the harness. It does NOT see a flag built by a call (`chr`, `bytes`, base64, a computed list), by an environment variable, or in a file outside `tests/`.
 - The result names one model and one CLI version and may not transfer to another; the report refuses to compare records that mix them.
-- The tests are gate-logic unit tests (324 cases, 172 engine mutants (every mutant must parse; the reviewer mutants of the reviews adopted, each with a case; one mutant judged equivalent is not listed, see the note in the mutation test file), a gate with 48 cases and 30 mutants); the child process in the real-runner tests is a fixture script, labelled gate-logic. They prove the harness decides correctly on declared inputs; they prove nothing about a live run.
+- The tests are gate-logic unit tests (324 cases, 172 engine mutants (every mutant must parse; the reviewer mutants of the reviews adopted, each with a case; one mutant judged equivalent is not listed, see the note in the mutation test file), a gate with 48 cases and 30 mutants, each mutant copy placed at scripts/gates/ so the gate's own override seam is live in it, plus two permanent controls, an unmutated copy and a whitespace-only copy, that must NOT be killed); the child process in the real-runner tests is a fixture script, labelled gate-logic. They prove the harness decides correctly on declared inputs; they prove nothing about a live run.
 
 ## Related
 
