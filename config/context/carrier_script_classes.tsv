@@ -64,6 +64,9 @@ scripts/anchors/tests/test_link_check.py	only-names-path	none	none	29	prose or c
 scripts/anchors/tests/test_translation_anchor_citations.py	reads-carrier-text	canonical-root	adapt	33	reads the root carrier text (body of the real file)
 scripts/badges/compute_badges.sh	only-names-path	none	none	143	names the four carriers by bare name in a loop that tests existence and git-log timestamps; reads no carrier text
 scripts/context/consumer_mode.sh	reads-carrier-text	consumer	none	90	reads the constitution submodule carriers (carriers/full) of a CONSUMER project to decide pinned vs thin; written for thin carriers (WP12)
+scripts/context/footprint.py	reads-carrier-text	canonical-root	adapt	49	measures the root carriers: read_bytes of each carrier name in CARRIERS (size and token proxy only; it does not parse carrier text)
+scripts/context/operator_trims.py	writes-carrier	none	none	140	edits the operator's USER-SCOPE CLAUDE.md anchor list under the home config dirs (not a root carrier of this repository, not a consumer project carrier); reads a project CLAUDE.md/AGENTS.md only to detect plugin names (line 277)
+scripts/context/operator_trims.sh	only-names-path	none	none	4	wrapper around operator_trims.py; names the user-scope CLAUDE.md in its header comment and input line, opens no carrier itself
 scripts/context/session_usage.py	reads-carrier-text	canonical-root	adapt	65	reads the root carrier text (body of the real file)
 scripts/custody/guards/con497_selfconsumer_root_config_live.sh	test-fixture	fixture	none	135	builds its own sandbox carriers; independent of the root carriers
 scripts/decisions/constitution_decisions.sh	writes-carrier	consumer	none	6	writes or amends a managed block in a consumer carrier
@@ -104,6 +107,7 @@ scripts/gates/cm_canonical_root_clarity.sh	reads-carrier-text	canonical-root	ada
 scripts/gates/cm_canonical_root_clarity_mutation_test.sh	test-fixture	fixture	none	93	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2): no change
 scripts/gates/cm_carrier_script_classes.sh	only-names-path	none	none	54	this gate: names the carrier-reader config files and carrier_body in a pattern and a needle; reads no carrier text
 scripts/gates/cm_carrier_script_classes_mutation_test.sh	test-fixture	fixture	none	35	builds its own sandbox tree whose scripts name carriers
+scripts/gates/cm_context_footprint_budget_mutation_test.sh	only-names-path	none	none	152	asserts the carrier NAMES the footprint report lists (a set of the four names); copies and reads no carrier
 scripts/gates/cm_covenant_114_162_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
 scripts/gates/cm_covenant_114_167_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
 scripts/gates/cm_covenant_114_176_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
@@ -265,6 +269,7 @@ scripts/gates/covenant_propagation_wrappers_generate.sh	only-names-path	none	non
 scripts/gates/covenant_reviewed_digests.tsv	only-names-path	none	none	14	data file naming carrier filenames; no executing consumer reads carrier text
 scripts/gates/covenant_reviewed_digests_mutation_test.sh	reads-carrier-text	canonical-root	adapt	89	copies or reads the real root carriers into a sandbox that a gate then reads
 scripts/gates/gate_ledger.sh	only-names-path	none	none	133	prose or comment only
+scripts/gates/gate_ledger_deferrals.tsv	only-names-path	none	none	824	data row text naming a carrier-footprint gate; no carrier is read
 scripts/gates/gate_mutation_class_coverage.tsv	only-names-path	none	none	84	data file naming carrier filenames; no executing consumer reads carrier text
 scripts/gates/lib/anchor_block_scan.py	only-names-path	none	none	22	prose or comment only
 scripts/gates/lib/carrier_body.sh	reads-carrier-text	canonical-root	adapted-wp5a	33	reads each carrier through carrier_body (WP5a), at the file that holds its full text
@@ -305,6 +310,7 @@ tests/context/test_consumer_mode.sh	test-fixture	fixture	none	45	builds its own 
 tests/context/test_consumer_mode_safety.sh	test-fixture	fixture	none	45	builds its own consumer project and fixture carriers; independent of the real root carriers (thin-vs-full run recorded in docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv)
 tests/context/test_consumer_setup_bytes.sh	test-fixture	fixture	none	41	builds its own consumer project and fixture carriers; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture) (thin-vs-full run recorded in docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv); thin-vs-full run (round 2) INVALID: rc 2 in the full state too (make_upstream failed in the scratch copy), no verdict (docs/qa/ctx_wp5b_f7/thin_carrier_red_runs_round2.tsv)
 tests/context/test_consumer_update_wiring.sh	test-fixture	fixture	none	34	builds its own consumer project and fixture carriers; independent of the real root carriers (thin-vs-full run recorded in docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv)
+tests/context/test_operator_trims.sh	test-fixture	fixture	none	38	builds its own fake home with a fixture CLAUDE.md under .claude-shared; independent of the real root carriers
 tests/context/test_session_usage.sh	reads-carrier-text	canonical-root	adapt	77	line 160: runs the corpus check against the REAL root carriers (--carriers-root "$ROOT", C12/C13: anchors in all carriers); thin-vs-full run (review round 2): 114 pass / 0 fail with full carriers, 113 pass / 1 fail with thin ones (RED)
 tests/decisions/lib.sh	test-fixture	fixture	none	28	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
 tests/decisions/repo_guard.sh	reads-carrier-text	canonical-root	adapt	35	reads the real root carrier text (hash of the managed-block region, or grep and cp of the real file)
