@@ -188,12 +188,12 @@ print(q.get("review_reports_round_definition_result"), q.get("review_no_go_round
 PY
 )" "84 55 UNKNOWN"
 RV="${SPEED_S0_REVIEWS:-/mnt/DATA7TB/claude-tmp/reviews}"
-if [ -n "${REF:-}" ] && [ -d "$RV" ] && git -C "$ROOT" cat-file -e "$REF^{commit}" 2>/dev/null; then
+if [ -n "${REF:-}" ] && [ -n "${SPEED_S0_REVIEWS:-}" ] && [ -d "$RV" ] && git -C "$ROOT" cat-file -e "$REF^{commit}" 2>/dev/null; then
   RR="$(py report --repo "$ROOT" --ref "$REF" --pr-min 120 --pr-max 161 --reviews-dir "$RV" --json)"
   eq "round definition on real reviews: reports" "$(echo "$RR" | jq1 "d['summary']['review_reports']")" 84
   eq "round definition on real reviews: NO-GO"   "$(echo "$RR" | jq1 "d['summary']['review_no_go']")" 55
 else
-  echo "SKIP: real review reports or history absent"
+  echo "SKIP: real review reports not requested (set SPEED_S0_REVIEWS) or history absent"
 fi
 
 # ---- F2: journal pairing in time order, unpaired events counted
@@ -204,6 +204,14 @@ O="$(rep --journal "$J2")"
 eq "pairing: dead start does not stretch the interval" "$(echo "$O" | jq1 "d['per_pr']['1']['harness_h']")" 1.0
 eq "pairing: unpaired start counted" "$(echo "$O" | jq1 "d['per_pr']['1']['harness_unpaired']")" 1
 eq "pairing: summary unpaired events" "$(echo "$O" | jq1 "d['summary']['unpaired_events']")" 1
+# R1: back-to-back runs sharing a timestamp (end of one = start of the next) keep journal order
+J5="$W/j5.jsonl"
+r5() { py record --journal "$J5" --pr 1 --item X --round 1 --head h "$@" >/dev/null; }
+r5 --event harness_start --t 2026-12-01T05:00:00Z; r5 --event harness_end --t 2026-12-01T06:00:00Z
+r5 --event harness_start --t 2026-12-01T06:00:00Z; r5 --event harness_end --t 2026-12-01T07:00:00Z
+O="$(rep --journal "$J5")"
+eq "pairing: back-to-back shared timestamp sums both runs" "$(echo "$O" | jq1 "d['per_pr']['1']['harness_h']")" 2.0
+eq "pairing: back-to-back shared timestamp has no unpaired" "$(echo "$O" | jq1 "d['per_pr']['1']['harness_unpaired']")" 0
 J3="$W/j3.jsonl"
 py record --journal "$J3" --pr 1 --item X --round 1 --head h --event fix_start --t 2026-01-02T05:00:00Z >/dev/null
 py record --journal "$J3" --pr 1 --item X --round 2 --head h --event fix_end --t 2026-01-02T06:00:00Z >/dev/null

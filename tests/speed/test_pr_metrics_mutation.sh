@@ -61,5 +61,6 @@ mut "unparsed not counted"           'unparsed += 1' 'pass'
 mut "folderless PRs not counted"     'summary["review_prs_without_folder"] = len(per) - len(known)' 'summary["review_prs_without_folder"] = 0'
 mut "non-ASCII path quoting"         '"--name-only", "-z", ch' '"--name-only", ch'
 mut "non-object report accepted"     'if not isinstance(base, dict) or not isinstance(cur, dict):' 'if False:'
+mut "pairing sort tie-breaks start first" 'key=lambda x: x[0])  # time only' 'key=lambda x: x)  # time only'
 echo "RESULT: mutation failures=$fails"
 [ "$fails" -eq 0 ]

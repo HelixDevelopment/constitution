@@ -131,8 +131,9 @@ def journal_durations(rows, pr):
         total, found, unpaired = 0.0, False, 0
         for rd in sorted({r["round"] for r in mine}):
             # walk the round's events in time order; an end pairs with the latest open start
-            evs = sorted((parse_t(r["t"]), 0 if r["event"] == s else 1)
-                         for r in mine if r["round"] == rd and r["event"] in (s, e))
+            evs = sorted(((parse_t(r["t"]), 0 if r["event"] == s else 1)
+                         for r in mine if r["round"] == rd and r["event"] in (s, e)),
+                         key=lambda x: x[0])  # time only: ties keep journal order (back-to-back runs)
             open_t = None
             for t, is_end in evs:
                 if not is_end:

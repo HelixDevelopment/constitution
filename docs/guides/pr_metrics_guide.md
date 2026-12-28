@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-28 |
-| Last modified | 2026-12-28T12:00:00Z |
+| Last modified | 2026-12-29T09:00:00Z |
 | Status | active |
 | Status summary | Task-oriented guide for `scripts/speed/pr_metrics.py`: record events, report metrics, compare with the frozen baseline `config/speed_baseline_2026_12.json`. |
 | Authority | Work package S0 of the review and delivery speed plan; trend metric only, never a gate (§11.4.230(E.6)). |
