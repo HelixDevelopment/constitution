@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016 # literal mutation patterns, not expansions to evaluate
+# tests/review/test_precheck_mutations.sh -- WP-S3 paired mutations (1.1): every check, the receipt verifier,
+# the engine seam and the dispatch hook each have a mutation that the suite MUST notice.
+# For each mutation: copy the code under test into a scratch root, apply ONE sed substitution (and prove it
+# changed the copy), run the real suite against the copy, and require (a) a non-zero exit and (b) the named
+# FAIL label in its output. A mutation that survives, or that did not apply, is a failure of THIS suite.
+# CLASS (11.4.289(C)(2)): gate-logic / unit. Run: bash tests/review/test_precheck_mutations.sh
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+set -u
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+PASS=0; FAIL=0
+SBX="$(mktemp -d "${TMPDIR:-/tmp}/pcmut.XXXXXX")" || exit 3
+: "${SBX:?}"; trap 'case "$SBX" in */pcmut.??????) rm -rf -- "${SBX:?}" ;; esac' EXIT
+RUNPY=scripts/review/lib/precheck_run.py
+
+# fresh scratch root: scripts/ is a symlink farm except the directories under mutation
+mkroot() { # mkroot NAME
+  local r="$SBX/$1" e
+  mkdir -p "$r/scripts" "$r/config" "$r/tests"
+  for e in "$ROOT"/scripts/*; do
+    case "$(basename "$e")" in review|pr|hooks) ;; *) ln -s "$e" "$r/scripts/$(basename "$e")" ;; esac
+  done
+  cp -a "$ROOT/scripts/review" "$ROOT/scripts/pr" "$r/scripts/"
+  mkdir -p "$r/scripts/hooks"; cp -a "$ROOT"/scripts/hooks/. "$r/scripts/hooks/"
+  cp -a "$ROOT"/config/. "$r/config/"
+  ln -s "$ROOT/tests/pr" "$r/tests/pr_real"
+  printf '%s' "$r"
+}
+# mutate FILE FROM TO : python literal replace; exit 1 when FROM is absent (the mutation must apply)
+mutate() { python3 -I - "$1" "$2" "$3" <<'PY'
+import sys
+p, a, b = sys.argv[1:4]
+s = open(p).read()
+if a not in s:
+    sys.exit(1)
+open(p, "w").write(s.replace(a, b, 1))
+PY
+}
+verdict() { # verdict ID RC OUT LABEL
+  if [ "$2" -ne 0 ] && case "$3" in *"FAIL $4"*) true ;; *) false ;; esac; then PASS=$((PASS+1)); echo "killed   $1 ($4)"
+  else FAIL=$((FAIL+1)); echo "SURVIVED $1 (rc=$2, wanted a FAIL line starting 'FAIL $4')"; fi
+}
+mut_py() { # mut_py ID FROM TO LABEL [PACK]
+  local id="$1" r out rc
+  r="$(mkroot "$id")"
+  mutate "$r/$RUNPY" "$2" "$3" || { FAIL=$((FAIL+1)); echo "NOT-APPLIED $id (pattern absent)"; return; }
+  out="$(PC_UNDER_TEST="$r" PC_SKIP_PACK="${5:-1}" bash "$ROOT/tests/review/test_precheck.sh" 2>&1)"; rc=$?
+  verdict "$id" "$rc" "$out" "$4"
+}
+mut_py M01-trailer-adjacency 'if i + 1 >= len(msg) or not msg[i + 1].startswith("Co-Authored-By: "):' 'if False:' "D02"
+mut_py M02-trailer-missing 'if not idx:' 'if False:' "D01"
+mut_py M03-revision-unchanged 'if mo.group(1) == mn.group(1):' 'if False:' "D06"
+mut_py M04-stated-count 'if int(m.group(1)) != real:' 'if False:' "D08"
+mut_py M05-orphan-doc 'orph = [p for p in docs if p not in reach]' 'orph = []' "D10"
+mut_py M06-shared-row 'elif not any(line.split("\t", 1)[0] == p for line in text.splitlines()):' 'elif False:' "D12"
+mut_py M07-size 'total > target' 'total > target * 1000' "D14"
+mut_py M08-v3-path 'elif not path:' 'elif False:' "D15"
+mut_py M09-verify-head 'if rec.get("head") != a.head:' 'if False:' "R3"
+mut_py M10-verify-sha 'if rec.get("sha256") != want:' 'if False:' "R4"
+mut_py M11-verify-derived 'if overall(rec["checks"]) != rec.get("result"):' 'if False:' "R5"
+mut_py M12-blind-shellcheck 'return res("shellcheck_pack", "BLIND", "shellcheck_not_found")' 'return res("shellcheck_pack", "PASS", "shellcheck_not_found")' "D19" 0
+mut_py M13-overall-never-red 'return "RED" if "FAIL" in rs else "GREEN"' 'return "GREEN"' "D01"
+mut_py M14-skip-counts-as-red 'return res("stated_counts", "SKIP", "no_stated_counts_in_range")' 'return res("stated_counts", "FAIL", "x")' "clean twin"
+
+# ---- engine seam ------------------------------------------------------------------------------------
+engine_mut() { # engine_mut ID FILE FROM TO LABEL
+  local r out rc
+  r="$(mkroot "$1")"
+  mutate "$r/$2" "$3" "$4" || { FAIL=$((FAIL+1)); echo "NOT-APPLIED $1 (pattern absent)"; return; }
+  out="$(PT_UNDER_TEST="$r/scripts/pr/pr_deliver.sh" bash "$ROOT/tests/pr/test_pr_precheck.sh" 2>&1)"; rc=$?
+  verdict "$1" "$rc" "$out" "$5"
+}
+engine_mut E01-gate-not-called scripts/pr/lib/steps.sh '  pr_precheck_gate "$head" || return $?' '  :' "P1"
+engine_mut E02-receipt-absent-allowed scripts/pr/lib/steps.sh 'if [ ! -f "$rec" ]; then' 'if false; then' "P1"
+engine_mut E03-verify-result-ignored scripts/pr/lib/steps.sh '  if [ "$rc" -ne 0 ]; then
+    pr_out "RESULT: REFUSED"
+    case' '  if false; then
+    pr_out "RESULT: REFUSED"
+    case' "P2"
+engine_mut E04-default-off scripts/pr/lib/config.sh '_pr_cfg_set precheck_required "on"' '_pr_cfg_set precheck_required "off"' "P9"
+# ---- dispatch hook ----------------------------------------------------------------------------------
+r="$(mkroot H01)"; mutate "$r/scripts/hooks/guard-review-precheck.sh" 'if out="$(bash "$PRECHECK" verify' 'if true || out="$(bash "$PRECHECK" verify' || { FAIL=$((FAIL+1)); echo "NOT-APPLIED H01"; }
+out="$(GRP_UNDER_TEST="$r/scripts/hooks/guard-review-precheck.sh" bash "$ROOT/scripts/hooks/test_guard_review_precheck.sh" 2>&1)"; rc=$?; verdict H01-verify-skipped "$rc" "$out" "G3"
+r="$(mkroot H02)"; mutate "$r/scripts/hooks/guard-review-precheck.sh" 'if [ -z "$REC" ] || [ -z "$HEAD" ]; then' 'if false; then' || { FAIL=$((FAIL+1)); echo "NOT-APPLIED H02"; }
+out="$(GRP_UNDER_TEST="$r/scripts/hooks/guard-review-precheck.sh" bash "$ROOT/scripts/hooks/test_guard_review_precheck.sh" 2>&1)"; rc=$?; verdict H02-line-not-required "$rc" "$out" "G1"
+echo "precheck mutations: killed=$PASS survived_or_failed=$FAIL"
+[ "$FAIL" -eq 0 ]

@@ -394,6 +394,41 @@ pr_author_identity() {
   printf '%s' "$a"
 }
 
+# pr_precheck_gate HEAD: the mechanical pre-review check seam (WP-S3). A review is recorded only for a head
+# that has a GREEN receipt written by scripts/review/precheck.sh for exactly that head. precheck_required=off
+# (config/delivery.conf) is the rollback; the skip is journalled, never silent. A receipt is not a review and
+# not a signature (see scripts/review/precheck.sh). Prints RESULT/REASON on refusal and returns 3.
+pr_precheck_gate() {
+  local head="$1" dir rec out rc gc
+  if [ "$(pr_cfg_get precheck_required)" != "on" ]; then
+    pr_journal_append precheck_skipped "reason=precheck_required_off" "head=$head"
+    return 0
+  fi
+  dir="$(pr_cfg_get precheck_receipt_dir)"
+  if [ -z "$dir" ]; then
+    gc="$(pr_git_out rev-parse --git-common-dir)"
+    case "$gc" in /*) : ;; *) gc="$(pr_git_out rev-parse --show-toplevel)/$gc" ;; esac
+    dir="$gc/precheck-receipts"
+  fi
+  rec="$dir/$head.json"
+  if [ ! -f "$rec" ]; then
+    pr_out "RESULT: REFUSED"; pr_out "REASON: precheck_receipt_absent:${head:0:12}"
+    pr_out "DETAIL: no mechanical pre-review receipt for this head. Run scripts/review/precheck.sh run --base <base> --head $head, fix what it names, then review."
+    pr_journal_append refused "reason=precheck_receipt_absent" "head=$head"; return 3
+  fi
+  out="$(bash "$PR_ROOT/scripts/review/precheck.sh" verify --receipt "$rec" --head "$head" 2>&1)"; rc=$?
+  if [ "$rc" -ne 0 ]; then
+    pr_out "RESULT: REFUSED"
+    case "$out" in
+      *REASON:*) pr_out "$(printf '%s' "$out" | sed -n 's/^\(REASON: [^ ]*\).*/\1/p' | head -1)" ;;
+      *) pr_out "REASON: precheck_receipt_invalid:verify_exit_$rc" ;;
+    esac
+    pr_journal_append refused "reason=precheck_gate" "head=$head" "verify_exit=$rc"; return 3
+  fi
+  pr_out "PRECHECK: receipt green for ${head:0:12}"
+  return 0
+}
+
 pr_cmd_review() {
   if [ "$(pr_cfg_get mode)" != "pr" ]; then
     pr_out "RESULT: NO-OP"; pr_out "REASON: nothing_to_do:mode_direct"; return 0
@@ -417,6 +452,7 @@ pr_cmd_review() {
   view="$(prv_pr_view "$n")"
   head="$(printf '%s' "$view" | sed -n 's/.*head=\([0-9a-f]*\).*/\1/p')"
   [ -n "$head" ] || { pr_out "RESULT: CANNOT-DETERMINE"; pr_out "REASON: state_unreadable:no_head"; return 5; }
+  pr_precheck_gate "$head" || return $?
 
   pr_parse_verdict_file "$PR_VERDICT_FILE" || {
     pr_out "RESULT: REFUSED"; pr_out "REASON: review_incomplete:verdict_file"; return 3; }

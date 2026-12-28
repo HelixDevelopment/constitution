@@ -1,6 +1,6 @@
 # Guides — index
 
-**Revision:** 10
+**Revision:** 11
 **Last modified:** 2026-12-28T01:43:49Z
 
 Index of every Markdown document under `docs/guides/`. This file exists so that no document below is
@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Operator and developer guides: task-oriented walkthroughs for a specific workflow.
 
-**58 documents.** (Counted 2026-12-28: every `.md` under `docs/guides/` except this index — 55 direct children plus 3 under `action_prefix_system/`, measured with `find docs/guides -type f -iname '*.md' ! -path docs/guides/README.md`; each is reachable from this index.)
+**59 documents.** (Counted 2026-12-28: every `.md` under `docs/guides/` except this index — 55 direct children plus 3 under `action_prefix_system/`, measured with `find docs/guides -type f -iname '*.md' ! -path docs/guides/README.md`; each is reachable from this index.)
 
 - [Agent-stack safe defaults — fix fail-open defaults, duplicate authority and unbounded hooks, then verify](agent_stack_safe_defaults_guide.md)
 - [The /constitution command family](constitution_command_guide.md)
@@ -39,6 +39,7 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Pull-request delivery engine — operator guide](pr_delivery_engine_guide.md)
 - [Pull-Request Delivery Landing Guide](pr_delivery_landing_guide.md)
 - [Task guide — deliver a change as a pull request](pr_delivery_task_guide.md)
+- [Precheck receipt guide — run the mechanical check before you ask for a review](precheck_receipt_guide.md)
 - [Provisional verification lines - User Guide](provisional_verification_line_guide.md)
 - [Quick Start - install the constitution in one page](quick_start.md)
 - [Release publishing guide](release_publishing_guide.md)

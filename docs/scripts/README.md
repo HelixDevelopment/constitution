@@ -1,6 +1,6 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 45
+**Revision:** 46
 **Last modified:** 2026-12-28T00:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
@@ -198,6 +198,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | Guide | What it does |
 | --- | --- |
 | [track_branch_label](track_branch_label.md) | The reference §11.4.182 work-stream labeler — the single source of truth for the work-stream identity label. |
+| [guard-review-precheck](guard-review-precheck.md) | A PreToolUse guard that refuses a reviewer dispatch unless its prompt cites a receipt that verifies green for the head (shipped, not registered). |
 | [guard-track-branch-label](guard-track-branch-label.md) | PreToolUse guard hook enforcing that every agent-dispatching tool call carries a §11.4.182 work-stream label. |
 | [multitrack_work_binding](multitrack_work_binding.md) | The shared, project-agnostic resolver answering whether a changed-file set or ticket belongs to a logic-group whose canonical branch differs from the current one. |
 | [guard-work-track-binding](guard-work-track-binding.md) | The PREVENTIVE layer of §11.4.191 — a PreToolUse guard hook. |
@@ -334,6 +335,8 @@ inventory and the configuration reference.
 | --- | --- |
 | [pr_deliver](pr_deliver.md) | Deliver one unit of work through a pull request and never leave one stuck: the CLI surface, the state machine, every exit code and the full refusal inventory. |
 | [steps](steps.md) | One closed state machine, S1–S12, in which every step is idempotent, resumable, and READS ITS EFFECT BACK from the provider or from git. |
+| [precheck_run](precheck_run.md) | The implementation behind `precheck.sh`: the checks and the receipt. |
+| [precheck](precheck.md) | Run the mechanical checks a reviewer should never have to find by eye, for one head, and write a receipt bound to that head. |
 | [preflight](preflight.md) | This is the check the operator's absolute constraint depends on: the flow may be used only if a pull request can genuinely be created, reviewed AND merged. |
 | [provider](provider.md) | Decide WHICH forge answers for the configured remote, WHICH credential may be used for it, and route every provider read and write to one adapter. |
 | [provider_github](provider_github.md) | Implement the provider-neutral verb surface of `lib/provider.sh` over the `gh` CLI. |
@@ -1573,6 +1576,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_guard_evidence_store_write](test_guard_evidence_store_write.md)
 - [test_guard_forbidden_commands](test_guard_forbidden_commands.md)
 - [test_guard_nul_regression](test_guard_nul_regression.md)
+- [test_guard_review_precheck](test_guard_review_precheck.md)
 - [test_guard_track_branch_label](test_guard_track_branch_label.md)
 - [test_guard_work_track_binding](test_guard_work_track_binding.md)
 - [test_handoff_i4_regression](test_handoff_i4_regression.md)
