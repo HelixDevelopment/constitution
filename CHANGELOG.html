@@ -458,11 +458,18 @@ open and unmerged.</li>
 <li><strong>Change:</strong> <code>scripts/context/shell_allow.py</code>
 (new, standard library only) parses a Bash command under a small strict
 grammar and calls it <code>safe</code> only when every command word is
-on an allow-list with a modelled flag shape (round 2 of PR 161: doubtful
-verbs and options were dropped instead of modelled, a value taken from
-the next word may not look like an option, only a fixed list of
-variables is harmless); everything else (unknown commands, unparseable
-quoting, heredocs, <code>$'..'</code>, comments with code,
+on an allow-list with a modelled flag shape (round 3 of PR 161 closes
+classes (a variable or a word mixing variable and glob is checked like
+any expansion): any glob, bracket or tilde operand is unknown except for
+echo, ls, wc, du, stat; <code>ps</code> takes only an exact option list;
+<code>awk</code> one fixed print shape; <code>date</code> fixed options;
+<code>pip list --outdated</code>, <code>npx</code>, <code>go</code>,
+<code>git show-signature</code>, <code>%G</code> formats,
+<code>file -z</code>, <code>diff -r</code> are unknown; round 2 of PR
+161: doubtful verbs and options were dropped instead of modelled, a
+value taken from the next word may not look like an option, only a fixed
+list of variables is harmless); everything else (unknown commands,
+unparseable quoting, heredocs, <code>$'..'</code>, comments with code,
 <code>case</code>, process substitution, wrappers, interpreters, writes,
 command substitution, brace expansion, credential-looking variables or
 paths) is <code>unknown</code>. <code>scripts/context/router.py</code>
@@ -475,23 +482,25 @@ calls the router. Preserved from PR 152: the bounded fallback in
 <code>governance_subset.py</code> with its test, data tables, gate
 <code>CM-CONTEXT-ROUTER-SHADOW</code> with its paired test, golden,
 independent and unseen sets.</li>
-<li><strong>Tests (new):</strong> <code>shell_allow_cases.py</code> (687
+<li><strong>Tests (new):</strong> <code>shell_allow_cases.py</code> (863
 cases, 0 failed, reviewer shapes assembled from fragments),
 <code>shell_allow_realprog.py</code> (new: runs the real programs over
-the option tables in a throw-away repository, 3000 runs, 0 violations;
-red against the round-1 module with 15),
-<code>shell_allow_fuzz.py</code> (every text-safe verdict executed in
-real bash with logging stubs, shell builtins run for real: seeds 1, 2, 3
-at N=20000, 0 violations), <code>router_fuzz.py</code> (real bash with a
-marker function, three modes, N=3000 each, silent 0),
-<code>test_shell_allow_mutation.sh</code> (43 mutants, all killed, the
-reviewer's 12 table mutants included), <code>test_router.sh</code> 62 of
-62, <code>test_governance_subset_bounded.sh</code> 12 of 12, gate paired
+the option tables in a throw-away repository, 3000 runs stratified per
+verb and option plus 14 pinned effect shapes, 0 violations, network
+verbs skipped where no network isolation exists; red against the round-1
+module with 15), <code>shell_allow_fuzz.py</code> (every text-safe
+verdict executed in real bash with logging stubs, shell builtins run for
+real: seeds 1, 2, 3 at N=20000, 0 violations),
+<code>router_fuzz.py</code> (real bash with a marker function, three
+modes, N=3000 each, silent 0), <code>test_shell_allow_mutation.sh</code>
+(57 mutants plus control, all killed; 15 also killed by the default
+real-program check), <code>test_router.sh</code> 62 of 62,
+<code>test_governance_subset_bounded.sh</code> 12 of 12, gate paired
 test (see <code>docs/qa/ctx_wp3_allowlist/gate_mutation_run.txt</code>).
 Evidence: <code>docs/qa/ctx_wp3_allowlist/</code>.</li>
 <li><strong>Measured, honestly:</strong> the false-unknown (benign
 command flagged) rate is 51.0 % on the project's 151 ordinary commands
-and 64.8 % on the reviewers' 261 benign commands (round 1: 41.7 % and
+and 65.1 % on the reviewers' 261 benign commands (round 1: 41.7 % and
 57.9 %); PR 152 was 2.6 % there because it was silent on unlisted
 shapes. Unseen-prompt recall is unchanged at 0.3651.</li>
 <li><strong>Not claimed:</strong> no live hook or session; the option
