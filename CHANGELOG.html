@@ -482,7 +482,7 @@ calls the router. Preserved from PR 152: the bounded fallback in
 <code>governance_subset.py</code> with its test, data tables, gate
 <code>CM-CONTEXT-ROUTER-SHADOW</code> with its paired test, golden,
 independent and unseen sets.</li>
-<li><strong>Tests (new):</strong> <code>shell_allow_cases.py</code> (957
+<li><strong>Tests (new):</strong> <code>shell_allow_cases.py</code> (959
 cases, 0 failed, reviewer shapes assembled from fragments),
 <code>shell_allow_realprog.py</code> (new: runs the real programs over
 the option tables in a throw-away repository, 3000 runs stratified per
@@ -512,7 +512,7 @@ contain <code>inet</code> (gawk <code>/inet4/</code> and
 argument containing <code>%</code> is unknown (<code>%+GK</code>,
 <code>% GK</code>, <code>%(signature:grade)</code> started gpg); the
 eleven surviving reviewer mutants are adopted (mutation suite: 76
-mutants plus control, 16 killed by the real-program check; 957 cases).
+mutants plus control, 16 killed by the real-program check; 959 cases).
 Not run by the real-program check on purpose: awk <code>/inet4/</code>
 (no network probes here), covered by cases and mutants only. Rg
 secret-output examples and doc fixes added.</li>
@@ -528,7 +528,14 @@ printf-option rules (the percent check applied only to the first git
 argument; only the exact <code>-v</code> refused); the committed
 mutation log is a fresh clean full run; false-unknown rates re-measured:
 79 of 151 = 52.3 % and 171 of 261 = 65.5 %. Mutation suite: 76 mutants
-plus control; 957 cases.</li>
+plus control; 959 cases.</li>
+<li><strong>Documented residual (round-5 check R1, text only):</strong>
+a listed tool may create its own first-use state files or start its own
+helpers (podman storage database and <code>newuidmap</code>,
+<code>podman --version</code> config directory, gh device-id file, java
+<code>hsperfdata</code> under <code>/tmp</code>); "writes no file" in
+the module header and guides means no project file and none named by the
+text. No table changed.</li>
 <li><strong>Not claimed:</strong> no live hook or session; the option
 tables are run against the real programs only over the generated option
 set; <code>safe</code> does not mean the output is free of secrets and a
