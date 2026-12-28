@@ -20,7 +20,7 @@ want() { # name want-rc gate root [env...]
   if [ "$rc" = "$w" ]; then pass=$((pass+1)); printf 'ok   %-50s rc=%s | %s\n' "$n" "$rc" "$(tail -1 "$T/o")"; else fail=$((fail+1)); printf 'FAIL %-50s rc=%s want=%s\n' "$n" "$rc" "$w"; tail -4 "$T/o"; fi; }
 mkroot() { local d="${T:?}/${1:?}"; mkdir -p "$d/config" "$d/scripts/context" "$d/tests/context"
   cp -r "$REAL/config/context" "$d/config/context"; ln -s "$REAL/progressive" "$d/progressive"
-  cp "$REAL/scripts/context/router.py" "$d/scripts/context/router.py"; cp "$REAL/tests/context/router_golden.py" "$d/tests/context/"
+  cp "$REAL/scripts/context/router.py" "$REAL/scripts/context/shell_allow.py" "$d/scripts/context/"; cp "$REAL/tests/context/router_golden.py" "$d/tests/context/"
   cp -r "$REAL/tests/context/golden" "$REAL/tests/context/golden_independent" "$d/tests/context/"; }
 mkroot good; mkroot badtable; mkroot badlabel; mkroot badind; mkroot nofix; mkroot fewfix
 python3 -I - "$T/badtable/config/context/governance_rules.json" <<'PY'

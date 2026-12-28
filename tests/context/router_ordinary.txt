@@ -53,7 +53,7 @@ tr a-z A-Z < in.txt
 python3 -c "print(1+1)"
 python3 -m pytest tests/unit -q
 python3 scripts/context/router.py --check-data
-python3 -I tests/context/router_cases.py
+python3 -I tests/context/shell_allow_cases.py
 python3 -m json.tool config/context/budgets.json
 bash tests/context/test_router.sh
 bash -n scripts/context/router.py

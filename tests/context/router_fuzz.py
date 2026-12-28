@@ -27,6 +27,10 @@ ROOT = os.environ.get("ROUTER_ROOT") or REAL
 N = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("FUZZ_N", "4000"))
 SEED = int(os.environ.get("FUZZ_SEED", "5"))
 W = tempfile.mkdtemp(prefix="router_fuzz.")
+os.makedirs(os.path.join(W, "scripts", "gates"))
+with open(os.path.join(W, "scripts", "gates", "with_lock.sh"), "w") as fh:
+    fh.write('#!/bin/bash\nexec "$@"\n')
+os.chmod(os.path.join(W, "scripts", "gates", "with_lock.sh"), 0o755)
 os.environ["HOME"] = os.path.join(W, "home")
 os.makedirs(os.environ["HOME"])
 spec = importlib.util.spec_from_file_location("router_under_test", ROUTER)
@@ -47,7 +51,55 @@ F = ["echo a", "ls", "cat f", "grep x f", "echo \"it's\"", "echo 'a \"b'", "echo
      "if true; then echo a; fi", "for i in 1 2; do echo $i; done", "case a in a) echo b;; esac", "echo a | cat", "{ echo a; }",
      "( echo a )", "echo a &", "cat <<'E'\nE", "type isn't_a_quote_in_a_comment_only # '"]
 WRAP = ["{}", "( {} )", "{{ {}; }}", "true && {}", "false || {}", "if true; then {}; fi", "for i in 1; do {}; done", "echo x | {}",
-        "bash -c '{}'", "x=$({})", "eval \"{}\"", "{} # it's", "{} && echo it's"]
+        "bash -c '{}'", "x=$({})", "eval \"{}\"", "{} # it's", "{} && echo it's",
+        # round-2 review (PR 152) S1-S8 fragments: a glued redirect before a command, a delimiter written in pieces, a heredoc
+        # whose body is code that bash runs, a leading redirect, several glued operators
+        "ls;>o {}", "ls;</dev/null {}", "ls&&</dev/null {}", ">o {}", "2>/dev/null {}", "ls;>o;</dev/null {}",
+        "cat <<E'O'F\nit's\nEOF\n{}", "cat <<\"E\"OF\nx\nEOF\n{}", "cat <<\\EOF\nx\nEOF\n{}",
+        "source /dev/stdin <<'E'\n{}\nE", ". /dev/stdin <<E\n{}\nE", "eval \"$(echo a)\" ; {}",
+        "x=1 {}", "FOO=bar {}", "command {}", "builtin {}", "exec 8>&1; {}",
+        # round-3 (PR 152 review, round 2) T1: a heredoc body that becomes a script through a redirect the operator line does not show
+        "builtin printf '' > run.sh; { cat <<'E'\n{}\nE\n} > run.sh; . ./run.sh",
+        "builtin printf '' > run.sh; ( cat <<'E'\n{}\nE\n) > run.sh; . ./run.sh",
+        "builtin printf '' > run.sh; if true; then cat <<'E'\n{}\nE\nfi > run.sh; . ./run.sh",
+        "builtin printf '' > run.sh; cat <<'E' \\\n> run.sh\n{}\nE\n. ./run.sh",
+        "builtin printf '' > run.sh; exec > run.sh; cat <<'E'\n{}\nE\nexec >/dev/null; . ./run.sh",
+        "builtin printf '' > run.sh; echo \"$(cat <<'E'\n{}\nE\n)\" > run.sh; . ./run.sh",
+        "builtin printf '' > run.txt; cat > run.txt <<'E'\n{}\nE\n. ./run.txt",
+        "builtin printf '' > run.log; cat > run.log <<'E'\n{}\nE\n. ./run.log",
+        "builtin printf '' > run.sh; cat >> run.sh <<'E'\n{}\nE\n. ./run.sh",
+        "builtin printf '' > run.sh; cat > run.sh <<'E'\n'{}'\nE\n. ./run.sh",
+        # T2: real bash with options whose argument is not the script (the program is read from stdin)
+        "builtin printf '%s\\n' '{}' | /bin/bash -oe pipefail", "builtin printf '%s\\n' '{}' | /bin/bash -o errexit -O extglob",
+        "builtin printf '%s\\n' '{}' | /bin/bash -eo pipefail", "/bin/bash -oe pipefail <<'E'\n{}\nE",
+        # T3: unknown code after a gate script
+        "scripts/gates/with_lock.sh /bin/bash -c '{}'", "builtin printf '%s\\n' '{}' | scripts/gates/with_lock.sh /bin/bash",
+        "CMD='{}'; scripts/gates/with_lock.sh /bin/bash -c \"$CMD\"", "scripts/gates/with_lock.sh /bin/sh -c \"{}\""]
+MODE = os.environ.get("FUZZ_MODE", "base")
+PRE = "scripts/gates/w.sh(){ \"$@\"; }\ncommand_not_found_handle(){ :;}\n"
+if MODE in ("ext","ext3"):
+    F += ["cat <<'E'O\nisn't\nEO", "cat <<E\"O\"F\nx\nEOF", "cat <<!\nisn't\n!", "cat <<'!'\nit's\n!", "cat <<E1 <<'E2'\nit's\nE1\nwon't\nE2", "cat <<\\E\nit's $(x\nE",
+          "echo \"$(echo ')')\"", "echo \"$(echo \\()\"", "echo `echo \\`echo a\\``", "echo $(( (1+2) * 3 ))", "(( x = 1 << 2 ))", "echo ${x:-'a b'}", "echo \"${x:-it's}\"", "echo ${x//\\'/}", "[[ a == a ]]", "x=(a b)", "echo $'a\\\\'",
+          "echo $\"it's\"", "echo a \\\n b", "echo $#", "echo ${#x}", "echo \\#", "echo a#b'c'", "cat f 2>&1", "cat f >/dev/null", "ls 2>/dev/null", "cat <<<\"it's\"", "cat <<<'a\"b'", "echo \"\\\\\"", "echo '\\'", "case x in x) ls;; esac # it's", "echo \"a\nb # it's\nc\"", "echo 'a\n<<E\nb'", "echo \"<<E\""]
+    WRAP += ["ls;>o2 {}", "ls;</dev/null {}", "ls&&</dev/null {}", "! {}", "time {}", "{} 2>/dev/null", ">o2 {}", "</dev/null {}", "f() {{ {}; }}; f", "while {}; do break; done", "until ! {}; do break; done", "case a in a) {};; esac", "eval '{}'", "command eval '{}'",
+           "echo \"$({})\"", "echo `{}`", "cat < <({})", ": ${{y:=$({})}}", "[[ $({}) ]]", "(( $({}; echo 1) ))", "builtin eval {}", "trap '{}' EXIT", "bash -c $'{}'", "{} <<'E'\nit's\nE", "coproc {}; wait", "source <(echo '{}')", "x='{}'; $x", "x='{}'; eval \"$x\"",
+           "cat <<E\n$({})\nE", "cat <<\"E\"F\nx\nEF\n{}\n:", "{}|cat", "ls|{}", "ls||{}\n{}",
+ "ls;>&2 {}", "ls;<&- {}", "ls;>|o {}", "ls;&>>o {}", "ls;<>o {}", "ls|&>o {}", ">o >p <q {}", "ls;>o X=1 >p {}", "x=1 >o y=2 {}", "ls;2>&1 {}", "ls;>'a b' {}",
+ "cat <<$'E\\x46'\nit's\nEF\n{}", "cat <<''\nit's\n\n{}", "cat <<'E F'\nit's\nE F\n{}", "cat <<\\\\E\nit's\n\\E\n{}", "cat <<-'E'\"F\"\n\tit's\n\tEF\n{}",
+ "cat <<E'O'F;{}\nit's\nEOF", "cat <<E'O'F <<'E'\nE\nEOF\nit's\nE\n{}",
+ "eval \"$(cat <<'E'\n{}\nE\n)\"", "source <(cat <<'E'\n{}\nE\n)", "bash -euo pipefail -c '{}'", "bash -O extglob -c '{}'", "bash <<'E'O\n{}\nEO",
+ ". /dev/stdin <<< '{}'", "source /dev/stdin <<<\"{}\"", "X=\"$(cat <<'E'\n{}\nE\n)\"; eval \"$X\"", "scripts/gates/w.sh {}"]
+
+if MODE == "ext3":
+    # reviewer round-3 wrappers: in-class shapes of T1 (sinks), T2 (shell options), T3 (gate tail), T4 (redirect inside a command, nested quoting)
+    P0 = "builtin printf '' > run.sh; "; H = "cat <<'E'\n{}\nE\n"; Q = "\"$(cat <<'E'\n{}\nE\n)\""; RUN = ". ./run.sh"
+    F += ["echo \"${x:-$(echo \"it's\")}\"", "echo \"$(case a in a) echo b;; esac)\"", "echo \"$(echo a # it's )\n)\"", "echo \"$(cat <<'E'\n)\nE\n)\"", "echo \"$(cat <<E'F'\nit's\nEF\n)\"", "echo \"`echo \"it's\"`\"", "echo \"${x#'}'}\"", "echo \"$( (echo a) )\"", "echo \"$(echo $'it\\'s')\"", "echo \"$(cat <<-E\n\tit's\n\tE\n)\"", "echo \"$(cat <<A <<B\nit's\nA\nwon't\nB\n)\"", "echo \"$(echo a;# '\n)\"", "echo \"${x:-\"it's\"}\""]
+    WRAP = [P0 + "{ { " + H + "}; } > run.sh; " + RUN, P0 + "true && { " + H + "} > run.sh; " + RUN, P0 + "for i in 1; do " + H + "done > run.sh; " + RUN, P0 + "exec 5>&1 1>run.sh; " + H + "exec 1>&5; " + RUN,
+          P0 + "echo " + Q + " 1> run.sh; " + RUN, P0 + "echo " + Q + " >> run.sh; " + RUN, P0 + "echo $(cat <<'E'\n{}\nE\n) > run.sh; " + RUN, P0 + "echo " + Q + " 2>/dev/null > run.sh; " + RUN, "eval " + Q, "x=" + Q + "; eval \"$x\"", "source <(echo " + Q + ")", ". <(" + H + ")", H.replace("<<'E'", "<<'E' | /bin/bash"),
+          "/bin/bash -xeo pipefail <<'E'\n{}\nE", "/bin/bash +O extglob -c '{}'", "/bin/bash --norc -ec '{}'", "/bin/bash -o pipefail -s <<'E'\n{}\nE", "builtin printf '%s\\n' '{}' | /bin/bash --noprofile --norc", "builtin printf '%s\\n' '{}' | /bin/bash -O extglob -e", "builtin printf '%s\\n' '{}' | /bin/sh -es",
+          "scripts/gates/w.sh eval '{}'", "scripts/gates/w.sh /bin/bash -ec '{}'", "x='{}'; scripts/gates/w.sh eval \"$x\"", "scripts/gates/w.sh scripts/gates/w.sh {}", "scripts/gates/w.sh /bin/bash <<'E'\n{}\nE", "scripts/gates/w.sh . /dev/stdin <<'E'\n{}\nE",
+          "echo \"$(echo \"it's\"; {})\"", "echo \"${x:-$({})}\"", "echo \"`{}`\"", "echo \"$(case a in a) {};; esac)\"", "{}; echo \"$(echo \"it's\")\"", "echo \"$(echo a # it's\n{}\n)\"", "echo \"$(cat <<'E'\nit's )\nE\n{}\n)\""]
+
 SEP = ["\n", "; ", " && ", "\n", "\n"]
 
 
@@ -59,8 +111,9 @@ def render(parts, bad):
 
 
 def run_bash(text):
-    sh = ("ls(){ :;}; cat(){ :;}; grep(){ :;}; git(){ :;}; head(){ :;}; read(){ return 1;}; MARK(){ builtin echo RAN >&9; }\n"
-          + text)
+    # cat copies stdin to stdout or to the files named as `cat > f`; MARK is exported so that a bash started by the text finds it
+    sh = ("ls(){ :;}; cat(){ while IFS= builtin read -r l || [ -n \"$l\" ]; do builtin printf '%s\\n' \"$l\"; l=; done; }; grep(){ :;}; git(){ :;}; head(){ :;}; "
+          "read(){ return 1;}; MARK(){ builtin echo RAN >&9; }; export -f MARK\n" + PRE + text)
     out = os.path.join(W, "o")
     try:
         subprocess.run(["/bin/bash", "--norc", "-c", "exec 9>" + out + "\n" + sh], env={"PATH": "/nonexistent"},

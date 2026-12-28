@@ -18,7 +18,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # See also: docs/scripts/cm_context_layers.md, cm_context_layers_mutation_test.sh, scripts/context/build_layers.py
 set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENGINE="${CM_CONTEXT_LAYERS_ENGINE:-$G/../context/build_layers.py}"
+_ge_lib="$G/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set ENGINE CM_CONTEXT_LAYERS_ENGINE "$G/../context/build_layers.py" path
 ROOT="${1:-$(cd "$G/../.." && pwd)}"
 [ -r "$ENGINE" ] || { echo "CM-CONTEXT-LAYERS-GENERATED: engine not readable: $ENGINE" >&2; printf 'VERDICT\tBLIND\n'; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "CM-CONTEXT-LAYERS-GENERATED: python3 not found" >&2; printf 'VERDICT\tBLIND\n'; exit 2; }

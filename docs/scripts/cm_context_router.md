@@ -42,4 +42,4 @@ The wrapper calls `router.py --check-data`, then `tests/context/router_golden.py
 [router](router.md), [cm_context_router_mutation_test](cm_context_router_mutation_test.md), [router_golden](router_golden.md).
 
 ## Last verified
-2026-12-25: see `docs/qa/ctx_wp3/README.md` for the captured runs. PROVISIONAL: independent review owed.
+2026-12-25: see `docs/qa/ctx_wp3_allowlist/README.md` for the captured runs. PROVISIONAL: independent review owed.

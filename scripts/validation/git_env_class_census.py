@@ -364,9 +364,6 @@ DATA_EXT = ("md", "txt", "json", "jsonl", "tsv", "yaml", "yml", "lock", "html", 
 SCOPED_DATA_EXT = ("meta", "headers", "raw", "http", "head", "norm", "done", "policy", "TEMPLATE", "in", "old", "new")
 SCOPED_DATA_ROOTS = ("docs/qa/", "docs/findings/", "docs/context/", "scripts/jev/systemd/",
                      "scripts/gates/cm_exported_doc_visually_validated_mutants/")
-# three EMPTY stray files at the repository root (auto-commit 53807a3d, OWED F12 in docs/qa/gates_main_7d2677ed_2026-12-09/
-# README.md); exact paths, empty content only (removal is its own item, CON-PENDING-GIT-ENV-STRAY-NORM)
-STRAY_EMPTY_PATHS = ("paired_red.norm", "paired_run1.norm", "paired_run2.norm")
 # Jev round 12 (review of a1eeb0d7, R11-C): `.rc` and `.ls` are NOT data extensions. A blanket extension rule made every
 # non-executable `*.rc` / `*.ls` file data, so a file of that name holding git writes was no longer counted. A file with
 # one of these extensions is data only when it is not executable, lies under docs/qa/, and its WHOLE content has the
@@ -383,7 +380,7 @@ def shaped_data(path, ext, text, executable):
     if ext in SCOPED_DATA_EXT:
         if executable or text.startswith("#!"):
             return False
-        return path.startswith(SCOPED_DATA_ROOTS) or (path in STRAY_EMPTY_PATHS and text == "")
+        return path.startswith(SCOPED_DATA_ROOTS)
     if executable or ext not in ("rc", "ls") or not path.startswith("docs/qa/"):
         return False
     # round 12: a listing line may carry any file name (`\S.*$`), so a record that names git is never data by shape.

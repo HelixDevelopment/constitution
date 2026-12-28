@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-21 |
-| Last modified | 2026-12-21T07:44:46Z |
+| Last modified | 2026-12-27T18:30:00Z |
 | Status | placeholder items open; none is a tracked workable item yet |
 
 Review of branch `task/v74-git-env-class` (protocol v2, round 2, verdict GO-with-follow-ups, all findings minor-class under §11.4.276(G.2)). Report: `/mnt/DATA7TB/claude-tmp/reviews/gitenv_r2/report.md`. The ids below are `CON-PENDING-*` placeholders used as `Roadmap-Item:` trailers; filing them in the tracker is owed (§11.4.197). R2-2 (stray-path content check now requires exactly empty content, with a test) and R2-3 (r8 evidence README header) were fixed in the landing change.
@@ -26,6 +26,8 @@ Record the full `cm_host_limits_derived_mutation_test.sh` rc (`hl_mut.rc` under 
 ## CON-PENDING-GIT-ENV-STRAY-NORM (process-doc, nit)
 
 The three empty stray root `paired_*.norm` files should be removed rather than special-cased by exact path.
+
+Closed: the files were removed (CON-PENDING-CLEANUP-2026-12-16) and the exact-path exception was deleted from the census with its fixtures.
 
 ## CON-PENDING-GIT-ENV-TS-FORM (carried F4, minor)
 

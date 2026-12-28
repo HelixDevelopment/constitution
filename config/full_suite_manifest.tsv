@@ -543,6 +543,7 @@ scripts/gates/cm_context_delivery_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_footprint_budget_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_layers_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_router_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_live_ab_harness_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_continuation_doc_insync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 748ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_continuum_resume_engine_present_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_control_needle_required_mutation_test.sh	sh	entry	heavy	sh	-	auto
@@ -1087,36 +1088,44 @@ tests/constitution_cmd/test_install_cli_agent_plugins_ownership.sh	sh	entry	defa
 tests/constitution_cmd/test_register.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd_mutations.sh	sh	entry	heavy	bash	-	auto
-tests/context/fixtures/consumer_mutants.py	py	fixture	-	-	-	fixture path (not a test entry point)
-tests/context/fixtures/consumer_mutants_rows.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/context/hook_cases.py	py	fixture	-	-	-	override: in-process case runner of the delivery hook, run by test_context_hook.sh and the gate; not a test entry point
-tests/context/router_cases.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
 tests/context/router_fuzz.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
 tests/context/router_golden.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
-tests/context/router_shapes.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
-tests/context/router_struct.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
 tests/context/router_unseen.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
-tests/context/test_build_layers.sh	sh	entry	default	bash	-	auto
-tests/context/test_build_layers_mutation.sh	sh	entry	heavy	bash	-	auto
-tests/context/test_consumer_hook_step.sh	sh	entry	default	bash	-	auto
+tests/context/shell_allow_cases.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
+tests/context/shell_allow_fuzz.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
+tests/context/shell_allow_realprog.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
+tests/context/test_operator_trims.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_operator_trims_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/fixtures/consumer_fence_fuzz.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/fixtures/consumer_mutants.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/fixtures/consumer_mutants_rows.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/fixtures/consumer_shapes.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/fixtures/consumer_shapes_data.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/context/test_consumer_mode.sh	sh	entry	default	bash	-	auto
-tests/context/test_consumer_mode_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_consumer_mode_safety.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_consumer_mode_shapes.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_consumer_hook_step.sh	sh	entry	default	bash	-	auto
+tests/context/test_consumer_mode_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_consumer_setup_bytes.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_consumer_update_wiring.sh	sh	entry	default	bash	-	auto
+tests/context/test_build_layers.sh	sh	entry	default	bash	-	auto
+tests/context/test_build_layers_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_context_hook.sh	sh	entry	default	bash	-	auto
 tests/context/test_context_hook_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_core_layer.sh	sh	entry	default	bash	-	auto
 tests/context/test_core_layer_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_governance_subset_bounded.sh	sh	entry	default	bash	-	auto
-tests/context/test_operator_trims.sh	sh	entry	heavy	bash	-	auto
-tests/context/test_operator_trims_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_router.sh	sh	entry	default	bash	-	auto
-tests/context/test_router_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_shell_allow_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_session_usage.sh	sh	entry	default	bash	-	auto
 tests/context/test_session_usage_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_skill_budget_gate.sh	sh	entry	default	bash	-	auto
 tests/context/test_skill_budget_gate_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_live_ab.sh	sh	entry	default	bash	-	auto
+tests/context/test_live_ab_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/fixtures/live_ab_cases.py	py	fixture	-	-	-	fixture path (not a test entry point); case set of tests/context/test_live_ab.sh
+tests/context/fixtures/live_ab_signal_driver.py	py	fixture	-	-	-	fixture path (not a test entry point); child process of the signal cases of tests/context/test_live_ab.sh
 tests/decisions/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/decisions/test_chaos_stress.sh
 tests/decisions/repo_guard.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/decisions/run_all.sh
 tests/decisions/run_all.sh	runall	entry	default	runall-members	-	auto: covers 5 heavy member(s)

@@ -43,4 +43,4 @@ Runs the router per fixture N times, compares outputs byte for byte, then scores
 [router](router.md), [cm_context_router](cm_context_router.md).
 
 ## Last verified
-2026-12-25: see `docs/qa/ctx_wp3/README.md` for the captured runs. PROVISIONAL: independent review owed.
+2026-12-25: see `docs/qa/ctx_wp3_allowlist/README.md` for the captured runs. PROVISIONAL: independent review owed.

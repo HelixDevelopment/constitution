@@ -39,7 +39,7 @@ Current measured numbers: overall 23 of 63 labels = 0.3651; A 0.2308, B 0.1176, 
 Runs the router once per prompt (UserPromptSubmit, unknown window) and compares the selected ids (`must`, `should`, `pending`) with the labels.
 
 ## Related scripts
-[router](router.md), [router_golden](router_golden.md), [router_cases](router_cases.md).
+[router](router.md), [router_golden](router_golden.md), [shell_allow_cases](shell_allow_cases.md).
 
 ## Last verified
-2026-12-25: see `docs/qa/ctx_wp3/README.md` for the captured runs. PROVISIONAL: independent review owed.
+2026-12-25: see `docs/qa/ctx_wp3_allowlist/README.md` for the captured runs. PROVISIONAL: independent review owed.

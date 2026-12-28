@@ -143,21 +143,21 @@ route PreToolUse '{"tool_name":"Bash","tool_input":{"command":"git push origin m
 chk "push with a rich prompt-less window: should never repeats a must anchor" "$(jq_ 'len(set(d["must"])&set(d["should"]))')" 0
 route UserPromptSubmit '{"prompt":"please git push the branch and review the push credentials rule"}' 1M
 chk "prompt naming must anchors: should disjoint from must" "$(jq_ 'len(set(d["must"])&set(d["should"]))')" 0
-# 14 class-wise cases (command classifier, fail-closed decoding, malformed tables, shapes, ceilings, logs, time bounds)
-ROUTER="$R" ROUTER_ROOT="$DR" nice -n 15 python3 -I "$H/router_cases.py" > "$T/cases.txt" 2>&1; rc=$?
-chk "class-wise cases (router_cases.py): all pass" "$rc" 0
-[ "$rc" = 0 ] || grep -E '^FAIL' "$T/cases.txt" | head -20
-# 14b reviewer shapes (103 risky shapes never silent, exact cases, masking matrix, fail-closed pass, ordinary-command rate)
-ROUTER="$R" ROUTER_ROOT="$DR" nice -n 15 python3 -I "$H/router_shapes.py" > "$T/shapes.txt" 2>&1; rc=$?
-chk "reviewer shapes (router_shapes.py): all pass" "$rc" 0
-[ "$rc" = 0 ] || grep -E '^FAIL' "$T/shapes.txt" | head -20
-# 14c round-5 structural cases (N1-N7 shapes, benign set, fallback rate <=10 percent) and a bounded real-bash fuzz: no executed risky case is silent
-ROUTER="$R" ROUTER_ROOT="$DR" nice -n 15 python3 -I "$H/router_struct.py" > "$T/struct.txt" 2>&1; rc=$?
-chk "structural cases (router_struct.py): all pass" "$rc" 0
-[ "$rc" = 0 ] || grep -E '^FAIL' "$T/struct.txt" | head -20
-ROUTER="$R" ROUTER_ROOT="$DR" FUZZ_N="${ROUTER_FUZZ_N:-600}" FUZZ_SEED=5 nice -n 15 python3 -I "$H/router_fuzz.py" > "$T/fuzz.txt" 2>&1; rc=$?
-chk "fuzz against real bash (router_fuzz.py, quick): zero silent executed risky cases" "$rc" 0
-[ "$rc" = 0 ] || tail -8 "$T/fuzz.txt"
+# 14 allow-list classifier: known-answer cases (safe and unknown shapes, reviewer shapes of PR 152, router-level silence), then two fuzz oracles
+ROUTER="$R" ROUTER_ROOT="$DR" SHELL_ALLOW="${SHELL_ALLOW:-$(dirname "$R")/shell_allow.py}" nice -n 15 python3 -I "$H/shell_allow_cases.py" > "$T/cases.txt" 2>&1; rc=$?
+chk "allow-list cases (shell_allow_cases.py): all pass" "$rc" 0
+# 14b fuzz against real bash with a marker function: no executed risky case may be silent (zero tolerance), three fragment sets
+for m in base ext ext3; do
+  ROUTER="$R" ROUTER_ROOT="$DR" FUZZ_MODE="$m" FUZZ_N="${ROUTER_FUZZ_N:-600}" FUZZ_SEED=5 nice -n 15 python3 -I "$H/router_fuzz.py" > "$T/fuzz_$m.txt" 2>&1; rc=$?
+  chk "fuzz against real bash (router_fuzz.py $m, quick): zero silent executed risky cases" "$rc" 0
+done
+# 14c second oracle: every text called safe is run by real bash with logging stubs; only listed words run, nothing is written, vectors equal
+SHELL_ALLOW="${SHELL_ALLOW:-$(dirname "$R")/shell_allow.py}" FUZZ_N="${ROUTER_FUZZ_N:-600}" nice -n 15 python3 -I "$H/shell_allow_fuzz.py" > "$T/safefuzz.txt" 2>&1; rc=$?
+chk "safe-text fuzz (shell_allow_fuzz.py, quick): zero violations" "$rc" 0
+# 14d third oracle: the REAL programs run over the option tables in a throw-away repository; directory, network helper and clock effects compared
+SHELL_ALLOW="${SHELL_ALLOW:-$(dirname "$R")/shell_allow.py}" nice -n 15 python3 -I "$H/shell_allow_realprog.py" "${ROUTER_REALPROG_N:-300}" > "$T/realprog.txt" 2>&1; rc=$?
+chk "real-program check (shell_allow_realprog.py, quick): zero directory/network/clock effects" "$rc" 0
+
 # 15 unseen measured set: reported (never gating), but the runner must work and the counts must match the data
 nice -n 15 python3 -I "$H/router_unseen.py" --root "$DR" --router "$R" > "$T/unseen.txt" 2>&1; rc=$?
 chk "unseen set runner works (exit 0)" "$rc" 0

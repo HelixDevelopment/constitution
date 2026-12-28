@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Revision | 1 |
-| Created | 2026-12-25 |
-| Last modified | 2026-12-25T22:00:00Z |
+| Created | 2026-12-28 |
+| Last modified | 2026-12-28T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -19,27 +19,28 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Suite for `router.py`, written before the router: golden fixtures with a reviewer-written oracle, fixture count and group coverage, determinism, bounded fail-closed fallback at every budget tier, the push class after an ambiguous prompt, class order by risk, must/should never overlapping, blocking of an unparseable risky command, exit 2 on unreadable input, shadow-only mode, declarations that only add, the data check, truncation of a huge prompt, and control needles.
+Suite for `scripts/context/router.py`: golden fixtures, trigger-group coverage, the bounded fallback at every budget tier, the push class after an ambiguous prompt, blocking of an unparseable risky command, exit 2 on unreadable input, shadow-only mode, declarations that only add, determinism, the data check, control needles, huge input, then the allow-list cases, three real-bash fuzz runs and the safe-text fuzz, and the reviewer-style unseen set (reported, never gating).
 
 ## Prerequisites
-`bash`, `python3`.
+`bash`, `python3`; runs inside a mktemp directory with a fake HOME.
 
 ## Usage examples
 ```bash
-nice -n 15 bash tests/context/test_router.sh      # env ROUTER, ROUTER_ROOT, ROUTER_RUNS
+bash tests/context/test_router.sh
+ROUTER_FUZZ_N=3000 bash tests/context/test_router.sh
 ```
 
 ## Output and exit codes
-`ok`/`FAIL` per check and `N passed, M failed`; exit 0 only when none failed (54 checks at landing).
+One `ok`/`FAIL` line per check and `N passed, M failed`; exit 0 only when none failed.
 
 ## Edge cases
-Fake HOME inside a mktemp directory; never touches the operator's shadow log.
+`ROUTER`, `ROUTER_ROOT`, `SHELL_ALLOW`, `ROUTER_RUNS`, `ROUTER_FUZZ_N` override defaults. One heavy test at a time.
 
 ## Internal behaviour
-Each check runs the router on a payload file and compares one field.
+Sections 1 to 13 are router-level; section 14 is the allow-list known-answer cases and the three oracles (two fuzzes and the real-program check); section 15 the unseen set.
 
 ## Related scripts
-[router](router.md), [test_router_mutation](test_router_mutation.md).
+[router](router.md), [shell_allow_cases](shell_allow_cases.md), [cm_context_router](cm_context_router.md).
 
 ## Last verified
-2026-12-25: see `docs/qa/ctx_wp3/README.md` for the captured runs. PROVISIONAL: independent review owed.
+2026-12-28: see `docs/qa/ctx_wp3_allowlist/README.md` for the captured runs. PROVISIONAL: independent review owed.

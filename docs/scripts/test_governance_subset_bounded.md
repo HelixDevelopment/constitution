@@ -42,4 +42,4 @@ Runs `select`, `verify` and the default path and compares sizes and ids.
 [governance_subset](governance_subset.md), [router](router.md).
 
 ## Last verified
-2026-12-25: see `docs/qa/ctx_wp3/README.md` for the captured runs. PROVISIONAL: independent review owed.
+2026-12-25: see `docs/qa/ctx_wp3_allowlist/README.md` for the captured runs. PROVISIONAL: independent review owed.

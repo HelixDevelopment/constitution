@@ -159,7 +159,7 @@ CLASS_CASES = [
     ("release", "Bash", "git tag v1.2.3", ["11.4.40", "11.4.151", "11.4.236", "11.4.298"]),
     ("credential", "Read", "/home/dev/proj/.env", ["11.4.10", "11.4.303"]),
     ("governance-edit", "Edit", "/home/dev/proj/constitution/Constitution.md", ["11.4.35", "11.4.157", "11.4.227"]),
-    ("component-removal", "Bash", "git rm -r vendor/lib", ["11.4.122"]),
+    ("component-removal", "Bash", "git rm vendor/lib/a.c", ["11.4.122"]),
 ]
 
 
