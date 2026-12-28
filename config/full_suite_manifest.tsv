@@ -1094,10 +1094,14 @@ tests/context/shell_allow_cases.py	py	member	default	-	tests/context/test_router
 tests/context/shell_allow_fuzz.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
 tests/context/test_operator_trims.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_operator_trims_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/fixtures/consumer_fence_fuzz.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/context/fixtures/consumer_mutants.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/context/fixtures/consumer_mutants_rows.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/fixtures/consumer_shapes.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/fixtures/consumer_shapes_data.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/context/test_consumer_mode.sh	sh	entry	default	bash	-	auto
 tests/context/test_consumer_mode_safety.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_consumer_mode_shapes.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_consumer_hook_step.sh	sh	entry	default	bash	-	auto
 tests/context/test_consumer_mode_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_consumer_setup_bytes.sh	sh	entry	heavy	bash	-	auto

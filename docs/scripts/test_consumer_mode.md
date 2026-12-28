@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T00:00:00Z |
+| Last modified | 2026-12-26T14:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -46,3 +46,5 @@ Runs under `env -i` with a temporary HOME inside one sandbox removed by a guarde
 ## Last verified
 
 2026-12-25: evidence under `docs/qa/ctx_wp12/` (RED and GREEN runs, mutation run). PROVISIONAL: independent review owed; no live agent session was run.
+
+Round 2 of the follow-up: hook registrations in this suite use `bash $REL/scripts/context/hooks/<file>` (closed-list template); see `consumer_mode.md`.
