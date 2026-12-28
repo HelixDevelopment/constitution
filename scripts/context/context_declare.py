@@ -62,8 +62,8 @@ def main(argv):
     except OSError as exc:
         sys.stderr.write("context_declare: not written: %s\n" % type(exc).__name__)
         return 2
-    sys.stdout.write("declared: class=%s add=%d phase=%s (read at the next hook event; a declaration only adds)\n"
-                     % (a.cls or "-", len(ids), a.phase or "-"))
+    sys.stdout.write("declared: class=%s add=%d phase=%s (read at the next hook event; a declaration only adds; the phase is "
+                     "recorded and changes no selection)\n" % (a.cls or "-", len(ids), a.phase or "-"))
     return 0
 
 

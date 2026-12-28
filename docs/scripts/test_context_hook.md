@@ -42,4 +42,4 @@ Wraps [hook_cases](hook_cases.md).
 [hook_cases](hook_cases.md), [test_context_hook_mutation](test_context_hook_mutation.md).
 
 ## Last verified
-2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 147; independent review owed. No live Claude Code session has run this hook.
+2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 161; independent review owed. No live Claude Code session has run this hook.

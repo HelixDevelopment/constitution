@@ -12,13 +12,26 @@ H="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EV="${1:-}"
 T="$(mktemp -d)" || { echo "context_hook: no temporary directory" >&2; [ "$EV" = PreToolUse ] && exit 2; exit 0; }
 : "${T:?}"; trap 'rm -rf -- "${T:?}"' EXIT
-head -c 8388609 > "$T/in" 2>/dev/null
+# a spool that could not be written completely (full disk, file size limit) is unusable: a PreToolUse call is then refused
+if ! head -c 8388609 > "$T/in" 2>/dev/null; then
+  echo "context_hook: the hook input could not be spooled." >&2; [ "$EV" = PreToolUse ] && exit 2; exit 0
+fi
 if command -v python3 >/dev/null 2>&1; then
   nice -n 15 python3 -I "$H/context_hook.py" "$@" < "$T/in"; rc=$?
 else rc=127; fi
 case "$rc" in 0|2) exit "$rc" ;; esac
 echo "context_hook: the python hook failed (rc=$rc); routing is down." >&2
-if [ "$EV" = PreToolUse ] && head -c 100000 "$T/in" | grep -Eq '(^|[^[:alnum:]_.-])(rm|shred|chmod|chown|dd|rsync|mkfs[[:alnum:]]*)([^[:alnum:]_-]|$)|git[[:space:]]{1,20}(push|merge|pull|tag|rm|clean|reset|rebase)|gh[[:space:]]{1,20}(pr[[:space:]]{1,20}merge|release|api)|\.env|\.ssh/|api_keys|id_rsa|Constitution\.md|credentials\.'; then
-  echo "HELIX-CTX BLOCKED: this action holds a high-risk token and the hook is down." >&2; exit 2
+if [ "$EV" = PreToolUse ]; then
+  # coarse screen without python: the JSON escapes for newline, tab, return and quote read as spaces; git/gh global options,
+  # any white space and `find -delete` are seen (same forms as FALLBACK_RISK in context_hook.py)
+  raw="$(head -c 100000 "$T/in" 2>/dev/null)"; raw="${raw//\\t/ }"; raw="${raw//\\n/ }"; raw="${raw//\\r/ }"; raw="${raw//\\\"/ }"
+  r1='(^|[^[:alnum:]_.-])(rm|shred|chmod|chown|dd|rsync|mkfs[[:alnum:]]*)([^[:alnum:]_-]|$)'
+  r2='(^|[^[:alnum:]_-])git[[:space:]]+([^|;&"]{0,200}[[:space:]])?(push|merge|pull|tag|rm|clean|reset|rebase)([^[:alnum:]_-]|$)'
+  r3='(^|[^[:alnum:]_-])gh[[:space:]]+([^|;&"]{0,100}[[:space:]])?(pr[[:space:]]+merge|release|api)([^[:alnum:]_-]|$)'
+  r4='(^|[^[:alnum:]_-])find[[:space:]][^|;&"]{0,300}[[:space:]]-(delete|exec(dir)?[[:space:]]+([^[:space:]]*/)?(rm|shred))([^[:alnum:]_-]|$)'
+  r5='\.env|\.ssh/|api_keys|id_rsa|Constitution\.md|credentials\.'
+  if [[ "$raw" =~ $r1 || "$raw" =~ $r2 || "$raw" =~ $r3 || "$raw" =~ $r4 || "$raw" =~ $r5 ]]; then
+    echo "HELIX-CTX BLOCKED: this action holds a high-risk token and the hook is down." >&2; exit 2
+  fi
 fi
 exit 0

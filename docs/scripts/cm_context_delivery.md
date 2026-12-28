@@ -42,4 +42,4 @@ Registered in `config/constitution_rules_sweep.tsv` with its mutation test; the 
 [cm_context_delivery_mutation_test](cm_context_delivery_mutation_test.md), [context_hook](context_hook.md), [cm_context_router](cm_context_router.md).
 
 ## Last verified
-2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 147; independent review owed. No live Claude Code session has run this hook.
+2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 161; independent review owed. No live Claude Code session has run this hook.

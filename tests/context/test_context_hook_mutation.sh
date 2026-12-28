@@ -4,6 +4,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # Purpose : each mutant is a one-edit copy of the hook, the ledger library, the wrapper or a table; the behaviour suite
 #           (test_context_hook.sh) must FAIL on it. A SURVIVED or BROKEN line is a gap in the suite.
 # Usage   : bash tests/context/test_context_hook_mutation.sh     Exit 0 only when the baseline passes and every mutant is killed.
+#           MUT_ONLY=<regex> bash ...   runs only the mutants whose name matches (a partial run is not the full proof).
 # Side-effects: writes only inside a mktemp -d directory it removes; fake HOME; one suite run at a time (~6 s each).
 set -uo pipefail
 H="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REAL="$(cd "$H/../.." && pwd)"
@@ -20,7 +21,9 @@ mkroot() {
 mkroot base; suite "$T/base"
 if grep -q ' 0 failed' "$T/suite.out"; then echo "ok   baseline (unmutated copy) passes: $(tail -1 "$T/suite.out")"; else echo "FAIL baseline does not pass"; tail -5 "$T/suite.out"; exit 1; fi
 mut() { # name file(relative to root) old new
-  local n="${1:?}" f="${2:?}"; mkroot "m_$n"
+  local n="${1:?}" f="${2:?}"
+  if [ -n "${MUT_ONLY:-}" ] && ! [[ "$n" =~ $MUT_ONLY ]]; then return; fi      # MUT_ONLY=<regex>: run only the mutants whose name matches
+  mkroot "m_$n"
   python3 -I - "$T/m_$n/$f" "$3" "$4" <<'PY' || { echo "BROKEN   $n (pattern not found exactly once)"; survived=$((survived+1)); return; }
 import sys
 p,o,n=sys.argv[1:4]; s=open(p,encoding="utf-8").read()
@@ -52,7 +55,7 @@ mut dual-mode-blocks "$HK" '                   blocked=bool(out["blocked"] or ou
         pass'
 mut stale-catalog-not-blocking "$HK" '        elif replay(rows, "main")["stale"]:' '        elif False:'
 mut changed-rule-keeps-credit "$DL" '        if cur_sha is not None and c["fsha"] != cur_sha:' '        if False:'
-mut read-tail-not-checked "$HK" '        if not seen or (tail and tail not in seen):' '        if False:'
+mut read-tail-not-checked "$HK" '        if not seen or not tail or tail not in seen:' '        if False:'
 mut read-outside-rule-dir-credited "$HK" '        if os.path.dirname(real) != rules_dir or not real.endswith(".md"):' '        if not real.endswith(".md"):'
 mut missing-session-allows-risky "$HK" '            if out["blocked"] or any(ctx.table["classes"].get(c, {"block": True})["block"] for c in out["action_classes"]):' '            if False:'
 mut unreadable-ledger-allows-risky "$HK" '        if rows is None:
@@ -71,4 +74,39 @@ mut stdin-cap-not-enforced "$HK" '    if len(data) > cap:
 mut brief-emits-allow "$HK" '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": new}}' '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": new}}'
 mut degraded-screen-off "$HK" '            risky = bool(cut) or any(r.fail_closed_risky(t) for t in texts)' '            risky = False'
 mut degraded-ignores-oversize "$HK" '            risky = bool(cut) or any(r.fail_closed_risky(t) for t in texts)' '            risky = any(r.fail_closed_risky(t) for t in texts)'
+# review round 1 of PR 150: the reviewer's own mutants (R1 to R13), adopted verbatim (§11.4.276(D)), and one mutant per fix
+mut r1-ledger-lock-removed "$DL" '        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)' '        pass'
+mut r2-stale-checked-for-the-calling-key-only "$HK" 'elif replay(rows, "main")["stale"]:' 'elif replay(rows, key)["stale"]:'
+mut r3-child-proof-any-read "$DL" 'c["t"] == {tcount_now}' 'tcount_now in c["t"]'
+mut r4-internal-error-allows "$HK" '        return degraded(ev, raw, ctx, "internal error: %s" % type(exc).__name__)' '        return 0, "", ""'
+mut r5-degraded-screen-exception-allows "$HK" '    except Exception:
+        risky = True' '    except Exception:
+        risky = False'
+mut r6-router-blocked-verdict-ignored "$HK" '    if out["blocked"]:
+        reason =' '    if False:
+        reason ='
+mut r7-ledger-world-readable "$DL" 'os.O_APPEND, 0o600)' 'os.O_APPEND, 0o644)'
+mut r8-fallback-note-dropped "$HK" '    if out.get("fallback") and not st.get("noted"):' '    if False:'
+mut r9-no-router-means-allow "$HK" 'risky = bool(FALLBACK_RISK.search(JSON_WS.sub(" ", raw[:FALLBACK_SCAN])))' 'risky = False'
+mut r10-any-mcp-server-load-rule-credited "$HK" 'tool.startswith("mcp__helix-constitution__") and tool.endswith("__load_rule")' 'tool.endswith("__load_rule")'
+mut r11-transcript-parse-error-ignored "$HK" '                except (ValueError, RecursionError):
+                    return None' '                except (ValueError, RecursionError):
+                    continue'
+mut r12-wrapper-mktemp-failure-allows "$SH" '[ "$EV" = PreToolUse ] && exit 2; exit 0; }' 'exit 0; }'
+mut r13-permission-decision-added "$HK" '"hookEventName": event, "additionalContext": text}' '"hookEventName": event, "permissionDecision": "defer", "additionalContext": text}'
+mut f1-load-rule-json-not-decoded "$HK" '    if s.lstrip().startswith("{"):' '    if False:'
+mut f1-load-rule-unverified-credited "$HK" 'return (j.get("verified") is True and isinstance' 'return (isinstance'
+mut f2-read-only-exemption-off "$HK" '    if read_only_action(ctx, tool, tin) and not out["blocked"]:' '    if False:'
+mut f2-read-only-exempts-credential "$HK" 'keep = [c for c in out["action_classes"] if c == "credential" or' 'keep = [c for c in out["action_classes"] if False or'
+mut f2-commit-message-not-neutralised "$HK" '    return COMMIT_MESSAGE.sub(lambda m: m.group("head") + "x", cmd)' '    return cmd'
+mut f2-unlisted-command-read-only "$HK" '            if c["redirs"] or not inert_argv(ctx.router, c["argv"]):' '            if False:'
+mut f3-fresh-row-not-written "$HK" '        append(ctx, path, agent="main", ev="SessionStart", kind="fresh")' '        pass'
+mut f4-spool-failure-allows "$SH" '  echo "context_hook: the hook input could not be spooled." >&2; [ "$EV" = PreToolUse ] && exit 2; exit 0' '  echo "context_hook: the hook input could not be spooled." >&2; exit 0'
+mut f5-wrapper-screen-misses-global-options "$SH" '([^|;&"]{0,200}[[:space:]])?(push|merge' '(push|merge'
+mut f5-python-screen-misses-find-delete "$HK" '    r"|(?<![\w-])find\s' '    r"|(?<![\w-])findx\s'
+mut f6-note-not-once "$HK" '    if out.get("fallback") and not noted:' '    if False:'
+mut f6-note-charged-to-the-budget "$HK" 'kind="emit", chars=sum(len(card_line(ctx.data, i)) + 1 for i in delivered))' 'kind="emit", chars=len(text))'
+mut f11-blank-tail-credits "$HK" '        tail = shown[-1][-60:] if shown else ""
+        if not seen or not tail or tail not in seen:' '        tail = lines[b - 1].strip()[-60:]
+        if not seen or (tail and tail not in seen):'
 printf '\n%s killed, %s survived\n' "$killed" "$survived"; [ "$survived" -eq 0 ]

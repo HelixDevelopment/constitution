@@ -34,12 +34,16 @@ MODES = ("progressive", "dual", "monolith")
 SOURCES = ("startup", "resume", "clear", "compact", "fork")
 AGENT_TOOLS = ("Agent", "Task")
 BRIEF_MARK = "HELIX-CTX BRIEF"
-# used only when router.py itself cannot be imported: a deliberately coarse, linear-time high-risk screen
+# used only when router.py itself cannot be imported or the payload is not json: a deliberately coarse, bounded screen.
+# It reads the text with the JSON escapes for newline, tab, carriage return and a quote turned into spaces, and it sees a
+# verb behind git/gh global options (`git -C r push`), with any run of white space, and `find ... -delete`.
 FALLBACK_RISK = re.compile(
     r"(?<![\w.-])(?:rm|shred|chmod|chown|dd|mkfs\w{0,20}|rsync)(?![\w-])"
-    r"|(?<![\w-])git\s{1,20}(?:push|merge|pull|tag|rm|clean|reset|rebase)\b"
-    r"|(?<![\w-])gh\s{1,20}(?:pr\s{1,20}merge|release|api)\b"
+    r"|(?<![\w-])git\s{1,20}(?:[^|;&\"]{0,200}\s)?(?:push|merge|pull|tag|rm|clean|reset|rebase)(?![\w-])"
+    r"|(?<![\w-])gh\s{1,20}(?:[^|;&\"]{0,100}\s)?(?:pr\s{1,20}merge|release|api)(?![\w-])"
+    r"|(?<![\w-])find\s[^|;&\"]{0,300}\s-(?:delete|exec(?:dir)?\s+(?:\S*/)?(?:rm|shred))(?![\w-])"
     r"|\.env\b|\.ssh/|api_keys|id_rsa|Constitution\.md|credentials\.")
+JSON_WS = re.compile(r'\\(?:[ntr"]|u000[9aAdD])')
 FALLBACK_SCAN = 100000
 
 
@@ -167,6 +171,12 @@ def rule_path(root, d, i):
 
 def text_strings(obj, cap):
     """All strings inside a tool_response, size bounded; None when over the bound."""
+    got = string_list(obj, cap)
+    return None if got is None else "\n".join(got)
+
+
+def string_list(obj, cap):
+    """The list of strings inside a tool_response, size bounded; None when over the bound."""
     out, total, stack, seen = [], 0, [obj], 0
     while stack and seen < 20000:
         x = stack.pop()
@@ -180,7 +190,7 @@ def text_strings(obj, cap):
             stack.extend(x.values())
         elif isinstance(x, list):
             stack.extend(x)
-    return "\n".join(out)
+    return out
 
 
 def transcript_count(payload, agent_id, cap):
@@ -258,7 +268,7 @@ def compose(ctx, d, st, key, out, window, include_status, mode, notes, l0=None):
     if include_status:
         head.append(status_line(mode, d["catalog_sha256"]))
     head += notes
-    if out.get("fallback"):
+    if out.get("fallback") and not st.get("noted"):
         head.append("Selection is incomplete (%s). L0 and L1 are in force; run context_declare --class <class> or read L1 "
                     "(progressive/index.md) to widen it." % ", ".join(out.get("unresolved", [])[:6]))
     must_missing = [i for i in out["must"] if level_of(st, i, key, None, no_sha)[0] != "full"]
@@ -285,14 +295,16 @@ def compose(ctx, d, st, key, out, window, include_status, mode, notes, l0=None):
     return text, delivered, pending
 
 
-def record(ctx, path, ev, key, out, delivered, pending, text, started):
+def record(ctx, path, ev, key, out, delivered, pending, text, started, noted=False):
     append(ctx, path, agent=key, ev=ev, kind="select", must=out["must"], should=out["should"] + out["pending"])
     if not started:
         append(ctx, path, agent=key, ev=ev, kind="start")
     if delivered:
         append(ctx, path, agent=key, ev=ev, kind="card", ids=delivered)
-    if text:
-        append(ctx, path, agent=key, ev=ev, kind="emit", chars=len(text))
+    if out.get("fallback") and not noted:
+        append(ctx, path, agent=key, ev=ev, kind="note")           # the incomplete-selection note is sent once per agent key
+    if text:                                                      # only cards are charged to the per-context card budget
+        append(ctx, path, agent=key, ev=ev, kind="emit", chars=sum(len(card_line(ctx.data, i)) + 1 for i in delivered))
     append(ctx, path, agent=key, ev=ev, kind="pending", ids=pending)
 
 
@@ -311,7 +323,7 @@ def handle_prompt(ctx, payload, key, path, window, mode, notes):
         append(ctx, path, agent=key, ev="UserPromptSubmit", kind="start")
         return status_line(mode, d["catalog_sha256"])
     text, delivered, pending = compose(ctx, d, st, key, out, window, not st["started"], mode, notes)
-    record(ctx, path, "UserPromptSubmit", key, out, delivered, pending, text, st["started"])
+    record(ctx, path, "UserPromptSubmit", key, out, delivered, pending, text, st["started"], st["noted"])
     return text
 
 
@@ -333,6 +345,62 @@ def is_recovery(table, tool, tin):
     return False
 
 
+# a commit message is data, not a command: quoted text without expansions, or a heredoc with a QUOTED tag inside `$(cat ...)`.
+# Only the text the router classifies is changed (the command itself is not), so `git commit -m "... git push ..."` is not a push.
+_COMMIT_HEAD = (r"(?<![\w-])git(?:\s+-C\s+[^\s;&|]+)?\s+commit(?:\s+(?:--?[A-Za-z][\w-]*|[\w./-]+))*\s+-[A-Za-z]*m\s+")
+_COMMIT_MSG = (r"""(?:"[^"$`\\\n]*"|'[^'\n]*'|"\$\(cat\s+<<-?\s*'(?P<tag>\w{1,30})'\n(?:(?!\n(?P=tag)\n).)*\n(?P=tag)\n\)")""")
+COMMIT_MESSAGE = re.compile("(?P<head>" + _COMMIT_HEAD + ")" + _COMMIT_MSG, re.S)
+SANITIZE_MAX = 20000
+
+
+def commit_text_for_router(cmd):
+    if not isinstance(cmd, str) or len(cmd) > SANITIZE_MAX or "commit" not in cmd:
+        return cmd
+    return COMMIT_MESSAGE.sub(lambda m: m.group("head") + "x", cmd)
+
+
+def inert_argv(router, argv):
+    """True for a command that cannot write, delete, publish or release whatever its arguments: a search or a listing,
+    `git push --dry-run`, `gh release list|view`. Anything else is not inert."""
+    if not argv:
+        return False
+    verb = os.path.basename(argv[0])
+    if verb in ("grep", "egrep", "fgrep", "rg"):
+        return not any(a.startswith("--pre") for a in argv[1:])
+    if verb in ("git", "gh"):
+        t = router.drop_globals([verb] + list(argv[1:]))
+        if verb == "git" and len(t) > 1 and t[1] == "push":
+            return any(a in ("--dry-run", "-n") for a in t[2:]) and not any(
+                a.startswith(("--receive-pack", "--exec")) for a in t[2:])
+        if verb == "gh" and len(t) > 2 and t[1] == "release":
+            return t[2] in ("list", "view")
+    return False
+
+
+def read_only_action(ctx, tool, tin):
+    """True when the action cannot change anything: a Read, Grep or Glob, or a Bash command whose every simple command the
+    allow-list models as safe or is inert. The class of such an action never blocks, except credential access (a read of a
+    secret is the risk). Unparseable or unlisted text is never read-only."""
+    if tool in ("Read", "Grep", "Glob"):
+        return True
+    cmd = tin.get("command")
+    if tool != "Bash" or not isinstance(cmd, str) or len(cmd) > SANITIZE_MAX:
+        return False
+    try:
+        sa = ctx.router.load_allow()
+        res = sa.analyse(cmd) if sa is not None else None
+        if not res or not res["commands"]:
+            return False
+        for c in res["commands"]:
+            if c["allowed"]:
+                continue
+            if c["redirs"] or not inert_argv(ctx.router, c["argv"]):
+                return False
+        return True
+    except Exception:
+        return False
+
+
 def handle_pretool(ctx, payload, key, path, window, mode, notes):
     """Returns (rc, stdout, stderr)."""
     d = ctx.data
@@ -346,7 +414,15 @@ def handle_pretool(ctx, payload, key, path, window, mode, notes):
     declare, dnote = take_declaration(ctx.sdir)
     if dnote:
         notes.append(dnote)
-    out = ctx.router.build(d, "PreToolUse", payload, window, declare)
+    rpay = payload
+    if tool == "Bash" and isinstance(tin.get("command"), str):
+        rpay = dict(payload, tool_input=dict(tin, command=commit_text_for_router(tin["command"])))
+    out = ctx.router.build(d, "PreToolUse", rpay, window, declare)
+    if read_only_action(ctx, tool, tin) and not out["blocked"]:
+        keep = [c for c in out["action_classes"] if c == "credential" or c in declare.get("class_names", [])]
+        by = {c["name"]: c["must"] for c in d["classes"]["classes"]}
+        out = dict(out, action_classes=keep, action_class=keep[0] if keep else "none",
+                   must=list(dict.fromkeys(i for c in keep for i in by[c])))
     ledger_err = ""
     try:
         rows = read_rows(path)
@@ -408,7 +484,7 @@ def handle_pretool(ctx, payload, key, path, window, mode, notes):
                       "cards are not tracked in this session."), ""
     st = replay(rows, key)
     text, delivered, pending = compose(ctx, d, st, key, out, window, False, mode, notes)
-    record(ctx, path, "PreToolUse", key, out, delivered, pending, text, True)
+    record(ctx, path, "PreToolUse", key, out, delivered, pending, text, True, st["noted"])
     return 0, (hso("PreToolUse", text) if text else ""), ""
 
 
@@ -442,6 +518,21 @@ def brief_block(ctx, d, out):
         lines.append(line)
         size += len(line) + 1
     return "\n".join(lines) if len(lines) > 1 else ""
+
+
+def rule_in_text(s, body, anchor):
+    """True when the string holds the whole rule. The helix-constitution server returns JSON text {"anchor_id","verified","body"}
+    (the body is escaped inside it), so that form is decoded and must say verified for this anchor; any other text must hold
+    the rule as written."""
+    if s.lstrip().startswith("{"):
+        try:
+            j = json.loads(s)
+        except (ValueError, RecursionError):
+            j = None
+        if isinstance(j, dict) and "verified" in j:
+            return (j.get("verified") is True and isinstance(j.get("body"), str) and body in j["body"]
+                    and str(j.get("anchor_id", "")).lstrip("\u00a7") == anchor)
+    return body in s
 
 
 def credit_read(ctx, payload, key, path):
@@ -479,8 +570,9 @@ def credit_read(ctx, payload, key, path):
         if a > total:
             return
         seen = text_strings(resp, lim["response_scan_chars"]) if resp is not None else None
-        tail = lines[b - 1].strip()[-60:]
-        if not seen or (tail and tail not in seen):      # no text came back, or the last line asked for did not arrive
+        shown = [x.strip() for x in lines[a - 1:b] if x.strip()]
+        tail = shown[-1][-60:] if shown else ""
+        if not seen or not tail or tail not in seen:      # no text came back, or the last line asked for did not arrive
             return
         append(ctx, path, agent=key, ev="PostToolUse", kind="read", ids=[anchor], lines=[[a, b]], total=total, fsha=fsha, tcount=tcount)
     elif isinstance(tool, str) and tool.startswith("mcp__helix-constitution__") and tool.endswith("__load_rule"):
@@ -495,8 +587,8 @@ def credit_read(ctx, payload, key, path):
             return
         full = data.decode("utf-8", "replace")
         body = full.strip()
-        seen = text_strings(resp, lim["response_scan_chars"]) if resp is not None else None
-        if not body or not seen or body not in seen:
+        strs = string_list(resp, lim["response_scan_chars"]) if resp is not None else None
+        if not body or not strs or not any(rule_in_text(s, body, anchor) for s in strs):
             return
         total = len(full.rstrip("\n").split("\n"))
         append(ctx, path, agent=key, ev="PostToolUse", kind="read", ids=[anchor], lines=[[1, total]], total=total, fsha=fsha, tcount=tcount)
@@ -557,6 +649,8 @@ def handle_session_start(ctx, payload, path, window, mode):
             stale = True
     except (HookError, KeyError, TypeError):
         stale = True
+    if not stale and st["stale"]:
+        append(ctx, path, agent="main", ev="SessionStart", kind="fresh")      # canon matches the catalog again: lift the block
     if stale:
         append(ctx, path, agent="main", ev="SessionStart", kind="stale")
         notes.append("The rule catalog differs from canon. High-risk actions are blocked in this session. Regenerate the "
@@ -586,7 +680,7 @@ def degraded(ev, raw, ctx, why):
             texts, cut = r.risk_texts(raw)                           # (strings, too-large flag): the router's own fail-closed screen
             risky = bool(cut) or any(r.fail_closed_risky(t) for t in texts)
         else:
-            risky = bool(FALLBACK_RISK.search(raw[:FALLBACK_SCAN]))
+            risky = bool(FALLBACK_RISK.search(JSON_WS.sub(" ", raw[:FALLBACK_SCAN])))
     except Exception:
         risky = True
     if risky:

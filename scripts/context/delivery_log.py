@@ -119,18 +119,22 @@ def _merge(ranges):
 def replay(rows, key):
     """State of one agent key since its last compaction row."""
     st = {"card": set(), "cover": {}, "chars": 0, "pending": [], "want": {"must": [], "should": []},
-          "compactions": 0, "started": False, "stale": False}
+          "compactions": 0, "started": False, "stale": False, "noted": False}
     for r in rows:
         if r.get("agent") != key:
             continue
         k = r.get("kind")
         if k == "compact":
             st = {"card": set(), "cover": {}, "chars": 0, "pending": [], "want": st["want"],
-                  "compactions": st["compactions"] + 1, "started": False, "stale": st["stale"]}
+                  "compactions": st["compactions"] + 1, "started": False, "stale": st["stale"], "noted": False}
         elif k == "start":
             st["started"] = True
         elif k == "stale":
             st["stale"] = True
+        elif k == "fresh":
+            st["stale"] = False
+        elif k == "note":
+            st["noted"] = True
         elif k == "card":
             st["card"].update(r.get("ids", []))
         elif k == "emit":

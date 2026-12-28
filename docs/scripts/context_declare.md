@@ -43,4 +43,4 @@ Writes `declaration.json` (mode 0600, atomic rename) in the state directory. An 
 [context_hook](context_hook.md), [context_brief](context_brief.md).
 
 ## Last verified
-2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 147; independent review owed. No live Claude Code session has run this hook.
+2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 161; independent review owed. No live Claude Code session has run this hook.

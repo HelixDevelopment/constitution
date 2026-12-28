@@ -1,5 +1,0 @@
-check-data: 0 error(s)
-SUMMARY {"avg_extra_ids_per_fixture": 2.41, "failed": 0, "fixtures": 59, "found": 71, "latency_p95_s": 0.1357, "recall": 1.0, "recall_by_split": {"dev": 1.0, "holdout": 1.0, "independent": null}, "recall_in_budget_should": 0.9577, "required_labels": 71, "runs_each": 3}
-SUMMARY {"avg_extra_ids_per_fixture": 2.81, "failed": 0, "fixtures": 36, "found": 70, "latency_p95_s": 0.135, "recall": 1.0, "recall_by_split": {"dev": null, "holdout": null, "independent": 1.0}, "recall_in_budget_should": 0.9714, "required_labels": 70, "runs_each": 3}
-VERDICT	PASS
-exit 0

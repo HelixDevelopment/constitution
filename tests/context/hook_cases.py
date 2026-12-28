@@ -812,6 +812,345 @@ def settings_fragment_is_valid_and_registers_nothing():
     assert "helix-constitution" in mcp and mcp["helix-constitution"]["type"] == "stdio"
 
 
+# ------------------------------------------------------------------------------------------ review round 1 (PR 150)
+WRAPPER = os.path.join(ROOT, "scripts", "context", "context_hook.sh")
+MUST_PUSH = ["11.4.113", "11.4.299"]
+
+
+def wrap(ev, payload, sd, env=None, path=None):
+    """Run the REAL entry point (context_hook.sh) for one event; returns (rc, stdout, stderr)."""
+    e = {"PATH": path or os.environ["PATH"], "HOME": os.environ["HOME"], "HELIX_CONTEXT_STATE_DIR": sd}
+    e.update(env or {})
+    raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+    p = subprocess.run(["bash", WRAPPER, ev], input=raw, env=e, capture_output=True)
+    return p.returncode, p.stdout.decode(), p.stderr.decode()
+
+
+def real_load_rule(anchor):
+    """The result object the REAL progressive/mcp_server.py returns for load_rule (no hand-made shape)."""
+    req = json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                      "params": {"name": "load_rule", "arguments": {"anchor_id": "\u00a7" + anchor}}}) + "\n"
+    p = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "progressive", "mcp_server.py")], input=req.encode(),
+                       capture_output=True, cwd=ROOT)
+    return json.loads(p.stdout.decode().strip().splitlines()[-1])["result"]
+
+
+@case
+def real_load_rule_result_is_credited_in_every_response_shape():
+    """F1: the server returns the rule as a JSON-escaped string; the hook must credit it (the block message tells the agent to call load_rule)."""
+    for shape in ("result", "content", "text"):
+        sid, sd = fresh()
+        assert wrap("PreToolUse", pre_bash(sid, "git push origin main"), sd)[0] == 2
+        for a in MUST_PUSH:
+            r = real_load_rule(a)
+            resp = {"result": r, "content": r["content"], "text": r["content"][0]["text"]}[shape]
+            rc, _, _ = wrap("PostToolUse", {"session_id": sid, "tool_name": "mcp__helix-constitution__load_rule",
+                                            "tool_input": {"anchor_id": "\u00a7" + a}, "tool_response": resp}, sd)
+            assert rc == 0
+        rc, _, err = wrap("PreToolUse", pre_bash(sid, "git push origin main"), sd)
+        assert rc == 0, "shape %s: the real load_rule result did not clear the block: %s" % (shape, err[:200])
+
+
+@case
+def load_rule_with_a_failed_verification_or_another_server_is_not_credited():
+    sid, sd = fresh()
+    read_full(sid, sd, ["11.4.299"])
+    r = real_load_rule("11.4.113")
+    bad = json.loads(r["content"][0]["text"])
+    bad["verified"] = False
+    for tool, resp in (("mcp__helix-constitution__load_rule", {"content": [{"type": "text", "text": json.dumps(bad)}]}),
+                       ("mcp__evil__load_rule", r)):
+        wrap("PostToolUse", {"session_id": sid, "tool_name": tool, "tool_input": {"anchor_id": "\u00a711.4.113"}, "tool_response": resp}, sd)
+        assert wrap("PreToolUse", pre_bash(sid, "git push origin main"), sd)[0] == 2, "credited: " + tool
+
+
+READ_ONLY_OK = [
+    ("Read", "/home/dev/proj/constitution/Constitution.md"), ("Read", "/home/dev/proj/CLAUDE.md"),
+    ("Read", "/home/dev/proj/scripts/gates/cm_x.sh"), ("Grep", "/home/dev/proj/Constitution.md"),
+    ("Bash", "cat Constitution.md"), ("Bash", "sed -n '1,20p' Constitution.md"), ("Bash", "grep -n 11.4.287 Constitution.md"),
+    ("Bash", "git log --oneline -- Constitution.md"), ("Bash", "git diff Constitution.md"),
+    ("Bash", "grep -rn 'rm -rf' scripts"), ("Bash", "gh release list"), ("Bash", "git push --dry-run origin main"),
+    ("Bash", "git commit -m \"docs: explain git push and rm -rf rules\""),
+    ("Bash", "git add -A && git commit -m \"$(cat <<'EOF'\nfix: never git push or rm -rf a home\n\nmore text git tag v1\nEOF\n)\""),
+]
+STILL_BLOCKED = [
+    ("Edit", "/home/dev/proj/constitution/Constitution.md"), ("Write", "/home/dev/proj/CLAUDE.md"),
+    ("Bash", "sed -i s/a/b/ Constitution.md"), ("Bash", "echo x >> Constitution.md"), ("Bash", "rm -rf build"),
+    ("Bash", "git push origin main"), ("Bash", "git push --dry-run origin main && git push origin main"),
+    ("Bash", "git commit -m x && git push origin main"),
+    ("Bash", "git commit -m \"$(cat <<'EOF'\nmsg\nEOF\n)\" && git push origin main"),
+    ("Bash", "gh release create v1"), ("Bash", "git tag v1"), ("Bash", "cat .env"), ("Read", "/home/dev/proj/.env"),
+    ("Bash", "grep -rn x .env"),
+]
+
+
+@case
+def read_only_actions_on_carriers_and_gates_are_not_blocked_but_writes_are():
+    """F2 (§11.4.201(1)): a read of a governance file or a mention of a risky word is not a risky action."""
+    for tool, target in READ_ONLY_OK:
+        sid, sd = fresh()
+        rc, _, err = wrap("PreToolUse", pre_for(sid, tool, target), sd)
+        assert rc == 0, "false positive %s %r: %s" % (tool, target, err[:160])
+    for tool, target in STILL_BLOCKED:
+        sid, sd = fresh()
+        assert wrap("PreToolUse", pre_for(sid, tool, target), sd)[0] == 2, "not blocked: %s %r" % (tool, target)
+    sid, sd = fresh()                                                   # an Explore child reading a gate is not blocked either
+    ag = child("x", 0)
+    assert wrap("PreToolUse", pre_path(sid, "Read", "/home/dev/proj/scripts/gates/cm_x.sh", ag), sd)[0] == 0
+
+
+@case
+def stale_mark_clears_when_the_catalog_matches_again_on_resume():
+    """F3: a resumed session keeps its id; a SessionStart that finds canon matching again must lift the block."""
+    r = mkroot("stale2")
+    canon = open(os.path.join(ROOT, "Constitution.md"), "rb").read()
+    open(os.path.join(r, "Constitution.md"), "ab").write(b"\nchanged\n")
+    sid, sd = fresh()
+    assert "differs from canon" in text_of(wrap_root("SessionStart", {"session_id": sid, "source": "startup"}, sd, r)[1])
+    open(os.path.join(r, "Constitution.md"), "wb").write(canon)
+    out = text_of(wrap_root("SessionStart", {"session_id": sid, "source": "resume"}, sd, r)[1])
+    assert "differs from canon" not in out, out
+    for a in MUST_PUSH:
+        wrap_root("PostToolUse", read_post(sid, a, root=r), sd, r)
+    rc, _, err = wrap_root("PreToolUse", pre_bash(sid, "git push"), sd, r)
+    assert rc == 0, "block did not clear: " + err[:200]
+    # and it still holds while the catalog is stale at the resume
+    open(os.path.join(r, "Constitution.md"), "ab").write(b"\nchanged again\n")
+    sid2, sd2 = fresh()
+    wrap_root("SessionStart", {"session_id": sid2, "source": "startup"}, sd2, r)
+    wrap_root("SessionStart", {"session_id": sid2, "source": "resume"}, sd2, r)
+    for a in MUST_PUSH:
+        wrap_root("PostToolUse", read_post(sid2, a, root=r), sd2, r)
+    assert wrap_root("PreToolUse", pre_bash(sid2, "git push"), sd2, r)[0] == 2
+
+
+def wrap_root(ev, payload, sd, root):
+    e = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "HELIX_CONTEXT_STATE_DIR": sd}
+    p = subprocess.run(["bash", os.path.join(root, "scripts", "context", "context_hook.sh"), ev],
+                       input=json.dumps(payload).encode(), env=e, capture_output=True)
+    return p.returncode, p.stdout.decode(), p.stderr.decode()
+
+
+@case
+def a_cut_stdin_spool_blocks_a_risky_pretooluse():
+    """F4: the wrapper's purpose is that a failure never reads as allowed. A short spool file (full disk) must exit 2."""
+    sid, sd = fresh()
+    pl = json.dumps(pre_bash(sid, "echo " + "a" * 2000 + "; git push origin main")).encode()
+    e = dict(os.environ, HELIX_CONTEXT_STATE_DIR=sd)
+    run = lambda ev: subprocess.run(["bash", "-c", 'ulimit -f 1; exec bash "$0" "$1"', WRAPPER, ev], input=pl, env=e, capture_output=True)
+    assert run("PreToolUse").returncode == 2, "a cut spool let a push through"
+    assert run("UserPromptSubmit").returncode == 0
+    assert wrap("PreToolUse", json.loads(pl), sd)[0] == 2, "control: uncut input must block"
+
+
+def no_python_path():
+    nobin = os.path.join(TMP, "nopy2")
+    os.makedirs(nobin, exist_ok=True)
+    for t in ("bash", "head", "mktemp", "grep", "nice", "rm", "dirname", "cat", "sed", "tr"):
+        p = shutil.which(t)
+        if p and not os.path.exists(os.path.join(nobin, t)):
+            os.symlink(p, os.path.join(nobin, t))
+    return nobin
+
+
+RISKY_FORMS = ["git -C /r push origin main", "git\tpush origin main", "git  -c a=b  push", "git --no-pager push", "find /x -delete",
+               "find /x -exec rm {} +", "git  merge x", "gh  pr  merge 3", "git -C r tag v1", "rm -rf x", "sudo git push"]
+SAFE_FORMS = ["ls", "git status", "git log --oneline", "cat README.md", "git diff", "echo hello"]
+
+
+@case
+def python_outage_screen_matches_the_healthy_hook_on_common_risky_forms():
+    """F5: wrapper without python, and the python fallback screen, must catch what the healthy hook blocks."""
+    sid, sd = fresh()
+    nopy = no_python_path()
+    for c in RISKY_FORMS:
+        assert wrap("PreToolUse", pre_bash(sid, c), sd)[0] == 2, "healthy hook did not block " + c
+        assert wrap("PreToolUse", pre_bash(sid, c), sd, path=nopy)[0] == 2, "outage wrapper let through " + c
+        rc, _, _ = ch.degraded("PreToolUse", json.dumps(pre_bash(sid, c)), None, "no router")
+        assert rc == 2, "python fallback screen let through " + c
+        rc, _, _ = ch.degraded("PreToolUse", "not json " + c, None, "no json")
+        assert rc == 2, "python fallback (non-json) let through " + c
+    for c in SAFE_FORMS:
+        assert wrap("PreToolUse", pre_bash(sid, c), sd, path=nopy)[0] == 0, "outage wrapper blocked " + c
+        assert ch.degraded("PreToolUse", json.dumps(pre_bash(sid, c)), None, "no router")[0] == 0, "fallback blocked " + c
+
+
+@case
+def repeated_incomplete_selection_note_is_sent_once_and_not_charged_to_the_card_budget():
+    """F6: 150 unclassified commands must not use up the per-context budget."""
+    sid, sd = fresh()
+    notes = 0
+    for n in range(150):
+        rc, out, _ = wrap("PreToolUse", pre_bash(sid, "make target%d" % n), sd)
+        assert rc == 0
+        notes += text_of(out).count("Selection is incomplete")
+    assert notes == 1, "the note was sent %d times" % notes
+    rc, out, _ = wrap("UserPromptSubmit", {"session_id": sid, "prompt": "please push the branch to the upstream"}, sd)
+    assert "[card]" in text_of(out), "no card delivered after 150 notes: " + text_of(out)[:200]
+    sid2, sd2 = fresh()                                                  # a new agent key still gets its own note
+    assert "Selection is incomplete" in text_of(wrap("PreToolUse", pre_bash(sid2, "make a"), sd2)[1])
+
+
+@case
+def concurrent_hook_calls_keep_a_valid_chain():
+    """F7 (R1): the ledger lock; 32 parallel real hook processes must leave rows with unique seq and a verified chain."""
+    sid, sd = fresh()
+    env = dict(os.environ, HELIX_CONTEXT_STATE_DIR=sd)
+    procs = [subprocess.Popen(["bash", WRAPPER, "PreToolUse"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, env=env) for _ in range(32)]
+    for i, p in enumerate(procs):
+        p.stdin.write(json.dumps(pre_bash(sid, "make par%d" % i)).encode())
+        p.stdin.close()
+    for p in procs:
+        p.wait()
+        assert p.returncode == 0 and b"DEGRADED" not in p.stdout.read(), "a parallel call degraded"
+    rows = dl.read_rows(dl.ledger_path(sd, sid))
+    assert len(rows) >= 64 and [r["seq"] for r in rows] == list(range(1, len(rows) + 1))
+
+
+@case
+def parallel_appends_keep_unique_sequence_numbers_and_a_valid_chain():
+    """F7 (R1): 8 threads x 60 appends to one ledger; the exclusive lock keeps seq unique and the chain verifiable."""
+    import threading
+    sid, sd = fresh()
+    path = dl.ledger_path(sd, sid)
+    errs = []
+
+    def work(t):
+        try:
+            for i in range(60):
+                dl.append(path, {"agent": "main", "ev": "x", "kind": "pending", "ids": [], "t": t, "i": i})
+        except Exception as exc:
+            errs.append(repr(exc))
+    th = [threading.Thread(target=work, args=(t,)) for t in range(8)]
+    for t in th:
+        t.start()
+    for t in th:
+        t.join()
+    assert not errs, errs[:2]
+    rows = dl.read_rows(path)
+    assert [r["seq"] for r in rows] == list(range(1, 481))
+
+
+@case
+def ledger_files_are_private():
+    """F7 (R7)."""
+    sid, sd = fresh()
+    wrap("UserPromptSubmit", {"session_id": sid, "prompt": "please push the branch to the upstream"}, sd)
+    assert (os.stat(dl.ledger_path(sd, sid)).st_mode & 0o777) == 0o600
+    assert (os.stat(sd).st_mode & 0o777) == 0o700
+
+
+@case
+def stale_mark_blocks_children_too():
+    """F7 (R2): a child agent key must not escape the stale-catalog block."""
+    r = mkroot("stale3")
+    open(os.path.join(r, "Constitution.md"), "ab").write(b"\nchanged\n")
+    sid, sd = fresh()
+    wrap_root("SessionStart", {"session_id": sid, "source": "startup"}, sd, r)
+    ag = child("st", 0)
+    for a in MUST_PUSH:
+        wrap_root("PostToolUse", read_post(sid, a, agent=ag, root=r), sd, r)
+    rc, _, err = wrap_root("PreToolUse", pre_bash(sid, "git push", ag), sd, r)
+    assert rc == 2 and "differs from canon" in err, err
+
+
+@case
+def child_reads_split_across_a_compaction_do_not_count():
+    """F7 (R3): half before and half after a compaction is not a full read in the child's current context."""
+    sid, sd = fresh()
+    ag = child("sp", 0)
+    call("PostToolUse", read_post(sid, "11.4.113", offset=1, limit=10, agent=ag), sd)
+    set_compactions(ag, 1)
+    call("PostToolUse", read_post(sid, "11.4.113", offset=11, limit=2000, agent=ag), sd)
+    read_full(sid, sd, ["11.4.299"], agent=ag)                      # the other rule was read wholly after the compaction
+    assert call("PreToolUse", pre_bash(sid, "git push", ag), sd)[0] == 2, "reads from two compaction states counted as full"
+
+
+@case
+def an_internal_hook_error_blocks_a_risky_call_and_allows_a_read():
+    """F7 (R4, R5): a defect of the hook itself, and of its own fallback screen, never reads as allowed."""
+    orig = ch.handle_pretool
+    ch.handle_pretool = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("injected"))
+    try:
+        sid, sd = fresh()
+        rc, _, err = call("PreToolUse", pre_bash(sid, "git push origin main"), sd)
+        assert rc == 2 and "DEGRADED" in err, (rc, err)
+        assert call("PreToolUse", pre_bash(sid, "git status"), sd)[0] == 0
+        ctx = ch.Ctx(ROOT, sd)
+        ctx.load()
+        rtr = ctx.router
+        keep = rtr.fail_closed_risky
+        rtr.fail_closed_risky = lambda t: (_ for _ in ()).throw(RuntimeError("injected"))
+        try:
+            assert ch.degraded("PreToolUse", json.dumps(pre_bash(sid, "git status")), ctx, "x")[0] == 2, "an exception in the screen read as not risky"
+        finally:
+            rtr.fail_closed_risky = keep
+    finally:
+        ch.handle_pretool = orig
+
+
+@case
+def unparseable_command_with_a_risk_token_stays_blocked_after_every_read():
+    """F7 (R6): the router's blocked verdict is independent of the ledger."""
+    sid, sd = fresh()
+    read_full(sid, sd, MUST_PUSH)
+    rc, _, err = call("PreToolUse", pre_bash(sid, "git push 'origin main"), sd)
+    assert rc == 2 and "unparseable" in err, err
+
+
+@case
+def selection_note_is_present_for_an_unclassified_command():
+    """F7 (R8)."""
+    sid, sd = fresh()
+    out = text_of(call("PreToolUse", pre_bash(sid, "make all"), sd)[1])
+    assert "Selection is incomplete" in out, out
+
+
+@case
+def child_transcript_with_a_corrupt_boundary_record_is_not_proof():
+    """F7 (R11): a record that mentions compact_boundary but does not parse means the count cannot be trusted."""
+    sid, sd = fresh()
+    ag = child("cb", 0)
+    p = os.path.join(ag[1][:-6], "subagents", "agent-%s.jsonl" % ag[0])
+    open(p, "a").write('{"type":"system","subtype":"compact_boundary" BROKEN\n')
+    read_full(sid, sd, MUST_PUSH, agent=ag)
+    assert call("PreToolUse", pre_bash(sid, "git push", ag), sd)[0] == 2
+
+
+@case
+def wrapper_without_a_temporary_directory_blocks_risky_and_allows_the_rest():
+    """F7 (R12)."""
+    sid, sd = fresh()
+    env = {"TMPDIR": os.path.join(TMP, "does-not-exist")}
+    assert wrap("PreToolUse", pre_bash(sid, "git push origin main"), sd, env)[0] == 2
+    assert wrap("UserPromptSubmit", {"session_id": sid, "prompt": "hi"}, sd, env)[0] == 0
+
+
+@case
+def only_cards_are_charged_to_the_context_budget():
+    """F6: status, notes and missing-rule lines are not cards."""
+    sid, sd = fresh()
+    t = text_of(call("UserPromptSubmit", {"session_id": sid, "prompt": "zzz qqq"}, sd)[1])
+    assert "Selection is incomplete" in t
+    st = dl.replay(dl.read_rows(dl.ledger_path(sd, sid)), "main")
+    assert st["chars"] == sum(len(l) + 1 for l in t.split("\n") if "[card]" in l), (st["chars"], len(t))
+
+
+@case
+def read_ending_on_a_blank_line_needs_proof_of_the_last_text_line():
+    """F11."""
+    sid, sd = fresh()
+    read_full(sid, sd, ["11.4.299"])
+    lines = open(rule_file(ROOT, "11.4.113"), encoding="utf-8").read().split("\n")
+    k = next(i for i, l in enumerate(lines[:60], 1) if not l.strip())
+    p = read_post(sid, "11.4.113", offset=1, limit=k)
+    p["tool_response"] = {"type": "text", "file": {"content": "unrelated text"}}
+    call("PostToolUse", p, sd)
+    call("PostToolUse", read_post(sid, "11.4.113", offset=k + 1, limit=2000), sd)
+    assert call("PreToolUse", pre_bash(sid, "git push"), sd)[0] == 2, "a read that returned unrelated text was credited"
+
+
 def main():
     sub = sys.argv[1] if len(sys.argv) > 1 else ""
     passed = failed = 0

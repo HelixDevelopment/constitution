@@ -2,7 +2,7 @@
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic
 # test_context_hook.sh - runs the context delivery hook behaviour suite (context plan WP4).
 # Purpose : drives scripts/context/context_hook.py (and delivery_log, context_declare, context_brief, the wrapper) through
-#           tests/context/hook_cases.py: 47 cases, golden block-then-clear per class, determinism, fail-closed, bounds.
+#           tests/context/hook_cases.py: 66 cases, golden block-then-clear per class, determinism, fail-closed, bounds.
 # Usage   : bash tests/context/test_context_hook.sh [case-name-substring ...]
 # Env     : HOOK_ROOT  root holding scripts/context, config/context and progressive (default: this repository).
 # Exit    : 0 only when the suite reports "0 failed".
