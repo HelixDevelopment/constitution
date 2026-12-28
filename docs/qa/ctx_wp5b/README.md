@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-28T00:50:00Z |
+| Last modified | 2026-12-28T13:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -74,19 +74,22 @@ New item `CON-PENDING-CTXOPT-WP5B-STRUCT`, branch `task/v74-ctx-wp5b-struct`, su
 - **N6** (untruthful messages): every refusal states what was changed and how to recover; "nothing overwritten" is printed only when true.
 - **N7** (rollback dirs): one rollback directory per journal.
 
-Measured in this round, on the final tool code:
+Measured in this round, on the final tool and test code (head recorded in the PR):
 
-- `tests/context/test_carrier_generate.sh`: **211 passed, 0 failed** (`test_carrier_generate_round4.txt`; about 38 minutes under host load 30 to 66).
-- Interrupt fuzz (`tests/context/test_carrier_generate_interrupt.sh`, `interrupt_fuzz_round4.txt`), 0 bad everywhere: SIGKILL full to cards 53 points at stride 1 (code before the last clean_temps fix; re-run at stride 3: 18 points), SIGKILL cards to full 20 (stride 3), SIGKILL mid-write 13 (stride 6), SIGTERM full to cards 18 (stride 3), SIGINT cards to full 10 (stride 6), SIGHUP full to core 9 (stride 6), recovery interrupted by SIGKILL 17 (full to cards, stride 6) and 9 (cards to full, stride 12), ENOSPC 20 points, editor race 28 points, `--abandon-journal` interrupted by SIGKILL 3 and SIGTERM 3 points. The full text survived at every point. The first recovery-interrupt run found a real defect (a killed backup copy left a temp in a rollback directory: fixed in `clean_temps`).
-- `scripts/gates/cm_carrier_script_classes.sh`: PASS (337 files).
+- `tests/context/test_carrier_generate.sh`: **215 passed, 0 failed** (`test_carrier_generate_round4.txt` is the earlier 211-check run; the 215-check run is the full-tree row of `thin_tree_matrix_round4_subset.tsv`, 85 s).
+- Interrupt fuzz (`tests/context/test_carrier_generate_interrupt.sh`, `interrupt_fuzz_round4_final.txt`): **826 points, 0 failed**, at stride 1 (every file operation) for SIGKILL full to cards (53), SIGKILL cards to full (60), SIGTERM full to cards (53), SIGINT cards to full (60), SIGHUP full to core (53), recovery interrupted by SIGKILL (100 and 106), by SIGTERM (100) and by SIGINT (106); stride 2 for SIGKILL mid-write (37 of 73); stride 3 for SIGHUP recovery mid-write (44 of 130); `--abandon-journal` interrupted (3 SIGKILL and 3 SIGTERM points, every operation); ENOSPC and the editor race (edit between plan and journal at 14 delays for 2 carriers). The full text survived at every point. The first run of the recovery scenarios found a real defect (a killed backup copy left a temp inside a rollback directory), fixed in `clean_temps`. `interrupt_fuzz_round4.txt` holds the earlier strided runs, some on code before that fix (annotated in its header).
+- Thin-tree matrix subset on committed head `9afb85dbd` (`thin_tree_matrix_round4_subset.tsv`; the thin clone has the flip committed): `tests/context/test_carrier_generate.sh` SAME-PASS (215 passed, 0 failed on the full tree and on the flipped tree, which is the flipped-clone run), `cm_pr_delivery_account_name_free` SAME-PASS, `test_status_summary_archive` SAME-PASS (39/0 both), `cm_carrier_script_classes` BOTH-FAIL-DIAGNOSED (rc 1 on both trees: see the gaps).
+- `compute_badges.sh --check`: MISMATCH on the Twins cell only (6/7 current while the CHANGELOG twins were stale); re-checked after the twins were regenerated, see below.
+- Mutation harness (`mutation_run_round4.txt`): the FINAL full pass, run after the last edit of the tool and the tests: **71 of 71 mutants killed** (control and RED passed, exit 0). The first pass (`mutation_run_round4_first_pass.txt`, before the fixes below) killed 68 of 72; four survived: R3E2 (killed now by C52: a root edited after its replace and before the declaration leaves the declaration unreplaced), N02 (killed now by C54: without the exchange, the pre-check is the only protection), N23 (the fixture backup directory was pruned as the oldest one, so the temp vanished for another reason; C45d now names it with a future time and the mutant is killed) and N18 (the state check at the start of the write: EQUIVALENT, removed from the harness: every replace is preceded by its own `require_known_state` call, so the start check never changes an outcome; C53 pins the behaviour). One pause point `write-start` was added to the tool for C53; the pass above was re-run after it.
+- `scripts/run_full_suite.sh --verify-manifest`: MANIFEST-OK after `--sync-guide` run in a throwaway clone and the guide copied back; `tests/context/carrier_fuzz_runner.py` is a `member` row covered by the interrupt test.
+- Merged `github/main` (46a974b29, which contains ec2fe503e) into the branch; conflicts only in the CHANGELOG and `carrier_script_classes.tsv` (duplicate rows removed, the `adapted-wp5a` labels of this branch kept).
 
 ## Round 4 gaps (stated, not hidden)
 
-- **The full mutation pass is NOT complete.** It was started after the last code edit (`tests/context/test_carrier_generate_mutation.sh`, 72 mutants plus a control and a RED run) and was still running when this PR was opened: the control and RED passed and 19 mutants were killed, none survived so far (`mutation_run_round4_partial.txt`). At host load 30 to 45 one mutant takes 10 to 20 minutes, so the rest needs many hours. The pass continues in the background; its verdict is not recorded here. M43, R3E, R3E2 and N22 were suspected to be partly equivalent under the exchange check; that is UNCONFIRMED until the pass reports them.
-- Fuzz points were taken at strides 3 to 12 (not every point) except one stride-1 run on the earlier code. SIGTERM, SIGINT and SIGHUP recovery-interrupt scenarios were NOT run on the final code.
-- The generator test on a flipped throwaway clone, the thin-tree matrix subset and `compute_badges.sh --check` were NOT run in round 4.
-- Where `renameat2` is unavailable (or `HELIX_CARRIER_GENERATE_NO_EXCHANGE=1`) the replace falls back to `os.replace` and the microsecond window between the last check and the rename remains; a NOTE is printed once.
-- The ABANDON re-run and the ENOSPC/RACE run logs were not all kept as files (ABANDON not).
+- `cm_carrier_script_classes.sh` FAILS on `github/main` itself (verified with `--tsv` on main's table: 54 defects there); on this branch the single remaining defect is `scripts/context/footprint.py` (an `adapt` row that is not in the pinned reviewed set), inherited from main. Not fixed here (out of scope of this item).
+- Where `renameat2` is unavailable (or `HELIX_CARRIER_GENERATE_NO_EXCHANGE=1`) the replace falls back to `os.replace` and the microsecond window between the last check and the rename remains; a NOTE is printed once. The tests cover the fallback only for the refusal before the replace (C54).
+- The mutation set has 71 mutants (N18 removed as equivalent); equivalence of N18 is argued from the code (every replace is preceded by its own check), not proven by a tool.
+- Independent review is owed.
 
 ## Honest gaps
 

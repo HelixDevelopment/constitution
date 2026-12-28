@@ -19,7 +19,7 @@
 
 ## Overview
 
-The test builds scratch trees and checks: determinism, thin text properties, lockstep refusal, flip and byte-exact rollback including symlinks, a canon change surviving a flip, stale-layer refusal, injected-failure rollback (after N roots, after the full texts), SIGKILL recovery from the journal, SIGTERM and SIGINT rollback, refusal of a thin root declared full, `--emit` refusals (repository root, carriers, symbolic links), exactly-one-mode usage errors, `--check --form full` against the recorded sha256 (an emptied or thin full text fails), symlinked roots, the lock and clean errors, a damaged journal, and `context_mode.sh` (empty or unparseable router, stale record, operator-owned monolith file). The mutation test runs the same suite with `CG_FAILFAST=1` against 72 deliberately broken copies (M01 to M43, R3A to R3G, N01 to N23; the list in the file) of the generator (M01 to M30 without M16, an equivalent mutant removed: root written before the full text, index dropped, QWEN body differing, core truncated, rollback without sha verification, recorded sha not compared, symlink target followed, and so on) and requires each to fail; an unmutated control must pass first.
+The test builds scratch trees and checks: determinism, thin text properties, lockstep refusal, flip and byte-exact rollback including symlinks, a canon change surviving a flip, stale-layer refusal, injected-failure rollback (after N roots, after the full texts), SIGKILL recovery from the journal, SIGTERM and SIGINT rollback, refusal of a thin root declared full, `--emit` refusals (repository root, carriers, symbolic links), exactly-one-mode usage errors, `--check --form full` against the recorded sha256 (an emptied or thin full text fails), symlinked roots, the lock and clean errors, a damaged journal, and `context_mode.sh` (empty or unparseable router, stale record, operator-owned monolith file). The mutation test runs the same suite with `CG_FAILFAST=1` against 71 deliberately broken copies (M01 to M43, R3A to R3G, N01 to N23 without the equivalent N18; the list in the file) of the generator (M01 to M30 without M16, an equivalent mutant removed: root written before the full text, index dropped, QWEN body differing, core truncated, rollback without sha verification, recorded sha not compared, symlink target followed, and so on) and requires each to fail; an unmutated control must pass first.
 
 ## Prerequisites
 
@@ -29,7 +29,7 @@ The test builds scratch trees and checks: determinism, thin text properties, loc
 
 ```bash
 bash tests/context/test_carrier_generate.sh
-bash tests/context/test_carrier_generate_mutation.sh   # many hours under load (72 mutants, each killed by FAIL-fast)
+bash tests/context/test_carrier_generate_mutation.sh   # many hours under load (71 mutants, each killed by FAIL-fast)
 ```
 
 ## Exit codes
@@ -50,4 +50,4 @@ The test builds every fixture from the FULL text of the four carriers (the root 
 
 ## Last verified
 
-2026-12-28: generator test 211 passed, 0 failed; the full mutation pass was still running (see `docs/qa/ctx_wp5b/README.md`, round 4 gaps). Earlier: see `docs/qa/ctx_wp5b/` for the recorded runs; the real carriers of the repository are NOT flipped by this work item (that is WP9).
+2026-12-28: generator test 215 passed, 0 failed (full and flipped tree); mutation pass and fuzz results in `docs/qa/ctx_wp5b/README.md` (round 4). Earlier: see `docs/qa/ctx_wp5b/` for the recorded runs; the real carriers of the repository are NOT flipped by this work item (that is WP9).

@@ -1,1 +1,76 @@
-# placeholder: replaced by the final mutation run log
+# FINAL full pass on the final tool and test code: 71 of 71 mutations killed (control and RED passed), exit 0
+ok   control: the real tool passes the test
+ok   RED: a missing tool fails the test
+ok   M01-root-written-before-full-text: killed by: FAIL C4 flip all four to cards (exit 0)
+ok   M02-declaration-not-restored: killed by: FAIL C12b the failed post-check restored every carrier
+ok   M03-index-dropped: killed by: FAIL C13 the cards form holds core.md, then index.md, then cards.json verbatim
+ok   M04-qwen-body-differs: killed by: FAIL C14 the thin QWEN.md (cards form) equals the thin CLAUDE.md but for the carrier names
+ok   M05-mode-lost: killed by: FAIL C15 root modes are kept by the flip (640, 600)
+ok   M06-check-ignores-content: killed by: FAIL C16 a hand-edited thin root is drift (exit 1)
+ok   M07-cards-limit-ignored: killed by: FAIL C16b a cards form over its limit is refused (exit 1)
+ok   M08-index-inside-a-comment: killed by: FAIL C13 the cards form holds core.md, then index.md, then cards.json verbatim
+ok   M09-core-truncated: killed by: FAIL C13 the cards form holds core.md, then index.md, then cards.json verbatim
+ok   M10-cards-truncated: killed by: FAIL C13 the cards form holds core.md, then index.md, then cards.json verbatim
+ok   M11-failing-carrier-not-restored: killed by: FAIL C8b all four carriers and the declaration are unchanged after the failure
+ok   M12-extra-row-guard-off: killed by: FAIL C17 a row for a non-carrier is an error (exit 2)
+ok   M13-wrong-full-pointer: killed by: FAIL C1f the four thin carriers differ only by their own name
+ok   M14-journal-copy-not-verified: killed by: FAIL C27 a journal copy that fails its sha256 is refused (exit 2), the tree is left as it was
+ok   M15-check-ignores-recorded-sha: killed by: FAIL C23e an edited full text differs from the recorded sha256 (--check exit 1)
+ok   M17-thin-root-taken-as-full-text: killed by: FAIL C28 a thin CLAUDE.md under a full declaration (links intact) is refused (exit 1), nothing changes
+ok   M18-journal-root-copy-skipped: killed by: FAIL C8b all four carriers and the declaration are unchanged after the failure
+ok   M19-lock-removed: killed by: FAIL C25 a concurrent --write is refused with exit 75
+ok   M20-symlink-root-accepted: killed by: FAIL C24 a symlinked root carrier is refused (exit 1)
+ok   M21-sigterm-handler-removed: killed by: FAIL C20 SIGTERM during the write: exit 2 and every byte, link, declaration restored
+ok   M23-post-check-removed: killed by: FAIL C12 a failing carrier_body --check after the write exits 2
+ok   M24-check-ignores-journal: killed by: FAIL C19d --check refuses to report the half-done tree as in form (exit 2)
+ok   M25-two-modes-allowed: killed by: FAIL C22g --check --write is a usage error (64)
+ok   M26-timestamp-in-thin-text: killed by: FAIL C1 emit twice gives identical bytes
+ok   M27-lockstep-removed: killed by: FAIL C3 one carrier away from full is refused (exit 1)
+ok   M28-partly-full-allowed: killed by: FAIL C10c a consistent partly-full tree is refused (exit 1)
+ok   M29-link-not-restored-on-full: killed by: FAIL C6b every byte, link and the declaration equal the original
+ok   M30-recovery-not-run: killed by: FAIL C19e --form full --write recovers (exit 0)
+ok   M31-fixed-temp-name-no-excl: killed by: FAIL C35 temp files: O_EXCL + O_NOFOLLOW, a new name per call, a planted symlink at the name is not written th
+ok   M32-write-ignores-recorded-sha: killed by: FAIL C36 --write refuses a full text that differs from the recorded sha256 (exit 1), nothing changes
+ok   M33-journal-deleted-after-failed-rb: killed by: FAIL C37b the journal is kept
+ok   M34-sighup-unhandled: killed by: FAIL C20 SIGHUP during the write: exit 2 and every byte, link, declaration restored
+ok   M35-rollback-result-not-verified: killed by: FAIL C37 a failing write whose rollback also fails exits 2 and says the rollback did not finish
+ok   M36-state-check-removed: killed by: FAIL C29 --write after a kill and a later edit is refused (exit 2) and says which file
+ok   M37-emit-overwrites-foreign-file: killed by: FAIL C33 --emit into another checkout's root (full carriers there) is refused (exit 1)
+ok   M38-journal-json-dropped-last: killed by: FAIL C34d drop_journal removes journal.json FIRST (a kill never leaves a journal whose copies are gone)
+ok   M39-stale-journal-dir-kept: killed by: FAIL C34c a journal directory without journal.json is removed by --write, which then completes (exit 0)
+ok   M40-declaration-state-not-checked: killed by: FAIL C41e an edit of carrier_forms.tsv between the plan and the journal: refused (exit 1), edit intact
+ok   M41-rollback-backup-not-kept: killed by: FAIL C32 the rollback left a timestamped backup with the thin roots it replaced
+ok   M42-unrecorded-note-removed: killed by: FAIL C39 --check on a tree with no recorded sha256 names the gap (NOTE on stderr, exit 0 stays)
+ok   M43-write-no-state-check-at-roots: killed by: FAIL C31c the other three roots are back to the original full text
+ok   R3A-fulltext-file-state-unchecked: killed by: FAIL C41f cards -> full: an edit of a full-text file between the plan and the journal: refused (exit 1), edit 
+ok   R3B-link-target-unchecked: killed by: FAIL C41g a full-text LINK re-pointed between the plan and the journal: refused (exit 1), the link is as the o
+ok   R3C-pruning-keeps-none: killed by: FAIL C32 the rollback left a timestamped backup with the thin roots it replaced
+ok   R3D-abandon-deletes-copies: killed by: FAIL C29f ... the journal is no longer in the way and its copies are in the backups area
+ok   R3E-no-check-before-links: killed by: FAIL C42f cards -> full: an edit just before the links: no link was replaced at all (exit 2), edit intact
+ok   R3E2-no-check-before-declaration: killed by: FAIL C52 a root edited after its replace and before the declaration: exit 2, the declaration was NOT replaced,
+ok   R3F-abandon-without-lock: killed by: FAIL C50 --abandon-journal while a write holds the lock: exit 75, and the write is not disturbed (exit 0)
+ok   R3G-retire-drops-journal-first: killed by: FAIL C4 flip all four to cards (exit 0)
+ok   N01-root-snapshot-unchecked: killed by: FAIL C41 an edit between the plan and the journal: refused (exit 1) with the reason, nothing else changed
+ok   N02-swap-precheck-removed: killed by: FAIL C54 without the exchange, an unknown state is refused before the replace (edit intact, no temp), a known 
+ok   N03-displaced-file-unchecked: killed by: FAIL C42 an edit made AFTER the last check and BEFORE the replace: not replaced (exit 2), edit byte-identical
+ok   N04-exchange-not-undone: killed by: FAIL C42 an edit made AFTER the last check and BEFORE the replace: not replaced (exit 2), edit byte-identical
+ok   N05-put-without-expect: killed by: FAIL never reached the pause point replace:QWEN.md
+ok   N06-put-link-without-expect: killed by: FAIL never reached the pause point link:AGENTS.full.md
+ok   N07-rollback-dir-per-attempt: killed by: FAIL C32 the rollback left a timestamped backup with the thin roots it replaced
+ok   N08-temps-not-cleaned-by-recover: killed by: FAIL C45 the next --write recovers (exit 0) and no temp file is left anywhere in the tree or the git directory
+ok   N09-temp-deleted-without-copy: killed by: FAIL C45b the temps that held bytes the journal does not know were copied to a leftover directory first (4 fil
+ok   N10-emit-into-other-checkout: killed by: FAIL C46c a DIR that is the root of a git work tree is refused (exit 1), nothing written
+ok   N11-changed-tail-always-nothing: killed by: FAIL C47 an edit after the first root was written: exit 2, the message does NOT claim that nothing was overwri
+ok   N12-abandoned-hint-empty: killed by: FAIL C43f a refusal after an abandon points at the set-aside copies
+ok   N13-exdev-fallback-removed: killed by: FAIL C49 retire_journal: ONE rename of the directory and no file is unlinked; on EXDEV the copies are made, ve
+ok   N14-known-states-miss-fulltext-sha: killed by: FAIL C4 flip all four to cards (exit 0)
+ok   N15-fingerprint-follows-links: killed by: FAIL C45 the next --write recovers (exit 0) and no temp file is left anywhere in the tree or the git directory
+ok   N16-emit-without-expect: killed by: FAIL never reached the pause point replace:CLAUDE.md
+ok   N17-leftover-keeps-temp-name: killed by: FAIL C45 the next --write recovers (exit 0) and no temp file is left anywhere in the tree or the git directory
+ok   N19-abandoned-is-prunable: killed by: FAIL C43c after 7 ordinary writes and a killed and recovered one the abandoned copy of the text is still there
+ok   N20-plan-without-snapshot-of-roots: killed by: FAIL C4 flip all four to cards (exit 0)
+ok   N21-cfg-snapshot-not-recorded: killed by: FAIL C4 flip all four to cards (exit 0)
+ok   N22-wait-state-ignored-after-swap: killed by: FAIL C42 an edit made AFTER the last check and BEFORE the replace: not replaced (exit 2), edit byte-identical
+ok   N23-backup-dir-temps-kept: killed by: FAIL C45d a temp file inside a backup directory (a kill while a backup copy was written) is removed by the nex
+RESULT: 71 of 71 mutations killed
+exit 0
