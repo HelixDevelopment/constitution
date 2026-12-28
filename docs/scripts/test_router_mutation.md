@@ -26,7 +26,7 @@ Paired mutants of `router.py` and its tables (see the script's own count; MUT_DR
 
 ## Usage examples
 ```bash
-TMPDIR=/mnt/DATA7TB/claude-tmp nice -n 15 bash tests/context/test_router_mutation.sh
+TMPDIR=<scratch-dir> nice -n 15 bash tests/context/test_router_mutation.sh
 ```
 
 ## Output and exit codes

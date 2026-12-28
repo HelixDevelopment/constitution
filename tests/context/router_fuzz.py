@@ -27,6 +27,10 @@ ROOT = os.environ.get("ROUTER_ROOT") or REAL
 N = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("FUZZ_N", "4000"))
 SEED = int(os.environ.get("FUZZ_SEED", "5"))
 W = tempfile.mkdtemp(prefix="router_fuzz.")
+os.makedirs(os.path.join(W, "scripts", "gates"))
+with open(os.path.join(W, "scripts", "gates", "with_lock.sh"), "w") as fh:
+    fh.write('#!/bin/bash\nexec "$@"\n')
+os.chmod(os.path.join(W, "scripts", "gates", "with_lock.sh"), 0o755)
 os.environ["HOME"] = os.path.join(W, "home")
 os.makedirs(os.environ["HOME"])
 spec = importlib.util.spec_from_file_location("router_under_test", ROUTER)
@@ -53,7 +57,24 @@ WRAP = ["{}", "( {} )", "{{ {}; }}", "true && {}", "false || {}", "if true; then
         "ls;>o {}", "ls;</dev/null {}", "ls&&</dev/null {}", ">o {}", "2>/dev/null {}", "ls;>o;</dev/null {}",
         "cat <<E'O'F\nit's\nEOF\n{}", "cat <<\"E\"OF\nx\nEOF\n{}", "cat <<\\EOF\nx\nEOF\n{}",
         "source /dev/stdin <<'E'\n{}\nE", ". /dev/stdin <<E\n{}\nE", "eval \"$(echo a)\" ; {}",
-        "x=1 {}", "FOO=bar {}", "command {}", "builtin {}", "exec 8>&1; {}"]
+        "x=1 {}", "FOO=bar {}", "command {}", "builtin {}", "exec 8>&1; {}",
+        # round-3 (PR 152 review, round 2) T1: a heredoc body that becomes a script through a redirect the operator line does not show
+        "builtin printf '' > run.sh; { cat <<'E'\n{}\nE\n} > run.sh; . ./run.sh",
+        "builtin printf '' > run.sh; ( cat <<'E'\n{}\nE\n) > run.sh; . ./run.sh",
+        "builtin printf '' > run.sh; if true; then cat <<'E'\n{}\nE\nfi > run.sh; . ./run.sh",
+        "builtin printf '' > run.sh; cat <<'E' \\\n> run.sh\n{}\nE\n. ./run.sh",
+        "builtin printf '' > run.sh; exec > run.sh; cat <<'E'\n{}\nE\nexec >/dev/null; . ./run.sh",
+        "builtin printf '' > run.sh; echo \"$(cat <<'E'\n{}\nE\n)\" > run.sh; . ./run.sh",
+        "builtin printf '' > run.txt; cat > run.txt <<'E'\n{}\nE\n. ./run.txt",
+        "builtin printf '' > run.log; cat > run.log <<'E'\n{}\nE\n. ./run.log",
+        "builtin printf '' > run.sh; cat >> run.sh <<'E'\n{}\nE\n. ./run.sh",
+        "builtin printf '' > run.sh; cat > run.sh <<'E'\n'{}'\nE\n. ./run.sh",
+        # T2: real bash with options whose argument is not the script (the program is read from stdin)
+        "builtin printf '%s\\n' '{}' | /bin/bash -oe pipefail", "builtin printf '%s\\n' '{}' | /bin/bash -o errexit -O extglob",
+        "builtin printf '%s\\n' '{}' | /bin/bash -eo pipefail", "/bin/bash -oe pipefail <<'E'\n{}\nE",
+        # T3: unknown code after a gate script
+        "scripts/gates/with_lock.sh /bin/bash -c '{}'", "builtin printf '%s\\n' '{}' | scripts/gates/with_lock.sh /bin/bash",
+        "CMD='{}'; scripts/gates/with_lock.sh /bin/bash -c \"$CMD\"", "scripts/gates/with_lock.sh /bin/sh -c \"{}\""]
 SEP = ["\n", "; ", " && ", "\n", "\n"]
 
 
@@ -65,8 +86,9 @@ def render(parts, bad):
 
 
 def run_bash(text):
-    sh = ("ls(){ :;}; cat(){ :;}; grep(){ :;}; git(){ :;}; head(){ :;}; read(){ return 1;}; MARK(){ builtin echo RAN >&9; }\n"
-          + text)
+    # cat copies stdin to stdout or to the files named as `cat > f`; MARK is exported so that a bash started by the text finds it
+    sh = ("ls(){ :;}; cat(){ while IFS= builtin read -r l || [ -n \"$l\" ]; do builtin printf '%s\\n' \"$l\"; l=; done; }; grep(){ :;}; git(){ :;}; head(){ :;}; "
+          "read(){ return 1;}; MARK(){ builtin echo RAN >&9; }; export -f MARK\n" + text)
     out = os.path.join(W, "o")
     try:
         subprocess.run(["/bin/bash", "--norc", "-c", "exec 9>" + out + "\n" + sh], env={"PATH": "/nonexistent"},

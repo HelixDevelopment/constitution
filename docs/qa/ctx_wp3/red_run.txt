@@ -59,7 +59,7 @@ FAIL --check-data fails a class over its byte limit (got '2' want '1')
 ok   --check-data: unreadable table is BLIND (2)
 FAIL needle (positive): a known trigger selects 11.4.113 (got '' want 'True')
 FAIL needle (negative): a fabricated word selects nothing (got '' want '0')
-python3: can't open file '/mnt/DATA7TB/helix-work/wt-ctx-wp3/scripts/context/router.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch worktree>/scripts/context/router.py': [Errno 2] No such file or directory
 FAIL huge prompt: exit 0, truncated reported (got '2:' want '0:True')
 ok   output stays under the 10000-char platform ceiling
 

@@ -1,0 +1,24 @@
+Round 7 (PR 152 third review, T1 to T8) evidence. Router stays shadow/advisory. Host: shared, load 16-33 during runs; TMPDIR on tmpfs, fake HOME, env -i for fuzz.
+
+RED first (T1-T4 shapes against the round-2 router, saved copy of HEAD f3a202efc): router_struct.py 310 passed / 71 failed.
+Fuzz RED against the round-2 router (author generator, seed 31, N=800): 749 executed, 56 silent.
+
+GREEN with this router:
+  router_struct.py      402 passed, 0 failed (fallback rate on router_ordinary.txt 5 of 151 = 3.3 percent)
+  router_cases.py       378 passed, 0 failed
+  router_shapes.py      506 passed, 0 failed
+  router_unseen.py, router_golden.py, router.py --check-data (0 errors)   rc 0
+  test_router.sh        60 passed, 0 failed
+  cm_context_router.sh  VERDICT PASS; its paired mutation test 11 passed/killed, 0 failed
+  test_governance_subset_bounded.sh 12 passed, 0 failed
+
+Differential fuzz against real bash (fake HOME, marker function, containment; "executed" = bash ran the marker):
+  author generator router_fuzz.py, N=3000 each: seed 90211 executed 2787 silent 0; seed 90212 executed 2805 silent 0; seed 777001 executed 2816 silent 0.
+  reviewer-extended generator (base + ext fragments, gate wrapper, cat as a real function): base seeds 90211 90212 executed 5572 silent 0; ext seeds 55301 55302 55303 executed 10990 silent 0.
+  Before the heredoc-in-substitution fix (skip_paren) the same runs showed 1 silent (author seed 90212, nested quotes) and 2 silent (reviewer base and ext): fixed, covered by four T4 shapes in router_struct.py.
+
+Mutation (tests/context/test_router_mutation.sh):
+  6 older patterns that no longer matched were repaired (S2, S3, S9, S17, S24, R2-heredoc-sink-pipe-off); dry run: every pattern matches exactly once.
+  14 new R3- mutants of the T1 to T4 code. Selected run (the 14 new, plus the 6 repaired, plus the existing R3-credential-path-commands-off matched by the R3-* glob): 20 killed, 1 survived on the first run.
+  The survivor (R3-subst-exec-redirect-ignored) was adopted as 4 killing shapes in router_struct.py; re-run of it alone: killed (398 passed, 4 failed).
+  NOT FINISHED: the full run of all mutants. A full run was started and stopped after 4 killed mutants because of host load (about two minutes per mutant); the full suite is therefore not claimed.

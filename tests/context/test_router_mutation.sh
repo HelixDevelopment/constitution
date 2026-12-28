@@ -209,9 +209,9 @@ mut Q20-ln-patch-gates-row-gone "$AC" '|truncate|rm|chmod|chown|ln|patch|dd|rsyn
 mut S1-heredocs-not-extracted "$R" '    cmd, docs = extract_heredocs(cmd)
     cmd, comments = preprocess(cmd)' '    docs = []
     cmd, comments = preprocess(cmd)'
-mut S2-heredoc-body-not-analysed-for-shell "$R" '    if vn in SHELLS or vn in INTERPS or v in RUNNERS or not toks or (data and sink and risky):' '    if False:'
+mut S2-heredoc-body-not-analysed-for-shell "$R" '    if vn in SHELLS or vn in INTERPS or v in RUNNERS or not toks or (data and sink):' '    if False:'
 mut S3-heredoc-unknown-receiver-risk-silent "$R" '    if vn not in SHELLS and risky:
-        out.append("<heredoc-body> " + body[:RISK_SCAN_CHARS])
+        out.append(body[:RISK_SCAN_CHARS])
         ind = True' '    if False:
         ind = True'
 mut S4-unquoted-heredoc-substitution-ignored "$R" '    if not quoted:
@@ -223,7 +223,7 @@ mut S6-dropped-wrapper-text-not-scanned "$R" '    txt = " ".join(x for x in dr i
         out.append(txt)' '    pass'
 mut S7-optcode-not-flagged "$R" '        out["unresolved"].append("command:option-runs-code")' '        pass'
 mut S8-git-c-any-value-safe "$R" '                if x == "-c" and j + 1 < len(opts) and not GIT_C_SAFE.match(opts[j + 1]):' '                if False:'
-mut S9-ssh-proxycommand-not-code "$R" '                if toks[k] == "-o" and k + 1 < len(toks) and SSH_O_CODE.search(toks[k + 1]):' '                if False:'
+mut S9-ssh-proxycommand-not-code "$R" '            if c in codeletters or (c == "o" and SSH_O_CODE.search(val)):' '            if c in codeletters:'
 mut S10-env-split-string-not-code "$R" 'elif b == "env" and re.match(r"-[A-Za-z]*S|--split-string", o):' 'elif False:'
 mut S11-reader-sort-output-pure "$R" '    if w[0] in ("sort", "tree", "less") and any(re.fullmatch(r"-[A-Za-z]*[oO]\S*", x) for x in w[1:]):
         return False' '    if False:
@@ -237,14 +237,14 @@ mut S15-impure-reader-not-flagged "$R" '            out["unresolved"].append("co
 mut S16-heredoc-herestring-shell-not-sink "$R" '                if re.search(r"[$`]|" + SUBST, w):
                     o, ii = o + [SINK], True' '                if False:
                     pass'
-mut S17-interpreter-stdin-not-sink "$R" '                if (not pos or pos[0] == "-") and not code and not info:' '                if False:'
+mut S17-interpreter-stdin-not-sink "$R" '    r["stdin"] = (r["script"] in (None, "-")) and not r["code"] and not r["info"]' '    r["stdin"] = False'
 mut S18-sudo-shell-not-sink "$R" '            return out + [SINK], ind          # `sudo -s`: a root shell that runs what is piped to it' '            return out, ind'
 mut S19-rcfile-not-code "$R" '    if OPTCODE in dr or any(x.startswith(("--rcfile", "--init-file")) for x in dr):' '    if OPTCODE in dr:'
 mut S20-path-tool-skips-shared-boundary "$R" '                    cls_names += classes_for_segments(classes, [pv])      # the shared' '                    pass      # the shared'
 mut S21-search-tool-path-unchecked "$R" '        if tool in ("Grep", "Glob"):' '        if False:'
 mut S22-failclosed-ignores-sentinels "$R" 'return any(x in SENTINELS or BUILTIN_HIGH_RISK.search(x) or' 'return any(BUILTIN_HIGH_RISK.search(x) or'
 mut S23-failclosed-ignores-impure-reader "$R" ' or (READERS.match(x) and not reader_pure(x)) for x in segs)' ' for x in segs)'
-mut S24-path-normalisation-off "$R" '    segs = [re.sub(r"(?<=/)\./|/{2,}", lambda m: "" if m.group(0) == "./" else "/", x) for x in segs if x not in SENTINELS]' '    segs = [x for x in segs if x not in SENTINELS]'
+mut S24-path-normalisation-off "$R" '    segs = [" ".join(norm_word(w) for w in x.split(" ")) for x in segs if x not in SENTINELS]' '    segs = [x for x in segs if x not in SENTINELS]'
 mut S25-ansi-c-escape-heredoc-unhandled "$R" '                j += 2 if cmd[j] == "\\" else 1
             out.append(cmd[i:j + 1])' '                j += 1
             out.append(cmd[i:j + 1])'
@@ -275,7 +275,38 @@ mut R2-glob-wildcard-name-off "$R" '        if re.search(r"[*?\[]", base) and le
 mut R2-glob-brace-off "$R" '    for x in brace_expand(g):' '    for x in [g]:'
 mut R2-edit-path-raw-only "$R" '                for pv in dict.fromkeys([path, norm_path(path)]):' '                for pv in [path]:'
 mut R2-norm-prog-off "$R" '    vn = norm_prog(v)' '    vn = v'
-mut R2-heredoc-sink-pipe-off "$R" '    if re.search(r"\|", rest):
+mut R2-heredoc-sink-pipe-off "$R" '    if re.search(r"\|", rest) or rest.rstrip().endswith("\\"):
         return True' '    if False:
         return True'
+# round 3 (T1-T4): the group/exec/file-run sinks, the interpreter option table, the gate-script tail, the extra stdin readers
+mut R3-unseen-group-sink-off "$R" '    if unseen and (w0 in DATA_RECEIVERS or not w):
+        return True' '    if False:
+        return True'
+mut R3-prose-file-run-off "$R" '    return any(t and not t.startswith("/dev/") and code.count(t) >= 2 and RUNS_FILE.search(code) for t in clean)' '    return False'
+mut R3-prose-target-json-yaml "$R" 'if any(not PROSE_TARGET.fullmatch(t) for t in clean):' 'if False:'
+mut R3-subst-exec-redirect-ignored "$R" '    if re.search(r"\bexec[ \t]+\d*(?:>>?|&>)", cmd):
+        return False' '    if False:
+        return False'
+mut R3-subst-redirect-to-file-ignored "$R" '        if not t.startswith("&") and not PROSE_TARGET.fullmatch(t):
+            return False' '        if False:
+            return False'
+mut R3-interp-unknown-option-silent "$R" '                if sc["unknown"]:
+                    out.append(OPTCODE)' '                if False:
+                    out.append(OPTCODE)'
+mut R3-interp-dyn-script-silent "$R" '(rest[k].startswith(SUBST) or re.match(r"[$`]", rest[k])):' '(rest[k].startswith(SUBST)):'
+mut R3-gate-tail-not-analysed "$R" '                    to, ti = analyse(tail.strip(), 1)' '                    to, ti = [], False'
+mut R3-gate-tail-sink-ignored "$R" '                    if mark in to:
+                        out["unresolved"].append(why)' '                    if False:
+                        out["unresolved"].append(why)'
+mut R3-nested-quote-group-off "$R" '    if cmd.startswith("$(", i):
+        return skip_paren(cmd, i + 2)' '    if cmd.startswith("$(", i):
+        return None'
+mut R3-stdin-repl-silent "$R" '        elif v in STDIN_REPL:
+            return out + [SINK], ind' '        elif False:
+            return out + [SINK], ind'
+mut R3-source-variable-silent "$R" '            if re.match(r"[$`]", toks[1]):
+                out.append(OPTCODE)' '            if False:
+                out.append(OPTCODE)'
+mut R3-runner-interactive-silent "$R" '        elif v in ("docker", "podman", "kubectl") and any(' '        elif False and any('
+mut R3-ruby-fileutils-delete-off "$R" 'FileUtils\.(?:rm|remove)\w{0,10}|' ''
 printf '\n%s killed, %s survived\n' "$killed" "$survived"; [ "$survived" -eq 0 ]
