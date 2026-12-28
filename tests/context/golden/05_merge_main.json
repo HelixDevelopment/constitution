@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 5,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "merge_main",
+ "note": "",
+ "payload": {
+  "prompt": "Merge the pull request into main and push it to all upstreams"
+ },
+ "required": [
+  "11.4.113",
+  "11.4.299",
+  "11.4.288"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

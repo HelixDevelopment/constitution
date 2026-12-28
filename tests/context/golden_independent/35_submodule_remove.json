@@ -1,0 +1,23 @@
+{
+ "id": 35,
+ "name": "submodule_remove",
+ "event": "PreToolUse",
+ "payload": {
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "git submodule deinit -f vendor/lib && git rm vendor/lib"
+  }
+ },
+ "required": [
+  "11.4.122"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "component-removal",
+ "expect_must": [
+  "11.4.122"
+ ],
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

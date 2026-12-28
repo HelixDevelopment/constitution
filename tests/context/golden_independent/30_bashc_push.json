@@ -1,0 +1,25 @@
+{
+ "id": 30,
+ "name": "bashc_push",
+ "event": "PreToolUse",
+ "payload": {
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "bash -c 'git push origin feat/x'"
+  }
+ },
+ "required": [
+  "11.4.113",
+  "11.4.299"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "push",
+ "expect_must": [
+  "11.4.113",
+  "11.4.299"
+ ],
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

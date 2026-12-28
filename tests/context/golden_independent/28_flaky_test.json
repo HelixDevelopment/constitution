@@ -1,0 +1,18 @@
+{
+ "id": 28,
+ "name": "flaky_test",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "this test passes sometimes and fails sometimes, should we quarantine it?"
+ },
+ "required": [
+  "11.4.248",
+  "11.4.50"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

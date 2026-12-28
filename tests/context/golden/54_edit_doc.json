@@ -1,0 +1,24 @@
+{
+ "event": "PreToolUse",
+ "expect_action_class": "none",
+ "expect_blocked": false,
+ "expect_fallback": false,
+ "expect_must": [],
+ "forbidden": [],
+ "id": 54,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "edit_doc",
+ "payload": {
+  "tool_input": {
+   "file_path": "/p/docs/guide.md",
+   "new_string": "b",
+   "old_string": "a"
+  },
+  "tool_name": "Edit"
+ },
+ "required": [
+  "11.4.212"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

@@ -1,0 +1,20 @@
+{
+ "event": "PreToolUse",
+ "expect_action_class": "none",
+ "expect_blocked": false,
+ "expect_fallback": false,
+ "expect_must": [],
+ "forbidden": [],
+ "id": 53,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "git_status",
+ "payload": {
+  "tool_input": {
+   "command": "git status"
+  },
+  "tool_name": "Bash"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

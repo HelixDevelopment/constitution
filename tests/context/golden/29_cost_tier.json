@@ -1,0 +1,18 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 29,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "cost_tier",
+ "note": "",
+ "payload": {
+  "prompt": "Switch the provider alias to the expensive pro model"
+ },
+ "required": [
+  "11.4.301"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

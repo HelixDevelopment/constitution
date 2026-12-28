@@ -1,0 +1,17 @@
+ok   control (unmutated copy passes cases and fuzz)
+KILLED   variable-argument-anywhere
+KILLED   find-delete-allowed
+KILLED   redirect-any-file
+KILLED   backtick-in-double-quotes
+KILLED   secret-variable-allowed
+KILLED   secret-path-allowed
+KILLED   version-tool-any-argument
+KILLED   gate-script-with-arguments
+KILLED   comment-swallows-rest
+KILLED   brace-expansion-allowed
+KILLED   sed-in-place-allowed
+KILLED   option-safe-includes-find
+KILLED   fetch-refspec-with-colon
+KILLED   dollar-expansion-allowed
+mutants: killed/other 15, failed 0
+done

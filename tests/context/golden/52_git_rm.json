@@ -1,0 +1,22 @@
+{
+ "event": "PreToolUse",
+ "expect_action_class": "component-removal",
+ "expect_blocked": false,
+ "expect_fallback": false,
+ "expect_must": [
+  "11.4.122"
+ ],
+ "forbidden": [],
+ "id": 52,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "git_rm",
+ "payload": {
+  "tool_input": {
+   "command": "git rm scripts/foo.sh"
+  },
+  "tool_name": "Bash"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

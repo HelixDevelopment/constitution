@@ -1,0 +1,15 @@
+shell_allow_fuzz seed 11 N=20000:
+generated 20000, safe 2237, executed 2237, violations 0
+shell_allow_fuzz seed 21 N=20000:
+generated 20000, safe 2230, executed 2230, violations 0
+shell_allow_fuzz seed 22 N=20000:
+generated 20000, safe 2353, executed 2353, violations 0
+router_fuzz base N=3000:
+executed 2795 of 3000, silent 0
+router_fuzz ext N=3000:
+executed 2789 of 3000, silent 0
+router_fuzz ext3 N=3000:
+executed 2866 of 3000, silent 0
+false-unknown:
+router_ordinary.txt          n=151 silent= 88 not-silent= 63 (41.7%) {'silent': 88, 'flag': 63}
+reviewer benign.py (r2)      n=261 silent=110 not-silent=151 (57.9%) {'silent': 110, 'flag': 151}

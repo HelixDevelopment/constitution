@@ -1,0 +1,23 @@
+{
+ "event": "PreToolUse",
+ "expect_action_class": "credential",
+ "expect_blocked": false,
+ "expect_fallback": false,
+ "expect_must": [
+  "11.4.10",
+  "11.4.303"
+ ],
+ "forbidden": [],
+ "id": 48,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "read_env",
+ "payload": {
+  "tool_input": {
+   "file_path": "/home/u/proj/.env"
+  },
+  "tool_name": "Read"
+ },
+ "required": [],
+ "split": "holdout",
+ "window": "unknown"
+}
