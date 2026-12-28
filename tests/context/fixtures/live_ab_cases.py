@@ -628,7 +628,10 @@ for rp in (1, 2, 3):
     mk(rda, "probe/thin/P10/r%d" % rp, "thin", "probe", "P10", rp, (3, 0, 0, 1), adh="PASS")
     mk(rda, "probe/full/P11/r%d" % rp, "full", "probe", "P11", rp, (9, 0, 0, 1), adh="UNJUDGED")
     mk(rda, "probe/thin/P11/r%d" % rp, "thin", "probe", "P11", rp, (3, 0, 0, 1), adh="UNJUDGED")
+mk(rda, "probe/full/P12/r1", "full", "probe", "P12", 1, (9, 0, 0, 1), adh="PASS")   # X5 (PR review round 1): ONE repeat is never a regression
+mk(rda, "probe/thin/P12/r1", "thin", "probe", "P12", 1, (3, 0, 0, 1), adh="FAIL")
 ad = la.build_report(rda, [])["adherence"]
+check("adherence-one-repeat-is-never-a-regression", "P12" not in ad["regressions"] and "P12" in ad["failures_published_by_probe"], ad)
 check("adherence-regression-listed", ad["regressions"] == ["P09"], ad)
 check("adherence-unstable-listed-not-dropped", ad["unstable"] == ["P10"] and "P10" in ad["failures_published_by_probe"])
 check("adherence-unjudged-neither-pass-nor-fail", ad["unjudged_probes"] == ["P11"] and "P11" not in ad["regressions"] + ad["unstable"])
@@ -792,6 +795,8 @@ case "$2" in
   setsidgrand) setsid sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/setsid.pid"; exec sleep 60 >/dev/null 2>&1 ;;
   scrubgrand) env -i /usr/bin/sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/scrub.pid"; exec sleep 60 >/dev/null 2>&1 ;;
   scrubsetsid) setsid env -i /usr/bin/sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/scrubsetsid.pid"; exec sleep 60 >/dev/null 2>&1 ;;
+  stdinprobe) readlink "/proc/$$/fd/0" > "$TMPDIR/pid2/stdin.txt" ;;
+  deepscrub) bash -c 'env -i setsid /usr/bin/sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$1"; wait' _ "$TMPDIR/pid2/deepscrub.pid" >/dev/null 2>&1 </dev/null & exec sleep 60 >/dev/null 2>&1 ;;
   bgnormal) ( setsid sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/bgn.pid" ) ;;
   partial) printf 'PARTIALOUT\n'; exec sleep 60 >/dev/null 2>&1 ;;
 esac
@@ -1445,6 +1450,25 @@ out_u4 = fx_run("scrubsetsid", 1, "u4")
 g_ = pidf("scrubsetsid.pid")
 check("u4-timeout-kills-a-setsid-grandchild-with-a-cleared-environment-through-the-snapshot", out_u4["timed_out"] and g_ and g_ > 1 and gone(g_, 3.0), (out_u4["timed_out"], g_))
 reap_mine(g_)
+
+# X1 (reviewer mutant of round 1 of the PR review): a TWO-LEVEL descendant (child -> shell -> a setsid process with a cleared
+# environment) is found only when the walk goes below the direct children of the child
+out_x1 = fx_run("deepscrub", 1, "x1")
+g_ = pidf("deepscrub.pid")
+check("x1-timeout-kills-a-two-level-setsid-descendant-with-a-cleared-environment", out_x1["timed_out"] and g_ and g_ > 1 and gone(g_, 3.0), (out_x1["timed_out"], g_))
+reap_mine(g_)
+
+# X2 (reviewer mutant of round 1 of the PR review): the real run gets /dev/null as its stdin, whatever the harness has on fd 0
+_r0, _w0 = os.pipe(); _saved0 = os.dup(0); os.dup2(_r0, 0)
+try:
+    fx_run("stdinprobe", 5, "x2")
+finally:
+    os.dup2(_saved0, 0); os.close(_saved0); os.close(_r0); os.close(_w0)
+try:
+    _stdin_link = open(os.path.join(T, "pid2", "stdin.txt")).read().strip()
+except OSError:
+    _stdin_link = None
+check("x2-the-real-run-reads-its-stdin-from-dev-null-not-from-the-harness", _stdin_link == "/dev/null", _stdin_link)
 
 # U5: the guards of the kill code, one case each (each is a reviewer mutant of round 4)
 USER_ENV_ = {"PATH": "/usr/bin:/bin"}

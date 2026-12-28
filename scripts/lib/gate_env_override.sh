@@ -110,6 +110,7 @@ cm_label_sync_hooks.sh	CONSTITUTION_ROOT
 cm_label_sync_hooks.sh	LS_TEST_BIN
 cm_label_sync_mcp.sh	CONSTITUTION_ROOT
 cm_label_sync_render.sh	CONSTITUTION_ROOT
+cm_live_ab_harness.sh	CM_LIVE_AB_ENGINE
 cm_mandatory_helixtranslate_pipeline.sh	CM_TRANSLATION_DIR
 cm_mandatory_translation_review.sh	CM_TRANSLATION_DIR
 cm_multitrack_bind_on_start.sh	MULTITRACK_ENGINE_DIR

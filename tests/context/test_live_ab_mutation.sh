@@ -277,6 +277,11 @@ mut finally-snapshot-replaces-the-timeout-snapshot 'snap = {**snapshot_tree(proc
 mut percent-escape-dropped-from-escape-end '|%[0-9a-fA-F]{2})$' '|%ZZ)$'
 mut scan-gap-zero 'EMPTY_SCAN_GAP_S = 0.02 ' 'EMPTY_SCAN_GAP_S = 0.0 '
 mut every-ignored-signal-stays-ignored '        if sg == signal.SIGHUP and signal.getsignal' '        if signal.getsignal'
+# ---- PR review round 1 (B3): reviewer mutant X1 adopted, with a two-level setsid descendant case
+mut descendants-direct-children-only '                found.add(c)
+                todo.append(c)' '                found.add(c)'
+mut real-run-inherits-the-harness-stdin '                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,' '                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,'
+mut one-repeat-counts-as-a-regression 'len(f) >= 3 and "FAIL" in t' 'len(f) >= 1 and "FAIL" in t'
 # Equivalent (not listed): running the own-run pass before the whole-token patterns gives the same bytes, because the own-run pass now consumes the trailing token characters itself; the order is kept for clarity.
 # Equivalent mutants considered and NOT listed (each is subsumed by a second defence, so no test can tell them apart):
 #  - dropping the group kill in the `finally` of a run (the marker and tree-snapshot scan of reap_run ends the child and its descendants; measured: survived the suite, 2026-12-27);

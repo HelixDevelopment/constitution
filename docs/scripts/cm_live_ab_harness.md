@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-27T12:00:00Z |
+| Last modified | 2026-12-28T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -43,3 +43,7 @@ The check of the live flag is a text scan of every file under `tests/`, comment 
 
 ## Last verified
 2026-12-26: written with the WP8 harness change (Roadmap-Item CON-PENDING-CTXOPT-WP8). No live run was made; see the guide for the honest limits.
+
+## Environment override (PR 156 round 2)
+
+The gate used to read `CM_LIVE_AB_ENGINE` straight from the environment, so one ambient variable could turn a FAIL on a broken tree into a PASS. It now goes through `cm_gate_env_set` (`scripts/lib/gate_env_override.sh`): the override is honoured only under `HELIX_TEST_MODE=1`, only for a path under the temp root, and only because the pair `cm_live_ab_harness.sh` / `CM_LIVE_AB_ENGINE` is listed in `CM_GATE_TM_SEAMS`; in every other case it is ignored with a note and the tree's own engine is checked. The paired test has three cases for this (no test mode, test mode with a path outside the temp root, and the declared seam) and the mutant `engine-override-read-raw`.

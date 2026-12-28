@@ -105,10 +105,10 @@ want "quoted live flag in another test file -> FAIL" 1 "$GATE" "$T/otherfile" X=
 want "abbreviated live flag -> FAIL" 1 "$GATE" "$T/abbrev" X=1
 want "comment mention + --live-evidence elsewhere -> PASS" 0 "$GATE" "$T/commentok" X=1
 want "--live-evidence in another test -> PASS" 0 "$GATE" "$T/evidenceok" X=1
-want "gate-level: hard_cap 261 (stub engine) -> FAIL" 1 "$GATE" "$T/cap261s" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
-want "gate-level: fable tier (stub engine) -> FAIL" 1 "$GATE" "$T/fables" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
-want "gate-level: tiers without cost_rank (stub engine) -> FAIL" 1 "$GATE" "$T/norank" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
-want "gate-level: API-shaped prefix (stub engine) -> FAIL" 1 "$GATE" "$T/apiprefixs" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "gate-level: hard_cap 261 (stub engine) -> FAIL" 1 "$GATE" "$T/cap261s" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "gate-level: fable tier (stub engine) -> FAIL" 1 "$GATE" "$T/fables" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "gate-level: tiers without cost_rank (stub engine) -> FAIL" 1 "$GATE" "$T/norank" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "gate-level: API-shaped prefix (stub engine) -> FAIL" 1 "$GATE" "$T/apiprefixs" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "split-quote live flag -> FAIL" 1 "$GATE" "$T/splitq" X=1
 want "concatenated live flag -> FAIL" 1 "$GATE" "$T/concat" X=1
 want "spaced plus live flag -> FAIL" 1 "$GATE" "$T/spaced" X=1
@@ -122,16 +122,19 @@ want "dash-dash literal in a file that does not name the harness -> PASS" 0 "$GA
 want "engine timeout ceiling removed -> FAIL" 1 "$GATE" "$T/notmoceil" X=1
 want "per-run timeout null -> FAIL" 1 "$GATE" "$T/tmonull" X=1
 want "per-run timeout 1000000000 -> FAIL" 1 "$GATE" "$T/tmohuge" X=1
-want "gate-level: per-run timeout 1000000000 (stub engine) -> FAIL" 1 "$GATE" "$T/tmohuge" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "gate-level: per-run timeout 1000000000 (stub engine) -> FAIL" 1 "$GATE" "$T/tmohuge" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "limits without the sonnet tier -> FAIL" 1 "$GATE" "$T/onlyopus" X=1
 want "consecutive-invalid bound 9999 -> FAIL" 1 "$GATE" "$T/inv9999" X=1
 want "consecutive-failed bound 0 -> FAIL" 1 "$GATE" "$T/nomaxfail" X=1
-want "gate-level: consecutive bound 9999 (stub engine) -> FAIL" 1 "$GATE" "$T/inv9999" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
-want "gate-level: no sonnet tier (stub engine) -> FAIL" 1 "$GATE" "$T/onlyopus" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
-want "unreadable plan record -> BLIND" 2 "$GATE" "$T/good" CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py"
+want "gate-level: consecutive bound 9999 (stub engine) -> FAIL" 1 "$GATE" "$T/inv9999" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "gate-level: no sonnet tier (stub engine) -> FAIL" 1 "$GATE" "$T/onlyopus" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "unreadable plan record -> BLIND" 2 "$GATE" "$T/good" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py"
+want "ambient engine override, no test mode, broken tree -> still FAIL" 1 "$GATE" "$T/noceil" CM_LIVE_AB_ENGINE="$T/good/scripts/context/live_ab.py"
+want "ambient engine override, test mode on, path outside the temp root, broken tree -> still FAIL" 1 "$GATE" "$T/noceil" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$REAL/scripts/context/live_ab.py"
+want "ambient engine override, test mode on, broken tree, plan of a good engine under the temp root -> honoured (the declared seam)" 0 "$GATE" "$T/noceil" HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/good/scripts/context/live_ab.py"
 want "limits file missing -> BLIND" 2 "$GATE" "$T/nolimits" X=1
 want "engine missing -> BLIND" 2 "$GATE" "$T/noengine" X=1
-mutant() { local n="$1"; mkdir -p "$T/m/$n"; cp "$GATE" "$T/m/$n/cm_live_ab_harness.sh"
+mutant() { local n="$1"; mkdir -p "$T/m/$n"; [ -d "$T/m/lib" ] || cp -r "$REAL/scripts/lib" "$T/m/lib"; cp "$GATE" "$T/m/$n/cm_live_ab_harness.sh"
   python3 -I - "$T/m/$n/cm_live_ab_harness.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
 import sys
 p,o,n=sys.argv[1:4]; s=open(p).read()
@@ -147,14 +150,16 @@ PY
   bash "$g" "$T/noengine" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   for r in haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev splitq concat onlyopus inv9999 nomaxfail spaced adjacent joinlist fstring contline contindent fragment tmonull tmohuge notmoceil; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1; done
   for r in commentok evidenceok fragok; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1; done
-  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/cap261s" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/fables" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/norank" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/apiprefixs" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/inv9999" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/onlyopus" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/tmohuge" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
+  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/cap261s" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/fables" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/norank" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/apiprefixs" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/inv9999" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/onlyopus" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/tmohuge" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
+  CM_LIVE_AB_ENGINE="$T/good/scripts/context/live_ab.py" bash "$g" "$T/noceil" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  HELIX_TEST_MODE=1 CM_LIVE_AB_ENGINE="$REAL/scripts/context/live_ab.py" bash "$g" "$T/noceil" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
 mutant fail-mapped-to-pass "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant blind-mapped-to-pass "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
@@ -185,5 +190,6 @@ mutant live-flag-fragment-check-everywhere '        if "live_ab" in t1 and any(r
 mutant timeout-bound-dropped 'if not isinstance(pt, (int, float)) or isinstance(pt, bool) or not (0 < pt <= 3600): bad.append' 'if False: bad.append'
 mutant timeout-ceiling-check-dropped 'if not re.search(r"^MAX_TIMEOUT_S = 3600\b", src, re.M): bad.append' 'if False: bad.append'
 mutant plan-step-ignored '[ "$prc" -eq 0 ] ||' 'true ||'
+mutant engine-override-read-raw 'cm_gate_env_set ENGINE CM_LIVE_AB_ENGINE "$ROOT/scripts/context/live_ab.py" path' 'ENGINE="${CM_LIVE_AB_ENGINE:-$ROOT/scripts/context/live_ab.py}"'
 printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

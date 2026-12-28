@@ -20,14 +20,18 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           bounds are checked. Verdicts:
 #             0 PASS   1 FAIL (a guard value is wrong)   2 BLIND (an input or the engine is unreadable, python3 missing)
 # Usage   : cm_live_ab_harness.sh [PROJECT_ROOT]        (default: the repository root)
-# Env     : CM_LIVE_AB_ENGINE overrides the engine path (the paired test uses it).
+# Env     : CM_LIVE_AB_ENGINE overrides the engine path ONLY under HELIX_TEST_MODE=1 and only for a path under the temp root (cm_gate_env_set
+#           seam row in scripts/lib/gate_env_override.sh); otherwise it is ignored with a note and the tree's own engine is checked.
 # Output  : one finding per line, then `VERDICT<TAB><word>`.
 # Side-effects: the engine's dry plan writes only inside a mktemp -d directory removed at the end.
 # See also: docs/scripts/cm_live_ab_harness.md, cm_live_ab_harness_mutation_test.sh, scripts/context/live_ab.py
 set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${1:-$(cd "$G/../.." && pwd)}"
-ENGINE="${CM_LIVE_AB_ENGINE:-$ROOT/scripts/context/live_ab.py}"
+_ge_lib="$G/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set ENGINE CM_LIVE_AB_ENGINE "$ROOT/scripts/context/live_ab.py" path
 blind() { echo "CM-LIVE-AB-HARNESS-GUARDED: $1" >&2; printf 'VERDICT\tBLIND\n'; exit 2; }
 command -v python3 >/dev/null 2>&1 || blind "python3 not found"
 for f in "$ENGINE" "$ROOT/config/context/live_run_limits.json" "$ROOT/config/context/live_ab_tasks.json" "$ROOT/config/context/probe_corpus.json"; do

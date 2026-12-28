@@ -29,7 +29,7 @@ bash scripts/gates/cm_live_ab_harness_mutation_test.sh
 ```
 
 ## Output and exit codes
-45 cases and 29 mutants (an earlier text said 28; counted 2026-12-27 as the number of `mutant` lines; new: the indented backslash-newline live flag) (assembled live-flag forms, the timeout bound and its code ceiling). `ok`/`FAIL` per case, KILLED/SURVIVED per mutant, a final count; exit 0 only when all pass.
+48 cases and 30 mutants (45 and 29 before the PR 156 round 2, which adds the engine-override cases and the mutant `engine-override-read-raw`; an earlier text said 28; counted 2026-12-27 as the number of `mutant` lines; new: the indented backslash-newline live flag) (assembled live-flag forms, the timeout bound and its code ceiling). `ok`/`FAIL` per case, KILLED/SURVIVED per mutant, a final count; exit 0 only when all pass.
 
 ## Edge cases
 Gate-level checks use a labelled stub engine (gate-logic fixture) so the gate's own checks decide, not the engine's earlier refusal.
