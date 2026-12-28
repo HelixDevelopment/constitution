@@ -1,7 +1,7 @@
 # Operator decisions — index
 
-**Revision:** 3
-**Last modified:** 2026-12-09T14:31:13Z
+**Revision:** 4
+**Last modified:** 2026-12-27T00:00:00Z
 
 Index of every Markdown document under `docs/operator_decisions/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,8 +10,17 @@ H1, read from the file itself; nothing here is invented.
 
 Recorded operator decisions (§11.4.66) and their reasoning.
 
-**5 documents.** (Counted 2026-12-09: every `.md` under `docs/operator_decisions/` except this index.)
+**14 documents.** (Counted 2026-12-27: every `.md` under `docs/operator_decisions/` except this index.)
 
+- [Relayed operator decisions, 2026-12-24: topology-gap verdict, review speed rules, 10x order, context efficiency](2026-12-24_speedup_and_context_efficiency.md)
+- [Relayed operator decisions, 2026-12-23: retest unblock answers](2026-12-23_retest_unblock_answers.md)
+- [Relayed operator decisions, 2026-12-21 and 2026-12-22](2026-12-21_decisions.md)
+- [Relayed operator decisions, 2026-12-20: release when QA-ready, smaller bar, tag order](2026-12-20_release_when_qa_ready.md)
+- [Relayed operator decisions, 2026-12-18: guards, live-test consumers, Firebase, Codeberg](2026-12-18_unblock_answers.md)
+- [Relayed operator decisions, 2026-12-16 (daytime and evening): unblocking V74](2026-12-16_unblock_answers.md)
+- [Relayed operator decisions, 2026-12-09: masking, ids, cleanup, forks, tags, CodeGraph, order](2026-12-09_pre_release_and_ids.md)
+- [Relayed operator decisions, 2026-12-08 (with the 2026-12-09 addenda): V74 pickup](2026-12-08_v74_pickup_decisions.md)
+- [Relayed operator decisions, 2026-12-01: making the Jev decision layer active](2026-12-01_jev_activation_answers.md)
 - [D15 decision note: TOON suites vs the absent `toon_format` prerequisite (2026-12-05)](2026-12-05_d15_toon_prerequisite_decision.md)
 - [Relayed operator decisions, 2026-11-11](2026-11-11_relayed_decisions.md)
 - [Relayed operator decisions, 2026-11-12 (night)](2026-11-12_relayed_decisions.md)

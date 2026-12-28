@@ -1,0 +1,2 @@
+VERDICT	PASS
+rc=0

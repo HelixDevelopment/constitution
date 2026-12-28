@@ -1,7 +1,7 @@
 # Guides — index
 
-**Revision:** 8
-**Last modified:** 2026-12-09T14:30:21Z
+**Revision:** 10
+**Last modified:** 2026-12-28T01:43:49Z
 
 Index of every Markdown document under `docs/guides/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,13 +10,14 @@ H1, read from the file itself; nothing here is invented.
 
 Operator and developer guides: task-oriented walkthroughs for a specific workflow.
 
-**56 documents.** (Counted 2026-12-09: every `.md` under `docs/guides/` except this index — 53 direct children plus 3 under `action_prefix_system/`, measured with `find docs/guides -type f -iname '*.md' ! -path docs/guides/README.md`; each is reachable from this index.)
+**58 documents.** (Counted 2026-12-28: every `.md` under `docs/guides/` except this index — 55 direct children plus 3 under `action_prefix_system/`, measured with `find docs/guides -type f -iname '*.md' ! -path docs/guides/README.md`; each is reachable from this index.)
 
 - [Agent-stack safe defaults — fix fail-open defaults, duplicate authority and unbounded hooks, then verify](agent_stack_safe_defaults_guide.md)
 - [The /constitution command family](constitution_command_guide.md)
 - [Badge Row Guide — task by task](badge_row_guide.md)
 - [CodeGraph Tooling Guide — task by task](codegraph_tooling_guide.md)
 - [credscan User Guide - counts-only credential-shape ratchet](credscan_user_guide.md)
+- [Context live A/B — the WP8 harness guide](context_live_ab.md)
 - [Decisions Wizard Guide](decisions_wizard_guide.md)
 - [The "Ask DeepWiki" badge — consumer guide](deepwiki_badge.md)
 - [Dependency Manifest User Guide — `helix-deps.yaml` in every own-org repository](dependency_manifest_user_guide.md)
@@ -71,3 +72,4 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Action-Prefix System — User Guide](action_prefix_system/USER_GUIDE.md)
 - [Tiered code retrieval policy](TIERED_CODE_RETRIEVAL_POLICY.md)
 - [pyrightconfig.json — why it is configured this way](pyrightconfig.md)
+- [Review Speed Process Guide — faster reviews and delivery, hard surfaces unchanged](review_speed_process.md)
