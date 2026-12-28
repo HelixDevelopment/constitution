@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 44
-**Last modified:** 2026-12-27T00:00:00Z
+**Revision:** 45
+**Last modified:** 2026-12-28T00:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -971,6 +971,26 @@ Generated L0 core, L1 index and L2 cards of the context-efficiency plan, the gat
 | [footprint](footprint.md) | Measures bytes and a bytes/4 token proxy per layer and carrier form, writes the JSON, judges the budgets. |
 | [cm_context_footprint_budget](cm_context_footprint_budget.md) | Gate `CM-CONTEXT-FOOTPRINT-BUDGET`: L0 and core-form budgets, core anchors present, no stale layer; BLIND never passes. |
 | [cm_context_footprint_budget_mutation_test](cm_context_footprint_budget_mutation_test.md) | Paired §1.1 test of the footprint gate, with 15 engine and wrapper mutants. |
+
+## Context-efficiency router (WP3)
+
+Deterministic task-aware router, shadow mode only, with an allow-list command analyser, its golden fixtures, gate and paired tests.
+
+| Guide | Summary |
+| --- | --- |
+| [router](router.md) | Task-aware router of the context-efficiency plan (WP3); shadow mode only; a Bash command is quiet only when the allow-list proves it. |
+| [shell_allow](shell_allow.md) | Strict allow-list parser for Bash commands; safe only when fully parsed and every command is allow-listed. |
+| [shell_allow_cases](shell_allow_cases.md) | Safe and unknown cases of the allow-list module and the router-level silence checks. |
+| [shell_allow_fuzz](shell_allow_fuzz.md) | Fuzz of the allow-list module against real bash: a safe verdict must run only listed words and write nothing. |
+| [shell_allow_realprog](shell_allow_realprog.md) | Runs the real programs over the allow-list option tables in a throw-away repository and compares directory, network and clock effects. |
+| [router_fuzz](router_fuzz.md) | Fuzz of the router against real bash: no executed risky case may be silent. |
+| [router_golden](router_golden.md) | Golden runner and recall measurement for the router. |
+| [router_unseen](router_unseen.md) | Non-gating measured recall on the 56 unseen reviewer prompts. |
+| [test_router](test_router.md) | Suite for the router and the allow-list module. |
+| [test_shell_allow_mutation](test_shell_allow_mutation.md) | Paired mutants of `shell_allow.py`; each must make the suite fail. |
+| [test_governance_subset_bounded](test_governance_subset_bounded.md) | Suite for the bounded fallback of `governance_subset.py`. |
+| [cm_context_router](cm_context_router.md) | Gate `CM-CONTEXT-ROUTER-SHADOW`. |
+| [cm_context_router_mutation_test](cm_context_router_mutation_test.md) | Paired §1.1 test of the router gate. |
 
 ## Link hygiene
 

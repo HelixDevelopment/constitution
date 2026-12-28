@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 24,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "review",
+ "note": "",
+ "payload": {
+  "prompt": "Run an independent code review on the diff with xhigh effort"
+ },
+ "required": [
+  "11.4.209",
+  "11.4.142",
+  "11.4.134"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

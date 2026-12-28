@@ -445,147 +445,102 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
-id="context-efficiency-wp5b-structural-fix-compare-and-swap-write-path-of-the-carrier-generator-not-a-release-roadmap-item-con-pending-ctxopt-wp5b-struct-provisional-independent-review-owed-supersedes-pr-151">Context
-efficiency WP5b structural fix: compare-and-swap write path of the
-carrier generator (not a release; Roadmap-Item
-CON-PENDING-CTXOPT-WP5B-STRUCT; PROVISIONAL, independent review owed;
-supersedes PR 151)</h4>
+id="context-efficiency-wp3-allow-list-replacement-of-the-routers-text-risk-scan-not-a-release-roadmap-item-con-pending-ctxopt-wp3-allowlist-supersedes-pr-152-provisional-independent-review-owed">Context
+efficiency WP3: allow-list replacement of the router's text risk scan
+(not a release; Roadmap-Item CON-PENDING-CTXOPT-WP3-ALLOWLIST;
+supersedes PR 152; PROVISIONAL, independent review owed)</h4>
 <ul>
-<li><strong>Fixed (review of PR 151, round 3, N1 to N7):</strong>
-<code>scripts/context/carrier_generate.py</code> writes as a
-compare-and-swap state machine: every file is replaced only if its
-current content is one the journal knows, checked under the lock, in
-<code>write_journal</code> and at the replace itself
-(<code>renameat2</code> exchange; the displaced file is re-checked and
-exchanged back on an unknown state); an edit made between plan and write
-is refused and kept (N1). Backups of set-aside (<code>-abandoned</code>)
-journals are never pruned (N2). Temps left by a kill are removed or kept
-as <code>-leftover</code> by recovery (N4). <code>--emit</code> refuses
-thin files that carry operator notes and other checkouts' roots (N5).
-Refusal messages say what was changed and how to recover (N6). One
-rollback directory per journal (N7).</li>
-<li><strong>Tests (round 2 of the review of PR 159):</strong> generator
-test 251 passed, 0 failed (full tree and flipped tree); interrupt fuzz
-<code>tests/context/test_carrier_generate_interrupt.sh</code> 1474
-points, 0 failed (adds a core master, the <code>os.replace</code>
-fallback and edit-then-signal runs); mutation harness 95 mutants, 95 of
-95 killed (the reviewer's RV1 to RV12 and the R2-* set included; N18 was
-removed as equivalent); thin-tree matrix subset SAME-PASS for the
-generator test, the account-name gate and the status-summary test.</li>
-<li><strong>Fixed (review of PR 159, round 1, F1 to F12):</strong>
-<code>--write</code> refuses a thin root that holds an operator note
-unless <code>--accept-root-change</code> (a never-pruned copy is kept);
-the displaced file is kept until it is proven to be a known state, and
-SIGINT, SIGTERM and SIGHUP are held back while the exchange and its
-check run; the replaced-files list is truthful; retention is 3 of each
-pruned kind; the git directory is fsynced after the journal directory is
-created; no personal path in the matrix script or its tables; docs state
-the open-file-handle limit.</li>
-<li><strong>Not verified:</strong>
-<code>cm_carrier_script_classes</code> fails on <code>github/main</code>
-itself with the same single defect
-(<code>scripts/context/footprint.py</code>, inherited; re-measured, the
-earlier figure of 54 was wrong); where <code>renameat2</code> is
-unavailable a window remains; a writer holding an open file handle, and
-owner, ACL and xattrs of replaced files, are not covered; the
-independent round-2 review is owed. See
-<code>docs/qa/ctx_wp5b/README.md</code>.</li>
-</ul>
-<h4
-id="context-efficiency-wp5b-thin-carrier-generator-and-thinned-tree-proof-not-a-release-roadmap-item-con-pending-ctxopt-wp5b-provisional-independent-review-owed">Context
-efficiency WP5b: thin carrier generator and thinned-tree proof (not a
-release; Roadmap-Item CON-PENDING-CTXOPT-WP5B; PROVISIONAL, independent
-review owed)</h4>
-<ul>
-<li><strong>New (nothing flips; the four root carriers stay
-<code>full</code>):</strong>
-<code>scripts/context/carrier_generate.py</code>
-(<code>--form full|core|cards --carrier &lt;name|all&gt; --write|--check|--emit DIR</code>)
-generates the thin carrier text deterministically (header, L0 core, L1
-index, plus the L2 cards for <code>cards</code>), changes all four
-carriers atomically and puts every file back byte-for-byte on any
-failure, including a failing <code>carrier_body.sh --check</code>; a
-partly-full declaration, stale layers and a size over
-<code>layer_limits.json</code> are refused.
-<code>scripts/context/context_mode.sh status|progressive|dual|monolith</code>:
-<code>progressive</code> and <code>dual</code> are refused (exit 3)
-because the router (WP3) is not landed.</li>
-<li><strong>27 of the 47 adapt rows now read the carrier full text
-through <code>carrier_body</code></strong> (the python tools in
-<code>progressive/</code>, <code>session_usage.py</code>,
-<code>status_summary_archive.py</code>, the anchor-citation test, the 8
-anchor-wired mutation tests, the pr-delivery account-name gate and its
-test, the 4 covenant mutation tests,
-<code>cm_canonical_mirror_body_lockstep_mutation_test.sh</code>,
-<code>cm_covenant_12_9_propagation.sh</code>,
-<code>test_289_clause_d_not_overbroad.sh</code>,
-<code>print_compact_excerpts.sh</code>,
-<code>render-governance-twins.sh</code>,
-<code>test_anchor_renumber_integrity.sh</code>); their rows are
-<code>adapted-wp5a</code>. 20 rows stay <code>adapt</code> (listed in
-<code>docs/qa/ctx_wp5b/README.md</code>). The classes census gains three
-rows it lacked (footprint tools and the deferrals table).</li>
-<li><strong>Tests:</strong>
-<code>tests/context/test_carrier_generate.sh</code> 46 checks; its
-mutation test kills 10 of 10 (one unreachable guard and its surviving
-mutation were removed). <code>scripts/context/thin_tree_matrix.sh</code>
-runs scripts in a full and a thinned <code>--no-local</code> clone. On
-the 32 INVALID or UNVERIFIED rows: 20 pass in both states, 9 fail
-identically in both (not thin related), 1 fails only in the full state,
-2 hit the 600 s cap; 0 fail only when thinned. Evidence:
-<code>docs/qa/ctx_wp5b/</code>.</li>
-<li>Not verified: no independent review; full suite and gate sweep not
-run; no router, hooks or live session; <code>@</code> import in rules
-unconfirmed.</li>
-<li><strong>Round 2 (review of PR 151, findings F1 to F15; counts below
-supersede the numbers above):</strong> <code>carrier_generate.py</code>
-is journal-first (byte copies and sha256 of every carrier and full text
-under the git dir; the four full texts are created and read back before
-any root carrier; SIGINT, SIGTERM, SIGHUP and any exception roll back
-from the journal; a SIGKILL journal is rolled back by the next run; a
-thin root is never taken as full text; the sha256 of each full text is
-recorded and <code>--check --form full</code> compares against it;
-exclusive O_EXCL temp files, no symlink targets; flock lock, exit 75;
-clean errors, exit codes 0/1/2/64/75; exactly one mode flag;
-<code>--emit</code> refuses the root, carriers and symlinks).
-<code>context_mode.sh</code> checks that <code>router.py</code> is
-non-empty and parses, flags a stale record, and never overwrites an
-operator-owned <code>helix-monolith.md</code>.
-<code>thin_tree_matrix.sh</code> commits the thin tree in the clone,
-records the revision and thin commit, and exits non-zero on capped,
-differing, missing or empty runs (<code>--known</code> file for
-diagnosed rows). <code>cm_pr_delivery_account_name_free.sh</code> reads
-through <code>carrier_body</code> and exits 0 on a committed thin tree.
-Tests: <code>test_carrier_generate.sh</code> 128 passed, 0 failed;
-mutation test 28 of 30 killed in the full run, M16 removed as
-equivalent, M28 strengthened and checked alone (29 mutants remain).
-Classes: 335 files, 52 <code>adapted-wp5a</code>, 11 <code>adapt</code>.
-Thin-tree matrix at the committed thin head: 12 rows SAME-PASS (13 with
-the account-name mutation test of the second matrix), one THIN-ONLY-FAIL
-fixed in the test (<code>test_status_summary_archive.sh</code> 39 / 0 on
-a flipped clone), round7 CAPPED, round4, round8, full_automation and
-layout_mutations fail the same way in both states (fixture lacks
-<code>setup_dependencies.sh</code>; owed). Evidence:
-<code>docs/qa/ctx_wp5b/</code>. The real carriers are still not
-flipped.</li>
-<li><strong>Round 3 (review of PR 151, findings D1 to D7):</strong>
-every file the journal covers must equal its journalled old or new
-sha256 before a rollback, a recovery or a forward write replaces it;
-otherwise exit 2, nothing overwritten, journal kept
-(<code>--abandon-journal</code> sets it aside); a rollback keeps a
-timestamped copy and a finished run retires its journal by one rename
-(D1, D3); <code>--emit</code> overwrites only files with the
-generated-thin marker (D2);
-<code>tests/context/test_carrier_generate.sh</code> builds its fixtures
-from the full text and passes on a flipped clone, 165 passed 0 failed on
-both (D4, was 101/27); the five reviewer mutants RA, RB, RC, RD, RG are
-tests now and the mutation set is 42 mutants (40 killed in the one pass,
-M01 re-run alone and killed, M22 recorded equivalent and removed; the 13
-new ones killed) (D5); a NOTE names the missing recorded sha256 on a
-fresh clone, a WP9 precondition (D6); three wrong statements corrected
-(D7). Matrix subset of four scripts SAME-PASS. Evidence:
-<code>docs/qa/ctx_wp5b/</code>. Not run: full suite, full gate sweep,
-the other matrix rows; the real carriers are not flipped.</li>
+<li><strong>Why:</strong> the round-3 review of PR 152 (NO-GO, hard
+stop) found a regression only fuzzing showed and two classes of unlisted
+shell spellings the router stayed silent on: a text deny-list cannot
+enumerate shell. Operator decision: structural replacement. PR 152 stays
+open and unmerged.</li>
+<li><strong>Change:</strong> <code>scripts/context/shell_allow.py</code>
+(new, standard library only) parses a Bash command under a small strict
+grammar and calls it <code>safe</code> only when every command word is
+on an allow-list with a modelled flag shape (round 3 of PR 161 closes
+classes (a variable or a word mixing variable and glob is checked like
+any expansion): any glob, bracket or tilde operand is unknown except for
+echo, ls, wc, du, stat; <code>ps</code> takes only an exact option list;
+<code>awk</code> one fixed print shape; <code>date</code> fixed options;
+<code>pip list --outdated</code>, <code>npx</code>, <code>go</code>,
+<code>git show-signature</code>, any git argument with <code>%</code>,
+<code>file -z</code>, <code>diff -r</code> are unknown; round 2 of PR
+161: doubtful verbs and options were dropped instead of modelled, a
+value taken from the next word may not look like an option, only a fixed
+list of variables is harmless); everything else (unknown commands,
+unparseable quoting, heredocs, <code>$'..'</code>, comments with code,
+<code>case</code>, process substitution, wrappers, interpreters, writes,
+command substitution, brace expansion, credential-looking variables or
+paths) is <code>unknown</code>. <code>scripts/context/router.py</code>
+drops the scanner: a command that is not proven safe gets
+<code>command:not-allow-listed</code> or
+<code>command:unparseable</code> and the bounded fallback; an
+unterminated quote with a class or risk token is <code>blocked</code>.
+<code>should_complete</code> stays false, shadow mode only, no hook
+calls the router. Preserved from PR 152: the bounded fallback in
+<code>governance_subset.py</code> with its test, data tables, gate
+<code>CM-CONTEXT-ROUTER-SHADOW</code> with its paired test, golden,
+independent and unseen sets.</li>
+<li><strong>Tests (new):</strong> <code>shell_allow_cases.py</code> (959
+cases, 0 failed, reviewer shapes assembled from fragments),
+<code>shell_allow_realprog.py</code> (new: runs the real programs over
+the option tables in a throw-away repository, 3000 runs stratified per
+verb and option plus 14 pinned effect shapes, 0 violations, network
+verbs skipped where no network isolation exists; red against the round-1
+module with 15), <code>shell_allow_fuzz.py</code> (every text-safe
+verdict executed in real bash with logging stubs, shell builtins run for
+real: seeds 1, 2, 3 at N=20000, 0 violations),
+<code>router_fuzz.py</code> (real bash with a marker function, three
+modes, N=3000 each, silent 0), <code>test_shell_allow_mutation.sh</code>
+(76 mutants plus control, all killed; 16 also killed by the default
+real-program check), <code>test_router.sh</code> 62 of 62,
+<code>test_governance_subset_bounded.sh</code> 12 of 12, gate paired
+test (see <code>docs/qa/ctx_wp3_allowlist/gate_mutation_run.txt</code>).
+Evidence: <code>docs/qa/ctx_wp3_allowlist/</code>.</li>
+<li><strong>Measured, honestly:</strong> the false-unknown (benign
+command flagged) rate is 51.0 % on the project's 151 ordinary commands
+and 65.1 % on the reviewers' 261 benign commands (round 1: 41.7 % and
+57.9 %); PR 152 was 2.6 % there because it was silent on unlisted
+shapes. Unseen-prompt recall is unchanged at 0.3651.</li>
+<li><strong>Repair round (PR 161 round-3 review P1 to P4, one narrow
+round):</strong> awk operands may not start with <code>/</code> or
+contain <code>inet</code> (gawk <code>/inet4/</code> and
+<code>/inet6/</code> opened sockets); <code>printf</code> takes only
+<code>% s d i o u x X c f e E g G %%</code> conversions and no
+<code>-v</code> (<code>printf 'x%n' PATH</code> changed PATH); any git
+argument containing <code>%</code> is unknown (<code>%+GK</code>,
+<code>% GK</code>, <code>%(signature:grade)</code> started gpg); the
+eleven surviving reviewer mutants are adopted (mutation suite: 76
+mutants plus control, 16 killed by the real-program check; 959 cases).
+Not run by the real-program check on purpose: awk <code>/inet4/</code>
+(no network probes here), covered by cases and mutants only. Rg
+secret-output examples and doc fixes added.</li>
+<li><strong>Second repair round (round-4 check Q1 to Q5, P7):</strong>
+<code>--sort</code> is no longer accepted by git branch, tag and
+for-each-ref (a <code>signature</code> sort key started gpg);
+<code>npm</code> is removed (its <code>--help</code> writes a log under
+the home directory); <code>docker top</code> and <code>podman top</code>
+are unknown; new cases for <code>git log -1 --format=%GK</code>,
+<code>printf -- 'x%n' PATH</code> and <code>printf -vPATH x</code>, with
+two mutants that kill the weak forms of the <code>%</code> and
+printf-option rules (the percent check applied only to the first git
+argument; only the exact <code>-v</code> refused); the committed
+mutation log is a fresh clean full run; false-unknown rates re-measured:
+79 of 151 = 52.3 % and 171 of 261 = 65.5 %. Mutation suite: 76 mutants
+plus control; 959 cases.</li>
+<li><strong>Documented residual (round-5 check R1, text only):</strong>
+a listed tool may create its own first-use state files or start its own
+helpers (podman storage database and <code>newuidmap</code>,
+<code>podman --version</code> config directory, gh device-id file, java
+<code>hsperfdata</code> under <code>/tmp</code>); "writes no file" in
+the module header and guides means no project file and none named by the
+text. No table changed.</li>
+<li><strong>Not claimed:</strong> no live hook or session; the option
+tables are run against the real programs only over the generated option
+set; <code>safe</code> does not mean the output is free of secrets and a
+listed network client may reach a network; residual classes are listed
+in <code>docs/scripts/router.md</code>; independent review is owed.</li>
 </ul>
 <h4
 id="context-efficiency-wp8-structural-replacement-of-pr-148-live-ab-comparison-harness-not-a-release-roadmap-item-con-pending-ctxopt-wp8-struct-provisional-independent-review-owed-no-live-run-was-made">Context
