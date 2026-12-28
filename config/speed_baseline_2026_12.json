@@ -1,0 +1,49 @@
+{
+  "frozen": "2026-12-28",
+  "name": "speed_baseline_2026_12",
+  "pr_range": [
+    120,
+    161
+  ],
+  "purpose": "Frozen baseline for the review and delivery speed programme. Trend metric only, never a gate (section 11.4.230(E.6)).",
+  "quoted": {
+    "fix_and_queue_time": "UNKNOWN",
+    "full_suite_units_at_900s_cap_quoted": 26,
+    "full_suite_wall_h_quoted": 13.7,
+    "harness_minutes_per_pr": "UNKNOWN",
+    "note": "Figures quoted from the speed study (PLAN_v3.md section 1, measure.md). Definitions differ from the frozen git values above where stated; they are context, not gates.",
+    "prs_closed_in_study": 1,
+    "prs_in_study": 42,
+    "prs_merged_in_study": 35,
+    "prs_open_in_study": 6,
+    "reopen_or_escape_rate": "UNKNOWN",
+    "review_no_go_quoted_measure_md": 82,
+    "review_no_go_quoted_rounds_replay": 84,
+    "review_reports_quoted_measure_md": 112,
+    "review_reports_quoted_rounds_replay": 117,
+    "review_round_definition": "one report file; verdict = first GO / GO-with-follow-ups / NO-GO token after the word 'verdict' (fixes the 112 vs 117 difference by one definition; both quoted counts stay as history)",
+    "round1_no_go_share_quoted": "36 of 42 (86%)",
+    "wall_h_mean_quoted": 8.0,
+    "wall_h_median_quoted": 3.8,
+    "wall_h_p75_quoted": 9.3
+  },
+  "quoted_sha256": "b49cd4dd6a402784acabc11f9b59e2cfd9b55dca5762494abb426eeffc3a1f52",
+  "schema": 1,
+  "source_hashes": {
+    "PLAN_v3.md": "sha256:5df2df68389e82a6ee425ebad7e63fba8edf58e6d5aec118a419b5c023a852d5",
+    "measure.md": "sha256:649815701decf6571f82b94a2ca7b284522dcce3d42188eed238850a87cf925d"
+  },
+  "source_note": "values = scripts/speed/pr_metrics.py report on source_ref (merged PRs #120-161 present on that first-parent history); reproduces the 33 PRs / 206 non-merge commits / 18 twin-only / 48 base merges of the study.",
+  "source_ref": "b3317accee17c507534e0220dfe48b61853dc3ae",
+  "values": {
+    "merge_commits": 48,
+    "merged_prs": 33,
+    "non_merge_commits": 206,
+    "prs_with_base_merge": 25,
+    "twin_only_commits": 18,
+    "twin_touch_commits": 58,
+    "wall_h_median": 3.54,
+    "wall_h_p75": 6.92
+  },
+  "values_sha256": "ec4ac63e03f5b4fb4825f45a368fd4b2cf06982549a8da24565c35b2ba232956"
+}

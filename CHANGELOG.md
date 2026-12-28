@@ -1,5 +1,12 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Speed programme S0: PR measurement events and frozen baseline (not a release; Roadmap-Item CON-PENDING-SPEED-S0; PROVISIONAL, independent review owed)
+
+- **New:** `scripts/speed/pr_metrics.py` (`record`, `report`, `compare`): an append-only event journal outside the work tree with a closed event set, git-derived metrics per merged PR (non-merge commits, base merges, twin-only commits, wall time) and a baseline comparison. One definition of twin-only (all files are generated twins), of a review round (one report file) and of a verdict. Missing data prints `UNKNOWN`, an empty range is BLIND (exit 2). Trend metric only; nothing reads it as a gate.
+- **New:** `config/speed_baseline_2026_12.json` (values and quoted study figures, each with a sha256; `source_ref` b3317ac). Re-running the report there for #120 to #161 gives 33 merged PRs, 206 non-merge commits, 18 twin-only commits, 48 base merges, as in the study.
+- **Tests:** `tests/speed/test_pr_metrics.sh` 38 checks; `tests/speed/test_pr_metrics_mutation.sh` kills 10 of 10 mutants. Docs: `docs/guides/pr_metrics_guide.md`, three `docs/scripts` pages, manifest rows, README link.
+- **Not verified:** no independent review; no step writes events yet (the journal is voluntary); fix, harness and queue time have no baseline (`UNKNOWN`).
+
 #### Context efficiency WP5b structural fix: compare-and-swap write path of the carrier generator (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP5B-STRUCT; PROVISIONAL, independent review owed; supersedes PR 151)
 
 - **Fixed (review of PR 151, round 3, N1 to N7):** `scripts/context/carrier_generate.py` writes as a compare-and-swap state machine: every file is replaced only if its current content is one the journal knows, checked under the lock, in `write_journal` and at the replace itself (`renameat2` exchange; the displaced file is re-checked and exchanged back on an unknown state); an edit made between plan and write is refused and kept (N1). Backups of set-aside (`-abandoned`) journals are never pruned (N2). Temps left by a kill are removed or kept as `-leftover` by recovery (N4). `--emit` refuses thin files that carry operator notes and other checkouts' roots (N5). Refusal messages say what was changed and how to recover (N6). One rollback directory per journal (N7).
