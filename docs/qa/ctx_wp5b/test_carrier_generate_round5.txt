@@ -1,0 +1,297 @@
+ok   C1 emit twice gives identical bytes
+ok   C1b core form is smaller than cards form
+ok   C1c thin text has no pointer heading
+ok   C1d thin text has no absolute path or ISO date
+ok   C1e head -n 8 of the thin CLAUDE.md still names the Helix constitution (setup.sh hs_is_helix_const)
+ok   C1f the four thin carriers differ only by their own name
+ok   C1g emit left the tree unchanged
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C2b --check --form cards reports drift (exit 1)
+ok   C3 one carrier away from full is refused (exit 1)
+ok   C3b the refusal changed nothing
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C4 flip all four to cards (exit 0)
+ok   C4b carrier_forms.tsv says cards for all four
+ok   C4c carrier_body --check passes after the flip
+ok   C4d carriers/full/CLAUDE.full.md is now a real file with the original bytes
+ok   C4e the anchor-body line multiset of the full text equals the original
+ok   C4f the root CLAUDE.md is the generated cards form
+ok   C4h cards form (163129 B) fits its limit (179329 B)
+ok   C5 one carrier cards -> core is allowed
+ok   C5b QWEN is core, the others stay cards
+ok   C6 roll back to full (exit 0)
+ok   C6b every byte, link and the declaration equal the original
+ok   C6c the root files are byte-identical to the checkout
+ok   C7 regenerate the thin form after a canon change (exit 0)
+ok   C7b the rolled-back carriers hold the changed text, not the old one
+ok   C7c the stale layers are refused (canon changed, layers not regenerated)
+ok   C8 a failing write exits 2
+ok   C8b all four carriers and the declaration are unchanged after the failure
+ok   C8c no staging file is left behind
+ok   C9 a core form over its limit is refused (exit 1)
+ok   C9b the refusal changed nothing
+ok   C10 partly full carriers are refused (exit 1)
+ok   C10b the refusal changed nothing
+ok   C10c a consistent partly-full tree is refused (exit 1)
+ok   C10d ... by the lockstep rule
+ok   C10e ... and nothing changed
+ok   C12 a failing carrier_body --check after the write exits 2
+ok   C12b the failed post-check restored every carrier
+ok   C11 status reports no mode, 4 full, router absent
+ok   C11b progressive without a router is refused (exit 3)
+ok   C11c dual without a router is refused (exit 3)
+ok   C11d an unknown HELIX_CONSTITUTION_MODE is an error (exit 2)
+ok   C11e monolith with full carriers writes the status line only
+ok   C11e2 an EMPTY router.py does not satisfy the router precondition (exit 3)
+ok   C11e3 a router.py that does not parse does not satisfy it (exit 3)
+ok   C11f progressive with full carriers is refused (exit 1)
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C11g progressive with thin carriers and a router is recorded
+ok   C11h the progressive record removed the monolith rules file
+ok   C11i monolith with thin carriers imports the full text
+ok   C11j status after progressive/monolith reports the recorded mode
+ok   C13 the cards form holds core.md, then index.md, then cards.json verbatim
+ok   C13b the core form holds core.md and index.md verbatim and no cards
+ok   C14 the thin AGENTS.md (cards form) equals the thin CLAUDE.md but for the carrier names
+ok   C14 the thin GEMINI.md (cards form) equals the thin CLAUDE.md but for the carrier names
+ok   C14 the thin QWEN.md (cards form) equals the thin CLAUDE.md but for the carrier names
+ok   C14c the thin CLAUDE.md points at its own full text carriers/full/CLAUDE.full.md
+ok   C14c the thin AGENTS.md points at its own full text carriers/full/AGENTS.full.md
+ok   C14c the thin GEMINI.md points at its own full text carriers/full/GEMINI.full.md
+ok   C14c the thin QWEN.md points at its own full text carriers/full/QWEN.full.md
+ok   C14d ... and at no other carrier's full text
+ok   C14b the index is not inside a comment: no line of the thin text opens an HTML comment
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C15 root modes are kept by the flip (640, 600)
+ok   C15b the full-text files keep the modes of the old root files
+ok   C15c modes survive the roll back
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C16 a hand-edited thin root is drift (exit 1)
+ok   C16b a cards form over its limit is refused (exit 1)
+ok   C16c the refusal changed nothing
+ok   C17 a row for a non-carrier is an error (exit 2)
+ok   C17b nothing changed
+ok   C18 failure after the four full texts, before any root (exit 2)
+ok   C18b every byte, link and the declaration are as before
+ok   C18c no temp file and no journal remain
+ok   C18d failure after 1 root carrier(s): exit 2 and state restored
+ok   C18d failure after 2 root carrier(s): exit 2 and state restored
+ok   C18d failure after 3 root carrier(s): exit 2 and state restored
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C18e a failing roll back to full is itself undone (exit 2, state as before)
+ok   C19 the killed run died by SIGKILL (137)
+ok   C19b the journal is on disk and the declaration still says full
+ok   C19c two roots are thin and two are still full text
+ok   C19k at the moment of the kill the full text of every carrier is on disk outside the journal (root or a real full-text file)
+ok   C19d --check refuses to report the half-done tree as in form (exit 2)
+ok   C19e --form full --write recovers (exit 0)
+ok   C19f the four root carriers are the original full text again
+ok   C19g every state is as before the killed run, and no journal remains
+ok   C19h a later --write of ANOTHER form recovers first and then completes (exit 0)
+ok   C19i the full texts are intact after recovery + flip
+ok   C19j the form is cards for all four
+ok   C20 SIGTERM during the write: exit 2 and every byte, link, declaration restored
+ok   C20 SIGINT during the write: exit 2 and every byte, link, declaration restored
+ok   C20 SIGHUP during the write: exit 2 and every byte, link, declaration restored
+ok   C21 --form full --write on a thin-root-declared-full tree is refused (exit 1) and changes nothing
+ok   C21 --form core --write on a thin-root-declared-full tree is refused (exit 1) and changes nothing
+ok   C21 --form cards --write on a thin-root-declared-full tree is refused (exit 1) and changes nothing
+ok   C21b the full-text files are untouched
+ok   C22 --emit into the repository root is refused (exit 1)
+ok   C22b --emit into a symlink that resolves to the root is refused (exit 1)
+ok   C22c --emit into carriers/full is refused (exit 1)
+ok   C22d --emit through a symlink named like a carrier is refused (exit 1)
+ok   C22e none of this changed the tree
+ok   C22f the target of the planted symlink is unchanged
+ok   C22g --check --write is a usage error (64)
+ok   C22h --emit D --write is a usage error (64)
+ok   C22i ... and wrote nothing
+ok   C22j a repeated --form is a usage error (64)
+ok   C22k --emit through a planted symlink to an unrelated file is refused and writes nothing through it
+ok   C27 a journal copy that fails its sha256 is refused (exit 2), the tree is left as it was
+ok   C27b the journal is kept
+ok   C28 a thin CLAUDE.md under a full declaration (links intact) is refused (exit 1), nothing changes
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C23 an emptied full text fails --check (exit 1)
+ok   C23b ... and a roll back to full refuses to take it (exit 1)
+ok   C23c the thin root was not replaced by the empty file
+ok   C23d a thin file in place of the full text is refused (exit 1)
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C23e an edited full text differs from the recorded sha256 (--check exit 1)
+ok   C23f --accept-full-change accepts a deliberate edit (exit 0)
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C23g form full: a root that differs from the recorded sha256 fails --check (exit 1)
+ok   C24 a symlinked root carrier is refused (exit 1)
+ok   C24b the symlink target is unchanged
+ok   C24c the other carriers are unchanged
+ok   C25 a concurrent --write is refused with exit 75
+ok   C25b a damaged layer_limits.json is a clean error (exit 2, no traceback)
+ok   C25c an unwritable --emit directory is a clean error (exit 2, no traceback)
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C25d a roll back to full does not need layer_limits.json (exit 0)
+ok   C25e ... and restores the original text
+carrier_generate: NOTE: no recorded sha256 for CLAUDE.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for AGENTS.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for GEMINI.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+carrier_generate: NOTE: no recorded sha256 for QWEN.md (a fresh clone): a truncated or damaged full text cannot be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts were verified against canon)
+ok   C26 status flags a recorded mode whose router is gone as STALE
+ok   C26b an operator-owned helix-monolith.md is not overwritten (exit 1)
+ok   C26c ... and is unchanged
+ok   C26d a symlinked .claude is refused (exit 1)
+ok   C26e ... and nothing was written through it
+ok   C29 --write after a kill and a later edit is refused (exit 2) and says which file
+ok   C29b the edited GEMINI.md and the edited full-text file are byte-identical to the edits
+ok   C29c the journal is kept
+ok   C29d --abandon-journal only takes --root (usage error 64)
+ok   C29e --abandon-journal sets the journal aside (exit 0)
+ok   C29f ... the journal is no longer in the way and its copies are in the backups area
+ok   C29g ... and the edits are still there
+ok   C30 newer committed text in the carriers: --write is refused (exit 2)
+ok   C30b the newer text is on disk in all four carriers, unchanged
+ok   C30c ... and the journal is kept
+ok   C31 an edit of a not-yet-written root during the write fails the write (exit 2)
+ok   C31b the edited QWEN.md is byte-identical to the edit
+ok   C31c the other three roots are back to the original full text
+ok   C31d an edit made after the first root was written: exit 2, the edit is byte-identical, the journal is kept
+tests/context/test_carrier_generate.sh: line 387: asnap: command not found
+tests/context/test_carrier_generate.sh: line 388: asnap: command not found
+ok   C40b ... and NOTHING else was replaced (the roots stay as the killed run left them)
+ok   C40 an edited carrier_forms.tsv after a kill is refused (exit 2), named, and left as edited
+ok   C32 the rollback left a timestamped backup with the thin roots it replaced
+ok   C33 --emit into another checkout's root (full carriers there) is refused (exit 1)
+ok   C33b ... and its full carriers are untouched
+ok   C33c --emit into a directory holding a small foreign AGENTS.md is refused (exit 1)
+ok   C33d ... and wrote nothing at all there
+ok   C33e --emit onto a directory named like a carrier is refused (exit 1)
+ok   C33f --emit over files this tool generated is allowed (regeneration, exit 0, cards form now)
+ok   C34 after a finished write no journal directory remains and the pre-write copies are a backup
+ok   C34b --check names a stale journal directory (exit 2)
+ok   C34c a journal directory without journal.json is removed by --write, which then completes (exit 0)
+ok   C34d drop_journal removes journal.json FIRST (a kill never leaves a journal whose copies are gone)
+ok   C35 temp files: O_EXCL + O_NOFOLLOW, a new name per call, a planted symlink at the name is not written through
+ok   C36 --write refuses a full text that differs from the recorded sha256 (exit 1), nothing changes
+ok   C36b ... and --accept-full-change lets the same write through (exit 0)
+ok   C37 a failing write whose rollback also fails exits 2 and says the rollback did not finish
+ok   C37b the journal is kept
+ok   C37c the next run completes the rollback: every byte, link and the declaration as before
+ok   C38 a rollback whose read-back differs from the journal exits 2
+ok   C38b ... and keeps the journal
+ok   C39 --check on a tree with no recorded sha256 names the gap (NOTE on stderr, exit 0 stays)
+ok   C39b once a write recorded the sha256 a truncated full text fails --check (exit 1)
+ok   C41 an edit between the plan and the journal: refused (exit 1) with the reason, nothing else changed
+ok   C41b the edit is byte-identical, every other file is as before, no journal, no temp file
+ok   C41b2 ... and no temp file is left
+ok   C41c an edit of a root not yet copied into the journal (journal half made): refused (exit 1), edit intact, journal removed
+ok   C41d an edit of a root ALREADY copied into the journal: the write stops (exit 2), the edit is intact, nothing was replaced
+ok   C41e an edit of carrier_forms.tsv between the plan and the journal: refused (exit 1), edit intact
+ok   C41f cards -> full: an edit of a full-text file between the plan and the journal: refused (exit 1), edit intact
+ok   C41g a full-text LINK re-pointed between the plan and the journal: refused (exit 1), the link is as the operator left it
+ok   C42 an edit made AFTER the last check and BEFORE the replace: not replaced (exit 2), edit byte-identical
+ok   C42b ... the full text of every carrier is still on disk, the journal is kept, no temp file is left
+ok   C42c ... no temp file
+ok   C42d ... the full text of every carrier is on disk outside the journal
+ok   C42e cards -> full: an edit of a full-text file between the last check and the link: not replaced (exit 2), edit intact
+ok   C42f cards -> full: an edit just before the links: no link was replaced at all (exit 2), edit intact
+ok   C42g an edit of carrier_forms.tsv just before the declaration is written: exit 2, edit intact
+ok   C42i an edit of carrier_forms.tsv after the last check and before the replace: not replaced (exit 2), edit intact
+ok   C42h without renameat2 the tool still flips and rolls back (exit 0, 0), says so once, and the round trip is byte-exact
+ok   C43 after a git checkout the journal holds the only copy of the text: --write refuses (exit 2)
+ok   C43b --abandon-journal exits 0 and says the directory is never pruned and where the full text is
+ok   C43c after 7 ordinary writes and a killed and recovered one the abandoned copy of the text is still there, byte-identical
+ok   C43d ... byte for byte every file of the abandoned journal equals the journal as it was
+ok   C43e ... and the ordinary backups were still pruned (at most 3 kept of EACH kind that is pruned)
+ok   C43f a refusal after an abandon points at the set-aside copies
+ok   C43g only the kinds of finished runs are pruned: abandoned, leftover and replaced directories (5 each, more than the retention) all survive, done keeps 3
+ok   C44a ... and NOTHING else was replaced (every root, link, full-text file and the declaration as before)
+ok   C44 an edit of ONLY a full-text file after a kill: refused (exit 2), named, edit intact, journal kept
+ok   C44b0 ... and NOTHING else was replaced
+ok   C44b a full-text path replaced by a link to an unexpected target: refused (exit 2), the link is untouched
+ok   C44c0 ... and NOTHING else was replaced
+ok   C44c an edit of ONLY a root carrier after a kill: refused (exit 2), edit intact
+ok   C45 the next --write recovers (exit 0) and no temp file is left anywhere in the tree or the git directory
+ok   C45b the temps that held bytes the journal does not know were copied to a leftover directory first (4 files, bytes identical)
+ok   C45c --check names a leftover temp file on stderr and still exits 0
+ok   C45d a temp file inside a backup directory (a kill while a backup copy was written) is removed by the next --write
+ok   C46 a generated file with an operator note appended is refused (exit 1) and kept
+ok   C46b a thin file that is not byte-identical to this checkout's generated text (stale or from elsewhere) is refused (exit 1) and kept
+ok   C46c a DIR that is the root of a git work tree is refused (exit 1), nothing written
+ok   C46d a DIR with this tool's layout (config/carrier_forms.tsv) is refused (exit 1), nothing written
+ok   C46e an edit of an --emit target between the check and the replace: not replaced (exit 2), edit intact, says what was written
+ok   C47 an edit after the first root was written: exit 2, the message does NOT claim that nothing was overwritten and names what was replaced
+ok   C48 five failing rollback attempts leave ONE rollback backup directory
+ok   C48b the next normal run completes the rollback: state as before
+ok   C49 retire_journal: ONE rename of the directory and no file is unlinked; on EXDEV the copies are made, verified, then the journal is dropped
+ok   C50 --abandon-journal while a write holds the lock: exit 75, and the write is not disturbed (exit 0)
+ok   C51 compare-and-swap: absent/known states are replaced, anything else is refused and left alone, no temp file remains
+ok   C52 a root edited after its replace and before the declaration: exit 2, the declaration was NOT replaced, the edit is intact
+ok   C53 the declaration edited after the journal, before the first replace: exit 2, no root and no full text replaced or created, edit intact
+ok   C53b ... and no temp file
+carrier_generate: NOTE: renameat2 is not available here: the last check before a replace is a plain read, so an edit made within microseconds of the replace can still be lost
+ok   C54 without the exchange, an unknown state is refused before the replace (edit intact, no temp), a known one is replaced
+ok   R2-F1a a thin root with an operator note: --write core is REFUSED (exit 1), the file is byte-identical, and the message names AGENTS.md
+ok   R2-F1b ... and core -> full is refused the same way (the note is not dropped from the root)
+ok   R2-F1c with --accept-root-change the write goes through (exit 0) and a copy of the root is kept in a '-replaced' directory
+ok   R2-F1d ... and that copy survives six further writes (the kind is never pruned)
+ok   R2-F1d2 ... five more operator notes accepted in turn: all five copies are still there (more than the retention of 3 for the kinds that are pruned)
+ok   R2-F1e a STALE generated thin root (the recorded text of this clone's last write, canon since changed) is regenerated without a flag (exit 0)
+ok   R2-F1f a thin root with no record of this clone and text that is not the current generated text is refused (it cannot be told from an operator note); the flag accepts it
+ok   R2-F1g --accept-root-change applies to --write only (usage error 64 otherwise)
+ok   R2-F2a SIGINT right after the exchange, edit made after the pre-check: the edit is back in QWEN.md or kept in a named file, never deleted (exit 2)
+ok   R2-F2a2 SIGINT: the edit is still on disk after the next --write
+ok   R2-F2a SIGTERM right after the exchange, edit made after the pre-check: the edit is back in QWEN.md or kept in a named file, never deleted (exit 2)
+ok   R2-F2a2 SIGTERM: the edit is still on disk after the next --write
+ok   R2-F2a SIGHUP right after the exchange, edit made after the pre-check: the edit is back in QWEN.md or kept in a named file, never deleted (exit 2)
+ok   R2-F2a2 SIGHUP: the edit is still on disk after the next --write
+ok   R2-F2b a second edit arriving between the exchange and its undo: BOTH edits are still on disk
+ok   R2-F2c an exchange whose undo FAILS keeps the displaced file (the operator's edit) and names it
+ok   R2-F6b an exchange that is undone tells the caller (swap, then undo), so a replaced-files list is truthful
+ok   R2-F2d SIGINT, SIGTERM and SIGHUP are blocked while the exchange and the check of the displaced file run
+ok   R2-RV5 renameat2 answering ENOSYS falls back to a plain atomic replace
+ok   R2-RV5 renameat2 answering EINVAL falls back to a plain atomic replace
+ok   R2-RV5 renameat2 answering ENOTSUP falls back to a plain atomic replace
+ok   R2-RV12 an absent target is linked in with RENAME_NOREPLACE: a file that appears at the last moment is refused and left intact
+ok   R2-RV10 the data of the new file is fsynced BEFORE it is renamed in, the directory after
+ok   R2-RV7 a directory that resolves outside the root is refused and nothing is written through it
+ok   R2-RV8 not enough free space: refused (exit 1), nothing changed, no journal
+ok   R2-RV1 a damaged .fulltext copy in the journal is NOT used for a rollback (exit 2, files untouched)
+ok   R2-RV2 a damaged .fullfile copy in the journal is NOT used for a rollback (exit 2, files untouched)
+ok   R2-RV9 a journal that belongs to another tree (a copied checkout) is refused (exit 2), files untouched
+ok   R2-RV3 a rollback restores the file mode of every root carrier
+ok   R2-RV4 a SIGTERM that arrives while the rollback runs does not interrupt it: every file is back as it was
+ok   R2-F7 after 4 good and 2 undone writes the newest 3 of EACH kind are kept (done 3, undone 2)
+ok   R2-F6 an edit right after the first replace (before the read-back): the message does NOT say that nothing was overwritten and names CLAUDE.md as replaced
+ok   R2-F8 the git directory is fsynced (the journal's directory entry) before the first root file is replaced
+ok   C55 the round-2 probe ran to its end (exit 0, no crash)
+ok   C55b docs and docstring state the open-file-handle limit and no longer claim a single window
+ok   C55c no personal host path in the shipped matrix script, its evidence tables or the tool
+RESULT: 251 passed, 0 failed

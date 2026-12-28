@@ -77,6 +77,21 @@ STATE_ORDER = [
 ]
 
 
+def carrier_body(root, name):
+    """Full text of a governance carrier (context-efficiency WP5b): the one resolution is
+    scripts/gates/lib/carrier_body.sh. A tree without that library has not adopted it: the root file."""
+    import os
+    import subprocess
+    from pathlib import Path
+    lib = os.path.join(str(root), "scripts", "gates", "lib", "carrier_body.sh")
+    if not os.path.isfile(lib):
+        return Path(root) / name
+    r = subprocess.run(["bash", lib, str(root), name], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("carrier_body: " + r.stderr.strip())
+    return Path(r.stdout.strip())
+
+
 def slurp(path):
     """Read a file; return None when it is unreadable (a null is never evidence)."""
     try:
@@ -404,7 +419,7 @@ def mirror_ledger_gap(root, ledger):
     mirror_dir = root
     mirror_text = []
     for name in ("AGENTS.md", "CLAUDE.md", "QWEN.md", "GEMINI.md"):
-        text = slurp(os.path.join(mirror_dir, name))
+        text = slurp(str(carrier_body(mirror_dir, name)))
         if text is not None:
             mirror_text.append(text)
     joined = "\n".join(mirror_text)

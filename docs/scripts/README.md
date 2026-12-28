@@ -1756,6 +1756,12 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [cm_thin_carrier_delivery](cm_thin_carrier_delivery.md)
 - [cm_thin_carrier_delivery_mutation_test](cm_thin_carrier_delivery_mutation_test.md)
 - [prove_thin_carrier_matrix](prove_thin_carrier_matrix.md)
+- [carrier_generate](carrier_generate.md)
+- [context_mode](context_mode.md)
+- [thin_tree_matrix](thin_tree_matrix.md)
+- [test_carrier_generate](test_carrier_generate.md)
+- [test_carrier_generate_interrupt](test_carrier_generate_interrupt.md)
+- [carrier_fuzz_runner](carrier_fuzz_runner.md)
 
 | Document | Purpose |
 | --- | --- |

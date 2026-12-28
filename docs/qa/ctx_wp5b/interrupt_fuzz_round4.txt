@@ -1,0 +1,40 @@
+# Interrupt fuzz, round 4: scenario lines copied from the run logs (stride > 1 because the host load was 30 to 66)
+# Not all lines are from the final code:
+#  - f1, f2, f3: code BEFORE the clean_temps backup-dir fix and before the ABANDON scenario fix (f3's three FAIL lines are
+#    the real defect that led to that fix; f7's "ABANDON ... 0 points" lines were a vacuous scenario, fixed afterwards).
+#  - f4 to f7 (except those two ABANDON lines): final code. The ABANDON re-run (KILL 3 points, TERM 3 points, 0 bad) and its
+#    log were not kept as a file; it is stated in the README as run, not as a recorded file.
+#  - "exit 143" lines: those runs were stopped by the author after the scenarios shown (not a test failure).
+== f1.log
+scenario KILL-full-to-cards: 53 points, 0 bad (signal KILL, stride 1, of 53 operations)
+== f2.log
+scenario KILL-full-to-cards: 53 points, 0 bad (signal KILL, stride 1, of 53 operations)
+== f3.log
+scenario KILL-cards-to-full: 20 points, 0 bad (signal KILL, stride 3, of 60 operations)
+scenario KILL-midwrite-full-to-cards: 13 points, 0 bad (signal KILL, stride 6, of 73 operations)
+scenario TERM-full-to-cards: 18 points, 0 bad (signal TERM, stride 3, of 53 operations)
+scenario INT-cards-to-full: 20 points, 0 bad (signal INT, stride 3, of 60 operations)
+scenario HUP-full-to-core: 18 points, 0 bad (signal HUP, stride 3, of 53 operations)
+FAIL KILL-recovery-of-full-to-cards point 4/100 SIGKILL: the run after an interrupted recovery (rc 0) did not restore the original state
+FAIL KILL-recovery-of-full-to-cards point 10/100 SIGKILL: the run after an interrupted recovery (rc 0) did not restore the original state
+FAIL KILL-recovery-of-full-to-cards point 16/100 SIGKILL: the run after an interrupted recovery (rc 0) did not restore the original state
+== f4.log
+scenario KILL-full-to-cards: 18 points, 0 bad (signal KILL, stride 3, of 53 operations)
+scenario KILL-cards-to-full: 20 points, 0 bad (signal KILL, stride 3, of 60 operations)
+scenario KILL-midwrite-full-to-cards: 13 points, 0 bad (signal KILL, stride 6, of 73 operations)
+scenario TERM-full-to-cards: 18 points, 0 bad (signal TERM, stride 3, of 53 operations)
+== f5.log
+scenario INT-cards-to-full: 10 points, 0 bad (signal INT, stride 6, of 60 operations)
+scenario HUP-full-to-core: 9 points, 0 bad (signal HUP, stride 6, of 53 operations)
+scenario KILL-recovery-of-full-to-cards: 17 points, 0 bad (recovery interrupted by SIGKILL, stride 6, of 100 operations)
+exit 143
+== f6.log
+scenario KILL-recovery-of-cards-to-full: 9 points, 0 bad (recovery interrupted by SIGKILL, stride 12, of 106 operations)
+exit 143
+== f7.log
+scenario ABANDON-M_full-KILL: 0 points, 0 bad (of 0 operations)
+scenario ABANDON-M_cards-TERM: 0 points, 0 bad (of 0 operations)
+scenario ENOSPC: done
+scenario RACE: done
+RESULT: 48 points passed, 0 failed
+exit 0

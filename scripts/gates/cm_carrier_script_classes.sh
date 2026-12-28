@@ -20,7 +20,7 @@
 # Rules   : the census is a literal-name grep (control-needled, §11.4.273: a known carrier-naming file must
 #           be found and a fabricated path must not). wp5b is derived: class in reads-carrier-text,
 #           writes-carrier or generator with target canonical-root gives adapted-wp5a when the file
-#           mentions carrier_body and adapt otherwise; every other row gives none. A file classified
+#           sources the carrier_body helper or calls it with an argument (a bare word or comment is not use) and adapt otherwise; every other row gives none. A file classified
 #           only-names-path must have no non-comment line that copies, cats, seds, hashes, compares or
 #           opens a carrier (floor check). Never guesses a class (§11.4.6).
 # Side-effects: none (read-only).

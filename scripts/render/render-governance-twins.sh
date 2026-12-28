@@ -32,15 +32,18 @@ DOCS="${DOCS:-Constitution AGENTS CLAUDE GEMINI QWEN}"
 command -v "$PANDOC" >/dev/null || { echo "FATAL: pandoc not found" >&2; exit 1; }
 [ -f "$TMPL" ] || { echo "FATAL: template missing: $TMPL" >&2; exit 1; }
 
+. "$ROOT/scripts/gates/lib/carrier_body.sh"
 for d in $DOCS; do
-  [ -f "$d.md" ] || { echo "skip (no source): $d.md" >&2; continue; }
+  # WP5b: a carrier's twins render its FULL text (carrier_body); a thin root file is never the source.
+  src="$(carrier_body "$ROOT" "$d.md")" || { echo "FATAL: full text of $d.md cannot be resolved" >&2; exit 1; }
+  [ -f "$src" ] || { echo "skip (no source): $d.md" >&2; continue; }
   echo "[twins] $d → html/docx/pdf"
-  "$PANDOC" "$d.md" -f gfm -t html5 -s \
+  "$PANDOC" "$src" -f gfm -t html5 -s \
     -M lang=en -M title="$d" -M pagetitle="$d" \
     -V pandoc-version=3.10 \
     --template="$TMPL" --wrap=auto \
     -o "$d.html"
-  "$PANDOC" "$d.md" -f gfm -t docx -M lang=en -o "$d.docx"
+  "$PANDOC" "$src" -f gfm -t docx -M lang=en -o "$d.docx"
   if command -v weasyprint >/dev/null 2>&1; then
     weasyprint "$d.html" "$d.pdf" 2>/dev/null || echo "[twins] weasyprint failed for $d (pdf skipped)" >&2
   else

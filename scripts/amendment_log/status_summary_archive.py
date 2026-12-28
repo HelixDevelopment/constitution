@@ -178,8 +178,27 @@ def bump_revision(lines: list[str], now: str) -> None:
             lines[i] = f"| Last modified | {now} |"
 
 
+def full_text_of(carrier_arg: str) -> Path:
+    """The file that holds the FULL text of a governance carrier (context-efficiency WP5b).
+
+    A carrier named CLAUDE.md/AGENTS.md/GEMINI.md/QWEN.md may be a generated thin file whose full text, with the
+    revision table, lives at its declared path; the archive tool must edit and verify THAT file. The one resolution is
+    scripts/gates/lib/carrier_body.sh. A tree without that library, or any other file name, is used as given."""
+    import subprocess
+    p = Path(carrier_arg)
+    if p.name not in ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "QWEN.md"):
+        return p
+    lib = os.path.join(str(p.resolve().parent), "scripts", "gates", "lib", "carrier_body.sh")
+    if not os.path.isfile(lib):
+        return p
+    r = subprocess.run(["bash", lib, str(p.resolve().parent), p.name], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("status_summary_archive: carrier_body: " + r.stderr.strip())
+    return Path(r.stdout.strip())
+
+
 def cmd_archive(args: argparse.Namespace) -> int:
-    carrier, archive = Path(args.carrier), Path(args.archive)
+    carrier, archive = full_text_of(args.carrier), Path(args.archive)
     text = carrier.read_text(encoding="utf-8")
     lines = text.split("\n")
     try:
@@ -238,7 +257,7 @@ def cmd_archive(args: argparse.Namespace) -> int:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
-    carrier, archive = Path(args.carrier), Path(args.archive)
+    carrier, archive = full_text_of(args.carrier), Path(args.archive)
     failures: list[str] = []
     try:
         lines = carrier.read_text(encoding="utf-8").split("\n")

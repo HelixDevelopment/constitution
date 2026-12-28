@@ -60,8 +60,10 @@ trap 'stop_suite; exit 143' TERM
 trap 'stop_suite; exit 130' INT HUP
 SRC="$SB/src"
 mkdir -p "$SRC/tests"
+# shellcheck source=/dev/null
+. "$REAL/scripts/gates/lib/carrier_body.sh"
 for p in scripts templates .claude-plugin plugins actions skills Constitution.md CLAUDE.md AGENTS.md; do
-    cp -a "$REAL/$p" "$SRC/$p"
+    case "$p" in CLAUDE.md|AGENTS.md) cp -a "$(carrier_body "$REAL" "$p")" "$SRC/$p" ;; *) cp -a "$REAL/$p" "$SRC/$p" ;; esac
 done
 cp -a "$REAL/tests/layout" "$SRC/tests/layout"
 safe_rm_rf "$SRC/scripts/fastcycle/consumers/__pycache__" 2>/dev/null || true

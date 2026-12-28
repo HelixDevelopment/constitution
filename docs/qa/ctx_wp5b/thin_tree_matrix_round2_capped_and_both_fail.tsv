@@ -1,0 +1,15 @@
+carrier_generate: wrote form cards for CLAUDE.md,AGENTS.md,GEMINI.md,QWEN.md
+# rev 26fcd9dbdc5e4a2dffc1cb1e70b8d4ce42da5dc9 thin-commit 943b91039596c6cee3fb07dad5f447e36e9b6cad form cards CLAUDE.md full=746803 thin=163129 bytes
+scripts/gates/cm_pr_delivery_account_name_free_mutation_test.sh	full	0	1514	[mutation:account-name] PASS: 122 cases behaved as required and 77 of 77 gate mutants were killed — cm_pr_delivery_account_name_free.sh genuinely discriminate
+scripts/gates/cm_pr_delivery_account_name_free_mutation_test.sh	thin	0	1535	[mutation:account-name] PASS: 122 cases behaved as required and 77 of 77 gate mutants were killed — cm_pr_delivery_account_name_free.sh genuinely discriminate
+tests/layout/test_layout_mutations.sh	full	1	1817	layout_mutations: PASS=38 FAIL=7 
+tests/layout/test_layout_mutations.sh	thin	1	1875	layout_mutations: PASS=38 FAIL=7 
+tests/sync/test_full_automation.sh	full	1	17	sync-full-automation: PASS 27 FAIL 7 
+tests/sync/test_full_automation.sh	thin	1	19	sync-full-automation: PASS 27 FAIL 7 
+tests/layout/test_round4_hardening.sh	full	1	220	round4_hardening: PASS=12 FAIL=23 
+tests/layout/test_round4_hardening.sh	thin	1	159	round4_hardening: PASS=12 FAIL=23 
+# VERDICTS
+# VERDICT scripts/gates/cm_pr_delivery_account_name_free_mutation_test.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/layout/test_layout_mutations.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/sync/test_full_automation.sh: BOTH-FAIL-DIAGNOSED (full rc 1, thin rc 1)
+# VERDICT tests/layout/test_round4_hardening.sh: BOTH-FAIL-DIAGNOSED (full rc 1, thin rc 1)

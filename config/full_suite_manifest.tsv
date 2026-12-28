@@ -1109,6 +1109,9 @@ tests/context/test_consumer_setup_bytes.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_consumer_update_wiring.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_carrier_generate.sh	sh	entry	default	bash	-	auto
+tests/context/test_carrier_generate_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_carrier_generate_interrupt.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_core_layer.sh	sh	entry	default	bash	-	auto
 tests/context/test_core_layer_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_governance_subset_bounded.sh	sh	entry	default	bash	-	auto
@@ -1722,3 +1725,5 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
+tests/context/carrier_generate_round2_probe.py	py	member	heavy	-	tests/context/test_carrier_generate.sh	auto: run by tests/context/test_carrier_generate.sh
+tests/context/carrier_fuzz_runner.py	py	member	heavy	-	tests/context/test_carrier_generate_interrupt.sh	auto: run by tests/context/test_carrier_generate_interrupt.sh

@@ -1,0 +1,99 @@
+carrier_generate: wrote form cards for CLAUDE.md,AGENTS.md,GEMINI.md,QWEN.md
+# rev 7a08343af03cb16bb656d648e5d902d1a6ab1d23 form cards CLAUDE.md full=746803 thin=163129 bytes
+scripts/anchors/tests/test_link_check.py	full	0	2	PASS 
+scripts/anchors/tests/test_link_check.py	thin	0	3	PASS 
+scripts/fastcycle/tests/test_consumer_migrate_red.sh	full	0	405	== Summary: ok 121 / NOT ok 0 == 
+scripts/fastcycle/tests/test_consumer_migrate_red.sh	thin	0	318	== Summary: ok 121 / NOT ok 0 == 
+scripts/fastcycle/tests/test_io_trace_red.sh	full	77	0	SKIP: consumer-project files absent under <scratch>: CLAUDE.md (test targets a consumer layout, not canon alone) reason=topology_u
+scripts/fastcycle/tests/test_io_trace_red.sh	thin	77	0	SKIP: consumer-project files absent under <scratch>: CLAUDE.md (test targets a consumer layout, not canon alone) reason=topology_u
+scripts/gates/cm_decisions_override_valid_mutation_test.sh	full	1	21	cm_decisions_override_valid mutation test: pass=14 fail=2 
+scripts/gates/cm_decisions_override_valid_mutation_test.sh	thin	1	21	cm_decisions_override_valid mutation test: pass=14 fail=2 
+scripts/gates/cm_setup_prompt_latest_present_mutation_test.sh	full	0	101	META RESULT: PASS (all fixtures classified, all mutants killed) 
+scripts/gates/cm_setup_prompt_latest_present_mutation_test.sh	thin	0	134	META RESULT: PASS (all fixtures classified, all mutants killed) 
+scripts/gates/covenant_propagation_superspec_exclusion_test.sh	full	77	1	SKIP reason=topology_unsupported 
+scripts/gates/covenant_propagation_superspec_exclusion_test.sh	thin	77	0	SKIP reason=topology_unsupported 
+scripts/gates/covenant_propagation_superspec_exclusion_topology_test.sh	full	0	14	# pass=7 fail=0 
+scripts/gates/covenant_propagation_superspec_exclusion_topology_test.sh	thin	0	14	# pass=7 fail=0 
+tests/context/test_consumer_setup_bytes.sh	full	0	127	consumer-setup-bytes: PASS 41 FAIL 0 
+tests/context/test_consumer_setup_bytes.sh	thin	0	52	consumer-setup-bytes: PASS 41 FAIL 0 
+tests/decisions/test_chaos_stress.sh	full	0	117	test_chaos_stress: pass=20 fail=0 
+tests/decisions/test_chaos_stress.sh	thin	0	102	test_chaos_stress: pass=20 fail=0 
+tests/decisions/test_round10.sh	full	1	101	test_round10: pass=77 fail=1 
+tests/decisions/test_round10.sh	thin	1	65	test_round10: pass=77 fail=1 
+tests/decisions/test_round11.sh	full	1	40	test_round11: pass=28 fail=1 
+tests/decisions/test_round11.sh	thin	1	58	test_round11: pass=28 fail=1 
+tests/decisions/test_round2.sh	full	0	56	test_round2: pass=136 fail=0 
+tests/decisions/test_round2.sh	thin	0	81	test_round2: pass=136 fail=0 
+tests/decisions/test_round3.sh	full	1	44	test_round3: pass=185 fail=2 
+tests/decisions/test_round3.sh	thin	0	50	test_round3: pass=187 fail=0 
+tests/decisions/test_round4.sh	full	1	75	test_round4: pass=161 fail=1 
+tests/decisions/test_round4.sh	thin	1	93	test_round4: pass=161 fail=1 
+tests/decisions/test_round5.sh	full	0	64	test_round5: pass=114 fail=0 
+tests/decisions/test_round5.sh	thin	0	77	test_round5: pass=114 fail=0 
+tests/deps/test_pdftotext_setup_dependency.sh	full	0	162	RESULT: pass=259 fail=0 
+tests/deps/test_pdftotext_setup_dependency.sh	thin	0	157	RESULT: pass=259 fail=0 
+tests/docs/test_no_dead_methodology_link.sh	full	0	294	PASS: 0 dead links (17 mentions kept; inline, reference-style, href and autolink mutants detected over all tracked md/html) 
+tests/docs/test_no_dead_methodology_link.sh	thin	124	600	
+tests/extensions/test_install_agent_extensions.sh	full	0	80	TOTAL: 18 passed, 0 failed, 0 skipped (installer: <scratch>/full/scripts/agent_extensions/install_agent_extensions.sh) 
+tests/extensions/test_install_agent_extensions.sh	thin	0	78	TOTAL: 18 passed, 0 failed, 0 skipped (installer: <scratch>/thin/scripts/agent_extensions/install_agent_extensions.sh) 
+tests/extensions/test_link_authority.sh	full	0	126	== link-authority: PASS=22 FAIL=0 SKIP=0 == 
+tests/extensions/test_link_authority.sh	thin	0	134	== link-authority: PASS=22 FAIL=0 SKIP=0 == 
+tests/install/test_agent.sh	full	1	72	agent_unit_fake: PASS 66 FAIL 138 
+tests/install/test_agent.sh	thin	1	76	agent_unit_fake: PASS 66 FAIL 138 
+tests/install/test_determinism.sh	full	0	54	determinism: PASS 5 FAIL 0 
+tests/install/test_determinism.sh	thin	0	58	determinism: PASS 5 FAIL 0 
+tests/install/test_e2e.sh	full	0	55	e2e: PASS 31 FAIL 0 
+tests/install/test_e2e.sh	thin	0	49	e2e: PASS 31 FAIL 0 
+tests/install/test_security.sh	full	0	160	security: PASS 95 FAIL 0 
+tests/install/test_security.sh	thin	0	143	security: PASS 95 FAIL 0 
+tests/install/test_setup_script.sh	full	124	603	t22 against the REAL constitution scripts (hooks installer, helix-deps scaffold) 
+tests/install/test_setup_script.sh	thin	124	603	  ok   t22 real constitution carries CLAUDE.md inheritance 
+tests/layout/test_canonical_root_layout.sh	full	0	31	canonical_root_layout: PASS=49 FAIL=0 
+tests/layout/test_canonical_root_layout.sh	thin	0	28	canonical_root_layout: PASS=49 FAIL=0 
+tests/pi-constitution/test_cli.sh	full	1	1	cli: PASS 1 FAIL 2 
+tests/pi-constitution/test_cli.sh	thin	1	0	cli: PASS 1 FAIL 2 
+tests/prompts/test_setup_prompt_behaviour.sh	full	1	10	RESULT: behaviour pass=83 fail=1 skip=0 
+tests/prompts/test_setup_prompt_behaviour.sh	thin	1	11	RESULT: behaviour pass=83 fail=1 skip=0 
+tests/prompts/test_setup_prompt_round3.sh	full	0	17	RESULT: round3 pass=65 fail=0 skip=0 
+tests/prompts/test_setup_prompt_round3.sh	thin	0	22	RESULT: round3 pass=65 fail=0 skip=0 
+tests/prompts/test_setup_prompt_round4.sh	full	0	9	RESULT: round4 pass=97 fail=0 skip=1 
+tests/prompts/test_setup_prompt_round4.sh	thin	0	10	RESULT: round4 pass=97 fail=0 skip=1 
+tests/prompts/test_setup_prompt_round5_stops.sh	full	0	60	RESULT: round5_stops pass=158 fail=0 skip=0 
+tests/prompts/test_setup_prompt_round5_stops.sh	thin	0	120	RESULT: round5_stops pass=158 fail=0 skip=0 
+tests/prompts/test_setup_prompt_round7.sh	full	0	84	RESULT: round7 pass=38 fail=0 skip=0 
+tests/prompts/test_setup_prompt_round7.sh	thin	0	77	RESULT: round7 pass=38 fail=0 skip=0 
+tests/test_no_head_red_builder.sh	full	0	49	PASS=7 FAIL=0 SKIP=0 
+tests/test_no_head_red_builder.sh	thin	0	8	PASS=7 FAIL=0 SKIP=0 
+# VERDICTS
+# VERDICT scripts/anchors/tests/test_link_check.py: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT scripts/fastcycle/tests/test_consumer_migrate_red.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT scripts/fastcycle/tests/test_io_trace_red.sh: BOTH-FAIL-SAME-RC (full rc 77, thin rc 77)
+# VERDICT scripts/gates/cm_decisions_override_valid_mutation_test.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT scripts/gates/cm_setup_prompt_latest_present_mutation_test.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT scripts/gates/covenant_propagation_superspec_exclusion_test.sh: BOTH-FAIL-SAME-RC (full rc 77, thin rc 77)
+# VERDICT scripts/gates/covenant_propagation_superspec_exclusion_topology_test.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/context/test_consumer_setup_bytes.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/decisions/test_chaos_stress.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/decisions/test_round10.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/decisions/test_round11.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/decisions/test_round2.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/decisions/test_round3.sh: FULL-ONLY-FAIL (full rc 1, thin rc 0)
+# VERDICT tests/decisions/test_round4.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/decisions/test_round5.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/deps/test_pdftotext_setup_dependency.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/docs/test_no_dead_methodology_link.sh: CAPPED (full rc 0, thin rc 124)
+# VERDICT tests/extensions/test_install_agent_extensions.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/extensions/test_link_authority.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/install/test_agent.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/install/test_determinism.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/install/test_e2e.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/install/test_security.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/install/test_setup_script.sh: CAPPED (full rc 124, thin rc 124)
+# VERDICT tests/layout/test_canonical_root_layout.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/pi-constitution/test_cli.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/prompts/test_setup_prompt_behaviour.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/prompts/test_setup_prompt_round3.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/prompts/test_setup_prompt_round4.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/prompts/test_setup_prompt_round5_stops.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/prompts/test_setup_prompt_round7.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/test_no_head_red_builder.sh: SAME-PASS (full rc 0, thin rc 0)
