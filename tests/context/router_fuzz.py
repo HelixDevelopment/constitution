@@ -47,7 +47,13 @@ F = ["echo a", "ls", "cat f", "grep x f", "echo \"it's\"", "echo 'a \"b'", "echo
      "if true; then echo a; fi", "for i in 1 2; do echo $i; done", "case a in a) echo b;; esac", "echo a | cat", "{ echo a; }",
      "( echo a )", "echo a &", "cat <<'E'\nE", "type isn't_a_quote_in_a_comment_only # '"]
 WRAP = ["{}", "( {} )", "{{ {}; }}", "true && {}", "false || {}", "if true; then {}; fi", "for i in 1; do {}; done", "echo x | {}",
-        "bash -c '{}'", "x=$({})", "eval \"{}\"", "{} # it's", "{} && echo it's"]
+        "bash -c '{}'", "x=$({})", "eval \"{}\"", "{} # it's", "{} && echo it's",
+        # round-2 review (PR 152) S1-S8 fragments: a glued redirect before a command, a delimiter written in pieces, a heredoc
+        # whose body is code that bash runs, a leading redirect, several glued operators
+        "ls;>o {}", "ls;</dev/null {}", "ls&&</dev/null {}", ">o {}", "2>/dev/null {}", "ls;>o;</dev/null {}",
+        "cat <<E'O'F\nit's\nEOF\n{}", "cat <<\"E\"OF\nx\nEOF\n{}", "cat <<\\EOF\nx\nEOF\n{}",
+        "source /dev/stdin <<'E'\n{}\nE", ". /dev/stdin <<E\n{}\nE", "eval \"$(echo a)\" ; {}",
+        "x=1 {}", "FOO=bar {}", "command {}", "builtin {}", "exec 8>&1; {}"]
 SEP = ["\n", "; ", " && ", "\n", "\n"]
 
 

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T23:00:00Z |
+| Last modified | 2026-12-27T23:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -35,7 +35,7 @@ ROUTER=scripts/context/router.py ROUTER_ROOT=. python3 -I tests/context/router_c
 One `ok` or `FAIL` line per case and a final `N passed, M failed`; exit 0 only when no case failed.
 
 ## Edge cases
-Uses a mktemp directory and a fake HOME for the router; the directory is removed at the end. A timing case allows 2.5 s per hostile input on this host only.
+Uses a mktemp directory and a fake HOME for the router; the directory is removed at the end. A timing case allows 2.5 s (1 s for the `>` runs) of CPU time of the router process per hostile input; CPU time is read with `resource.getrusage`, so a loaded host cannot fail it by wall-clock delay.
 
 ## Internal behaviour
 Called by `tests/context/test_router.sh`; its mutants are the reviewer's twelve (R1 to R12) and the new ones in `test_router_mutation.sh`.

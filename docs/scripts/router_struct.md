@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-27 |
-| Last modified | 2026-12-27T00:00:00Z |
+| Last modified | 2026-12-27T23:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -43,3 +43,4 @@ A case is a name, a command (or a tool, key and value triple) and an expected cl
 
 ## Last verified
 Not yet verified on a final tree when this file was written; see docs/qa/ctx_wp3/README.md for the recorded runs (PROVISIONAL: independent review owed).
+- Round 2 (PR 152 review): adds the S1 to S9 cases and the reviewer's O2/O6/O7/O8 cases (278 checks in total at this head).

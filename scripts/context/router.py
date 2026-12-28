@@ -33,6 +33,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shlex
 import sys
@@ -54,7 +55,14 @@ SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "su", "fish", "csh", "tcsh", "ash"
 # verbs that start another program from their own arguments: a shell named there is a shell invocation (`podman exec -i c sh`)
 RUNNERS = frozenset("podman docker kubectl nsenter chroot lxc systemd-run flock watch script unshare runuser sg newgrp".split())
 SINKVERBS = frozenset(("at", "batch"))        # read commands from stdin
-GIT_ARG = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
+GIT_ARG = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path", "--attr-source"}
+# long options (matched by unique prefix, as git and GNU tools accept `--outp` for `--output`) that make a tool run a program
+GIT_SUB_CODE = ("upload-pack", "receive-pack", "exec", "ext-diff", "textconv", "open-files-in-pager", "output", "extcmd", "pager")
+# environment variables that name a program or a start file: a value other than a plain viewer is code
+CODE_ENV = re.compile(r"GIT_(?:SSH|SSH_COMMAND|EXTERNAL_DIFF|PAGER|ASKPASS|PROXY_COMMAND|EDITOR|SEQUENCE_EDITOR|EXEC_PATH|CONFIG\w*)"
+                      r"|SSH_ASKPASS|PAGER|MANPAGER|EDITOR|VISUAL|BASH_ENV|ENV|PROMPT_COMMAND|LD_\w+|DYLD_\w+|PYTHONSTARTUP"
+                      r"|NODE_OPTIONS|PERL5OPT|RUBYOPT|LESSOPEN|LESSCLOSE|BROWSER|SHELLOPTS|BASHOPTS|PS4|IFS|RSYNC_RSH|TAR_OPTIONS")
+SAFE_ENV_VAL = re.compile(r"(?:|true|false|:|cat|less|more|cat -[A-Za-z]+|less -[A-Za-z]+)")
 SSH_ARG = {"-p", "-i", "-l", "-o", "-F", "-J", "-L", "-R", "-D", "-b", "-c", "-e", "-m", "-O", "-Q", "-S", "-W", "-w", "-B", "-E"}
 MAX_DEPTH = 4
 # Risk tokens.  RISK_NARROW is used per simple command on the healthy path (a command that matched no class but holds
@@ -72,7 +80,8 @@ CRED_SRC = ("(?i:" + _BEF + r"(?:\.env(?:rc|[.-][\w.-]{1,100})?|\.netrc|\.pgpass
             r"|(?:[\w.-]{0,60}[_.-])?(?:secrets?|tokens?)(?:[_.-][\w.-]{0,60})?\.(?:ya?ml|json|toml|ini|txt|env|cfg|conf|xml|csv|properties)"
             r"|\.secrets?)" + _AFT + ")")
 SSH_SRC = "(?i:" + _BEF + r"\.(?:ssh|aws|kube|gnupg|azure)(?=$|[\s/'\"<>;|&)*:\]~\\]))"
-CRED_SRC2 = r"(?i:/credentials(?![\w-])|credentials\.(?:json|ya?ml|ini|toml|txt|xml|csv)\b)"
+CRED_SRC2 = ("(?i:/credentials(?![\\w-])|credentials\\.(?:json|ya?ml|ini|toml|txt|xml|csv)\\b|" + _BEF
+             + r"(?:\.docker/config\.json|gh/hosts\.yml|\.htpasswd|\.vault-token|[\w.-]{0,100}\.(?:kdbx|tfstate)|etc/(?:shadow|gshadow|sudoers))" + _AFT + ")")
 CRED_CMD = (r"(?i:(?<![\w-])(?:gh\s+auth\s+token|printenv\s+\S{0,100}(?:token|secret|key|pass)|kubectl\s+get\s+secrets?"
             r"|security\s+find-\w{1,20}-password|pass\s+show|vault\s+(?:read|kv\s+get)|aws\s+configure\s+get)(?![\w-]))")
 GOV_SRC = "(?i:" + _BEF + r"(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\.md" + _AFT + ")"
@@ -117,9 +126,24 @@ OPTCODE = "<option-may-run-code>"  # marker segment: an option value that the to
 SENTINELS = (SINK, OPTCODE)
 # interpreters that read their program from stdin when given no script, no -c/-e and no module
 INTERPS = frozenset("python python3 node nodejs ruby perl php lua Rscript deno bun tclsh".split())
+
+
+def norm_prog(v):
+    """A versioned program name without its version (`python3.11` -> `python`, `bash5` -> `bash`)."""
+    return re.sub(r"[-_.]?\d[\d.]*$", "", v) if v else v
+
 # options of "read-only" tools that write a file or run a program: a reader that holds one is not exempt
-READER_CODE_OPT = re.compile(r"--output(?:=.*)?|--compress-program(?:=.*)?|--pre(?:-glob)?(?:=.*)?|--ext-diff|--textconv"
-                             r"|--exec(?:-path)?(?:=.*)?|--external-diff(?:=.*)?|--open-files-in-pager(?:=.*)?|--upload-pack(?:=.*)?")
+READER_CODE_LONG = ("output", "compress-program", "pre", "pre-glob", "ext-diff", "textconv", "exec", "exec-path", "external-diff",
+                    "open-files-in-pager", "upload-pack", "pager", "hostname-bin", "extcmd", "to-command")
+
+
+def long_opt_is(tok, names):
+    """True when tok is a long option whose name is a prefix of one of `names` (git and GNU tools accept `--outp`)."""
+    if not tok.startswith("--"):
+        return False
+    nm = tok[2:].split("=", 1)[0]
+    return bool(nm) and any(c.startswith(nm) for c in names)
+
 # commands that only read the heredoc or here-string they receive (its text is data, never code)
 DATA_RECEIVERS = frozenset("cat tee grep egrep fgrep rg wc sort uniq head tail cut tr nl od hexdump column fold fmt jq yq diff cmp mail sendmail".split())
 GIT_C_SAFE = re.compile(r"(?i)(?:user\.(?:name|email)|color\.[\w.-]+|core\.(?:quotepath|autocrlf|abbrev|whitespace)|advice\.[\w.-]+|http\.sslverify|safe\.directory)=")
@@ -130,7 +154,7 @@ READERS = re.compile(r"(?:cat|bat|head|tail|less|more|ls|ll|tree|wc|stat|file|du
                      r"|grep|egrep|fgrep|rg|ag|diff|cmp|realpath|dirname|basename|readlink|which|type|test|shellcheck"
                      r"|sed\s+-n|bash\s+-n|git\s+(?:log|diff|show|status|blame|ls-files|grep|cat-file|rev-parse|rev-list|describe|shortlog|commit)"
                      r")(?=\s|$)")
-GATE_RUN = re.compile(r"(?:\./|\S{0,200}/)?scripts/gates/\S{1,200}(?:\s|$)|(?:python[0-9.]*|node|ruby|perl|bash|sh)\s+(?:\./|\S{0,200}/)?scripts/gates/\S{1,200}(?:\s|$)")
+GATE_RUN = re.compile(r"(?:\./|\S{0,200}/)?scripts/gates/\S{1,200}(?:\s|$)|(?:python[0-9.]*|node|ruby|perl|bash|sh)\s+(?:\./|\S{0,200}/)?scripts/gates/\S{1,200}(?:\s|$)")  # the script path only; analyse_command reads what follows it
 REDIRECT = re.compile(r"(?:^|\s)\d{0,2}(?:>|&>)")
 CONFIDENT_SCORE = 3     # card-word overlap below which, with no pin hit, a prompt selection is low confidence (fallback)
 RISK_SCAN_CHARS = 100000   # the risk scan never reads more than this many characters (bounded time)
@@ -404,9 +428,56 @@ def strip_redirs(toks, removed=None):
     return out
 
 
+def heredoc_delim(cmd, i):
+    """(delimiter, dash, quoted, end) of the heredoc operator at cmd[i:], or None. The delimiter word may be several
+    pieces joined (`E"O"F`, `E'O'F`, `\\EOF`, `$'E'`): bash joins them and removes the quotes, and any quoting makes
+    the body literal. Taking only the first piece let a later line equal to it end the body early."""
+    m = re.compile(r"<<(-?)[ \t]*").match(cmd, i)
+    j, n, parts, quoted = m.end(), len(cmd), [], False
+    while j < n and cmd[j] not in " \t\n;&|()<>":
+        ch = cmd[j]
+        if ch == "'":
+            k = cmd.find("'", j + 1)
+            if k < 0:
+                return None
+            parts.append(cmd[j + 1:k])
+            quoted, j = True, k + 1
+        elif ch == '"':
+            k, buf = j + 1, []
+            while k < n and cmd[k] != '"':
+                if cmd[k] == "\\" and k + 1 < n and cmd[k + 1] in '"\\$`':
+                    k += 1
+                buf.append(cmd[k])
+                k += 1
+            if k >= n:
+                return None
+            parts.append("".join(buf))
+            quoted, j = True, k + 1
+        elif ch == "\\":
+            if j + 1 >= n:
+                return None
+            parts.append(cmd[j + 1])
+            quoted, j = True, j + 2
+        elif ch == "$" and cmd.startswith("$'", j):
+            k = j + 2
+            while k < n and cmd[k] != "'":
+                k += 2 if cmd[k] == "\\" else 1
+            if k >= n:
+                return None
+            parts.append(ansi_decode(cmd[j + 2:k]))
+            quoted, j = True, k + 1
+        else:
+            parts.append(ch)
+            j += 1
+    d = "".join(parts)
+    if not d or len(d) > 200 or "\n" in d:
+        return None
+    return d, m.group(1) == "-", quoted, j
+
+
 def extract_heredocs(cmd):
     """(code, docs): cmd with every heredoc body and its terminator line removed, and docs = [(receiver words, delimiter
-    quoted?, body)]. A quote opened in a heredoc body (an apostrophe in prose) must never swallow the commands after it,
+    quoted?, body, rest of the operator line)]. A quote opened in a heredoc body (an apostrophe in prose) must never swallow the commands after it,
     so the bodies are cut with a scanner that knows quotes, comments and arithmetic, before anything else reads cmd.
     Raises ValueError when a heredoc has no terminator line."""
     out, docs, pend = [], [], []
@@ -449,20 +520,22 @@ def extract_heredocs(cmd):
             i = j
             continue
         elif ch == "<" and cmd.startswith("<<", i) and not cmd.startswith("<<<", i) and not cmd.startswith("<<<", i - 1 if i else 0):
-            m = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]{1,100})'|\"([^\"\n]{1,100})\"|\\?([A-Za-z_][\w.-]{0,99}))").match(cmd, i)
-            if m:
-                delim = m.group(2) or m.group(3) or m.group(4)
-                quoted = m.group(4) is None or cmd[m.end() - len(delim) - 1:m.end() - len(delim)] == "\\"
+            dl = heredoc_delim(cmd, i)
+            if dl is None:
+                raise ValueError("heredoc delimiter cannot be read")
+            delim, dash, quoted, end = dl
+            if quoted or not delim[0].isdigit():      # `(( x = 1<<3 ))` is a shift, not a heredoc
                 recv = re.split(r"[;&|(]", cmd[line_start:i])[-1].split()
-                pend.append((delim, m.group(1) == "-", quoted, recv))
-                out.append(cmd[i:m.end()])
-                i = m.end()
+                eol = cmd.find("\n", end)
+                pend.append((delim, dash, quoted, recv, cmd[end:n if eol < 0 else eol]))
+                out.append(cmd[i:end])
+                i = end
                 continue
         elif ch == "\n":
             out.append(ch)
             i += 1
             line_start = i
-            for delim, dash, quoted, recv in pend:
+            for delim, dash, quoted, recv, rest in pend:
                 body = []
                 while True:
                     if i >= n:
@@ -475,7 +548,7 @@ def extract_heredocs(cmd):
                     body.append(ln)
                     if j < 0:
                         raise ValueError("heredoc without terminator")
-                docs.append((recv, quoted, "\n".join(body)))
+                docs.append((recv, quoted, "\n".join(body), rest))
             pend = []
             line_start = i
             continue
@@ -486,12 +559,44 @@ def extract_heredocs(cmd):
     return "".join(out), docs
 
 
-def doc_strings(recv, quoted, body, depth):
+PROSE_TARGET = re.compile(r"(?i)(?:/dev/(?:null|stdout|stderr)|.{0,200}\.(?:md|txt|log|rst|csv|json|ya?ml|patch|diff|out))")
+PROSE_OUTER = re.compile(r"(?:git(?:\s+-\S+)*\s+(?:commit|tag|notes|stash|merge)|gh\s+(?:pr|issue|release|gist)|glab|echo|printf)(?=\s|$)")
+
+
+def heredoc_sink(recv, rest):
+    """True when the output of the command that receives a heredoc can become code or leave the command: it is piped
+    on, written to a file that is not plainly prose (`cat > run.sh`, `tee .git/hooks/x`), or has no readable target."""
+    if re.search(r"\|", rest):
+        return True
+    toks = list(recv) + rest.split()
+    targets, i = [], 0
+    while i < len(toks):
+        m = re.fullmatch(r"\d*(>>?|&>>?|>\|)(.*)", toks[i])
+        if m and not re.fullmatch(r"\d*>&(?:\d+|-)", toks[i]):
+            if m.group(2):
+                targets.append(m.group(2))
+                i += 1
+            else:
+                targets.append(toks[i + 1] if i + 1 < len(toks) else "")
+                i += 2
+            continue
+        i += 1
+    w, _, _ = strip_prefix(list(recv))
+    if w and os.path.basename(w[0]) == "tee":
+        targets += [x for x in w[1:] if not x.startswith("-")]
+    return any(not PROSE_TARGET.fullmatch(re.sub(r"^['\"]|['\";&|)]+$", "", t)) for t in targets)
+
+
+def doc_strings(recv, quoted, body, depth, rest="", in_subst=False):
     """Strings and flags for one heredoc body. A shell receiver runs the body; another interpreter or an unknown
     receiver may run it, so a body that holds a risk token is reported; a known data receiver (cat, git commit, tee ...)
-    only reads it, unless the delimiter is unquoted, when `$(...)` and backticks in the body still run."""
+    only reads it, unless its output can become code (written to a file that is not prose, piped on, or used as an
+    argument inside a substitution such as `python3 -c "$(cat <<E ...)"`), or the delimiter is unquoted, when `$(...)`
+    and backticks in the body still run. A body handed to a non-shell program is also kept as a plain string, so the
+    shell reader exemption never applies to code written in another language."""
     toks, _, _ = strip_prefix(recv)
     v = os.path.basename(toks[0]) if toks and toks[0].startswith("/") else (toks[0] if toks else "")
+    vn = norm_prog(v)
     data = v in DATA_RECEIVERS or (v == "git" and any(t in ("commit", "tag", "notes", "stash") for t in toks[1:4])) \
         or (v == "gh" and "--body-file" in toks or v == "gh" and "-F" in toks)
     out, ind = [], False
@@ -506,16 +611,18 @@ def doc_strings(recv, quoted, body, depth):
                     o, i2 = [inner.strip()], True
                 out += o
                 ind = ind or i2
-    if data and not (v in SHELLS):
+    sink = in_subst or heredoc_sink(recv, rest)
+    if data and vn not in SHELLS and not sink:
         return out, ind
-    if v in SHELLS or v in INTERPS or v in RUNNERS or not toks:
+    risky = bool(RISK_NARROW.search(body[:RISK_SCAN_CHARS]))
+    if vn in SHELLS or vn in INTERPS or v in RUNNERS or not toks or (data and sink and risky):
         try:
-            o, i2 = analyse(body, depth + 1)
+            o, i2 = analyse(body[:RISK_SCAN_CHARS] if sink else body, depth + 1)
         except ValueError:
             o, i2 = [body.strip()], True
-        return out + o, ind or i2
-    if RISK_NARROW.search(body[:RISK_SCAN_CHARS]):
-        out.append(body[:RISK_SCAN_CHARS])
+        out, ind = out + o, ind or i2
+    if vn not in SHELLS and risky:
+        out.append("<heredoc-body> " + body[:RISK_SCAN_CHARS])
         ind = True
     return out, ind
 
@@ -552,6 +659,27 @@ def split_lines(cmd):
     return "".join(out)
 
 
+_REDIR_OPS = ("<<<", "<<-", "&>>", "<<", ">>", ">&", "<&", "<>", ">|", "&>", ">", "<")
+
+
+def punct_pieces(t):
+    """The pieces of a run of operator characters (`;>`, `&&</`, `|&`): ("sep", None) for a command separator and
+    ("tok", op) for a redirection operator, so that a redirect glued to a separator never swallows the next command."""
+    out, i, n = [], 0, len(t)
+    while i < n:
+        if t.startswith(("&&", "||", "|&"), i):
+            out.append(("sep", None))
+            i += 2
+        elif t[i] in SEPARATORS and not t.startswith("&>", i):
+            out.append(("sep", None))
+            i += 1
+        else:
+            op = next((o for o in _REDIR_OPS if t.startswith(o, i)), t[i])
+            out.append(("tok", ">" if op == ">|" else op))
+            i += len(op)
+    return out
+
+
 def split_segments(cmd):
     """Token lists of the simple commands of cmd. Raises ValueError when cmd cannot be parsed."""
     lex = shlex.shlex(split_lines(cmd), posix=True, punctuation_chars=True)
@@ -559,10 +687,14 @@ def split_segments(cmd):
     lex.commenters = ""
     segs, cur = [], []
     for t in list(lex):
-        if t and set(t) <= SEPARATORS:
-            if cur:
-                segs.append(cur)
-            cur = []
+        if t and set(t) <= set(";&|()<>") and set(t) & set(";&|()"):
+            for kind, op in punct_pieces(t):
+                if kind == "sep":
+                    if cur:
+                        segs.append(cur)
+                    cur = []
+                else:
+                    cur.append(op)
         else:
             cur.append(t)
     if cur:
@@ -671,6 +803,37 @@ def emit_dropped(out, dr):
         out.append(txt)
 
 
+def lead_redirs(toks):
+    """(tokens without the redirections at the start, the removed tokens): `>o rm -rf x` and `</dev/null git push`
+    are commands that start with a redirection; the verb behind it is what runs."""
+    i, n, rm = 0, len(toks), []
+    while i < n:
+        t = toks[i]
+        if re.fullmatch(r"[<>&]+", t) and not re.fullmatch(r"<<-?|<<<", t):
+            rm += toks[i:i + 2]
+            i += 2
+        elif t.isdigit() and i + 1 < n and re.fullmatch(r"[<>&]+", toks[i + 1]) and not re.fullmatch(r"<<-?|<<<", toks[i + 1]):
+            rm += toks[i:i + 3]
+            i += 3
+        else:
+            break
+    return toks[i:], rm
+
+
+def shell_opts(rest):
+    """(options, index of the first non-option word) of a shell's arguments: the argument of `-o`, `-O`, `+o`, a short
+    cluster that ends in o or O (`-euo pipefail`), `--rcfile` and `--init-file` is part of the option, not the script."""
+    k, n = 0, len(rest)
+    while k < n and len(rest[k]) > 1 and rest[k][0] in "-+":
+        o = rest[k]
+        k += 1
+        if o == "--":
+            break
+        if o in ("--rcfile", "--init-file") or re.fullmatch(r"[-+][A-Za-z]*[oO]", o):
+            k += 1
+    return rest[:k], min(k, n)
+
+
 def seg_strings(toks, depth):
     """Simple-command strings of one token list, after wrappers, absolute verb paths, git/gh global options,
     shell -c bodies, eval and ssh remote commands. Returns (strings, indirect)."""
@@ -679,7 +842,19 @@ def seg_strings(toks, depth):
         raw0 = toks
         dr = []
         toks, i2, vals = strip_prefix(toks, dr)
+        for _ in range(4):
+            toks, lr = lead_redirs(toks)
+            if not lr:
+                break
+            dr += lr
+            toks, i3, v3 = strip_prefix(toks, dr)
+            i2, vals = i2 or i3, vals + v3
         ind = ind or i2
+        for x in dr:
+            m = re.match(r"([A-Za-z_]\w*)=(.*)", x, re.S)
+            if m and CODE_ENV.fullmatch(m.group(1)) and not SAFE_ENV_VAL.fullmatch(m.group(2).strip("'\"")):
+                dr.append(OPTCODE)          # PAGER=, GIT_SSH_COMMAND=, BASH_ENV= ...: the value is a program or a start file
+                break
         if not toks and raw0 and os.path.basename(raw0[0]) == "sudo" and any(re.fullmatch(r"-[A-Za-z]*[si][A-Za-z]*|--shell|--login", x) for x in raw0[1:]):
             return out + [SINK], ind          # `sudo -s`: a root shell that runs what is piped to it
         emit_dropped(out, dr)
@@ -690,6 +865,11 @@ def seg_strings(toks, depth):
         if v.startswith(SUBST) or v[:1] in "$`":
             ind = True                  # the command word is only known at run time
         toks = [v] + toks[1:]
+        vn = v if v in SHELLS or v in INTERPS else norm_prog(v)
+        if v in ("export", "declare", "typeset", "local", "readonly") and any(
+                re.match(r"([A-Za-z_]\w*)=", x) and CODE_ENV.fullmatch(x.split("=", 1)[0]) and not SAFE_ENV_VAL.fullmatch(x.split("=", 1)[1].strip("'\""))
+                for x in toks[1:]):
+            out.append(OPTCODE)
         if v == "git":
             k = 1
             while k < len(toks) and toks[k].startswith("-"):
@@ -706,6 +886,15 @@ def seg_strings(toks, depth):
                 elif x.startswith(("--config-env", "--exec-path")):
                     out.append(OPTCODE)
             toks = ["git"] + toks[k:]
+            sub = toks[1] if len(toks) > 1 else ""
+            if any(long_opt_is(x, GIT_SUB_CODE) for x in toks[2:]) or (sub == "rebase" and "-x" in toks[2:]) \
+                    or (sub == "bisect" and toks[2:3] == ["run"]) or (sub == "submodule" and toks[2:3] == ["foreach"]):
+                out.append(OPTCODE)             # `git clone --upload-pack=CMD`, `rebase --exec`, `bisect run`: a program is named
+            if sub == "clone":
+                for j, x in enumerate(toks[2:]):
+                    nxt = toks[3 + j] if 3 + j < len(toks) else ""
+                    if (x == "-c" and not GIT_C_SAFE.match(nxt)) or (x.startswith("-c") and len(x) > 2 and not GIT_C_SAFE.match(x[2:])):
+                        out.append(OPTCODE)
         elif v == "gh":
             rest, k = [], 1
             while k < len(toks):
@@ -720,28 +909,23 @@ def seg_strings(toks, depth):
                 rest.append(toks[k])
                 k += 1
             toks = ["gh"] + rest
-        elif v in SHELLS:
+        elif vn in SHELLS:
             removed = []
             toks = [toks[0]] + strip_redirs(toks[1:], removed)
             emit_dropped(out, removed)          # `bash gen.sh > CLAUDE.md`: the redirect target is scanned
-            k = next((j for j in range(1, len(toks)) if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", toks[j])), None)
-            if k is not None:
-                body = next((j for j in range(k + 1, len(toks)) if not toks[j].startswith("-")), None)
-                if body is not None:
-                    emit_dropped(out, toks[1:body])     # shell options (--rcfile .env, -O ...) are scanned
-                    o, ii = analyse(toks[body], depth + 1)
-                    rest = toks[body + 1:]
-                    if rest:            # `bash -c '"$@"' _ rm -rf x`: the arguments after $0 are the real command
-                        ii = True
-                        o = o + (analyse(" ".join(rest[1:]), depth + 1)[0] if len(rest) > 1 else [])
-                    return out + o, ind or ii
-            rest = toks[1:]
-            k, sflag = 0, False
-            while k < len(rest) and rest[k].startswith("-"):
-                sflag = sflag or bool(re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*", rest[k]))
-                k += 1
-            emit_dropped(out, rest[:k])                 # shell options (--rcfile .env) are scanned
-            toks = rest[k:]           # `bash script.sh`: the script is the command
+            rest_all = toks[1:]
+            opts, k = shell_opts(rest_all)
+            if any(re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", x) for x in opts) and k < len(rest_all):
+                emit_dropped(out, opts)         # shell options (--rcfile .env, -O ...) are scanned
+                o, ii = analyse(rest_all[k], depth + 1)
+                rest = rest_all[k + 1:]
+                if rest:            # `bash -c '"$@"' _ rm -rf x`: the arguments after $0 are the real command
+                    ii = True
+                    o = o + (analyse(" ".join(rest[1:]), depth + 1)[0] if len(rest) > 1 else [])
+                return out + o, ind or ii
+            sflag = any(re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*", x) for x in opts)
+            emit_dropped(out, opts)                     # shell options (--rcfile .env) are scanned
+            toks = rest_all[k:]       # `bash script.sh`: the script is the command
             if toks and toks[0] == "<<<":               # `bash <<< "$CMD"`: the word is the program
                 w = toks[1] if len(toks) > 1 else ""
                 o, ii = analyse(w, depth + 1) if w else ([], False)
@@ -750,17 +934,17 @@ def seg_strings(toks, depth):
                 return out + o, ind or ii
             if toks and toks[0] == "<<":                # a heredoc: its body is read by doc_strings
                 return out, ind
-            if not toks or sflag or toks[0] == "-" or toks[0].startswith("/dev/"):
-                return out + [SINK], ind    # no script (`-s`, `-`, /dev/stdin too): the shell runs what is piped to it
+            if not toks or sflag or toks[0] == "-" or toks[0].startswith(("/dev/", "/proc/", SUBST)):
+                return out + [SINK], ind    # no script (`-s`, `-`, /dev/stdin, <(...) too): the shell runs what is piped to it
             continue
         elif v in SINKVERBS:
             return out + [SINK], ind          # `at now`, `batch`: the commands come from stdin
-        elif v in RUNNERS and any(x in SHELLS for x in toks[1:]):
-            j = next(j for j in range(1, len(toks)) if toks[j] in SHELLS)
+        elif v in RUNNERS and any(x in SHELLS or x in INTERPS or norm_prog(x) in INTERPS for x in toks[1:]):
+            j = next(j for j in range(1, len(toks)) if toks[j] in SHELLS or toks[j] in INTERPS or norm_prog(toks[j]) in INTERPS)
             emit_dropped(out, toks[:j])                 # `docker run --env-file .env img sh`: the text before the shell
             toks = toks[j:]                             # `podman exec -i c sh`
             continue
-        elif v in INTERPS:
+        elif vn in INTERPS:
             removed = []
             rest = strip_redirs(toks[1:], removed)
             emit_dropped(out, removed)
@@ -773,9 +957,17 @@ def seg_strings(toks, depth):
             elif not any(x == "<<" for x in rest):
                 pos = [x for x in rest if not x.startswith("-")]
                 code = any(re.fullmatch(r"-[A-Za-z]*[cemE][A-Za-z]*|--eval|--command", x) for x in rest)
-                info = any(x in ("--version", "-V", "--help", "-h") for x in rest)
+                info = any(x in ("--version", "-V", "--help", "-h") or (x == "-v" and vn != "python") for x in rest)
                 if (not pos or pos[0] == "-") and not code and not info:
                     return out + [SINK], ind            # no script, no -c: the interpreter runs what is piped to it
+                if pos and pos[0].startswith(("/dev/", "/proc/", SUBST)) and not code:
+                    return out + [SINK], ind            # `python3 <(curl ...)`: the program is only known at run time
+                for ix, x in enumerate(rest[:-1]):
+                    if re.fullmatch(r"-[A-Za-z]*[cemE][A-Za-z]*|--eval|--command", x):
+                        if re.search(r"\$[A-Za-z_{(]|`|" + SUBST, rest[ix + 1]):
+                            out.append(OPTCODE)         # `python3 -c "$X"`: the program is only known at run time
+                            ind = True
+                        break
             toks = [toks[0]] + rest
         elif v == "eval":
             o, ii = analyse(" ".join(toks[1:]), depth + 1)
@@ -787,6 +979,8 @@ def seg_strings(toks, depth):
                     out.append(OPTCODE)             # -o ProxyCommand=..., LocalCommand=...: the option runs a program
                 elif toks[k].startswith("-o") and SSH_O_CODE.search(toks[k][2:]):
                     out.append(OPTCODE)
+                elif toks[k].startswith("-F"):
+                    out.append(OPTCODE)             # -F FILE: a config file can hold ProxyCommand, LocalCommand, Include
                 k += 2 if toks[k] in SSH_ARG else 1
             emit_dropped(out, toks[1:k])
             k += 1                    # the host
@@ -794,13 +988,34 @@ def seg_strings(toks, depth):
                 o, ii = analyse(" ".join(toks[k:]), depth + 1)
                 return out + o, ind or ii
             return out + [SINK], ind          # no remote command: ssh passes its stdin to a remote shell
+        elif v in ("scp", "sftp"):
+            for j, x in enumerate(toks[1:], 1):
+                nxt = toks[j + 1] if j + 1 < len(toks) else ""
+                if x.startswith(("-F", "-S", "-D")) or (x == "-o" and SSH_O_CODE.search(nxt)) or (x.startswith("-o") and SSH_O_CODE.search(x[2:])):
+                    out.append(OPTCODE)
+        elif v == "tar":
+            if any(long_opt_is(x, ("checkpoint-action", "to-command", "use-compress-program", "rsh-command", "info-script",
+                                   "new-volume-script")) or re.fullmatch(r"-[A-Za-z]*[IF][A-Za-z]*", x) for x in toks[1:]):
+                out.append(OPTCODE)         # tar runs a program named by these options
+        elif v in (".", "source"):
+            if len(toks) < 2 or toks[1] == "-" or toks[1].startswith(("/dev/", "/proc/", SUBST)):
+                return out + [SINK], ind    # `source <(curl ...)`: the shell reads a program that is only known at run time
         out.append(" ".join(toks))
         return out, ind
     return out, True
 
 
-def analyse(cmd, depth=0):
+def subst_is_prose(cmd, st):
+    """True when the substitution that starts at cmd[st] is an argument of a command that only prints or stores text
+    (`git commit -m "$(cat <<E ...)"`, `echo`, `gh pr create --body`): a heredoc inside it is prose."""
+    pre = re.split(r"[;&|(\n]", cmd[:st])[-1].split()
+    w, _, _ = strip_prefix(pre)
+    return bool(w) and bool(PROSE_OUTER.match(" ".join(w) + " "))
+
+
+def analyse(cmd, depth=0, in_subst=False):
     """Every simple command of cmd as a string; indirect is True when a command was only partly visible.
+    `in_subst` is True for the text inside a substitution whose value may run or be written as code.
     Raises ValueError when cmd cannot be parsed."""
     if depth > MAX_DEPTH:
         return [cmd], True
@@ -808,18 +1023,18 @@ def analyse(cmd, depth=0):
     cmd, comments = preprocess(cmd)
     out = ["# " + c for c in comments if c.strip()]       # a comment is never trusted as inert
     spans, ind = substitution_spans(cmd)
-    for recv, quoted, body in docs:
-        o, i2 = doc_strings(recv, quoted, body, depth)
+    for recv, quoted, body, rest in docs:
+        o, i2 = doc_strings(recv, quoted, body, depth, rest, in_subst)
         out += o
         ind = ind or i2
     for toks in split_segments(mask_substitutions(cmd, spans)):
         o, i2 = seg_strings(toks, depth)
         out += o
         ind = ind or i2
-    for _, _, inner in spans:
+    for st, _, inner in spans:
         if inner.strip():
             try:
-                o, i2 = analyse(inner, depth + 1)
+                o, i2 = analyse(inner, depth + 1, not subst_is_prose(cmd, st))
             except ValueError:
                 o, i2 = [inner.strip()], True
             out += o
@@ -848,6 +1063,51 @@ def classes_for_segments(classes, segs):
                 hit.append(c["name"])
                 break
     return hit
+
+
+def norm_path(p):
+    """A path with `//`, `/./` and `..` resolved as text (no file system lookup), so a spelling variant of a protected
+    path is the same path."""
+    q = re.sub(r"(?<=/)\./|/{2,}", lambda m: "" if m.group(0) == "./" else "/", p)
+    return posixpath.normpath(q) if q and "\x00" not in q else q
+
+
+# credential file names a wildcard in a search glob can reach (a glob is classified when it can name one of them)
+CRED_NAMES = (".env", ".env.local", ".netrc", ".pgpass", ".npmrc", ".pypirc", ".git-credentials", ".my.cnf", "id_rsa", "id_ed25519",
+              "id_ecdsa", "id_dsa", "server.pem", "server.key", "keystore.jks", "secrets.yaml", "tokens.json", "credentials.json",
+              "kubeconfig", ".htpasswd", ".vault-token", "terraform.tfstate", "vault.kdbx")
+
+
+def brace_expand(g, cap=64):
+    """The strings a glob's `{a,b}` groups expand to (at most `cap`; the unexpanded text when it cannot be expanded)."""
+    outs = [g]
+    for _ in range(6):
+        nxt, grew = [], False
+        for x in outs:
+            m = re.search(r"\{([^{}]*,[^{}]*)\}", x)
+            if not m:
+                nxt.append(x)
+                continue
+            grew = True
+            nxt += [x[:m.start()] + a + x[m.end():] for a in m.group(1).split(",")]
+        outs = nxt[:cap]
+        if not grew:
+            break
+    return outs
+
+
+def glob_classes(classes, g):
+    """Class names for a search glob: the shared boundary on every brace expansion, and a wildcard in the file-name
+    part that can name a credential file (`**/.e*`, `*.pem`, `id_*`)."""
+    hits = []
+    for x in brace_expand(g):
+        for v in {x, norm_path(x)}:
+            hits += classes_for_segments(classes, [v])
+        base = x.rsplit("/", 1)[-1]
+        if re.search(r"[*?\[]", base) and len(re.sub(r"[*?\[\]]", "", base)) >= 2:
+            if any(fnmatch.fnmatchcase(n.lower(), base.lower()) for n in CRED_NAMES):
+                hits += classes_for_segments(classes, [CRED_NAMES[0]])
+    return hits
 
 
 def classes_for_path(classes, path):
@@ -993,21 +1253,25 @@ def build(d, event, payload, window, declare):
             else:
                 fallback = analyse_command(d, cmd, out, cls_names, should, reasons) or fallback
         path = tin.get("file_path") or tin.get("notebook_path") or tin.get("path")
-        if tool in ("Grep", "Glob") and isinstance(path, str) and path:
-            cls_names += classes_for_segments(classes, [path])      # search roots obey the same credential boundary
+        if tool in ("Grep", "Glob"):
+            # search roots and search globs obey the same credential boundary (a Grep `pattern` is a regex, a Glob `pattern` is a path glob)
+            for g in (path, tin.get("glob"), tin.get("pattern") if tool == "Glob" else None):
+                if isinstance(g, str) and g:
+                    cls_names += glob_classes(classes, g)
         if tool in d["classes"]["path_tools"]:
             if not isinstance(path, str) or not path:
                 out["unresolved"].append("path:missing-or-not-string")
                 fallback = True
             else:
-                cls_names += classes_for_path(classes, path)
-                cls_names += classes_for_segments(classes, [path])      # the shared credential and governance boundary
-                for pc in d["paths"]:
-                    if any(fnmatch.fnmatchcase(path, g) for g in pc["globs"]):
-                        for i in pc.get("should", []):
-                            if i in d["cards"] and i not in should:
-                                should.append(i)
-                                reasons.append("path:%s->%s" % (pc["name"], i))
+                for pv in dict.fromkeys([path, norm_path(path)]):
+                    cls_names += classes_for_path(classes, pv)
+                    cls_names += classes_for_segments(classes, [pv])      # the shared credential and governance boundary
+                    for pc in d["paths"]:
+                        if any(fnmatch.fnmatchcase(pv, g) for g in pc["globs"]):
+                            for i in pc.get("should", []):
+                                if i in d["cards"] and i not in should:
+                                    should.append(i)
+                                    reasons.append("path:%s->%s" % (pc["name"], i))
     # a declaration only adds, it never removes
     for n in declare.get("class_names", []):
         if n in cls_by_name:
@@ -1102,14 +1366,28 @@ def analyse_command(d, cmd, out, cls_names, should, reasons):
         cls_names += found
         if found:
             continue
-        # DEFAULT-DENY: only a call that is nothing but one echo/printf, or a known reader that writes nowhere, or a
+        # DENY-LIST WITH EXEMPTIONS (not a default deny): only a call that is nothing but one echo/printf, or a known reader with no option known to write or run code, or a
         # run of a gate script, is trusted for its words; every other command that holds a risk token is flagged
         if READERS.match(seg) and not reader_pure(seg):
             # a "reader" that writes a file or runs a program: its option values are not data, whatever words they hold
             out["unresolved"].append("command:reader-runs-code")
             doubt = True
             continue
-        if plain or ((reader_pure(seg) or GATE_RUN.match(seg)) and not REDIRECT.search(seg)):
+        gm = GATE_RUN.match(seg)
+        if gm and not plain:
+            # the exemption covers the script path only: what follows it is read as a command of its own
+            # (`scripts/gates/with_lock.sh rm -rf x` runs its arguments)
+            tail = seg[gm.end():]
+            if tail.strip():
+                found = classes_for_segments(classes, [tail])
+                cls_names += found
+                if found:
+                    continue
+                if RISK_NARROW.search(tail[:RISK_SCAN_CHARS]):
+                    out["unresolved"].append("command:risk-token-unclassified")
+                    doubt = True
+                    continue
+        if plain or ((reader_pure(seg) or gm) and not REDIRECT.search(seg)):
             continue
         if RISK_NARROW.search(seg[:RISK_SCAN_CHARS]):
             # a high-risk token is present but no class matched: never a silent "none"
@@ -1118,25 +1396,36 @@ def analyse_command(d, cmd, out, cls_names, should, reasons):
     return doubt
 
 
+SED_SCRIPT = re.compile(r"[0-9$,;!pPqQ=dl+~]+|(?:\d+|\$|/[\w. -]{0,60}/)(?:,(?:\d+|\$|/[\w. -]{0,60}/))?!?[pPdq=]?"
+                        r"|s/[\w. -]{0,60}/[\w. -]{0,60}/[gpiI0-9]{0,4}")
+
+
 def reader_pure(seg):
     """True for a read-only verb that writes nowhere and runs nothing: its words are data, so a risk word in a
     pattern is not a risk. An option that writes a file or runs a program (sort -o, --compress-program, rg --pre,
-    git diff --output, --ext-diff) makes it a plain command again."""
+    git diff --output, --ext-diff, and any unique prefix of those long options such as `--outp`) makes it a plain
+    command again; so does a second file name of uniq (its output file) and an option the tool is not known by."""
     if not READERS.match(seg):
         return False
     w = seg.split()
-    if w[0] == "sort" and any(re.fullmatch(r"-[A-Za-z]*o\S*", x) for x in w[1:]):
-        return False                    # sort -o FILE writes FILE
+    if w[0] in ("sort", "tree", "less") and any(re.fullmatch(r"-[A-Za-z]*[oO]\S*", x) for x in w[1:]):
+        return False                    # sort -o FILE, tree -o FILE, less -o FILE write FILE
+    if w[0] in ("less", "more") and any(x.startswith("+") for x in w[1:]):
+        return False                    # less +!CMD runs CMD
+    if w[0] == "yq" and any(re.fullmatch(r"-[A-Za-z]*i\S*|--inplace", x) for x in w[1:]):
+        return False                    # yq -i edits the file
+    if w[0] == "uniq" and len([x for x in w[1:] if not x.startswith("-")]) >= 2:
+        return False                    # uniq INPUT OUTPUT writes OUTPUT
     if w[0] == "sed":
         # sed -n 'SCRIPT' FILE: the script can run a command (`e`) or write a file (`w`), so only a plain print, delete
-        # or quit script (line numbers, `$`, commas, p/d/q/=) is data; -e, -f, -i, -s and --* options are not
+        # or quit script (line numbers, addresses, `$`, commas, p/d/q/= and a plain s///p) is data; -e, -f, -i, -s and --* options are not
         opts = [x for x in w[1:] if x.startswith("-")]
         pos = [x for x in w[1:] if not x.startswith("-")]
-        if any(x != "-n" for x in opts) or not pos or not re.fullmatch(r"[0-9$,;!pPqQ=dl+~]+|/[\w. -]{0,60}/[pPdq]?", pos[0]):
+        if any(x != "-n" for x in opts) or not pos or not SED_SCRIPT.fullmatch(pos[0]):
             return False
     if w[0] == "git" and any(x.startswith("-O") for x in w[1:]):
         return False                    # git grep -O<cmd> opens the matches in a pager program
-    return not any(READER_CODE_OPT.fullmatch(x) for x in w[1:])
+    return not any(long_opt_is(x, READER_CODE_LONG) for x in w[1:])
 
 
 def has_risk(text, d=None):

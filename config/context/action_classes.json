@@ -100,7 +100,7 @@
    "path_commands": [
     "(?i:(?:^|[\\s/='\\\"<>@:,{\\[*~\\\\])(?:\\.env(?:rc|[.-][\\w.-]{1,100})?|\\.netrc|\\.pgpass|\\.npmrc|\\.pypirc|\\.git-credentials|\\.my\\.cnf|api_keys[\\w.-]{0,100}|id_(?:rsa|dsa|ecdsa|ed25519)[\\w.-]{0,100}|kubeconfig|[\\w.-]{0,100}\\.(?:pem|p12|pfx|key|jks|keystore)|(?:[\\w.-]{0,60}[_.-])?(?:secrets?|tokens?)(?:[_.-][\\w.-]{0,60})?\\.(?:ya?ml|json|toml|ini|txt|env|cfg|conf|xml|csv|properties)|\\.secrets?)(?=$|[\\s'\\\"<>;|&)*{},/:\\]~\\\\]))",
     "(?i:(?:^|[\\s/='\\\"<>@:,{\\[*~\\\\])\\.(?:ssh|aws|kube|gnupg|azure)(?=$|[\\s/'\\\"<>;|&)*:\\]~\\\\]))",
-    "(?i:/credentials(?![\\w-])|credentials\\.(?:json|ya?ml|ini|toml|txt|xml|csv)\\b)"
+    "(?i:/credentials(?![\\w-])|credentials\\.(?:json|ya?ml|ini|toml|txt|xml|csv)\\b|(?:^|[\\s/='\\\"<>@:,{\\[*~\\\\])(?:\\.docker/config\\.json|gh/hosts\\.yml|\\.htpasswd|\\.vault-token|[\\w.-]{0,100}\\.(?:kdbx|tfstate)|etc/(?:shadow|gshadow|sudoers))(?=$|[\\s'\\\"<>;|&)*{},/:\\]~\\\\]))"
    ],
    "paths": [
     "*/.env",
@@ -116,7 +116,16 @@
     "*.pfx",
     "*/credentials",
     "*/credentials.*",
-    "*.key"
+    "*.key",
+    "*/.docker/config.json",
+    "*/gh/hosts.yml",
+    "*/.htpasswd",
+    "*/.vault-token",
+    "*.kdbx",
+    "*.tfstate",
+    "/etc/shadow",
+    "/etc/gshadow",
+    "/etc/sudoers"
    ]
   },
   {

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-27 |
-| Last modified | 2026-12-27T00:00:00Z |
+| Last modified | 2026-12-27T23:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -43,3 +43,4 @@ Seeded random generation (`FUZZ_SEED`, `FUZZ_N`); everything runs in a mktemp di
 
 ## Last verified
 Not yet verified on a final tree when this file was written; see docs/qa/ctx_wp3/README.md for the recorded runs (PROVISIONAL: independent review owed).
+- Round 2 (PR 152 review): the generator now also builds glued redirects (`ls;>o CMD`), leading redirects, concatenated heredoc delimiters, `source /dev/stdin` heredocs and env-prefixed commands around the marked command.

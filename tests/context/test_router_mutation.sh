@@ -43,7 +43,7 @@ mut unresolved-as-empty "$R" '        if not confident and not fallback:' '     
 mut budget-drops-must "$R" '    out["must"] = must
 ' '    out["must"] = must[:1]
 '
-mut ignore-path-input "$R" '                cls_names += classes_for_path(classes, path)' '                pass'
+mut ignore-path-input "$R" '                    cls_names += classes_for_path(classes, pv)' '                    pass'
 mut declaration-removes "$R" '            cls_names.append(n)
             reasons.append("declare:class:%s" % n)' '            cls_names[:] = [n]
             reasons.append("declare:class:%s" % n)'
@@ -96,9 +96,13 @@ mut command-not-capped "$R" '    if len(cmd) > cap:' '    if False:'
 # --- round 3: the fourteen reviewer mutants of round 2 (O1-O14, the surviving ones as adapted) and mutants of the round-3 work
 mut O2-truncation-not-flagged "$R" '        out["unresolved"].append("command:truncated")' '        pass'
 mut O4-internal-error-not-failclosed "$R" '    except Exception as exc:        # any defect' '    except KeyboardInterrupt as exc:        # any defect'
-mut O5-only-first-substitution "$R" '    for _, _, inner in spans:
-        if inner.strip():' '    for _, _, inner in spans[:1]:
-        if inner.strip():'
+mut O5-only-first-substitution "$R" '        for _, _, inner in spans:
+            if inner.strip():
+                try:
+                    o, i2 = analyse(inner, depth + 1)' '        for _, _, inner in spans[:1]:
+            if inner.strip():
+                try:
+                    o, i2 = analyse(inner, depth + 1)'
 mut O5b-span-ceiling-silent "$R" '        if len(res) >= 64:
             return res, True' '        if len(res) >= 64:
             return res, False'
@@ -132,7 +136,7 @@ mut O14-regexp-chmod-chown-row-removed "$AC" '    "^(?:chmod|chown|chgrp)' '    
 mut P1-verb-by-substitution-not-indirect "$R" 'if v.startswith(SUBST) or v[:1] in "$`":' 'if v[:1] in "$`":'
 mut P2-variable-verb-not-indirect "$R" 'if v.startswith(SUBST) or v[:1] in "$`":' 'if v.startswith(SUBST):'
 mut P3-assignment-values-not-scanned "$R" '        out += [x for x in vals if RISK_NARROW.search(x[:RISK_SCAN_CHARS])]' '        pass'
-mut P4-sh-c-trailing-args-dropped "$R" '                    if rest:            #' '                    if False:            #'
+mut P4-sh-c-trailing-args-dropped "$R" '                if rest:            # `bash' '                if False:            # `bash'
 # (P5 survives in round 5 and is recorded EQUIVALENT: `emit_dropped(out, opts)` now also emits the text of every git global option, so the alias text stays scanned through that path; the alias branch is a redundant second route.)
 # (not run) mut P5-alias-text-not-kept "$R" '            if any(x.startswith("alias.") for x in toks[1:k]):' '            if False:'
 mut P7-mask-substitutions-off "$R" 'split_segments(mask_substitutions(cmd, spans))' 'split_segments(cmd)'
@@ -156,7 +160,7 @@ mut P22-fail-closed-exception-not-risky-kept-lenient-dropped "$R" '        segs 
 mut unreadable-catalog-allows-delete "$R" '    if event == "PreToolUse" and payload_text:
         texts, cut = risk_texts(payload_text)' '    if False and payload_text:
         texts, cut = risk_texts(payload_text)'
-mut O8-credentials-path-off "$R" 'CRED_SRC2 = r"(?i:/credentials(?![\w-])|credentials' 'CRED_SRC2 = r"(?i:/credentialsx(?![\w-])|credentials'
+mut O8-credentials-path-off "$R" 'CRED_SRC2 = ("(?i:/credentials(?![\\w-])|credentials' 'CRED_SRC2 = ("(?i:/credentialsx(?![\\w-])|credentials'
 mut G3-echo-pipe-exempt "$R" '        elif ch in "|&;<>()`#\\{}$":
             return False' '        elif ch in "&;<>()`#\\{}$":
             return False'
@@ -196,20 +200,20 @@ mut N11-analyser-defect-not-risky "$R" '        return True              # a def
 mut N12-credential-boundary-case-sensitive "$R" 'CRED_SRC = ("(?i:" + _BEF' 'CRED_SRC = ("(?:" + _BEF'
 mut N13-shared-boundary-not-checked "$R" '        if want and c.get("path_commands", [])[:len(want)] != want:' '        if False:'
 # --- round 5 (structural replacement): the six surviving reviewer mutants of round 4 (Q2, Q3, Q4, Q6, Q12, Q20) and mutants of the new work
-mut Q2-runner-shell-lookup-off "$R" '        elif v in RUNNERS and any(x in SHELLS for x in toks[1:]):' '        elif False:'
+mut Q2-runner-shell-lookup-off "$R" '        elif v in RUNNERS and any(x in SHELLS or x in INTERPS or norm_prog(x) in INTERPS for x in toks[1:]):' '        elif False:'
 mut Q3-at-not-a-sink "$R" 'SINKVERBS = frozenset(("at", "batch"))' 'SINKVERBS = frozenset(("batch",))'
 mut Q4-bare-ssh-not-a-sink "$R" '            return out + [SINK], ind          # no remote command: ssh passes its stdin to a remote shell' '            return out, ind'
-mut Q6-dev-stdin-not-a-sink "$R" ' or toks[0].startswith("/dev/"):' ':'
+mut Q6-dev-stdin-not-a-sink "$R" ' or toks[0].startswith(("/dev/", "/proc/", SUBST)):' ':'
 mut Q12-remote-set-url-row-gone "$R" '|remote\s+(?:remove|rm|set-url)' '|remote\s+(?:remove|rm)'
 mut Q20-ln-patch-gates-row-gone "$AC" '|truncate|rm|chmod|chown|ln|patch|dd|rsync|' '|truncate|rm|chmod|chown|dd|rsync|'
 mut S1-heredocs-not-extracted "$R" '    cmd, docs = extract_heredocs(cmd)
     cmd, comments = preprocess(cmd)' '    docs = []
     cmd, comments = preprocess(cmd)'
-mut S2-heredoc-body-not-analysed-for-shell "$R" '    if v in SHELLS or v in INTERPS or v in RUNNERS or not toks:' '    if False:'
-mut S3-heredoc-unknown-receiver-risk-silent "$R" '    if RISK_NARROW.search(body[:RISK_SCAN_CHARS]):
-        out.append(body[:RISK_SCAN_CHARS])
-        ind = True
-    return out, ind' '    return out, ind'
+mut S2-heredoc-body-not-analysed-for-shell "$R" '    if vn in SHELLS or vn in INTERPS or v in RUNNERS or not toks or (data and sink and risky):' '    if False:'
+mut S3-heredoc-unknown-receiver-risk-silent "$R" '    if vn not in SHELLS and risky:
+        out.append("<heredoc-body> " + body[:RISK_SCAN_CHARS])
+        ind = True' '    if False:
+        ind = True'
 mut S4-unquoted-heredoc-substitution-ignored "$R" '    if not quoted:
         spans, cut = substitution_spans(body)' '    if False:
         spans, cut = substitution_spans(body)'
@@ -221,11 +225,11 @@ mut S7-optcode-not-flagged "$R" '        out["unresolved"].append("command:optio
 mut S8-git-c-any-value-safe "$R" '                if x == "-c" and j + 1 < len(opts) and not GIT_C_SAFE.match(opts[j + 1]):' '                if False:'
 mut S9-ssh-proxycommand-not-code "$R" '                if toks[k] == "-o" and k + 1 < len(toks) and SSH_O_CODE.search(toks[k + 1]):' '                if False:'
 mut S10-env-split-string-not-code "$R" 'elif b == "env" and re.match(r"-[A-Za-z]*S|--split-string", o):' 'elif False:'
-mut S11-reader-sort-output-pure "$R" '    if w[0] == "sort" and any(re.fullmatch(r"-[A-Za-z]*o\S*", x) for x in w[1:]):
+mut S11-reader-sort-output-pure "$R" '    if w[0] in ("sort", "tree", "less") and any(re.fullmatch(r"-[A-Za-z]*[oO]\S*", x) for x in w[1:]):
         return False' '    if False:
         return False'
-mut S12-reader-code-option-pure "$R" '    return not any(READER_CODE_OPT.fullmatch(x) for x in w[1:])' '    return True'
-mut S13-sed-any-script-pure "$R" '        if any(x != "-n" for x in opts) or not pos or not re.fullmatch(' '        if False and re.fullmatch('
+mut S12-reader-code-option-pure "$R" '    return not any(long_opt_is(x, READER_CODE_LONG) for x in w[1:])' '    return True'
+mut S13-sed-any-script-pure "$R" '        if any(x != "-n" for x in opts) or not pos or not SED_SCRIPT.fullmatch(pos[0]):' '        if False:'
 mut S14-git-grep-O-pure "$R" '    if w[0] == "git" and any(x.startswith("-O") for x in w[1:]):
         return False' '    if False:
         return False'
@@ -236,8 +240,8 @@ mut S16-heredoc-herestring-shell-not-sink "$R" '                if re.search(r"[
 mut S17-interpreter-stdin-not-sink "$R" '                if (not pos or pos[0] == "-") and not code and not info:' '                if False:'
 mut S18-sudo-shell-not-sink "$R" '            return out + [SINK], ind          # `sudo -s`: a root shell that runs what is piped to it' '            return out, ind'
 mut S19-rcfile-not-code "$R" '    if OPTCODE in dr or any(x.startswith(("--rcfile", "--init-file")) for x in dr):' '    if OPTCODE in dr:'
-mut S20-path-tool-skips-shared-boundary "$R" '                cls_names += classes_for_segments(classes, [path])      # the shared credential and governance boundary' '                pass'
-mut S21-search-tool-path-unchecked "$R" '        if tool in ("Grep", "Glob") and isinstance(path, str) and path:' '        if False:'
+mut S20-path-tool-skips-shared-boundary "$R" '                    cls_names += classes_for_segments(classes, [pv])      # the shared' '                    pass      # the shared'
+mut S21-search-tool-path-unchecked "$R" '        if tool in ("Grep", "Glob"):' '        if False:'
 mut S22-failclosed-ignores-sentinels "$R" 'return any(x in SENTINELS or BUILTIN_HIGH_RISK.search(x) or' 'return any(BUILTIN_HIGH_RISK.search(x) or'
 mut S23-failclosed-ignores-impure-reader "$R" ' or (READERS.match(x) and not reader_pure(x)) for x in segs)' ' for x in segs)'
 mut S24-path-normalisation-off "$R" '    segs = [re.sub(r"(?<=/)\./|/{2,}", lambda m: "" if m.group(0) == "./" else "/", x) for x in segs if x not in SENTINELS]' '    segs = [x for x in segs if x not in SENTINELS]'
@@ -248,4 +252,30 @@ mut S26-data-heredoc-receiver-list-empty "$R" 'DATA_RECEIVERS = frozenset("cat t
 mut S27-heredoc-without-body-accepted "$R" '    if pend:
         raise ValueError("heredoc without body")' '    if False:
         raise ValueError("heredoc without body")'
+# round 2 (PR 152 review): the reviewer's four surviving mutants (R2-O2, R2-O6, R2-O7, R2-O8) and one mutant per new class-level rule
+mut R2-O2-ssh-o-list-short "$R" 'SSH_O_CODE = re.compile(r"(?i)(?:command|proxyjump|proxyusefdpass|include|match|exec|permitlocal|knownhosts|\$|`)")' 'SSH_O_CODE = re.compile(r"(?i)(?:command|proxyusefdpass|exec|permitlocal|knownhosts|\$|`)")'
+mut R2-O6-perl-data-receiver "$R" 'DATA_RECEIVERS = frozenset("cat tee' 'DATA_RECEIVERS = frozenset("perl cat tee'
+# (R2-O7 is recorded EQUIVALENT in round 2: `--textconv` is in both READER_CODE_LONG and GIT_SUB_CODE, so removing it from the reader list alone leaves `git log --textconv` flagged through the git sub-option route; the cases `O7 git log/diff --textconv` in router_struct.py keep the behaviour covered.)
+# (not run) mut R2-O7-textconv-not-code "$R" 'READER_CODE_LONG = ("output", "compress-program", "pre", "pre-glob", "ext-diff", "textconv", ' 'READER_CODE_LONG = ("output", "compress-program", "pre", "pre-glob", "ext-diff", '
+mut R2-O8-sed-w-is-print "$R" 'SED_SCRIPT = re.compile(r"[0-9$,;!pPqQ=dl+~]+|' 'SED_SCRIPT = re.compile(r"[0-9$,;!pPqQ=dlw+~ \w/.-]+|'
+mut R2-option-prefix-off "$R" '    return bool(nm) and any(c.startswith(nm) for c in names)' '    return bool(nm) and any(c == nm for c in names)'
+mut R2-lead-redirect-kept "$R" '            toks, lr = lead_redirs(toks)
+            if not lr:' '            lr = []
+            if not lr:'
+# (R2-glued-operator-swallows is recorded EQUIVALENT in round 2: the single-character SEPARATORS branch yields the same pieces for `&&`, `||` and `|&`, because an empty current segment is never appended twice.)
+# (not run) mut R2-glued-operator-swallows "$R" '        if t.startswith(("&&", "||", "|&"), i):
+#             out.append(("sep", None))' '        if False:
+#             out.append(("sep", None))'
+mut R2-gate-tail-exempt "$R" '            tail = seg[gm.end():]
+            if tail.strip():' '            tail = ""
+            if tail.strip():'
+mut R2-code-env-ignored "$R" 'if m and CODE_ENV.fullmatch(m.group(1)) and not SAFE_ENV_VAL' 'if False and not SAFE_ENV_VAL'
+mut R2-source-process-subst-not-sink "$R" '            if len(toks) < 2 or toks[1] == "-" or toks[1].startswith(("/dev/", "/proc/", SUBST)):' '            if False:'
+mut R2-glob-wildcard-name-off "$R" '        if re.search(r"[*?\[]", base) and len(re.sub(r"[*?\[\]]", "", base)) >= 2:' '        if False:'
+mut R2-glob-brace-off "$R" '    for x in brace_expand(g):' '    for x in [g]:'
+mut R2-edit-path-raw-only "$R" '                for pv in dict.fromkeys([path, norm_path(path)]):' '                for pv in [path]:'
+mut R2-norm-prog-off "$R" '    vn = norm_prog(v)' '    vn = v'
+mut R2-heredoc-sink-pipe-off "$R" '    if re.search(r"\|", rest):
+        return True' '    if False:
+        return True'
 printf '\n%s killed, %s survived\n' "$killed" "$survived"; [ "$survived" -eq 0 ]

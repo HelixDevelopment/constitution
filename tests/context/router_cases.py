@@ -10,7 +10,7 @@ Usage   : ROUTER=FILE ROUTER_ROOT=DIR router_cases.py     Exit 0 only when every
 Output  : "ok|FAIL <name>" lines and "N passed, M failed".
 Side-effects: writes only inside a mktemp directory it removes (fake HOME for the router).
 """
-import hashlib, json, os, shutil, stat, subprocess, sys, tempfile, time
+import hashlib, json, os, resource, shutil, stat, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REAL = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -42,14 +42,16 @@ def run(event, payload=None, raw=None, root=None, window="1000000", extra=(), lo
     with open(p, "w", encoding="utf-8", errors="surrogatepass") as fh:
         fh.write(raw if raw is not None else json.dumps(payload))
     lg = log or os.path.join(T, "s%d.jsonl" % N[0])
-    t0 = time.time()
+    # CPU seconds of the child, not wall-clock: a loaded host stalls the wall clock without the router doing more work
+    c0 = resource.getrusage(resource.RUSAGE_CHILDREN)
     r = subprocess.run([sys.executable, "-I", ROUTER, "--root", root or ROOT, "--event", event, "--payload", p,
                         "--window", window, "--shadow-log", lg, *extra], capture_output=True, text=True, env=ENV, timeout=timeout)
     try:
         o = json.loads(r.stdout)
     except ValueError:
         o = None
-    return r, o, lg, time.time() - t0
+    c1 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return r, o, lg, (c1.ru_utime + c1.ru_stime) - (c0.ru_utime + c0.ru_stime)
 
 
 def bash(c, **kw):
@@ -339,7 +341,7 @@ check("no overlap with any card: nothing selected and fallback flagged", not o["
 for name, c in [("long-heredoc", "cat > f <<'EOF'\n" + "word it is fine\n" * 20000 + "EOF"), ("many-subst", OP * 20000),
                 ("long-find", "find " + "-x " * 40000), ("long-gh", "gh -R " * 16000), ("dots", " ./" * 50000), ("git-opts", "git " + "-c a=b " * 5000)]:
     r, o, _, dt = bash(c)
-    check("time/%s: under 2.5 s, exit 0" % name, r.returncode == 0 and o is not None and dt < 2.5, "%.2fs" % dt)
+    check("time/%s: under 2.5 s of CPU, exit 0" % name, r.returncode == 0 and o is not None and dt < 2.5, "%.2fs" % dt)
 
 # ---------------------------------------------------------------- 8 round 3: reviewer-mutant targets, ordinary commands, hostile time bounds, salt race
 import importlib.util, io, contextlib, threading
@@ -427,9 +429,9 @@ for name, c in [("rm-flags", R + " -" + "r" * 20000 + "!"), ("chmod-flags", "chm
                 ("sed-many", "sed " + "-n " * 6000), ("make-many", "make " + "a " * 6000 + "deploy"), ("quotes", "'a' " * 5000 + R + " -rf"),
                 ("brace", "{" + "a," * 5000 + "b}"), ("backticks", "`" * 20000), ("upper-glob", "A" + "*" * 20000 + ".md")]:
     r, o, _, dt = bash(c)
-    check("G5/%s: under 2.5 s, exit 0" % name, r.returncode == 0 and o is not None and dt < 2.5, "%.2fs" % dt)
+    check("G5/%s: under 2.5 s of CPU, exit 0" % name, r.returncode == 0 and o is not None and dt < 2.5, "%.2fs" % dt)
 r, o, _, dt = run("UserPromptSubmit", {"prompt": "\ufdfa" * 20000})
-check("G5/NFKC-expanding prompt: under 2.5 s, truncated reported", r.returncode == 0 and o is not None and dt < 2.5 and o["truncated"] is True, "%.2fs" % dt)
+check("G5/NFKC-expanding prompt: under 2.5 s of CPU, truncated reported", r.returncode == 0 and o is not None and dt < 2.5 and o["truncated"] is True, "%.2fs" % dt)
 # the raw prompt is cut before it is normalised: format characters do not buy extra room past the ceiling
 r, o, _, _ = run("UserPromptSubmit", {"prompt": "\u200b" * 20000 + "git push"})
 check("G5/raw prompt cut before normalisation: truncated, the words after the ceiling are not read", o["truncated"] is True and "push" not in " ".join(o["reasons"]) and "prompt:empty" in o["unresolved"], str(o["unresolved"]))
@@ -581,7 +583,7 @@ check("H5/a harmless payload over the node cap is blocked too (the part after th
 # (H6) the last quadratic regex is gone
 for name, c in [("redirect run", "x '" + ">" * 20000 + "'"), ("tee run", "x " + "tee" * 6600), ("redirect unquoted", "x " + ">>" * 9000)]:
     r, o, _, dt = bash(c)
-    check("H6/%s: under 1 s, exit 0" % name, r.returncode == 0 and o is not None and dt < 1.0, "%.2fs" % dt)
+    check("H6/%s: under 1 s of CPU, exit 0" % name, r.returncode == 0 and o is not None and dt < 1.0, "%.2fs" % dt)
 # (H8) the output says it is not complete, on every path
 for name, rr in [("a selection", bash("git status")), ("a prompt", run("UserPromptSubmit", {"prompt": "git push"})), ("fail-closed", run("PreToolUse", raw="{not json")),
                  ("unreadable catalog", bash("ls", root=nocat))]:

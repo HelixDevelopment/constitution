@@ -458,25 +458,30 @@ budget. PR 147 stays open until this change supersedes it.</li>
 <li><strong>Change (<code>scripts/context/router.py</code>):</strong>
 the whole command segment is scanned first; redirect targets, wrapper
 and runner prefixes, shell/git/ssh/env option values and heredoc bodies
-are scanned, and an exemption (plain print, reader, gate run, data
-heredoc) drops a hit only when it accounts for all the text it removes.
-Unknown code (a shell or interpreter reading stdin,
-<code>bash &lt;&lt;&lt;</code>, <code>curl | python3</code>,
-<code>sudo -s</code>) and option values that run programs
-(<code>git -c core.pager</code>, <code>ssh -o ProxyCommand</code>,
-<code>env -S</code>, <code>bash --rcfile</code>) give
-<code>unresolved</code> and the bounded fallback. Heredocs are cut by a
-quote-, comment- and arithmetic-aware scanner (apostrophes in bodies no
-longer swallow later commands). Readers that can write or run code
-(<code>sort -o</code>, <code>sed</code> with a non-print script,
+are scanned, and an exemption (plain print, reader, gate run script
+path, data heredoc) is meant to drop a hit only when it accounts for the
+text it removes (CORRECTED in round 2: this was stated more widely than
+the code held; see the round-2 bullet). Unknown code (a shell or
+interpreter reading stdin, <code>bash &lt;&lt;&lt;</code>,
+<code>curl | python3</code>, <code>sudo -s</code>) and option values
+that run programs (<code>git -c core.pager</code>,
+<code>ssh -o ProxyCommand</code>, <code>env -S</code>,
+<code>bash --rcfile</code>) give <code>unresolved</code> and the bounded
+fallback. Heredocs are cut by a quote-, comment- and arithmetic-aware
+scanner (apostrophes in bodies no longer swallow later commands).
+Readers known to write or run code (<code>sort -o</code>,
+<code>sed</code> with a non-print script,
 <code>git diff --output</code>, <code>git grep -O</code>,
 <code>--compress-program</code>, <code>rg --pre</code>) are no longer
-exempt. File and search tools pass their path through the shared
-credential and governance boundary (<code>.netrc</code>,
-<code>id_ecdsa</code>, <code>*.PEM</code>, <code>.aws/config</code>,
-<code>.pgpass</code>, case-insensitive <code>claude.md</code>). Paths
-are normalised (<code>/./</code>, <code>//</code>).
-<code>should_complete</code> stays false.</li>
+exempt; the exemption is a list of known-safe shapes, not a proof that
+an unknown option is data (round 2). File and search tools pass their
+path through the shared credential and governance boundary
+(<code>.netrc</code>, <code>id_ecdsa</code>, <code>*.PEM</code>,
+<code>.aws/config</code>, <code>.pgpass</code>, case-insensitive
+<code>claude.md</code>). File-tool paths are normalised
+(<code>//</code>, <code>/./</code>, <code>..</code>); Bash text only for
+<code>//</code> and <code>/./</code>. <code>should_complete</code> stays
+false.</li>
 <li><strong>Wording correction (review finding N9):</strong> the earlier
 text said the classifier "denies by default". That was inaccurate: it is
 a token deny-list with exemptions, and uncertainty is flagged only for
@@ -494,10 +499,60 @@ this router 0). Both are run by <code>test_router.sh</code>.
 <code>test_router_mutation.sh</code> adopts the reviewer's six surviving
 mutants (Q2, Q3, Q4, Q6, Q12, Q20) and adds 27 new mutants of the new
 code; results in <code>docs/qa/ctx_wp3/</code>.</li>
-<li><strong>Not claimed:</strong> no live hook or session was run; a
-closed list of residual shapes outside the stated lists is in
-<code>docs/scripts/router.md</code> (round 5). Independent review is
-owed.</li>
+<li><strong>Round 2 (PR 152 first review NO-GO, S1 to S12 repaired as
+classes; Roadmap-Item CON-PENDING-CTXOPT-WP3-STRUCT):</strong> (S1) a
+heredoc body for a data receiver is exempt only when its output is
+prose; written to a non-prose file, piped on, or used as an argument in
+a substitution it is analysed as shell, and a non-shell body with a risk
+word is never given the reader exemption (S7). (S2) the delimiter is
+read as a shell word (<code>E'O'F</code>, <code>"E"OF</code>,
+<code>\EOF</code>, <code>$'EOF'</code>), an unreadable one fails closed.
+(S3) long options match by unique prefix;
+<code>sort</code>/<code>tree</code>/<code>less -o</code>,
+<code>less +cmd</code>, <code>yq -i</code>, <code>uniq IN OUT</code>,
+<code>--textconv</code>, <code>--pager</code> and similar make a reader
+a plain command. (S4) a redirection glued to a separator
+(<code>;&gt;o</code>, <code>&amp;&amp;&lt;/dev/null</code>) is cut and a
+leading redirection is stripped. (S5) the gate-run exemption covers the
+script path only. (S6) shell option arguments (<code>-o</code>,
+<code>-O</code>, <code>--rcfile</code>), version suffixes
+(<code>python3.11</code>), <code>source</code>/<code>.</code> of
+<code>&lt;(...)</code> and <code>/dev/...</code>,
+<code>python3 -c "$X"</code> and <code>bash &lt;(...)</code> are unknown
+code. (S8) <code>Grep</code>/<code>Glob</code>
+<code>glob</code>/<code>pattern</code> use the credential boundary with
+brace and wildcard handling, file-tool paths are checked raw and
+normalised, and nine credential names were added (also in
+<code>config/context/action_classes.json</code>). (S9) code-running
+environment variables (<code>GIT_SSH_COMMAND</code>, <code>PAGER</code>,
+<code>BASH_ENV</code>, ...), git
+<code>--upload-pack</code>/<code>--exec</code>/<code>rebase -x</code>/<code>bisect run</code>/<code>clone -c</code>/<code>--attr-source</code>,
+<code>ssh -F</code>, <code>scp -S</code>,
+<code>tar --checkpoint-action</code> are flagged. (S12) ordinary
+<code>sed -n '/a/,/b/p'</code> and <code>s///p</code>, and
+<code>node -v</code>, are no longer labelled as code. (S10) the S
+fragments are in the fuzz generator, the reviewer's four surviving
+mutants (O2, O6, O7, O8) and 11 more mutants of the new code (15
+<code>R2-</code> mutants in <code>test_router_mutation.sh</code>, of
+which two, <code>R2-O7</code> and
+<code>R2-glued-operator-swallows</code>, are recorded equivalent because
+a second route gives the same result; 13 run), 13 older mutant patterns
+that no longer matched the rewritten code were repaired, and one
+survivor of the first run (<code>O5</code>) got killing cases, and the
+wall-clock timing checks of <code>router_cases.py</code> now measure
+child CPU time. (S11) the residual list in
+<code>docs/scripts/router.md</code> is rewritten (it now also names
+<code>reboot</code>, <code>dropdb</code>,
+<code>terraform destroy</code>,
+<code>docker volume rm</code>/<code>prune</code>,
+<code>gh auth status --show-token</code>, <code>awk system</code>,
+<code>busybox sh</code> and other leftovers) and the doc header and the
+old "default deny" wording are corrected.</li>
+<li><strong>Not claimed:</strong> no live hook or session was run; the
+router stays a deny-list with exemptions and its silence is not a safety
+statement; the closed residual list is in
+<code>docs/scripts/router.md</code> (round 6 section). Independent
+review is owed.</li>
 </ul>
 <h4
 id="context-efficiency-wp3-shadow-mode-task-aware-router-golden-fixtures-recall-measurement-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp3-provisional-independent-review-owed">Context
