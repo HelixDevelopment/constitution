@@ -29,7 +29,7 @@ The test builds scratch trees and checks: determinism, thin text properties, loc
 
 ```bash
 bash tests/context/test_carrier_generate.sh
-bash tests/context/test_carrier_generate_mutation.sh   # many hours under load (95 mutants, each killed by FAIL-fast)
+bash tests/context/test_carrier_generate_mutation.sh   # many hours under load (107 mutants, each killed by FAIL-fast)
 ```
 
 ## Exit codes
@@ -50,4 +50,5 @@ The test builds every fixture from the FULL text of the four carriers (the root 
 
 ## Last verified
 
+2026-12-28 (round 3, N1/N2/N5): generator test 257 passed, 0 failed; 107 of 107 mutants killed; interrupt fuzz 1011 points, 0 failed (`docs/qa/ctx_wp5b/*round6*`).
 2026-12-28 (round 2 of the review): generator test 251 passed, 0 failed (full and flipped tree); 95 of 95 mutants killed; interrupt fuzz 1474 points, 0 failed. Earlier: 215 passed; mutation pass and fuzz results in `docs/qa/ctx_wp5b/README.md` (round 4). Earlier: see `docs/qa/ctx_wp5b/` for the recorded runs; the real carriers of the repository are NOT flipped by this work item (that is WP9).

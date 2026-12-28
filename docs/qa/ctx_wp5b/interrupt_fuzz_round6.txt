@@ -1,0 +1,32 @@
+scenario KILL-full-to-cards: 53 points, 0 bad (signal KILL, stride 1, of 53 operations)
+scenario KILL-cards-to-full: 60 points, 0 bad (signal KILL, stride 1, of 60 operations)
+scenario KILL-midwrite-full-to-cards: 37 points, 0 bad (signal KILL, stride 2, of 73 operations)
+scenario TERM-full-to-cards: 27 points, 0 bad (signal TERM, stride 2, of 53 operations)
+scenario INT-cards-to-full: 30 points, 0 bad (signal INT, stride 2, of 60 operations)
+scenario HUP-full-to-core: 27 points, 0 bad (signal HUP, stride 2, of 53 operations)
+scenario KILL-recovery-of-full-to-cards: 100 points, 0 bad (recovery interrupted by SIGKILL, stride 1, of 100 operations)
+scenario KILL-recovery-of-cards-to-full: 95 points, 0 bad (recovery interrupted by SIGKILL, stride 1, of 95 operations)
+scenario TERM-recovery-of-full-to-cards: 50 points, 0 bad (recovery interrupted by SIGTERM, stride 2, of 100 operations)
+scenario INT-recovery-of-cards-to-full: 48 points, 0 bad (recovery interrupted by SIGINT, stride 2, of 95 operations)
+scenario HUP-recovery-midwrite: 44 points, 0 bad (recovery interrupted by SIGHUP, stride 3, of 130 operations)
+scenario ABANDON-M_full-KILL: 3 points, 0 bad (of 3 operations)
+Terminated                 FUZZ_KILL_AT="$k" FUZZ_SIGNAL="$sg" python3 -I "$RUNNER" "$CG" --root "$W" --abandon-journal > /dev/null 2>&1
+Terminated                 FUZZ_KILL_AT="$k" FUZZ_SIGNAL="$sg" python3 -I "$RUNNER" "$CG" --root "$W" --abandon-journal > /dev/null 2>&1
+Terminated                 FUZZ_KILL_AT="$k" FUZZ_SIGNAL="$sg" python3 -I "$RUNNER" "$CG" --root "$W" --abandon-journal > /dev/null 2>&1
+scenario ABANDON-M_cards-TERM: 3 points, 0 bad (of 3 operations)
+scenario KILL-core-to-cards: 48 points, 0 bad (signal KILL, stride 1, of 48 operations)
+scenario TERM-core-to-full: 30 points, 0 bad (signal TERM, stride 2, of 60 operations)
+scenario NOEXCH-KILL-full-to-cards: 44 points, 0 bad (signal KILL, stride 1, of 44 operations)
+scenario NOEXCH-TERM-cards-to-full: 26 points, 0 bad (signal TERM, stride 2, of 51 operations)
+scenario NOEXCH-INT-core-to-cards: 22 points, 0 bad (signal INT, stride 2, of 43 operations)
+scenario EDITSIG-KILL-QWEN.md: 27 points, 0 bad (of 53 operations)
+scenario EDITSIG-KILL-CLAUDE.md: 27 points, 0 bad (of 53 operations)
+scenario EDITSIG-TERM-QWEN.md: 27 points, 0 bad (of 53 operations)
+scenario EDITSIG-TERM-CLAUDE.md: 27 points, 0 bad (of 53 operations)
+scenario EDITSIG-INT-QWEN.md: 27 points, 0 bad (of 53 operations)
+scenario EDITSIG-INT-CLAUDE.md: 27 points, 0 bad (of 53 operations)
+scenario EDITSIG-HUP-QWEN.md: 27 points, 0 bad (of 53 operations)
+scenario EDITSIG-HUP-CLAUDE.md: 27 points, 0 bad (of 53 operations)
+scenario ENOSPC: done
+scenario RACE: done
+RESULT: 1011 points passed, 0 failed

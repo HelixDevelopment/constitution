@@ -97,6 +97,19 @@ Measured (head recorded in the PR):
 
 Honest limits (unchanged by this round): where `renameat2` is unavailable the replace falls back to `os.replace` and the window between check and rename remains (NOTE printed once); a writer that holds an OPEN file handle to the old file is not seen and cannot be closed from user space; owner, ACL and xattrs of a replaced file are not preserved; without `git` the lock and journal live in `<root>/.helix-carrier`; the Python `carrier_body` helper still exists in several copies (§11.4.251, not consolidated here); the independent narrow round-2 review is owed.
 
+## Round 6 (narrow follow-up of the round-2 Opus delta review: N1, N2, N5)
+
+Fixes: N1 a file kept because it holds bytes the journal does not know (a second edit or a stop signal coinciding with a failed undo, in `atomic_write` and `atomic_link`) is now named in the final error message and the `--check` wording says what really happens (the next `--write` copies it to a never-pruned leftover directory and then removes it; before it said "removes it"); N5 the closing sentence of the replaced-files message no longer says files "were not touched" when this run had already replaced some. N2 test gaps closed: `atomic_link` dropping a kept file, `--accept-root-change` with several noted roots, and the no-`renameat2` fallback reporting the replaced file.
+
+Measured on committed head c772f073f:
+
+- `tests/context/test_carrier_generate.sh`: **257 passed, 0 failed** (`test_carrier_generate_round6.txt`). RED before the fix: 253 passed, 5 failed (R2-N1a, N1c, N2a, N5 and one dependent line).
+- Mutation harness (`mutation_run_round6.txt`): **107 of 107 killed** in one full pass on the final tool; 12 new mutants (R3-Q1 to Q8 reviewer-derived, R3-N1 x3, R3-N5). The reviewer's Q9 (the `.git` marker check) is not added: argued equivalent because `git rev-parse` still rejects those roots (argument, not proven by a tool).
+- Interrupt fuzz, stride 1 (`interrupt_fuzz_round6.txt`): **1011 points, 0 failed**. Round 5 reported 1474 points; the difference in the point count was not diagnosed (UNCONFIRMED whether it is scenario-count dependent); every point passed.
+- Thin-tree matrix subset (`thin_tree_matrix_round6_subset.tsv`): `test_carrier_generate.sh`, `cm_pr_delivery_account_name_free`, `test_status_summary_archive` SAME-PASS; `cm_carrier_script_classes` BOTH-FAIL-DIAGNOSED (inherited `footprint.py` defect).
+
+Follow-ups, not fixed: N3 (`--abandon-journal` across file systems exits 2), N4 (SIGKILL after state save, then a refusal). Both are nits. Honest limits unchanged from round 5. A narrow Opus check limited to N1, N2 and N5 is owed.
+
 ## Round 4 gaps (stated, not hidden)
 
 - `cm_carrier_script_classes.sh` FAILS on `github/main` itself (re-measured in round 5 in a clone of `github/main` 46a974b29: 1 defect, `scripts/context/footprint.py`; the earlier "54 defects" came from running main's table against this branch's file census and is WRONG); on this branch the single remaining defect is `scripts/context/footprint.py` (an `adapt` row that is not in the pinned reviewed set), inherited from main. Not fixed here (out of scope of this item).
