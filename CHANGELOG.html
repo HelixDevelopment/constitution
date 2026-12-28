@@ -466,8 +466,9 @@ Re-running the report there for #120 to #161 gives 33 merged PRs, 206
 non-merge commits, 18 twin-only commits, 48 base merges, as in the
 study.</li>
 <li><strong>Tests:</strong> <code>tests/speed/test_pr_metrics.sh</code>
-85 checks (every frozen baseline value asserted exactly);
-<code>tests/speed/test_pr_metrics_mutation.sh</code> kills 35 of 35
+87 checks, 85 without <code>SPEED_S0_REVIEWS</code> (every frozen
+baseline value asserted exactly);
+<code>tests/speed/test_pr_metrics_mutation.sh</code> kills 36 of 36
 mutants (includes the review round 1 survivors). Docs:
 <code>docs/guides/pr_metrics_guide.md</code>, three
 <code>docs/scripts</code> pages, manifest rows, README link.</li>
@@ -2159,7 +2160,7 @@ seeded <code>parallel</code> by the scan move to <code>serial</code>
 the host area); two slow-unit timers raised above the siblings they
 cite.</li>
 <li><strong>Tests:</strong>
-<code>tests/test_run_full_suite_parallel.sh</code> (85 checks); eight
+<code>tests/test_run_full_suite_parallel.sh</code> (84 checks); eight
 stale mutation rows were re-anchored (M6 M29 I1 RW2 RW3, UT8 UT12 UT15)
 and nine pool mutants added (PL17-PL25; eight killed, PL18 is a measured
 equivalent that survives because the finally kill_all covers it);
