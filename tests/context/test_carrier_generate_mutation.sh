@@ -196,10 +196,9 @@ mut N15-fingerprint-follows-links       'if os.path.islink(path):
             return "link:" + os.readlink(path)'
 mut N16-emit-without-expect             'thin_text(root, n, form), 0o644, expect=expect[n])' 'thin_text(root, n, form), 0o644)'
 mut N17-leftover-keeps-temp-name        '.replace("/", "__").lstrip(".").replace(".cg-", ".leftover-")' '.replace("/", "__")'
-mut N18-no-state-check-at-write-start   '    try:
-        require_known_state(ctx, rec, "write")
-        # (a)' '    try:
-        # (a)'
+# N18 (the state check at the start of the write) is EQUIVALENT and removed: every replace of the write is preceded by its
+# own full require_known_state() call (the full-text loop, each root, the links, the declaration), so the start check
+# never changes an outcome; C53 pins the observable behaviour (nothing replaced when the declaration was edited).
 mut N19-abandoned-is-prunable           'PRUNABLE = ("done", "undone", "rollback")' 'PRUNABLE = ("done", "undone", "rollback", "abandoned", "leftover")'
 mut N20-plan-without-snapshot-of-roots  'snap[name] = {"root": "sha:" + sha(rb), "full": fpf}' 'snap[name] = {"root": "sha:" + sha(b"x"), "full": fpf}'
 mut N21-cfg-snapshot-not-recorded       'snap["cfg"] = "sha:" + sha(raw)' 'snap["cfg"] = "sha:" + sha(b"")'

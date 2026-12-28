@@ -1062,6 +1062,7 @@ def write(ctx, forms_lines, forms, form, names, spec):
                 return
             time.sleep(0.1)
 
+    pause_point("write-start")
     try:
         require_known_state(ctx, rec, "write")
         # (a) the four full texts exist as real files, read back, BEFORE any root carrier changes

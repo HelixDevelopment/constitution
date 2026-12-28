@@ -590,7 +590,7 @@ check "C45b the temps that held bytes the journal does not know were copied to a
 fresh; printf 'x' > "$T/.CLAUDE.md.cg-0123456789abcdef"; run "$T" --form full --carrier all --check >"$S/c45c.out" 2>"$S/c45c.err"; rc=$?
 check "C45c --check names a leftover temp file on stderr and still exits 0" bash -c '[ "$1" -eq 0 ] && grep -q "temp file" "$2"' _ $rc "$S/c45c.err"
 fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1
-mkdir -p "$T/.git/helix-carrier-backups/20260101T000000Z-1-rollback"; printf 'half a copy' > "$T/.git/helix-carrier-backups/20260101T000000Z-1-rollback/.config__carrier_forms.tsv.cg-0011223344556677"
+mkdir -p "$T/.git/helix-carrier-backups/29991231T000000Z-1-rollback"; printf 'half a copy' > "$T/.git/helix-carrier-backups/29991231T000000Z-1-rollback/.config__carrier_forms.tsv.cg-0011223344556677"
 run "$T" --form full --carrier all --write >"$S/c45d.out" 2>&1; rc=$?
 check "C45d a temp file inside a backup directory (a kill while a backup copy was written) is removed by the next --write" bash -c '[ "$1" -eq 0 ] && [ -z "$(find "$2" -name ".*.cg-*" 2>/dev/null)" ]' _ $rc "$T"
 # C46 (N5) --emit replaces only byte-exact generated text, and never in the root of another checkout
@@ -679,5 +679,31 @@ cg.atomic_link(l, "b", expect={"link:a"}); ok = ok and os.readlink(l) == "b" and
 sys.exit(0 if ok else 1)
 PY
 check "C51 compare-and-swap: absent/known states are replaced, anything else is refused and left alone, no temp file remains" test $? -eq 0
+# C52 (R3E2) a root edited AFTER it was written and BEFORE the declaration: the declaration is not written at all
+fresh; pstart before-declaration --form core --carrier all --write
+printf '\nEDIT-R3E2\n' >> "$T/QWEN.md"; cp "$T/QWEN.md" "$S/q.r3"; cp "$T/config/carrier_forms.tsv" "$S/f.r3"; prelease before-declaration
+check "C52 a root edited after its replace and before the declaration: exit 2, the declaration was NOT replaced, the edit is intact" bash -c '[ "$1" -eq 2 ] && cmp -s "$2/QWEN.md" "$3" && cmp -s "$2/config/carrier_forms.tsv" "$4"' _ $rc "$T" "$S/q.r3" "$S/f.r3"
+# C53 (N18) the declaration edited after the journal and before the first replace: nothing at all is replaced
+fresh; pstart write-start --form core --carrier all --write
+printf '# operator note\n' >> "$T/config/carrier_forms.tsv"; cp "$T/config/carrier_forms.tsv" "$S/f.n18"; asnap "$T" > "$S/n18.0"; prelease write-start
+asnap "$T" > "$S/n18.1"
+check "C53 the declaration edited after the journal, before the first replace: exit 2, no root and no full text replaced or created, edit intact" bash -c '[ "$1" -eq 2 ] && cmp -s "$2/config/carrier_forms.tsv" "$3" && cmp -s "$4" "$5" && [ ! -f "$2/carriers/full/CLAUDE.full.md" -o -L "$2/carriers/full/CLAUDE.full.md" ]' _ $rc "$T" "$S/f.n18" "$S/n18.0" "$S/n18.1"
+check "C53b ... and no temp file" no_temps "$T"
+# C54 (N02) the pre-check of the replace is the ONLY protection where the exchange is not used
+python3 -I - "$CG" "$S" <<'PY'
+import importlib.util, os, sys
+os.environ["HELIX_CARRIER_GENERATE_NO_EXCHANGE"] = "1"
+spec = importlib.util.spec_from_file_location("cg", sys.argv[1]); cg = importlib.util.module_from_spec(spec); spec.loader.exec_module(cg)
+d = os.path.join(sys.argv[2], "casn"); os.mkdir(d); p = os.path.join(d, "T.md"); ok = True
+open(p, "wb").write(b"operator edit")
+try:
+    cg.atomic_write(p, b"x", 0o644, expect={"sha:" + cg.sha(b"known")}); ok = False
+except cg.Changed:
+    pass
+ok = ok and open(p, "rb").read() == b"operator edit" and sorted(os.listdir(d)) == ["T.md"]
+cg.atomic_write(p, b"y", 0o644, expect={"sha:" + cg.sha(b"operator edit")}); ok = ok and open(p, "rb").read() == b"y"
+sys.exit(0 if ok else 1)
+PY
+check "C54 without the exchange, an unknown state is refused before the replace (edit intact, no temp), a known one is replaced" test $? -eq 0
 echo "RESULT: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
