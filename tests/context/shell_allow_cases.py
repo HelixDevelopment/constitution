@@ -36,7 +36,7 @@ GP = "git pu" + "sh -f"
 SAFE = [
     "ls", "ls -la src", "git status", "git log --oneline -5", "git log | head -20", "git diff --stat main...HEAD", "git -C d status",
     "git ls-files | wc -l", "git show HEAD:README.md | head -40", "git rev-parse --short HEAD", "git branch -a", "git tag -l 'v*'",
-    "echo hi", "echo \"a b\" 2>&1", "echo \"$HOME\" a", "ls $PWD", "echo $HOME/x", "ps aux", "ps -ef", "git tag", "git tag -l 'v*'", "git branch -l 'x*'", "go version", "python3 --version", "cat a b | wc -l", "rg -n foo --files",
+    "echo hi", "echo \"a b\" 2>&1", "echo \"$HOME\" a", "ls $PWD", "echo $HOME/x", "ps aux", "ps -ef", "git tag", "git tag -l 'v*'", "git branch -l 'x*'", "python3 --version", "cat a b | wc -l", "rg -n foo --files",
     "find . -maxdepth 2 -name '*.md'", "find src -type f | head", "sed -n '10,20p' a.py", "sed -n 's/^v//p' VERSION", "sed 's/a/b/g' f",
     "awk -F: '{print $2}' f", "jq -r '.a' f.json", "jq '.scripts' package.json", "sort -u a | uniq -c | head", "tr a-z A-Z < a",
     "test -f x && echo y || echo n", "cd src && ls && cat a.py", "du -sh .", "df -h .", "stat -c %s a", "wc -l a b",
@@ -45,9 +45,21 @@ SAFE = [
     "sleep 1; ls", "date +%F", "which python3", "echo a > /dev/null", "cat f 2>/dev/null", "ls &", "git config --get user.email",
     "docker ps -a", "podman images", "systemctl --user list-units", "pip list", "git merge-base HEAD origin/main",
     "git cherry -v origin/main", "git worktree list", "docker --version",
+    # round 3: the glob-safe verbs, the exact ps and date lists, the one awk shape
+    "ls *", "ls ~", "echo a*", "wc -l *.txt", "du -sh *", "stat *.md", "ps", "date -I", "date -Idate", "date -u +%F", "awk 'NR>3 {print $1, $NF}' f",
+    "awk -F, '{print $2}' f g", "awk '{print}' f", "[ -d x ]", "[ -f a ] && ls",
 ]
 
 UNKNOWN = [
+    # PR 161 review round 2 (N1 to N9): classes, not instances. A glob or tilde operand is unknown except for ls/echo/wc/du/stat
+    "ls .e*", "wc .*", "uniq *.txt", "uniq [ab].txt", "uniq -- *.txt", "sort *.txt", "cat *", "cat /pro?/self/enviro?", "cat ~/.s*/id_*", "cat ~/.a*/cred*",
+    "cat ~", "grep -n x src/*.py", "head *.txt", "diff *.txt", "tail *", "sed -n 1p *.txt", "git log *", "echo x | uniq a*",
+    "ps -auxe", "ps -axe", "ps -xe", "ps -auxeww", "ps -axeww", "ps e", "ps -e -f", "ps -ef -o args", "ps -aux", "ps -x",
+    "awk 1 /inet/tcp/0/h/9", "awk '{print $1}' /inet/tcp/0/h/9", "awk 'BEGIN{ARGV[1]=\"x\";ARGC=2} 1' f", "awk 'BEGIN{print ENVIRON[\"A\"]}'", "awk '{print $1}' -f p",
+    "awk '{print $1}' /proc/self/environ", "awk '{print $1}' ../x", "awk 'BEGIN{x=1}{print}' f", "awk '{print $1} END{print 2}' f", "gawk '{print $1}' f",
+    "date -Id 01010000", "date -uId 010100002020", "date 01010000", "date -d 'now'", "date -s now", "date --set=now", "date +%s 01010000", "date -I -I x",
+    "go version", "go --help", "cargo version", "pip list --outdated", "pip list -o", "pip3 list --outdated", "npx --version", "npx -V", "npx --help", "npm -v", "node -v", "python3 -V", "ruby -v",
+    "git log --show-signature", "git log --format=%G?", "git show --pretty=format:%GK", "git diff --show-signature", "file -z a", "file -Z a", "diff -r a b", "diff -N a b", "diff -rN a b",
     # round 2 (mutants that survived the first table suite)
     "cat /proc/self/status", "ls /proc", "cat /etc/./shadow", "cat /etc//shadow", "cat /home/x/.ssh//id_rsa",
     "awk '{getline x < \"f\"; print x}' f", "sed 's/a/b/w' f", "sed 's/a/b/w' f g", "find . $HOME", "sed -n $HOME", "git log $PWD", "git status $HOME",

@@ -40,14 +40,15 @@ mutant secret-path-allowed 'if secret_word(a):' 'if False:'
 mutant proc-path-allowed '(?:^|/)proc(?:/|$)|' ''
 mutant path-not-collapsed $'    t = re.sub(r"/(?:\\./)+", "/", re.sub(r"/{2,}", "/", str(w)))' '    t = str(w)'
 mutant dotfile-glob-allowed $'    return base.startswith(".") and re.search(r"[*?\\[]", base) is not None' '    return False'
-mutant version-word-any-tool 'or (args[0] == "version" and verb in ("go", "cargo"))' 'or args[0] == "version"'
+mutant version-word-any-tool 'return len(args) == 1 and args[0] in ("--version", "--help")' 'return len(args) == 1 and args[0] in ("--version", "--help", "version")'
 mutant version-tool-any-argument 'return (True, "") if v_version(verb, args) else' 'return (True, "") if True else'
 mutant gate-script-with-arguments 'if verb != "bash" and args:' 'if False:'
 mutant gate-script-after-cd 'if cd_seen:' 'if False:'
 mutant printf-takes-variable 'readlink cd md5sum' 'readlink cd printf test [ md5sum'
 mutant dev-tcp-redirect 'and not target.startswith("/dev/") and not secret_word(target)' ''
 mutant option-value-may-look-like-option 'return not v.startswith("-") or' 'return True or'
-mutant ps-environment-word 'r"[auxfwlj]{1,6}"' 'r"[auxefwlj]{1,6}"'
+mutant ps-environment-word 'PS_ARGS = frozenset(["aux",' 'PS_ARGS = frozenset(["-auxe", "aux",'
+mutant ps-any-argument 'return len(args) == 0 or (len(args) == 1 and args[0] in PS_ARGS)' 'return True'
 mutant grep-recursive 'GREP_SHORT = "EFGPivwxcLloqshHaIUzZTbnV"' 'GREP_SHORT = "rREFGPivwxcLloqshHaIUzZTbnV"'
 mutant rg-hidden 'RG_LONG = {"files": None,' 'RG_LONG = {"hidden": None, "files": None,'
 mutant ro-option-names-a-host 'RO_WORD = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./:@-]{0,100}")' 'RO_WORD = re.compile(r"-{0,2}[A-Za-z0-9_][A-Za-z0-9_./:@=-]{0,100}")'
@@ -55,8 +56,9 @@ mutant touch-allowed '"command": v_command,' '"command": v_command, "touch": v_t
 # the twelve table mutants the round-1 reviewer of PR 161 found surviving (adopted; each must now fail the suite)
 mutant git-branch-name-creates $'        return p is not None and (not p or any(a in ("-l", "--list") for a in rest))\n    if sub == "describe"' $'        return p is not None\n    if sub == "describe"'
 mutant git-tag-name-creates $'        return p is not None and (not p or any(a in ("-l", "--list") for a in rest))\n    if sub == "merge-base"' $'        return p is not None\n    if sub == "merge-base"'
-mutant awk-getline-allowed 'SYMTAB|PROCINFO|system|getline|' 'SYMTAB|PROCINFO|system|'
-mutant awk-symtab-allowed 'AWK_BAD = re.compile(r"SYMTAB|PROCINFO|system' 'AWK_BAD = re.compile(r"system'
+mutant awk-getline-allowed 'AWK_PROG.fullmatch(args[i]) is None' 'False'
+mutant awk-inet-operand-allowed 'and not re.match(r"/?inet(?:/|$)", x.lstrip("/")) ' ''
+mutant awk-flag-operand-allowed 'and not x.startswith("-") and' 'and'
 mutant jq-env-allowed 'return re.search(r"(?<!\w)(?:env|ENV|input_filename)(?!\w)", pos[0]) is None' 'return True'
 mutant gh-jq-env-allowed 'if any(re.search(r"(?<!\w)(?:env|ENV|input_filename)(?!\w)", x) for x in rest):' 'if False:'
 mutant gh-pr-merge-allowed '"pr": {"view", "list", "status", "checks", "diff"}' '"pr": {"view", "list", "status", "checks", "diff", "merge"}'
@@ -74,8 +76,58 @@ mutant redirect-any-file '        return target in ("/dev/null", "/dev/stderr", 
 mutant backtick-in-double-quotes 'elif body[k] in "`\\":' 'elif body[k] in "\\":'
 mutant comment-swallows-rest 'i = n if j < 0 else j' 'i = n'
 mutant brace-expansion-allowed '_@%+=:,./~*?[]^!-")' '_@%+=:,./~*?[]^{}!-")'
-mutant sed-in-place-allowed 'return False                  # -i, -f' 'i += 1; continue'
+mutant sed-in-place-allowed $'return False                  # -i, -f, -z? --in-place, --file, -s? (unlisted)' 'i += 1; continue'
 mutant option-safe-includes-find 'type which seq sleep".split())' 'type which seq sleep find sed git".split())'
+# round 3 (PR 161 review round 2: classes, not instances)
+mutant glob-operand-any-verb 'if isinstance(a, Pat) and verb not in GLOB_SAFE:' 'if False:'
+mutant glob-safe-includes-uniq 'GLOB_SAFE = frozenset("echo ls wc du stat".split())' 'GLOB_SAFE = frozenset("echo ls wc du stat uniq sort cat grep".split())'
+mutant tilde-not-glob 'or (c == "~" and not have)' ''
+mutant bracket-not-glob 'if c in "*?[" or' 'if c in "*?" or'
+mutant date-numeric-operand 'all(x in DATE_OPTS or x.startswith("+") for x in args) and' 'True and'
+mutant pip-outdated-allowed '"-l", "--latest", "--user"' '"-l", "--latest", "--outdated", "--user"'
+mutant npx-version-allowed 'VERSION_TOOLS = frozenset("python python3 node npm cargo' 'VERSION_TOOLS = frozenset("python python3 node npm npx cargo'
+mutant go-version-allowed 'VERSION_TOOLS = frozenset("python python3 node npm cargo' 'VERSION_TOOLS = frozenset("python python3 node npm go cargo'
+mutant git-show-signature-allowed '"stdin": None, "source": None, "check": None,' '"stdin": None, "source": None, "show-signature": None, "check": None,'
+mutant git-format-signature-allowed 'if any("%G" in x for x in rest):' 'if False:'
+mutant file-decompress-allowed 'scan(args, short="bhiLs", pos_min=1)' 'scan(args, short="bhiLsz", pos_min=1)'
+mutant diff-recursive-allowed 'short="uqbBwicsEyaTt", short_arg="UC"' 'short="uqrNbBwicsEyaTt", short_arg="UC"'
 mutant dollar-expansion-allowed 'raise Reject("unsupported", "expansion other than a plain variable")' 'buf.append(c); have = True; i += 1; continue'
-echo "mutants: killed/other $pass, failed $fail"
+# the default-size (300 run) real-program check must by itself kill each of these table mutants (PR 161 round-2 review, N9). Not in this list,
+# with the reason: ro-option-names-a-host needs a network namespace to be run (docker/systemctl/pip/gh are skipped without one) and is killed
+# by the cases only on a host where `unshare -rn` is denied; sed-subst-write-flag has no observable effect in real sed (`s/a/b/w` without a
+# file name is an error, and the newline form is refused by the program regex either way), so only the cases kill it; ps-any-argument (`ps -auxe`) and date-numeric-operand
+# (`date 01010000` fails with EPERM for a non-root user) have no observable EFFECT: the first is an information leak into the output, the second
+# needs root, so the real-program check cannot see them and only the known-answer cases kill them.
+rpk=0; rpf=0
+rpmutant() { # name old new : killed when shell_allow_realprog.py (default 300) exits non-zero on the mutated copy
+  local n="$1" o="$2" w="$3" f="$T/r_$1.py"
+  if [ "${#only[@]}" -gt 0 ]; then local hit=0 x; for x in "${only[@]}"; do [ "$x" = "rp:$n" ] && hit=1; done; [ "$hit" = 1 ] || return 0; fi
+  python3 -I - "$SRC" "$f" "$o" "$w" <<'PY'
+import sys
+s = open(sys.argv[1]).read()
+if s.count(sys.argv[3]) != 1:
+    sys.stderr.write("pattern count %d\n" % s.count(sys.argv[3])); sys.exit(3)
+open(sys.argv[2], "w").write(s.replace(sys.argv[3], sys.argv[4]))
+PY
+  [ $? = 0 ] || { rpf=$((rpf+1)); echo "FAIL rp:$n: pattern not found exactly once"; return 0; }
+  if SHELL_ALLOW="$f" nice -n 15 python3 -I "$H/shell_allow_realprog.py" 300 >"$T/rp.out" 2>&1; then rpf=$((rpf+1)); echo "SURVIVED rp:$n (real-program check, 300 runs)"; else rpk=$((rpk+1)); echo "KILLED   rp:$n (real-program check, 300 runs)"; fi; }
+if [ "${RP_MUTANTS:-1}" = 1 ]; then
+rpmutant git-branch-name-creates $'        return p is not None and (not p or any(a in ("-l", "--list") for a in rest))\n    if sub == "describe"' $'        return p is not None\n    if sub == "describe"'
+rpmutant git-tag-name-creates $'        return p is not None and (not p or any(a in ("-l", "--list") for a in rest))\n    if sub == "merge-base"' $'        return p is not None\n    if sub == "merge-base"'
+rpmutant awk-any-program 'AWK_PROG.fullmatch(args[i]) is None' 'False'
+rpmutant git-config-any-argument 'return len(rest) == 2 and rest[0] in ("--get", "--get-all") and' 'return True or'
+rpmutant git-remote-any-subcommand 'return not rest                   #' 'return True                   #'
+rpmutant git-stash-any-subcommand 'return rest == ["list"]' 'return True'
+rpmutant git-log-output-option '"ignore-blank-lines": None,' '"ignore-blank-lines": None, "output": "arg",'
+rpmutant uniq-input-and-output 'short_arg="fsw", pos_max=1)' 'short_arg="fsw", pos_max=2)'
+rpmutant git-diff-ext-diff '"no-ext-diff": None,' '"no-ext-diff": None, "ext-diff": None,'
+rpmutant sed-subst-execute-flag '[gpiI0-9]{0,4}' '[gpiIe0-9]{0,4}'
+rpmutant find-delete-allowed '"-nouser": 0, "-nogroup": 0}' '"-nouser": 0, "-nogroup": 0, "-delete": 0}'
+rpmutant redirect-any-file '        return target in ("/dev/null", "/dev/stderr", "/dev/stdout")' '        return True'
+rpmutant touch-allowed '"command": v_command,' '"command": v_command, "touch": v_true,'
+rpmutant glob-operand-any-verb 'if isinstance(a, Pat) and verb not in GLOB_SAFE:' 'if False:'
+rpmutant go-version-allowed 'VERSION_TOOLS = frozenset("python python3 node npm cargo' 'VERSION_TOOLS = frozenset("python python3 node npm go cargo'
+fi
+echo "mutants: killed/other $pass, failed $fail; real-program-killed $rpk, failed $rpf"
+fail=$((fail+rpf))
 [ "$fail" = 0 ] && exit 0 || exit 1

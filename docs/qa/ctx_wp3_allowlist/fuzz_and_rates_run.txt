@@ -1,19 +1,25 @@
-# round 2 (2026-12-28) fuzz, real-program and rate runs
-## c_realprog (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
-analysed 459264, safe 15553, executed 3000, skipped 207 (program absent), violations 0
-## c_fuzz1 (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
-generated 20000, safe 1956, executed 1956, violations 0
-## c_fuzz2 (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
-generated 20000, safe 2030, executed 2030, violations 0
-## c_fuzz3 (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
-generated 20000, safe 1953, executed 1953, violations 0
-## c_rfuzz_base (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+# round 3 run, head of this change, one test at a time, nice 15
+== rp300
+network isolation: NO: network verbs (docker gh npm npx pip pip3 podman systemctl) were not run (68 skipped)
+pinned effect shapes the analyser called safe (each was run): 14
+analysed 1195104, safe 33273, executed 313, skipped 2 (program absent), violations 0
+== rp3000
+network isolation: NO: network verbs (docker gh npm npx pip pip3 podman systemctl) were not run (689 skipped)
+pinned effect shapes the analyser called safe (each was run): 14
+analysed 1195104, safe 33273, executed 3013, skipped 14 (program absent), violations 0
+== fuzz1
+generated 20000, safe 1893, executed 1893, violations 0
+== fuzz2
+generated 20000, safe 1966, executed 1966, violations 0
+== fuzz3
+generated 20000, safe 1885, executed 1885, violations 0
+== rfuzz_base
 executed 2845 of 3000, silent 0
-## c_rfuzz_ext (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+== rfuzz_ext
 executed 2778 of 3000, silent 0
-## c_rfuzz_ext3 (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+== rfuzz_ext3
 executed 2872 of 3000, silent 0
-## false-unknown rates (corp/rate.py)
+== rates (corp/rate.py)
 router_ordinary.txt          n=151 silent= 74 not-silent= 77 (51.0%) {'silent': 74, 'flag': 77}
-reviewer benign.py (r2)      n=261 silent= 92 not-silent=169 (64.8%) {'silent': 92, 'flag': 168, 'class': 1}
-## replay of the 1403 unique reviewer commands: silent 94 = benign only (see README)
+reviewer benign.py (r2)      n=261 silent= 91 not-silent=170 (65.1%) {'silent': 91, 'flag': 169, 'class': 1}
+== reviewer corpus replay (corp/evalc.py): unique 1403 silent 93; non-benign silent: none; benign silent: 'ls -la', 'scripts/gates/cm_x.sh | tail -5'

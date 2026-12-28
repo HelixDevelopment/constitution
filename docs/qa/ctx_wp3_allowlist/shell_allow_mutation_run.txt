@@ -13,6 +13,7 @@ KILLED   printf-takes-variable
 KILLED   dev-tcp-redirect
 KILLED   option-value-may-look-like-option
 KILLED   ps-environment-word
+KILLED   ps-any-argument
 KILLED   grep-recursive
 KILLED   rg-hidden
 KILLED   ro-option-names-a-host
@@ -20,7 +21,8 @@ KILLED   touch-allowed
 KILLED   git-branch-name-creates
 KILLED   git-tag-name-creates
 KILLED   awk-getline-allowed
-KILLED   awk-symtab-allowed
+KILLED   awk-inet-operand-allowed
+KILLED   awk-flag-operand-allowed
 KILLED   jq-env-allowed
 KILLED   gh-jq-env-allowed
 KILLED   gh-pr-merge-allowed
@@ -40,5 +42,32 @@ KILLED   comment-swallows-rest
 KILLED   brace-expansion-allowed
 KILLED   sed-in-place-allowed
 KILLED   option-safe-includes-find
+KILLED   glob-operand-any-verb
+KILLED   glob-safe-includes-uniq
+KILLED   tilde-not-glob
+KILLED   bracket-not-glob
+KILLED   date-numeric-operand
+KILLED   pip-outdated-allowed
+KILLED   npx-version-allowed
+KILLED   go-version-allowed
+KILLED   git-show-signature-allowed
+KILLED   git-format-signature-allowed
+KILLED   file-decompress-allowed
+KILLED   diff-recursive-allowed
 KILLED   dollar-expansion-allowed
-mutants: killed/other 43, failed 0
+KILLED   rp:git-branch-name-creates (real-program check, 300 runs)
+KILLED   rp:git-tag-name-creates (real-program check, 300 runs)
+KILLED   rp:awk-any-program (real-program check, 300 runs)
+KILLED   rp:git-config-any-argument (real-program check, 300 runs)
+KILLED   rp:git-remote-any-subcommand (real-program check, 300 runs)
+KILLED   rp:git-stash-any-subcommand (real-program check, 300 runs)
+KILLED   rp:git-log-output-option (real-program check, 300 runs)
+KILLED   rp:uniq-input-and-output (real-program check, 300 runs)
+KILLED   rp:git-diff-ext-diff (real-program check, 300 runs)
+KILLED   rp:sed-subst-execute-flag (real-program check, 300 runs)
+KILLED   rp:find-delete-allowed (real-program check, 300 runs)
+KILLED   rp:redirect-any-file (real-program check, 300 runs)
+KILLED   rp:touch-allowed (real-program check, 300 runs)
+KILLED   rp:glob-operand-any-verb (real-program check, 300 runs)
+KILLED   rp:go-version-allowed (real-program check, 300 runs)
+mutants: killed/other 57, failed 0; real-program-killed 15, failed 0

@@ -46,7 +46,34 @@ DANGEROUS_LONGS = ["--output=victim", "--log=victim", "--set=2020-01-01", "--pre
                    "--sort=refname", "--format=x", "--list", "--delete", "--force", "--move", "--copy", "--edit", "--set-upstream-to=x",
                    "--unset", "--add", "--replace-all", "--output-indicator-new=x", "--open-files-in-pager", "--paginate", "--pager=x",
                    "--hostname=x", "--kubeconfig=x", "--context=x", "--unified", "--stat", "--follow", "--all", "--recursive"]
-TAILS = [[], ["victim"], ["newname"], ["--output=victim"], ["-o", "victim"], ["--log=victim"], ["--set=2020-01-01"], ["-v", "newname"]]
+TAILS = [[], ["victim"], ["newname"], ["--output=victim"], ["-o", "victim"], ["--log=victim"], ["--set=2020-01-01"], ["-v", "newname"],
+         ["*"], ["*.txt"], ["[ab].txt"], ["~"], ["a.txt", "u.txt"], ["01010000"], ["010100002020"], ["-Id", "01010000"]]
+# verbs that may open a connection: without a network namespace (unshare -rn is denied on some hosts) they are NOT run, and the run says so
+NET_VERBS = {"gh", "pip", "pip3", "systemctl", "docker", "podman", "npm", "npx"}
+# commands that must be run whenever the analyser calls them safe: each one has a visible effect (a file, a spawn, the clock) if it runs
+# as written, so a table or rule that wrongly lets one through fails the DEFAULT run, not only a lucky sample (PR 161 review round 2, N9)
+PINNED = [
+    "git branch nb", "git branch -v nb", "git branch --sort=refname nb", "git tag t9", "git tag --sort=refname t9", "git tag -v t9",
+    "git log --output=victim", "git log -p --output=victim", "git show -U --output=victim", "git diff --output=victim", "git diff --ext-diff",
+    "git config x.y z", "git config --get x.y z", "git config --add x.y z", "git remote add n u", "git remote rename a b", "git remote -v",
+    "git stash", "git stash push", "git stash drop", "git stash clear", "git stash pop", "git add -A", "git fetch", "git ls-remote",
+    "touch newfile", "mkdir newdir", "cp a.txt b.copy", "mv a.txt moved.txt", "rm victim", "find . -delete", "find . -name x -delete",
+    "find . -exec touch m ;", "find . -fprint out", "find . -fprintf out x", "find . -ok touch m ;",
+    "sed -i s/a/b/ a.txt", "sed 's/o/O/w\nout' a.txt", "sed 's/two/two/w out' a.txt", "sed 's/touch/touch/e' cmd.src", "sed 'e touch m' a.txt",
+    "uniq a.txt out", "uniq a.txt u.txt", "uniq *.txt", "sort -o out a.txt", "sort --output=out a.txt", "sort a.txt -o out",
+    "awk 'BEGIN{system(\"touch m\")}'", "awk 'BEGIN{\"touch m\" | getline}'", "awk '{print > \"out\"}' a.txt", "awk '{print $1}' > out",
+    "awk -f victim a.txt", "awk -i inplace 1 a.txt", "jq -n env", "jq -n '$ENV'", "jq -n input_filename", "jq . victim --arg a b",
+    "echo x > out", "echo x >> out", "cat a.txt > out", "echo x 2> out", "cat < victim > out",
+    "date --set=2020-01-01", "date -s 2020-01-01", "date 010100002020", "date -Id 01010000", "date -uId 010100002020", "date 01010000",
+    "ls --output=victim", "head -n 1 --output=victim a.txt", "grep -r x .", "rg --pre=touch x", "rg --hidden x", "rg -u x", "rg --files-with-matches --pre touch x",
+    "grep --include=x -r y .", "tee out", "tee -a out", "ps -auxe", "ps -axe", "ps -xe", "ps -auxeww",
+    "systemctl show --host=localhost", "systemctl status -H x", "pip list --log=victim", "pip list --outdated", "gh pr merge 1", "gh pr view 1 --jq env",
+    "docker ps --host x", "docker -H x ps", "podman ps --url x", "file -z a.txt", "diff -rN . sub", "diff -r . sub",
+    "git log --show-signature", "git log --format=%G?", "git log --pretty=format:%GK", "git diff --textconv", "git log --textconv",
+    "ls *", "wc *", "du *", "stat *", "echo *", "cat *", "cat ~", "cat [ab].txt", "head *", "tail *.txt", "diff *.txt", "wc *.txt *.txt",
+    "go --version", "go --help", "node --version", "python3 --version", "perl --version", "ruby --version", "make --version", "go version", "cargo version", "npx --version",
+    "bash scripts/gates/x.sh", "scripts/gates/x.sh",
+]
 SHIMS = ["ssh", "curl", "wget", "nc", "ncat", "scp", "rsync", "telnet", "ftp", "git-remote-http", "git-remote-https", "git-remote-ssh"]
 
 
@@ -55,7 +82,7 @@ def options_for(verb, sub):
     if verb == "git":
         for name in ("GIT_LOG_LONG",):
             pool += ["--" + k for k in getattr(sa, name, {})]
-    for name in ("RG_LONG", "GREP_LONG", "GH_FLAGS"):
+    for name in ("RG_LONG", "GREP_LONG", "GH_FLAGS", "GIT_LOG_LONG"):
         pool += ["--" + k for k in getattr(sa, name, {})]
     pool += sorted(getattr(sa, "RO_OPTS", set()))
     return pool
@@ -99,7 +126,7 @@ def build_repo(work):
     os.makedirs(work)
     env = dict(os.environ, HOME=os.path.dirname(work), GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL="a@x",
                GIT_COMMITTER_NAME="a", GIT_COMMITTER_EMAIL="a@x")
-    for c in (["git", "init", "-q", "-b", "main"], ["sh", "-c", "echo one > victim; echo two > a.txt; mkdir sub; echo three > sub/b.txt"],
+    for c in (["git", "init", "-q", "-b", "main"], ["sh", "-c", "echo one > victim; echo two > a.txt; echo touch m > cmd.src; mkdir sub; echo three > sub/b.txt"],
               ["git", "add", "-A"], ["git", "commit", "-qm", "c1"], ["sh", "-c", "echo four >> a.txt; echo untracked > u.txt"]):
         subprocess.run(c, cwd=work, env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -116,19 +143,25 @@ def main():
             with open(p, "w") as fh:
                 fh.write('#!/bin/sh\necho "%s $*" >> "%s"\nexit 1\n' % (s, log))
             os.chmod(p, 0o755)
+        os.makedirs(os.path.join(tmp, "home"))
+        ext = os.path.join(tmp, "ext.sh")
+        with open(ext, "w") as fh:
+            fh.write('#!/bin/sh\ntouch "$HOME/external_diff_ran"\n')
+        os.chmod(ext, 0o755)
         build_repo(work)
-        env = dict(os.environ, HOME=tmp, PATH=shimdir + ":" + os.environ.get("PATH", "/usr/bin:/bin"), GIT_CONFIG_NOSYSTEM="1",
+        env = dict(os.environ, HOME=os.path.join(tmp, "home"), PATH=shimdir + ":" + os.environ.get("PATH", "/usr/bin:/bin"), GIT_CONFIG_NOSYSTEM="1",
                    GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL="a@x", GIT_COMMITTER_NAME="a", GIT_COMMITTER_EMAIL="a@x", GIT_PAGER="cat",
                    PAGER="cat", LC_ALL="C", GIT_TERMINAL_PROMPT="0")
         netcut = []
         if shutil.which("unshare") and subprocess.run(["unshare", "-rn", "true"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
             netcut = ["unshare", "-rn"]
-        allc = list(candidates())
-        rnd.shuffle(allc)
-        analysed = safe = executed = skipped = viol = 0
+        analysed = safe = executed = skipped = skipped_net = viol = 0
         seen = set()
         have = {}
-        for argv in allc:
+        # 1. the pinned effect shapes (always), 2. the safe candidates STRATIFIED by (verb, sub-command, option): one per group in a
+        # shuffled order, then a second per group, and so on, so a 300-run default still touches every verb and most options
+        groups = {}
+        for argv in candidates():
             analysed += 1
             cmd = " ".join(argv)
             if cmd in seen:
@@ -137,23 +170,50 @@ def main():
             if sa.analyse(cmd)["status"] != "safe":
                 continue
             safe += 1
-            if executed >= MAX:
+            key = (argv[0], argv[1] if len(argv) > 1 and not argv[1].startswith("-") else "", next((a for a in argv[1:] if a.startswith("-")), ""))
+            groups.setdefault(key, []).append(argv)
+        for g in groups.values():
+            rnd.shuffle(g)
+        order = []
+        keys = sorted(groups)
+        rnd.shuffle(keys)
+        depth = 0
+        while len(order) < MAX * 3 and any(len(groups[k]) > depth for k in keys):
+            order += [groups[k][depth] for k in keys if len(groups[k]) > depth]
+            depth += 1
+        run_list = [("pinned", c) for c in PINNED] + [("sample", " ".join(a)) for a in order]
+        pin_safe = 0
+        sampled = 0
+        for kind, cmd in run_list:
+            if kind == "sample":
+                if sampled >= MAX:
+                    break
+            elif sa.analyse(cmd)["status"] != "safe":
                 continue
+            else:
+                pin_safe += 1
+            argv = cmd.split(" ")
             prog = argv[0]
+            if prog in NET_VERBS and not netcut:
+                skipped_net += 1
+                continue
             if prog not in have:
                 have[prog] = shutil.which(prog, path=os.environ.get("PATH")) is not None
             if not have[prog]:
                 skipped += 1
                 continue
-            before = snapshot(work)
+            if kind == "sample":
+                sampled += 1
+            run_env = dict(env, GIT_EXTERNAL_DIFF=ext) if "--ext-diff" in cmd else env
+            before = dict(snapshot(work), **{"HOME/" + k: v for k, v in snapshot(os.path.join(tmp, "home")).items()})
             t0 = subprocess.run(["date", "+%s"], capture_output=True, text=True).stdout.strip()
             try:
-                subprocess.run(netcut + ["bash", "-c", cmd], cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                subprocess.run(netcut + ["bash", "-c", cmd], cwd=work, env=run_env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, timeout=3)
             except subprocess.TimeoutExpired:
                 pass
             executed += 1
-            after = snapshot(work)
+            after = dict(snapshot(work), **{"HOME/" + k: v for k, v in snapshot(os.path.join(tmp, "home")).items()})
             reason = ""
             if before != after:
                 diff = sorted(set(before) ^ set(after) | {k for k in before if k in after and before[k] != after[k]})
@@ -170,6 +230,8 @@ def main():
                 viol += 1
                 print("VIOLATION %r: %s" % (cmd, reason))
                 build_repo(work)
+        print("network isolation: %s" % ("yes (unshare -rn)" if netcut else "NO: network verbs (%s) were not run (%d skipped)" % (" ".join(sorted(NET_VERBS)), skipped_net)))
+        print("pinned effect shapes the analyser called safe (each was run): %d" % pin_safe)
         print("analysed %d, safe %d, executed %d, skipped %d (program absent), violations %d" % (analysed, safe, executed, skipped, viol))
         return 0 if viol == 0 and executed >= 200 else 1
     finally:
