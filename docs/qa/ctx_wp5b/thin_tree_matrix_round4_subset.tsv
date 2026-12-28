@@ -1,0 +1,15 @@
+carrier_generate: wrote form cards for CLAUDE.md,AGENTS.md,GEMINI.md,QWEN.md
+# rev 9afb85dbd7daa22a4721d0590f8fdf0329d299a6 thin-commit 03875a1c29d3f59034d94b268c308fdee68764f2 form cards CLAUDE.md full=746803 thin=163129 bytes
+scripts/gates/cm_carrier_script_classes.sh	full	1	3	FAIL CM-CARRIER-SCRIPT-CLASSES: 1 defect(s) over 340 census files 
+scripts/gates/cm_carrier_script_classes.sh	thin	1	4	FAIL CM-CARRIER-SCRIPT-CLASSES: 1 defect(s) over 340 census files 
+scripts/gates/cm_pr_delivery_account_name_free.sh	full	0	13	CM-PR-DELIVERY-ACCOUNT-NAME-FREE: PASS — 6/6 checks: 1 declared account(s) (1 reviewer and 1 assignee entries read) appear in none of the 432 corpus files (43
+scripts/gates/cm_pr_delivery_account_name_free.sh	thin	0	14	CM-PR-DELIVERY-ACCOUNT-NAME-FREE: PASS — 6/6 checks: 1 declared account(s) (1 reviewer and 1 assignee entries read) appear in none of the 436 corpus files (43
+scripts/amendment_log/tests/test_status_summary_archive.sh	full	0	7	== RESULT: 39 passed, 0 failed == 
+scripts/amendment_log/tests/test_status_summary_archive.sh	thin	0	7	== RESULT: 39 passed, 0 failed == 
+tests/context/test_carrier_generate.sh	full	0	85	RESULT: 215 passed, 0 failed 
+tests/context/test_carrier_generate.sh	thin	0	85	RESULT: 215 passed, 0 failed 
+# VERDICTS
+# VERDICT scripts/gates/cm_carrier_script_classes.sh: BOTH-FAIL-DIAGNOSED (full rc 1, thin rc 1)
+# VERDICT scripts/gates/cm_pr_delivery_account_name_free.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT scripts/amendment_log/tests/test_status_summary_archive.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/context/test_carrier_generate.sh: SAME-PASS (full rc 0, thin rc 0)
