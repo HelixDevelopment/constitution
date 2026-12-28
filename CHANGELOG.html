@@ -458,13 +458,16 @@ open and unmerged.</li>
 <li><strong>Change:</strong> <code>scripts/context/shell_allow.py</code>
 (new, standard library only) parses a Bash command under a small strict
 grammar and calls it <code>safe</code> only when every command word is
-on an allow-list with a modelled flag shape; everything else (unknown
-commands, unparseable quoting, heredocs, <code>$'..'</code>, comments
-with code, <code>case</code>, process substitution, wrappers,
-interpreters, writes, command substitution, brace expansion,
-credential-looking variables or paths) is <code>unknown</code>.
-<code>scripts/context/router.py</code> drops the scanner: a command that
-is not proven safe gets <code>command:not-allow-listed</code> or
+on an allow-list with a modelled flag shape (round 2 of PR 161: doubtful
+verbs and options were dropped instead of modelled, a value taken from
+the next word may not look like an option, only a fixed list of
+variables is harmless); everything else (unknown commands, unparseable
+quoting, heredocs, <code>$'..'</code>, comments with code,
+<code>case</code>, process substitution, wrappers, interpreters, writes,
+command substitution, brace expansion, credential-looking variables or
+paths) is <code>unknown</code>. <code>scripts/context/router.py</code>
+drops the scanner: a command that is not proven safe gets
+<code>command:not-allow-listed</code> or
 <code>command:unparseable</code> and the bounded fallback; an
 unterminated quote with a class or risk token is <code>blocked</code>.
 <code>should_complete</code> stays false, shadow mode only, no hook
@@ -472,25 +475,30 @@ calls the router. Preserved from PR 152: the bounded fallback in
 <code>governance_subset.py</code> with its test, data tables, gate
 <code>CM-CONTEXT-ROUTER-SHADOW</code> with its paired test, golden,
 independent and unseen sets.</li>
-<li><strong>Tests (new):</strong> <code>shell_allow_cases.py</code> (437
+<li><strong>Tests (new):</strong> <code>shell_allow_cases.py</code> (687
 cases, 0 failed, reviewer shapes assembled from fragments),
+<code>shell_allow_realprog.py</code> (new: runs the real programs over
+the option tables in a throw-away repository, 3000 runs, 0 violations;
+red against the round-1 module with 15),
 <code>shell_allow_fuzz.py</code> (every text-safe verdict executed in
-real bash with logging stubs: seeds 11, 21, 22 at N=20000, safe 2237,
-2230, 2353, 0 violations), <code>router_fuzz.py</code> (real bash with a
+real bash with logging stubs, shell builtins run for real: seeds 1, 2, 3
+at N=20000, 0 violations), <code>router_fuzz.py</code> (real bash with a
 marker function, three modes, N=3000 each, silent 0),
-<code>test_shell_allow_mutation.sh</code> (14 mutants, all killed),
-<code>test_router.sh</code> 61 of 61,
-<code>test_governance_subset_bounded.sh</code> 12 of 12, gate paired
-test 11 of 11. Evidence: <code>docs/qa/ctx_wp3_allowlist/</code>.</li>
+<code>test_shell_allow_mutation.sh</code> (43 mutants, all killed, the
+reviewer's 12 table mutants included), <code>test_router.sh</code> 62 of
+62, <code>test_governance_subset_bounded.sh</code> 12 of 12, gate paired
+test (see <code>docs/qa/ctx_wp3_allowlist/gate_mutation_run.txt</code>).
+Evidence: <code>docs/qa/ctx_wp3_allowlist/</code>.</li>
 <li><strong>Measured, honestly:</strong> the false-unknown (benign
-command flagged) rate is 41.7 % on the project's 151 ordinary commands
-and 57.9 % on the reviewers' 261 benign commands; PR 152 was 2.6 % there
-because it was silent on unlisted shapes. Unseen-prompt recall is
-unchanged at 0.3651.</li>
-<li><strong>Not claimed:</strong> no live hook or session; the per-verb
-flag tables are tested by known-answer cases and mutation, not by
-running the real programs; residual classes are listed in
-<code>docs/scripts/router.md</code>; independent review is owed.</li>
+command flagged) rate is 51.0 % on the project's 151 ordinary commands
+and 64.8 % on the reviewers' 261 benign commands (round 1: 41.7 % and
+57.9 %); PR 152 was 2.6 % there because it was silent on unlisted
+shapes. Unseen-prompt recall is unchanged at 0.3651.</li>
+<li><strong>Not claimed:</strong> no live hook or session; the option
+tables are run against the real programs only over the generated option
+set; <code>safe</code> does not mean the output is free of secrets and a
+listed network client may reach a network; residual classes are listed
+in <code>docs/scripts/router.md</code>; independent review is owed.</li>
 </ul>
 <h4
 id="context-efficiency-wp8-structural-replacement-of-pr-148-live-ab-comparison-harness-not-a-release-roadmap-item-con-pending-ctxopt-wp8-struct-provisional-independent-review-owed-no-live-run-was-made">Context
