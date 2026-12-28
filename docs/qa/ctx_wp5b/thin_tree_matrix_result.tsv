@@ -4,8 +4,8 @@ scripts/anchors/tests/test_link_check.py	full	0	2	PASS
 scripts/anchors/tests/test_link_check.py	thin	0	3	PASS 
 scripts/fastcycle/tests/test_consumer_migrate_red.sh	full	0	405	== Summary: ok 121 / NOT ok 0 == 
 scripts/fastcycle/tests/test_consumer_migrate_red.sh	thin	0	318	== Summary: ok 121 / NOT ok 0 == 
-scripts/fastcycle/tests/test_io_trace_red.sh	full	77	0	SKIP: consumer-project files absent under /mnt/DATA7TB/claude-tmp/thintree.0VHIsN: CLAUDE.md (test targets a consumer layout, not canon alone) reason=topology_u
-scripts/fastcycle/tests/test_io_trace_red.sh	thin	77	0	SKIP: consumer-project files absent under /mnt/DATA7TB/claude-tmp/thintree.0VHIsN: CLAUDE.md (test targets a consumer layout, not canon alone) reason=topology_u
+scripts/fastcycle/tests/test_io_trace_red.sh	full	77	0	SKIP: consumer-project files absent under <scratch>: CLAUDE.md (test targets a consumer layout, not canon alone) reason=topology_u
+scripts/fastcycle/tests/test_io_trace_red.sh	thin	77	0	SKIP: consumer-project files absent under <scratch>: CLAUDE.md (test targets a consumer layout, not canon alone) reason=topology_u
 scripts/gates/cm_decisions_override_valid_mutation_test.sh	full	1	21	cm_decisions_override_valid mutation test: pass=14 fail=2 
 scripts/gates/cm_decisions_override_valid_mutation_test.sh	thin	1	21	cm_decisions_override_valid mutation test: pass=14 fail=2 
 scripts/gates/cm_setup_prompt_latest_present_mutation_test.sh	full	0	101	META RESULT: PASS (all fixtures classified, all mutants killed) 
@@ -34,8 +34,8 @@ tests/deps/test_pdftotext_setup_dependency.sh	full	0	162	RESULT: pass=259 fail=0
 tests/deps/test_pdftotext_setup_dependency.sh	thin	0	157	RESULT: pass=259 fail=0 
 tests/docs/test_no_dead_methodology_link.sh	full	0	294	PASS: 0 dead links (17 mentions kept; inline, reference-style, href and autolink mutants detected over all tracked md/html) 
 tests/docs/test_no_dead_methodology_link.sh	thin	124	600	
-tests/extensions/test_install_agent_extensions.sh	full	0	80	TOTAL: 18 passed, 0 failed, 0 skipped (installer: /mnt/DATA7TB/claude-tmp/thintree.0VHIsN/full/scripts/agent_extensions/install_agent_extensions.sh) 
-tests/extensions/test_install_agent_extensions.sh	thin	0	78	TOTAL: 18 passed, 0 failed, 0 skipped (installer: /mnt/DATA7TB/claude-tmp/thintree.0VHIsN/thin/scripts/agent_extensions/install_agent_extensions.sh) 
+tests/extensions/test_install_agent_extensions.sh	full	0	80	TOTAL: 18 passed, 0 failed, 0 skipped (installer: <scratch>/full/scripts/agent_extensions/install_agent_extensions.sh) 
+tests/extensions/test_install_agent_extensions.sh	thin	0	78	TOTAL: 18 passed, 0 failed, 0 skipped (installer: <scratch>/thin/scripts/agent_extensions/install_agent_extensions.sh) 
 tests/extensions/test_link_authority.sh	full	0	126	== link-authority: PASS=22 FAIL=0 SKIP=0 == 
 tests/extensions/test_link_authority.sh	thin	0	134	== link-authority: PASS=22 FAIL=0 SKIP=0 == 
 tests/install/test_agent.sh	full	1	72	agent_unit_fake: PASS 66 FAIL 138 

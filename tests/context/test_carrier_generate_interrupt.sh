@@ -2,7 +2,9 @@
 # tests/context/test_carrier_generate_interrupt.sh — interrupt, full-disk and editor-race fuzz of carrier_generate.py.
 #
 # Purpose : prove that the full text of every carrier survives a SIGKILL, SIGTERM, SIGINT or SIGHUP delivered
-#           right after EVERY file operation of a write, of a recovery and of --abandon-journal (and in the
+#           right after EVERY counted file operation (replace, rename, unlink, symlink, mkdir, rmdir, link, creating
+#           open, renameat2; fsync, fchmod and chmod are not counted, and writes inside a large file are only hit
+#           where a MIDWRITE scenario says so, with a stride) of a write, of a recovery and of --abandon-journal (and in the
 #           middle of large writes), that the next ordinary run restores the original bytes, links and declaration,
 #           that a full disk loses nothing, and that an editor appending to a carrier while the tool runs never
 #           loses the edit. Every case runs in a throwaway copy (cp -a, no hardlinks) of a scratch tree.
@@ -68,8 +70,9 @@ no_temps() { [ -z "$(find "$1" -name '.*.cg-*' 2>/dev/null)" ]; }
 # master trees: M_full (form full) and M_cards (after an ordinary write to cards)
 mk "$S/M_full" || exit 2
 cp -a "$S/M_full" "$S/M_cards" && tool "$S/M_cards" --form cards --carrier all --write >/dev/null 2>&1 || { echo "setup failed: cannot flip the cards master"; exit 2; }
+cp -a "$S/M_full" "$S/M_core" && tool "$S/M_core" --form core --carrier all --write >/dev/null 2>&1 || { echo "setup failed: cannot flip the core master"; exit 2; }
 bash "$S/M_full/scripts/gates/lib/carrier_body.sh" --check "$S/M_full" >/dev/null 2>&1 || { echo "setup failed: carrier_body --check fails on the master tree"; exit 2; }
-snap "$S/M_full" > "$S/M_full.snap"; snap "$S/M_cards" > "$S/M_cards.snap"
+snap "$S/M_full" > "$S/M_full.snap"; snap "$S/M_cards" > "$S/M_cards.snap"; snap "$S/M_core" > "$S/M_core.snap"
 W="$S/w"
 fresh() { rm -rf "${W:?}"; cp -a "$S/$1" "$W"; }
 
@@ -89,7 +92,7 @@ want() { [ -z "${CGI_ONLY:-}" ] || [[ "$1" =~ $CGI_ONLY ]]; }
 scenario() {
   local name="$1" master="$2" sg="$3" stride="$4" mid="$5"; shift 5
   want "$name" || return 0
-  local form=full; [ "$master" = M_cards ] && form=cards
+  local form=full; [ "$master" = M_cards ] && form=cards; [ "$master" = M_core ] && form=core
   fresh "$master"; local n; n="$(count_ops "$mid" "$@")"
   [ "$n" -gt 0 ] || { bad "$name: no operations counted"; return; }
   local k pts=0 bads=0
@@ -167,6 +170,34 @@ rscenario "INT-recovery-of-cards-to-full"  M_cards INT  "$STRIDE" 0
 rscenario "HUP-recovery-midwrite" M_full HUP 3 1
 ascenario KILL M_full
 ascenario TERM M_cards
+
+# ---- core master (the other thin form), and the whole write again through the plain os.replace fallback ----
+scenario "KILL-core-to-cards"  M_core  KILL "$KSTRIDE" 0 --form cards --carrier all --write
+scenario "TERM-core-to-full"   M_core  TERM "$STRIDE" 0 --form full --carrier all --write
+export HELIX_CARRIER_GENERATE_NO_EXCHANGE=1
+scenario "NOEXCH-KILL-full-to-cards"  M_full  KILL "$KSTRIDE" 0 --form cards --carrier all --write
+scenario "NOEXCH-TERM-cards-to-full"  M_cards TERM "$STRIDE" 0 --form full --carrier all --write
+scenario "NOEXCH-INT-core-to-cards"   M_core  INT  "$STRIDE" 0 --form cards --carrier all --write
+unset HELIX_CARRIER_GENERATE_NO_EXCHANGE
+
+# ---- an editor saves a carrier right after operation K and the tool is then stopped by a signal at the same
+# point: the edit must still be on disk somewhere afterwards (in the tree, a backup, a leftover or the journal) ----
+if want "EDITSIG"; then
+  for sg in KILL TERM INT HUP; do
+    for who in QWEN.md CLAUDE.md; do
+      fresh M_full; n="$(count_ops 0 --form cards --carrier all --write)"; pts=0; bads=0
+      for k in $(seq 1 "$STRIDE" "$n"); do
+        fresh M_full
+        FUZZ_EDIT_AT="$k" FUZZ_EDIT_FILE="$W/$who" FUZZ_KILL_AT="$k" FUZZ_SIGNAL="$sg" python3 -I "$RUNNER" "$CG" --skip-layer-check --root "$W" --form cards --carrier all --write >/dev/null 2>&1
+        tool "$W" --form cards --carrier all --write >/dev/null 2>&1
+        pts=$((pts+1))
+        if grep -rIlq 'FUZZ-EDIT-MARKER' "$W" 2>/dev/null; then ok; else
+          bad "EDITSIG SIG$sg $who point $k/$n: the edit made right after that operation is nowhere on disk"; bads=$((bads+1)); fi
+      done
+      echo "scenario EDITSIG-$sg-$who: $pts points, $bads bad (of $n operations)"
+    done
+  done
+fi
 
 # ---- a full disk that stays full (also during the rollback) loses nothing, the next run restores everything ----
 if want "ENOSPC"; then

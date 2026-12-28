@@ -17,7 +17,7 @@ Purpose
 
 Usage
     carrier_generate.py --form full|core|cards --carrier NAME|all  (--write | --check | --emit DIR)
-                        [--root DIR] [--skip-layer-check] [--accept-full-change]
+                        [--root DIR] [--skip-layer-check] [--accept-full-change] [--accept-root-change]
     carrier_generate.py --abandon-journal [--root DIR]
     Exactly one of --write, --check, --emit, --abandon-journal; each option at most once; anything else is a usage error (64).
       --check    exit 0 when the root files and config/carrier_forms.tsv already are in the target form;
@@ -40,6 +40,11 @@ Usage
       --write    switch the selected carriers to the target form, update carrier_forms.tsv and record the
                  sha256 of each full text. See "Data safety".
       --accept-full-change  accept that a full text differs from the recorded sha256 (a deliberate edit).
+      --accept-root-change  (--write only) a thin root file (core or cards) whose bytes are neither the thin text of its
+                 declared form now nor the root text this clone's last write recorded (an operator note, a hand edit,
+                 or stale text in a clone with no record) is REFUSED by --write (exit 1, the file named); with this
+                 flag it is replaced after a copy was put in <git-dir>/helix-carrier-backups/<time>-<pid>-replaced/
+                 (never pruned). A stale generated file of this clone is regenerated without the flag.
     NAME is a carrier file name (CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md) or `all`.
 
 Data safety (--write): compare-and-swap
@@ -59,9 +64,15 @@ Data safety (--write): compare-and-swap
     4. REPLACE: before every replace ALL covered files must be in a journalled state; the replace is
        renameat2(RENAME_EXCHANGE) (RENAME_NOREPLACE when the target is absent): new and old file swap in one
        step and the DISPLACED file is compared again; an edit made after the check is put back (exchange
-       undone). Without renameat2 (old kernel or libc, HELIX_CARRIER_GENERATE_NO_EXCHANGE=1) the replace is a
-       plain atomic rename after a stderr NOTE, and an edit within microseconds of the replace can still be
-       lost: that is the one window left, only there.
+       undone). The temp name then holds the displaced file and is deleted only after its bytes were proven to
+       be a journalled state; after an undo the temp file must be our own new text, otherwise it is KEPT and
+       named in the error. SIGINT, SIGTERM and SIGHUP are held back across the exchange and that proof.
+       Limits that stay (nothing in user space can close them): without renameat2 (old kernel or libc,
+       HELIX_CARRIER_GENERATE_NO_EXCHANGE=1) the replace is a plain atomic rename after a stderr NOTE and an
+       edit within microseconds of it can be lost; with or without renameat2 a writer that already held the old
+       file open (an editor that keeps the file open, a process appending through an open file handle) writes
+       into the displaced file and its bytes are not seen; owner, ACLs and extended attributes of a replaced
+       file are not preserved (the mode is).
     5. Order: the four full-text files first (read back), then the root carriers, then the links (form full),
        then the declaration, then the post-check (scripts/gates/lib/carrier_body.sh --check) and a read-back;
        only then the sha256 record is updated and the journal retired.
@@ -76,8 +87,8 @@ Data safety (--write): compare-and-swap
     8. A run killed without cleanup (SIGKILL, power loss) leaves the journal; the next --write rolls back to
        the recorded state first, then continues; --check reports it (exit 2). A journal that cannot be
        verified is never used and never deleted. A finished or undone run retires its journal by ONE rename
-       of the directory into helix-carrier-backups/ (kinds done, undone, rollback: the newest 3 of each kind
-       are kept; abandoned and leftover directories are never pruned; across file systems the copies are
+       of the directory into helix-carrier-backups/ (kinds done, undone, rollback: the newest 3 of EACH kind
+       are kept; abandoned, leftover and replaced directories are never pruned; across file systems the copies are
        copied and verified first). A directory without journal.json is removed by the next --write.
     9. Temp files .<name>.cg-<16 hex> left by a killed run are removed by the next --write; one whose bytes
        are not a journalled state is first copied to helix-carrier-backups/<time>-<pid>-leftover/ (never
@@ -340,7 +351,10 @@ def unknown_msg(path, cur):
     return ("%s has content that the journal does not know (%s): it was NOT replaced" % (path, cur))
 
 
-def swap_in(tmp, path, expect, label, keep):
+_SIGS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+def swap_in(tmp, path, expect, label, keep, on_swap=None, on_undo=None):
     """Put the finished temp file at `path`.
     expect None: plain atomic rename (files nobody else owns: the journal copies, the state file, --emit into
     a new directory). Otherwise COMPARE-AND-SWAP: the current state of `path` must be one of `expect` (see
@@ -349,10 +363,16 @@ def swap_in(tmp, path, expect, label, keep):
       2. the temp file and `path` are EXCHANGED with one renameat2(RENAME_EXCHANGE) (or, when the path is
          absent, linked in with RENAME_NOREPLACE);
       3. the displaced file (now at the temp name) is compared again; when it is not a state the journal knows
-         (an edit made between 1 and 2) the exchange is undone and nothing is lost.
+         (an edit made between 1 and 2) the exchange is undone and the edit is back at `path`.
+    From the exchange on, the temp name holds the DISPLACED file: it is added to `keep` at once and taken out
+    again only after its bytes were proven to be a journalled state (or, after an undo, to be our own new file).
+    A displaced file that is not proven stays on disk (the error names it) and the next --write copies it to a
+    never-pruned directory. SIGINT, SIGTERM and SIGHUP are held back from just before the exchange until that
+    proof is done, so a signal can neither skip the check nor delete the temp file in between.
     Where renameat2 is not available (an old kernel or libc, a file system without it, or
     HELIX_CARRIER_GENERATE_NO_EXCHANGE=1) step 2 is a plain rename and a window of microseconds between 1 and 2
-    stays open; the tool says so once on stderr."""
+    stays open; the tool says so once on stderr. Even with renameat2 a writer that already held the old file
+    OPEN writes into the displaced file, and that is not detectable from here."""
     if expect is None:
         os.replace(tmp, path)
         return
@@ -360,49 +380,66 @@ def swap_in(tmp, path, expect, label, keep):
     if cur not in expect:
         raise Changed(unknown_msg(path, cur.split(":")[0]))
     pause_point(label)
-    if os.environ.get("HELIX_CARRIER_GENERATE_NO_EXCHANGE") == "1":
-        cas = False
-    else:
-        cas = True
-    if cas:
-        try:
-            _renameat2(tmp, path, RENAME_NOREPLACE if cur == "absent" else RENAME_EXCHANGE)
-        except AttributeError:
-            cas = False
-        except OSError as exc:
-            if exc.errno in (errno.ENOSYS, errno.EINVAL, errno.EOPNOTSUPP):
-                cas = False
-            elif exc.errno in (errno.EEXIST, errno.ENOENT):
-                raise Changed("%s changed while it was being replaced (%s): it was NOT replaced"
-                              % (path, exc.strerror))
-            else:
-                raise
-    if not cas:
-        if not getattr(swap_in, "noted", False):
-            swap_in.noted = True
-            print("carrier_generate: NOTE: renameat2 is not available here: the last check before a replace is a "
-                  "plain read, so an edit made within microseconds of the replace can still be lost", file=sys.stderr)
-        os.replace(tmp, path)
-        return
-    if cur == "absent":
-        return
-    displaced = fingerprint(tmp)
-    if displaced in expect:
-        return
+    own = fingerprint(tmp)
+    cas = os.environ.get("HELIX_CARRIER_GENERATE_NO_EXCHANGE") != "1"
+    held = signal.pthread_sigmask(signal.SIG_BLOCK, _SIGS)
     try:
-        _renameat2(tmp, path, RENAME_EXCHANGE)
-    except (OSError, AttributeError) as exc:
+        if cas:
+            try:
+                _renameat2(tmp, path, RENAME_NOREPLACE if cur == "absent" else RENAME_EXCHANGE)
+            except AttributeError:
+                cas = False
+            except OSError as exc:
+                if exc.errno in (errno.ENOSYS, errno.EINVAL, errno.EOPNOTSUPP):
+                    cas = False
+                elif exc.errno in (errno.EEXIST, errno.ENOENT):
+                    raise Changed("%s changed while it was being replaced (%s): it was NOT replaced"
+                                  % (path, exc.strerror))
+                else:
+                    raise
+        if not cas:
+            if not getattr(swap_in, "noted", False):
+                swap_in.noted = True
+                print("carrier_generate: NOTE: renameat2 is not available here: the last check before a replace is "
+                      "a plain read, so an edit made within microseconds of the replace can still be lost",
+                      file=sys.stderr)
+            os.replace(tmp, path)
+            if on_swap:
+                on_swap()
+            return
+        if on_swap:
+            on_swap()
+        if cur == "absent":
+            return
         keep.append(tmp)
-        raise Broken("%s was replaced and the file it displaced is not a state the journal knows; undoing the "
-                     "replace failed (%s). The displaced file is kept as %s: copy it back over %s by hand"
-                     % (path, exc, tmp, path))
-    raise Changed(unknown_msg(path, displaced.split(":")[0]) + " (it changed within the replace itself; it was put back)")
+        displaced = fingerprint(tmp)
+        if displaced in expect:
+            keep.remove(tmp)
+            return
+        try:
+            _renameat2(tmp, path, RENAME_EXCHANGE)
+        except (OSError, AttributeError) as exc:
+            raise Broken("%s was replaced and the file it displaced is not a state the journal knows; undoing the "
+                         "replace failed (%s). The displaced file is kept as %s: copy it back over %s by hand"
+                         % (path, exc, tmp, path))
+        if on_undo:
+            on_undo()
+        back = fingerprint(tmp)
+        if back == own:
+            keep.remove(tmp)
+            raise Changed(unknown_msg(path, displaced.split(":")[0])
+                          + " (it changed within the replace itself; it was put back)")
+        raise Changed(unknown_msg(path, displaced.split(":")[0])
+                      + " (it changed within the replace itself; it was put back). A further edit arrived while "
+                      "that was undone: the file that edit went into is kept as %s, nothing was deleted" % tmp)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, held)
 
 
-def atomic_write(path, data, mode, root=None, expect=None):
+def atomic_write(path, data, mode, root=None, expect=None, on_swap=None, on_undo=None):
     """Create the file exclusively next to the target (O_EXCL, O_NOFOLLOW, random name), fsync, rename in
     (compare-and-swap against `expect`, see swap_in), fsync the directory, read back and compare. Never writes
-    through a symbolic link."""
+    through a symbolic link. `on_swap` / `on_undo` tell the caller when `path` was replaced / put back."""
     d = os.path.dirname(path)
     if root is not None and not inside(root, d):
         raise Broken("%s resolves outside %s: refused" % (d, root))
@@ -419,7 +456,7 @@ def atomic_write(path, data, mode, root=None, expect=None):
             os.fchmod(fd, mode)
         finally:
             os.close(fd)
-        swap_in(tmp, path, expect, "replace:" + os.path.basename(path), keep)
+        swap_in(tmp, path, expect, "replace:" + os.path.basename(path), keep, on_swap, on_undo)
         fsync_dir(d)
     finally:
         if not keep:
@@ -432,7 +469,7 @@ def atomic_write(path, data, mode, root=None, expect=None):
         raise OSError("read-back of %s differs from what was written" % path)
 
 
-def atomic_link(path, target, root=None, expect=None):
+def atomic_link(path, target, root=None, expect=None, on_swap=None, on_undo=None):
     d = os.path.dirname(path)
     if root is not None and not inside(root, d):
         raise Broken("%s resolves outside %s: refused" % (d, root))
@@ -440,7 +477,7 @@ def atomic_link(path, target, root=None, expect=None):
     keep = []
     try:
         os.symlink(target, tmp)
-        swap_in(tmp, path, expect, "link:" + os.path.basename(path), keep)
+        swap_in(tmp, path, expect, "link:" + os.path.basename(path), keep, on_swap, on_undo)
         fsync_dir(d)
     finally:
         if not keep:
@@ -462,16 +499,21 @@ class Ctx:
         self.lock_path = os.path.join(self.gitdir, LOCK_FILE)
         self.lock_fd = None
         self.changed = []   # files this run replaced (relative paths), for truthful messages
+        self.unknown_root = {}   # thin roots with content this tool did not write, accepted by --accept-root-change
         self.snap = {}      # what plan() read: {name: {"root": fingerprint, "full": fingerprint}, "cfg": fingerprint}
 
     def put(self, rel, data, mode, expect=None):
         """Replace a file inside the checkout (compare-and-swap against `expect`) and record it as changed."""
-        atomic_write(os.path.join(self.root, rel), data, mode, self.root, expect)
-        self.changed.append(rel)
+        atomic_write(os.path.join(self.root, rel), data, mode, self.root, expect,
+                     on_swap=lambda: self.changed.append(rel), on_undo=lambda: self._unchange(rel))
 
     def put_link(self, rel, target, expect=None):
-        atomic_link(os.path.join(self.root, rel), target, self.root, expect)
-        self.changed.append(rel)
+        atomic_link(os.path.join(self.root, rel), target, self.root, expect,
+                    on_swap=lambda: self.changed.append(rel), on_undo=lambda: self._unchange(rel))
+
+    def _unchange(self, rel):
+        if rel in self.changed:
+            self.changed.remove(rel)
 
     def _gitdir(self):
         try:
@@ -581,7 +623,29 @@ def verify_recorded(ctx, name, data, accept):
                       % (name, rec.get("bytes", -1), len(data)))
 
 
-def plan(ctx, forms, form, names, accept):
+def check_thin_root(ctx, name, declared, state, accept_root):
+    """A thin root file is regenerated without asking only when its bytes are a text this tool wrote: the thin
+    text of its declared form now, or the root text recorded by this clone's last write (a stale generated
+    file). Anything else (an operator note appended, a hand edit) is NOT silently overwritten: it is refused
+    with the file named, or, with --accept-root-change, replaced after a copy was put in a never-pruned
+    directory (see write())."""
+    rb = read_bytes(os.path.join(ctx.root, name))
+    known = {sha(thin_text(ctx.root, name, declared))}
+    rec = state.get(name, {}).get("root_sha256")
+    if rec:
+        known.add(rec)
+    if sha(rb) in known:
+        return
+    if not accept_root:
+        raise Refused("%s is a generated thin file with content this tool did not write (an operator note or a hand "
+                      "edit, or stale text from a clone with no record): it would be replaced and the content lost "
+                      "from the checkout. Move the content to where it belongs, or repeat with --accept-root-change "
+                      "to replace it after a copy was kept (never pruned) under %s"
+                      % (name, os.path.join(ctx.gitdir, BACKUP_DIR)))
+    ctx.unknown_root[name] = rb
+
+
+def plan(ctx, forms, form, names, accept, accept_root=False):
     """For each selected carrier: the full text now, and the new root bytes and full-path action."""
     root = ctx.root
     states = [forms[c] for c in CARRIERS]
@@ -594,9 +658,12 @@ def plan(ctx, forms, form, names, accept):
         raise Refused("a move away from or back to `full` must cover all four carriers (--carrier all)")
     limits = load_limits(root) if form != "full" else None
     out = {}
+    state = ctx.load_state()
     for n in names:
         full = full_text(ctx, n, forms[n], ctx.snap)
         verify_recorded(ctx, n, full, accept)
+        if forms[n] != "full":
+            check_thin_root(ctx, n, forms[n], state, accept_root)
         if form == "full":
             out[n] = {"full_old": full, "root": full, "full": "link"}
         else:
@@ -634,6 +701,7 @@ def write_journal(ctx, forms, form, names, spec, cfg_old, cfg_new):
         raise Refused("config/carrier_forms.tsv changed between the plan and the write: nothing was changed, your edit "
                       "is intact; repeat the command")
     os.mkdir(jd, 0o700)
+    fsync_dir(ctx.gitdir)   # the directory entry of the journal is durable before any root file is replaced
     rec = {"version": 1, "form": form, "names": names, "pid": os.getpid(), "time": int(time.time()),
            "root": root, "carriers": {}}
     try:
@@ -702,23 +770,26 @@ PRUNABLE = ("done", "undone", "rollback")
 
 
 def prune_backups(bd):
-    """Keep the newest KEEP_BACKUPS directories of the PRUNABLE kinds; never touch any other directory."""
+    """Keep the newest KEEP_BACKUPS directories of EACH prunable kind (done, undone, rollback); never touch any
+    other directory."""
     try:
-        mine = sorted(d for d in os.listdir(bd)
-                      if (m := re.fullmatch(r"\d{8}T\d{6}Z-\d+-([a-z]+)(-\d+)?", d)) and m.group(1) in PRUNABLE)
+        names = sorted(os.listdir(bd))
     except OSError:
         return
-    for d in mine[:-KEEP_BACKUPS]:
-        p = os.path.join(bd, d)
-        if os.path.isdir(p) and not os.path.islink(p):
-            for f in os.listdir(p):
-                fp = os.path.join(p, f)
-                if os.path.isfile(fp) and not os.path.islink(fp):
-                    os.unlink(fp)
-            try:
-                os.rmdir(p)
-            except OSError:
-                pass
+    for kind in PRUNABLE:
+        mine = [d for d in names
+                if (m := re.fullmatch(r"\d{8}T\d{6}Z-\d+-([a-z]+)(-\d+)?", d)) and m.group(1) == kind]
+        for d in mine[:-KEEP_BACKUPS]:
+            p = os.path.join(bd, d)
+            if os.path.isdir(p) and not os.path.islink(p):
+                for f in os.listdir(p):
+                    fp = os.path.join(p, f)
+                    if os.path.isfile(fp) and not os.path.islink(fp):
+                        os.unlink(fp)
+                try:
+                    os.rmdir(p)
+                except OSError:
+                    pass
 
 
 def backup_path(ctx, kind, stamp=None, pid=None):
@@ -1050,6 +1121,13 @@ def write(ctx, forms_lines, forms, form, names, spec):
     cfg_new = render_forms(forms_lines, new_forms)
     rec = write_journal(ctx, forms, form, names, spec, cfg_old, cfg_new)
     known = known_map(ctx, rec)
+    if ctx.unknown_root:
+        keep_dir = backup_path(ctx, "replaced")[1]
+        os.makedirs(keep_dir, mode=0o700, exist_ok=True)
+        for n, data in sorted(ctx.unknown_root.items()):
+            atomic_write(os.path.join(keep_dir, n + ".root"), data, 0o600)
+        print("carrier_generate: NOTE: %s had content this tool did not write; a copy of each is in %s (never pruned)"
+              % (", ".join(sorted(ctx.unknown_root)), keep_dir), file=sys.stderr)
     fail_after = hook_int("HELIX_CARRIER_GENERATE_FAIL_AFTER")
     kill_after = hook_int("HELIX_CARRIER_GENERATE_KILL_AFTER")
     pause_file = os.environ.get("HELIX_CARRIER_GENERATE_PAUSE_FILE")
@@ -1116,6 +1194,8 @@ def write(ctx, forms_lines, forms, form, names, spec):
         for n in CARRIERS:
             if n in names:
                 carriers[n] = {"sha256": rec["carriers"][n]["fulltext_sha"], "bytes": rec["carriers"][n]["fulltext_bytes"]}
+                if form != "full":
+                    carriers[n]["root_sha256"] = rec["carriers"][n]["new_root_sha"]
             elif n not in carriers:
                 carriers[n] = {"sha256": sha(full_text(ctx, n, forms[n])), "bytes": len(full_text(ctx, n, forms[n]))}
         ctx.save_state(carriers)
@@ -1254,7 +1334,7 @@ def main(argv):
     opts = {}
     modes = []
     root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-    skip_layer = accept = False
+    skip_layer = accept = accept_root = False
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -1279,6 +1359,8 @@ def main(argv):
             skip_layer = True
         elif a == "--accept-full-change":
             accept = True
+        elif a == "--accept-root-change":
+            accept_root = True
         else:
             return usage("unknown argument %r" % a)
         i += 1
@@ -1289,7 +1371,7 @@ def main(argv):
     if "--root" in opts:
         root = os.path.abspath(opts["--root"])
     if mode == "abandon":
-        if form is not None or carrier is not None or accept or skip_layer:
+        if form is not None or carrier is not None or accept or accept_root or skip_layer:
             return usage("--abandon-journal takes only --root")
         try:
             if not os.path.isdir(root):
@@ -1313,6 +1395,8 @@ def main(argv):
         return usage("--emit needs form core or cards")
     if mode == "emit" and accept:
         return usage("--accept-full-change does not apply to --emit")
+    if accept_root and mode != "write":
+        return usage("--accept-root-change applies to --write only")
     for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(s, _on_signal)
     ctx = None
@@ -1350,7 +1434,7 @@ def main(argv):
             lines, forms = parse_forms(root, ctx.snap)
         if form != "full" and not skip_layer:
             layer_check(root)
-        spec = plan(ctx, forms, form, names, accept)
+        spec = plan(ctx, forms, form, names, accept, accept_root)
         write(ctx, lines, forms, form, names, spec)
         print("carrier_generate: wrote form %s for %s" % (form, ",".join(names)))
         return 0

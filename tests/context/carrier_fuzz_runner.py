@@ -16,6 +16,8 @@ Env (all optional)
     FUZZ_SIGNAL=KILL|TERM|INT|HUP   default KILL
     FUZZ_MIDWRITE=1      count os.write calls too and deliver the signal in the MIDDLE of the K-th counted
                          operation when it is a write: half of the bytes are written first
+    FUZZ_EDIT_AT=K       with FUZZ_EDIT_FILE=P: append a marker line to P right after the K-th counted operation (an
+                         editor saving a file at that moment), before any signal of the same operation
     FUZZ_COUNT_FILE=P    write the number of counted operations to P when the run ends normally
     FUZZ_ENOSPC_BYTES=B  after B bytes were written through os.write every os.write raises ENOSPC (a full disk
                          that stays full, also during a rollback)
@@ -43,8 +45,14 @@ def main(argv):
     budget = int(os.environ["FUZZ_ENOSPC_BYTES"]) if os.environ.get("FUZZ_ENOSPC_BYTES") else None
     state = {"n": 0, "written": 0}
 
+    edit_at = int(os.environ["FUZZ_EDIT_AT"]) if os.environ.get("FUZZ_EDIT_AT") else None
+    edit_file = os.environ.get("FUZZ_EDIT_FILE")
+
     def tick():
         state["n"] += 1
+        if edit_at is not None and edit_file and state["n"] == edit_at:
+            with open(edit_file, "ab") as fh:
+                fh.write(b"\nFUZZ-EDIT-MARKER\n")
         if kill_at is not None and state["n"] == kill_at:
             os.kill(os.getpid(), sig)
 

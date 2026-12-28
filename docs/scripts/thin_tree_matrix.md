@@ -19,7 +19,7 @@
 
 ## Overview
 
-Clones the repository twice with `git clone --no-local` (origin removed), generates the thin `cards` form for all four carriers in the second clone, COMMITS it there (verifying a clean tree and a thin `HEAD:CLAUDE.md`), and runs each script of a list in both clones with a fake HOME, a scrubbed PATH, `nice` and a per-run cap. The header line records the revision, the thin commit and the form. Prints one TSV line per script and state and a verdict per script: `SAME-PASS`, `THIN-ONLY-FAIL`, `FULL-ONLY-FAIL`, `BOTH-FAIL-SAME-RC`, `BOTH-FAIL-DIAGNOSED` (a row of the `--known FILE` list: script, rc, reason), `BOTH-FAIL-DIFFERENT-RC`, `SKIPPED` (rc 77), `CAPPED` (124/137) or `MISSING`. The source tree is never changed.
+Clones the repository twice with `git clone --no-local` (origin removed), generates the thin `cards` form for all four carriers in the second clone, COMMITS it there (verifying a clean tree and a thin `HEAD:CLAUDE.md`), and runs each script of a list in both clones with a fake HOME, a scrubbed PATH (`/usr/bin:/bin`, plus `MATRIX_EXTRA_PATH` when set), `nice` and a per-run cap. The header line records the revision, the thin commit and the form. Prints one TSV line per script and state and a verdict per script: `SAME-PASS`, `THIN-ONLY-FAIL`, `FULL-ONLY-FAIL`, `BOTH-FAIL-SAME-RC`, `BOTH-FAIL-DIAGNOSED` (a row of the `--known FILE` list: script, rc, reason), `BOTH-FAIL-DIFFERENT-RC`, `SKIPPED` (rc 77), `CAPPED` (124/137) or `MISSING`. The source tree is never changed.
 
 ## Prerequisites
 

@@ -552,7 +552,7 @@ HELIX_CARRIER_GENERATE_KILL_AFTER=1 run "$T" --form core --carrier all --write >
 ab="$(ls -d "$T"/.git/helix-carrier-backups/*-abandoned | head -1)"
 check "C43c after 7 ordinary writes and a killed and recovered one the abandoned copy of the text is still there, byte-identical" bash -c 'cmp -s "$1/CLAUDE.md.fulltext" "$2"' _ "$ab" "$S/n2.text"
 check "C43d ... byte for byte every file of the abandoned journal equals the journal as it was" bash -c 'diff -r "$1" "$2" >/dev/null' _ "$S/jcopy" "$ab"
-check "C43e ... and the ordinary backups were still pruned (3 kept of the kinds that are pruned)" test "$(ls -d "$T"/.git/helix-carrier-backups/*-done "$T"/.git/helix-carrier-backups/*-undone "$T"/.git/helix-carrier-backups/*-rollback 2>/dev/null | wc -l)" -le 3
+check "C43e ... and the ordinary backups were still pruned (at most 3 kept of EACH kind that is pruned)" bash -c 'for k in done undone rollback; do [ "$(ls -d "$1"/.git/helix-carrier-backups/*-$k 2>/dev/null | wc -l)" -le 3 ] || exit 1; done' _ "$T"
 fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1; python3 -I "$CG" --root "$T" --abandon-journal >/dev/null 2>&1
 run "$T" --form full --carrier all --check >"$S/c43f.out" 2>&1
 check "C43f a refusal after an abandon points at the set-aside copies" bash -c 'grep -q "set aside" "$1"' _ "$S/c43f.out"
@@ -705,5 +705,14 @@ cg.atomic_write(p, b"y", 0o644, expect={"sha:" + cg.sha(b"operator edit")}); ok 
 sys.exit(0 if ok else 1)
 PY
 check "C54 without the exchange, an unknown state is refused before the replace (edit intact, no temp), a known one is replaced" test $? -eq 0
+# C55 round-2 checks (an independent review of round 1): operator note in a thin root, signals and a second edit around
+# the exchange, a failing undo, the fallbacks and refusals no other check reaches, retention per kind, truthful messages
+mk "$S/r2full" && mk "$S/r2core" && run "$S/r2core" --form core --carrier all --write >/dev/null 2>&1 || { echo "setup failed: round-2 masters"; exit 2; }
+mkdir -p "$S/r2w"
+python3 -I "$REAL/tests/context/carrier_generate_round2_probe.py" "$CG" "$S/r2full" "$S/r2core" "$S/r2w" > "$S/r2.out" 2>&1; r2rc=$?
+while IFS= read -r l; do case "$l" in "ok   "*) pass=$((pass+1)); echo "$l";; "FAIL "*) bad "${l#FAIL }";; esac; done < "$S/r2.out"
+check "C55 the round-2 probe ran to its end (exit 0, no crash)" test $r2rc -eq 0
+check "C55b docs and docstring state the open-file-handle limit and no longer claim a single window" bash -c 'grep -qi "open file" "$1/docs/scripts/carrier_generate.md" && grep -qi "open file\|held the old file" "$2" && ! grep -q "the one window left" "$2" "$1/docs/scripts/carrier_generate.md"' _ "$REAL" "$CG"
+check "C55c no personal host path in the shipped matrix script, its evidence tables or the tool" bash -c '! grep -rn "/home/[a-z]" "$1/scripts/context/thin_tree_matrix.sh" "$1/scripts/context/carrier_generate.py" "$1"/docs/qa/ctx_wp5b/*.tsv >/dev/null' _ "$REAL"
 echo "RESULT: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

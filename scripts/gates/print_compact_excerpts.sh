@@ -20,7 +20,7 @@ tmp=""; trap '[ -n "$tmp" ] && rm -f -- "${tmp:?}"' EXIT
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO="$(cd "$HERE/../.." && pwd -P)"
 . "$HERE/lib/carrier_body.sh"
-body_of() { carrier_body "$REPO" "$1" 2>/dev/null || printf '%s\n' "$REPO/$1"; }
+body_of() { carrier_body "$REPO" "$1" 2>/dev/null && return 0; echo "print_compact_excerpts: NOTE: no carrier body found for $1: using the root file $REPO/$1" >&2; printf '%s\n' "$REPO/$1"; }
 AWKP="$HERE/lib/compact_excerpts.awk"
 PACK="$HERE/covenant_compact_excerpt_anchors.tsv"
 mode=print

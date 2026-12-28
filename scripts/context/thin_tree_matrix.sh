@@ -25,7 +25,8 @@
 #           unreadable list, bad option).
 # Side-effects: two clones of the repository under TMPDIR (removed on exit with safe deletion); the real
 #           carriers of the source tree are never changed. Runs use a fake HOME and a scrubbed PATH.
-# Deps    : bash, git, python3, timeout, nice, scripts/context/carrier_generate.py.
+# Deps    : bash, git, python3, timeout, nice, scripts/context/carrier_generate.py. Env MATRIX_EXTRA_PATH=DIR[:DIR]
+#           appends directories to the scrubbed PATH of every run (for a tool outside /usr/bin:/bin); default none.
 # Cross-refs: docs/superpowers/plans/2026-12-24-context-efficiency.md (WP5b), §11.4.201, §11.4.287,
 #             docs/scripts/thin_tree_matrix.md.
 # Classification: universal (§11.4.17).
@@ -77,7 +78,7 @@ while IFS= read -r s; do
   for st in full thin; do
     h="$(mktemp -d "$W/home.XXXXXX")"; t0=$(date +%s)
     case "$s" in *.py) runner=(python3) ;; *) runner=(bash) ;; esac
-    last="$(cd "$W/$st" && timeout -k 10 "$CAP" env -i HOME="$h" TMPDIR="$W" PATH=/usr/bin:/bin:/home/milosvasic/.local/bin nice -n 15 "${runner[@]}" "$s" 2>&1 | tail -1 | tr '\t\n' '  ' | cut -c1-160; exit "${PIPESTATUS[0]}")"
+    last="$(cd "$W/$st" && timeout -k 10 "$CAP" env -i HOME="$h" TMPDIR="$W" PATH="/usr/bin:/bin${MATRIX_EXTRA_PATH:+:$MATRIX_EXTRA_PATH}" nice -n 15 "${runner[@]}" "$s" 2>&1 | tail -1 | tr '\t\n' '  ' | cut -c1-160; exit "${PIPESTATUS[0]}")"
     rc=$?
     printf '%s\t%s\t%s\t%s\t%s\n' "$s" "$st" "$rc" "$(( $(date +%s) - t0 ))" "$last"
     RC["$s/$st"]="$rc"

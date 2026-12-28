@@ -164,16 +164,16 @@ mut N01-root-snapshot-unchecked         'if snap is None or "sha:" + sha(rb) != 
 mut N02-swap-precheck-removed           'if cur not in expect:
         raise Changed(unknown_msg(path, cur.split(":")[0]))' 'if False:
         pass'
-mut N03-displaced-file-unchecked        '    if displaced in expect:
-        return' '    if True:
-        return'
-mut N04-exchange-not-undone             '    try:
-        _renameat2(tmp, path, RENAME_EXCHANGE)
-    except (OSError, AttributeError) as exc:' '    try:
-        pass
-    except (OSError, AttributeError) as exc:'
-mut N05-put-without-expect              'atomic_write(os.path.join(self.root, rel), data, mode, self.root, expect)' 'atomic_write(os.path.join(self.root, rel), data, mode, self.root, None)'
-mut N06-put-link-without-expect         'atomic_link(os.path.join(self.root, rel), target, self.root, expect)' 'atomic_link(os.path.join(self.root, rel), target, self.root, None)'
+mut N03-displaced-file-unchecked        '        if displaced in expect:
+            keep.remove(tmp)' '        if True:
+            keep.remove(tmp)'
+mut N04-exchange-not-undone             '        try:
+            _renameat2(tmp, path, RENAME_EXCHANGE)
+        except (OSError, AttributeError) as exc:' '        try:
+            pass
+        except (OSError, AttributeError) as exc:'
+mut N05-put-without-expect              'atomic_write(os.path.join(self.root, rel), data, mode, self.root, expect,' 'atomic_write(os.path.join(self.root, rel), data, mode, self.root, None,'
+mut N06-put-link-without-expect         'atomic_link(os.path.join(self.root, rel), target, self.root, expect,' 'atomic_link(os.path.join(self.root, rel), target, self.root, None,'
 mut N07-rollback-dir-per-attempt        'rec.get("pid", 0))
     return bd' 'rec.get("pid", 0)) + "-" + str(time.time_ns())
     return bd'
@@ -202,11 +202,63 @@ mut N17-leftover-keeps-temp-name        '.replace("/", "__").lstrip(".").replace
 mut N19-abandoned-is-prunable           'PRUNABLE = ("done", "undone", "rollback")' 'PRUNABLE = ("done", "undone", "rollback", "abandoned", "leftover")'
 mut N20-plan-without-snapshot-of-roots  'snap[name] = {"root": "sha:" + sha(rb), "full": fpf}' 'snap[name] = {"root": "sha:" + sha(b"x"), "full": fpf}'
 mut N21-cfg-snapshot-not-recorded       'snap["cfg"] = "sha:" + sha(raw)' 'snap["cfg"] = "sha:" + sha(b"")'
-mut N22-wait-state-ignored-after-swap   'if cur == "absent":
-        return
-    displaced' 'if True:
-        return
-    displaced'
+mut N22-wait-state-ignored-after-swap   '        if cur == "absent":
+            return
+        keep.append(tmp)' '        if True:
+            return
+        keep.append(tmp)'
 mut N23-backup-dir-temps-kept           'if TEMP_RE.match(f) and fingerprint(os.path.join(sd, f)).startswith("sha:"):' 'if False:'
+# ---- round 2: the twelve mutants of the independent review of round 1 (RV1..RV12), and mutants of the round-2 code
+mut RV1-rollback-fulltext-copy-unverified   'if sha(ft) != ent["fulltext_sha"] or len(ft) != ent["fulltext_bytes"]:' 'if False:'
+mut RV2-rollback-fullfile-copy-unverified   'if sha(fb) != ent["full_sha"] or len(fb) != ent["full_bytes"]:' 'if False:'
+mut RV3-rollback-loses-root-mode            'ctx.put(n, rb, ent["root_mode"], known[n])
+                ctx.put_link' 'ctx.put(n, rb, 0o600, known[n])
+                ctx.put_link'
+mut RV4-signals-live-during-rollback        'signal.signal(s, signal.SIG_IGN) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}' 'signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}'
+mut RV5-no-fallback-on-EINVAL-ENOSYS       'if exc.errno in (errno.ENOSYS, errno.EINVAL, errno.EOPNOTSUPP):' 'if False:'
+mut RV6-fallback-silent                     'if not getattr(swap_in, "noted", False):' 'if False:'
+mut RV7-write-through-outside-root          'if root is not None and not inside(root, d):
+        raise Broken("%s resolves outside %s: refused" % (d, root))
+    tmp = tmp_name(path)
+    keep = []
+    try:
+        fd' 'if False:
+        pass
+    tmp = tmp_name(path)
+    keep = []
+    try:
+        fd'
+mut RV8-free-space-check-off                'if space_free(d) < need:' 'if False:'
+mut RV9-journal-of-another-tree-accepted    'if real(rec.get("root", "")) != real(ctx.root):' 'if False:'
+mut RV10-no-fsync-of-file-data              '            os.fsync(fd)
+            os.fchmod' '            os.fchmod'
+mut RV11-undo-failure-drops-displaced-file  'except (OSError, AttributeError) as exc:
+            raise Broken(' 'except (OSError, AttributeError) as exc:
+            keep.remove(tmp)
+            raise Broken('
+mut RV12-no-NOREPLACE-for-absent-target     'RENAME_NOREPLACE if cur == "absent" else RENAME_EXCHANGE' '0 if cur == "absent" else RENAME_EXCHANGE'
+mut R2-F1-thin-root-check-off               'if sha(rb) in known:
+        return' 'if True:
+        return'
+mut R2-F1-accept-root-flag-ignored          'if not accept_root:
+        raise Refused(' 'if False:
+        raise Refused('
+mut R2-F1-copy-of-root-not-kept             'atomic_write(os.path.join(keep_dir, n + ".root"), data, 0o600)' 'pass'
+mut R2-F1-replaced-dir-prunable             'PRUNABLE = ("done", "undone", "rollback")' 'PRUNABLE = ("done", "undone", "rollback", "replaced")'
+mut R2-F1-last-root-not-recorded            'carriers[n]["root_sha256"] = rec["carriers"][n]["new_root_sha"]' 'pass'
+mut R2-F2-signals-not-held-back             'held = signal.pthread_sigmask(signal.SIG_BLOCK, _SIGS)' 'held = signal.pthread_sigmask(signal.SIG_BLOCK, [])'
+mut R2-F2-displaced-not-kept                'keep.append(tmp)
+        displaced = fingerprint(tmp)' 'displaced = fingerprint(tmp)'
+mut R2-F2-undo-result-not-checked           'if back == own:' 'if True:'
+mut R2-F6-replace-not-reported              'if on_swap:
+            on_swap()
+        if cur == "absent":' 'if False:
+            on_swap()
+        if cur == "absent":'
+mut R2-F6-undo-not-reported                 'if on_undo:
+            on_undo()' 'if False:
+            on_undo()'
+mut R2-F7-retention-over-all-kinds          'and m.group(1) == kind]' 'and m.group(1) in PRUNABLE]'
+mut R2-F8-journal-dir-entry-not-fsynced     'fsync_dir(ctx.gitdir)   # the directory entry of the journal is durable before any root file is replaced' 'pass'
 echo "RESULT: $((n-fails)) of $n mutations killed"
 [ "$fails" -eq 0 ]

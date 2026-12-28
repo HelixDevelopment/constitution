@@ -19,7 +19,7 @@
 
 ## Overview
 
-Driver of the interrupt fuzz. It loads `scripts/context/carrier_generate.py` as a module and wraps the file-system operations (`os.replace`, `os.rename`, `os.unlink`, `os.symlink`, `os.mkdir`, `os.rmdir`, `os.link`, a creating `os.open`, the `renameat2` call, optionally `os.write`). After the K-th counted operation it delivers a real signal to its own process; with `FUZZ_COUNT_FILE` it writes the number of operations instead. `FUZZ_ENOSPC_BYTES` makes every write fail with ENOSPC after that many bytes. The tool's own code runs unmodified.
+Driver of the interrupt fuzz. It loads `scripts/context/carrier_generate.py` as a module and wraps the file-system operations (`os.replace`, `os.rename`, `os.unlink`, `os.symlink`, `os.mkdir`, `os.rmdir`, `os.link`, a creating `os.open`, the `renameat2` call, optionally `os.write`). After the K-th counted operation it delivers a real signal to its own process; with `FUZZ_COUNT_FILE` it writes the number of operations instead. `FUZZ_ENOSPC_BYTES` makes every write fail with ENOSPC after that many bytes. `FUZZ_EDIT_AT=K` with `FUZZ_EDIT_FILE=P` appends a marker line to P right after the K-th counted operation (an editor saving at that moment), before any signal of the same operation. `fsync`, `fchmod` and `chmod` are not counted; writes are hit only with `FUZZ_MIDWRITE=1`. The tool's own code runs unmodified.
 
 ## Prerequisites
 
