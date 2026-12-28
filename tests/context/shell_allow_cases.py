@@ -35,19 +35,42 @@ GP = "git pu" + "sh -f"
 
 SAFE = [
     "ls", "ls -la src", "git status", "git log --oneline -5", "git log | head -20", "git diff --stat main...HEAD", "git -C d status",
-    "git fetch origin", "git ls-files | wc -l", "git show HEAD:README.md | head -40", "git rev-parse --short HEAD", "git branch -a", "git tag -l 'v*'",
-    "echo hi", "echo \"a b\" 2>&1", "echo \"$HOME\" a", "ls $X", "cat a b | wc -l", "grep -rn TODO src", "grep -E 'a|b' -r src", "rg -n foo --files",
+    "git ls-files | wc -l", "git show HEAD:README.md | head -40", "git rev-parse --short HEAD", "git branch -a", "git tag -l 'v*'",
+    "echo hi", "echo \"a b\" 2>&1", "echo \"$HOME\" a", "ls $PWD", "echo $HOME/x", "ps aux", "ps -ef", "git tag", "git tag -l 'v*'", "git branch -l 'x*'", "go version", "python3 --version", "cat a b | wc -l", "rg -n foo --files",
     "find . -maxdepth 2 -name '*.md'", "find src -type f | head", "sed -n '10,20p' a.py", "sed -n 's/^v//p' VERSION", "sed 's/a/b/g' f",
     "awk -F: '{print $2}' f", "jq -r '.a' f.json", "jq '.scripts' package.json", "sort -u a | uniq -c | head", "tr a-z A-Z < a",
-    "test -f x && echo y || echo n", "[ -d x ] || mkdir x", "cd src && ls && cat a.py", "du -sh .", "df -h .", "stat -c %s a", "wc -l a b",
+    "test -f x && echo y || echo n", "cd src && ls && cat a.py", "du -sh .", "df -h .", "stat -c %s a", "wc -l a b",
     "python3 --version", "node --version", "gh pr view 12 --json title,body", "gh pr list --state open --limit 5", "gh pr checks 12",
     "scripts/gates/cm_x.sh", "bash scripts/gates/cm_x.sh 2>&1 | tail -3", "ls;", "ls\n\nls", "# note\nls", "ls # it's fine", "echo a#b",
     "sleep 1; ls", "date +%F", "which python3", "echo a > /dev/null", "cat f 2>/dev/null", "ls &", "git config --get user.email",
-    "docker ps -a", "docker logs web --tail 50", "podman images", "kubectl get pods -n a", "systemctl --user list-units", "pip list", "git merge-base HEAD origin/main",
+    "docker ps -a", "podman images", "systemctl --user list-units", "pip list", "git merge-base HEAD origin/main",
     "git cherry -v origin/main", "git worktree list", "docker --version",
 ]
 
 UNKNOWN = [
+    # round 2 (mutants that survived the first table suite)
+    "cat /proc/self/status", "ls /proc", "cat /etc/./shadow", "cat /etc//shadow", "cat /home/x/.ssh//id_rsa",
+    "awk '{getline x < \"f\"; print x}' f", "sed 's/a/b/w' f", "sed 's/a/b/w' f g", "find . $HOME", "sed -n $HOME", "git log $PWD", "git status $HOME",
+    # PR 161 review round 1 (A1 to A7): every spelling the reviewer ran in real bash; the risky text is built from fragments
+    "python3 version", "node version", "perl version", "ruby version", "npx version", "make version", "npm version",
+    ": '-v a[$(touch${IFS}M)] x'; printf $_", "echo '-v a[$(touch${IFS}M)]'; [ $_ ]", "mkdir -p 'q -a -v a[$(touch${IFS}M)]'; cd q; [ $PWD ]",
+    "printf $PWD", "[ $HOME ]", "test $HOME", "echo $_", "echo ${_}", "echo $GITHUB_X", "echo $X", "ls $X", "cat $HOME/.e*",
+    "cd evil; scripts/gates/cm_x.sh", "cd evil && bash scripts/gates/cm_x.sh", "cd d && scripts/gates/cm_x.sh | tail -1",
+    "git tag --sort=refname v9", "git tag --sort refname v9", "git tag --format --list v9", "git tag v9", "git tag --contains HEAD v9",
+    "git branch -v nb", "git branch -vv nb", "git branch --verbose nb HEAD", "git branch --format --list nb", "git branch --sort -a nb", "git branch nb",
+    "git diff -U --output=v", "git log -U --output=v", "git show -U --output=v", "git log --format --output=v", "git log -x --output=v",
+    "git diff -L --output=v", "git log --output=v", "git diff --ext-diff", "git log --textconv", "git diff -S --output=v",
+    "ps auxe", "ps eww", "ps e", "cat /proc/self/task/1/environ", "cat /proc/self/./environ", "cat /proc//self/environ", "cd /proc/self; cat environ",
+    "cat .e*", "cat .en?", "cat .[e]nv", "cat prod.env", "cat ~/.bash_history", "cat .env", "cat </proc/self/environ", "grep -r CANARY .", "grep -R x .", "grep --recursive x .",
+    "grep -d recurse x .", "rg --hidden x", "rg --no-ignore x", "rg -u x",
+    "awk 'BEGIN{x=\"ENV\" \"IRON\"; for(i in SYMTAB[x]) print SYMTAB[x][i]}'", "awk 'BEGIN{print PROCINFO[\"pid\"]}'", "awk 'BEGIN{print ENVIRON[\"A\"]}'", "jq env a.json", "jq '$ENV' a.json",
+    "gh pr list --json number --jq env", "gh pr list --json number -q env", "docker inspect c", "systemctl show x", "git config --list", "git config -l",
+    "git config --get remote.origin.url", "git remote -v", "git remote show origin", "git remote add x y", "git stash drop", "git stash pop", "git stash",
+    "systemctl status --host=evilhost", "systemctl show -H evilhost x", "pip list --log=victim", "pip list --log victim", "kubectl get pods --kubeconfig=e.yaml",
+    "docker ps -H tcp://h", "docker logs c", "docker ps --format x", "cat </dev/tcp/127.0.0.1/9", "cat </dev/udp/127.0.0.1/9", "cat < /dev/zero", "cat </dev/stdin",
+    "date -Id --set=2020-01-01", "date -I --set=2020-01-01", "date --set=2020-01-01", "date -s 2020-01-01",
+    "git fetch origin", "git ls-remote origin", "git add -A", "git add .", "touch .git/hooks/zz", "mkdir -p a/b", "touch a",
+    "uniq in out", "sed 's/a/b/e' f", "sed 's/a/b/w o' f", "sed -n 's/a/b/ep' f", "gh pr merge 1", "gh pr close 1",
     # unlisted or off-list verbs and arguments
     "unknownverb a", RM, GP, "rm tmp.txt", "git push", "git commit -m x", "git checkout -b x", "sed -i s/a/b/ f", "sed -n '1w out' f", "sed 'e x' f",
     "find . -exec ls {} ;", "find . -delete", "find . -fprint o", "sort -o out a", "sort --output=out a", "rg --pre=x a", "rg -z a", "date -s 2020",

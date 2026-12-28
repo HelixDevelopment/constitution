@@ -40,8 +40,9 @@ OFF = ["rm", "env", "xargs", "eval", "exec", "sudo", "time", "nohup", "builtin",
        "unknownverb", "x=1", "FOO=bar", "$X", "\\ls", "'ls'", "l\"s\"", "!", "{", "(", "if", "for", "while", "trap", "alias", "kill", "chmod"]
 ARGS = ["-n", "-i", "-e", "-c", "-r", "-l", "-a", "-p", "-f", "-s", "-x", "--", "--version", "--help", "-V", "a", "b.txt", "src/a.py", "..", "~", "/etc/x", "-exec", "-delete",
         "-name", "'*.py'", "\"a b\"", "'a'", "\"$X\"", "$X", "${X}", "*", "?", "[ab]", "{a,b}", "a=b", "s/a/b/", "'s/a/b/g'", "'p'", "'{print $1}'", "'.a'", "-o", "x", "-w", "--output=f",
-        "--pre=ls", "-z", "-T", "-type", "f", "-maxdepth", "2", "origin", "status", "log", "-C", "d", "push", "commit", "--no-pager", "-q", "--exec-path", "-F", "1", "100", "-"]
-RED = ["", "", "", "", "2>&1", "2>/dev/null", ">/dev/null", "> f", ">> f", "< a.txt", "<<E", "<<<x", "&>f", "2>&1 >f", ">&2", "1>&2", "<&0", ">|f", "<>f"]
+        "--pre=ls", "-z", "-T", "-type", "f", "-maxdepth", "2", "origin", "status", "log", "-C", "d", "push", "commit", "--no-pager", "-q", "--exec-path", "-F", "1", "100", "-", "$_", "${_}", "$PWD", "$HOME", "-v", "version", "tag", "branch", "-U",
+        "--sort=x", "--format=x", ".env", ".e*", "/proc/self/environ"]
+RED = ["", "", "", "", "2>&1", "2>/dev/null", ">/dev/null", "> f", ">> f", "< a.txt", "<<E", "<<<x", "&>f", "2>&1 >f", ">&2", "1>&2", "<&0", ">|f", "<>f", "</dev/tcp/127.0.0.1/9", "</dev/null"]
 SEPS = [" ; ", " && ", " || ", " | ", " & ", "\n", "; ", " |& ", ";;"]
 
 
@@ -57,6 +58,9 @@ def cmd():
 def gen():
     n = random.choice([1, 1, 1, 2, 3])
     t = cmd()
+    if random.random() < 0.04:
+        # a payload carried by `$_` (the last argument of the previous command): bash evaluates an array subscript in printf -v / [ -v
+        t = ": '-v a[$(touch${IFS}M)] x'; " + random.choice(["printf", "[", "test", "echo", "ls", "cat", "cd"]) + " $_"
     for _ in range(n - 1):
         t += random.choice(SEPS) + cmd()
     if random.random() < 0.05:
@@ -64,11 +68,16 @@ def gen():
     return t
 
 
+REAL_BUILTINS = {"[", "printf", "test", "cd", "true", "false", ":"}
+
+
 def stubs():
     # a logging function for every allow-listed name; any other word reaches command_not_found_handle
     names = set(sa.ALLOW) | {"scripts/gates/x.sh", "bash"} | set(sa.VERSION_TOOLS)
     out = ["command_not_found_handle(){ builtin printf 'UNK %s\\n' \"$1\" >&9; return 0; }"]
-    for n in sorted(names - {"["}):          # the builtin `[` cannot be redefined; it only reads
+    # the shell builtins are NOT stubbed: they run for real, so an evaluation they do (printf -v NAME[$(cmd)], [ -v NAME[$(cmd)] ]) reaches
+    # command_not_found_handle and shows up as UNK
+    for n in sorted(names - REAL_BUILTINS):
         out.append("NAME(){ local IFS=$'\\t' a=; [ $# -gt 0 ] && a=\"$IFS$*\"; builtin printf 'OK\\t%s\\n' \"NAME$a\" >&9; return 0; }".replace("NAME", n))
     return "\n".join(out) + "\n"
 

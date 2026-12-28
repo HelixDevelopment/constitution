@@ -1,17 +1,44 @@
 ok   control (unmutated copy passes cases and fuzz)
+KILLED   unlisted-variable-allowed
+KILLED   underscore-variable-safe
+KILLED   secret-path-allowed
+KILLED   proc-path-allowed
+KILLED   path-not-collapsed
+KILLED   dotfile-glob-allowed
+KILLED   version-word-any-tool
+KILLED   version-tool-any-argument
+KILLED   gate-script-with-arguments
+KILLED   gate-script-after-cd
+KILLED   printf-takes-variable
+KILLED   dev-tcp-redirect
+KILLED   option-value-may-look-like-option
+KILLED   ps-environment-word
+KILLED   grep-recursive
+KILLED   rg-hidden
+KILLED   ro-option-names-a-host
+KILLED   touch-allowed
+KILLED   git-branch-name-creates
+KILLED   git-tag-name-creates
+KILLED   awk-getline-allowed
+KILLED   awk-symtab-allowed
+KILLED   jq-env-allowed
+KILLED   gh-jq-env-allowed
+KILLED   gh-pr-merge-allowed
+KILLED   git-config-any-argument
+KILLED   git-remote-any-subcommand
+KILLED   git-stash-any-subcommand
+KILLED   git-log-output-option
+KILLED   uniq-input-and-output
+KILLED   git-diff-ext-diff
+KILLED   sed-subst-execute-flag
+KILLED   sed-subst-write-flag
 KILLED   variable-argument-anywhere
 KILLED   find-delete-allowed
 KILLED   redirect-any-file
 KILLED   backtick-in-double-quotes
-KILLED   secret-variable-allowed
-KILLED   secret-path-allowed
-KILLED   version-tool-any-argument
-KILLED   gate-script-with-arguments
 KILLED   comment-swallows-rest
 KILLED   brace-expansion-allowed
 KILLED   sed-in-place-allowed
 KILLED   option-safe-includes-find
-KILLED   fetch-refspec-with-colon
 KILLED   dollar-expansion-allowed
-mutants: killed/other 15, failed 0
-done
+mutants: killed/other 43, failed 0

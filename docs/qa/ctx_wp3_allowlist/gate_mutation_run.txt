@@ -9,3 +9,13 @@ ok   router missing -> BLIND                            rc=2 | VERDICT	BLIND
 ok   router crash (exit 7) -> BLIND                     rc=2 | VERDICT	BLIND
 ok   engine that matches the fabricated needle -> FAIL  rc=1 | VERDICT	FAIL
 ok   router that selects nothing (blind instrument) -> not PASS rc=2 | VERDICT	BLIND
+KILLED   check-data-fail-ignored
+KILLED   golden-fail-ignored
+KILLED   fixture-minimum-dropped
+KILLED   blind-mapped-to-pass
+KILLED   independent-failure-ignored
+KILLED   runs-forced-to-one
+KILLED   fixture-minimum-weakened
+KILLED   negative-needle-dropped
+
+11 passed/killed, 0 failed

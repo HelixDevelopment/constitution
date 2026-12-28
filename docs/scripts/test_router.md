@@ -37,7 +37,7 @@ One `ok`/`FAIL` line per check and `N passed, M failed`; exit 0 only when none f
 `ROUTER`, `ROUTER_ROOT`, `SHELL_ALLOW`, `ROUTER_RUNS`, `ROUTER_FUZZ_N` override defaults. One heavy test at a time.
 
 ## Internal behaviour
-Sections 1 to 13 are router-level; section 14 is the allow-list known-answer cases and the fuzz oracles; section 15 the unseen set.
+Sections 1 to 13 are router-level; section 14 is the allow-list known-answer cases and the three oracles (two fuzzes and the real-program check); section 15 the unseen set.
 
 ## Related scripts
 [router](router.md), [shell_allow_cases](shell_allow_cases.md), [cm_context_router](cm_context_router.md).

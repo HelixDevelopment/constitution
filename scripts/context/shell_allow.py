@@ -6,13 +6,17 @@ Purpose : decide, from the command text alone, whether a Bash command is `safe` 
             1. the whole text parses under the small grammar below (words, single and double quotes without any
                expansion, the separators ; && || | & and newline, the redirects 2>&1, >&2, >/dev/null, </path);
             2. every simple command starts with a word that is on the allow-list;
-            3. the arguments of that command have the shape the allow-list models for it (a table of the options and
-               positional forms that are known to read and print only: no option that runs a program, writes a file or
-               reads commands).
+            3. the arguments of that command have the shape the allow-list models for it (a table of options and
+               positional forms; an option whose value is the next word may not take a word that starts with `-`).
+               The tables are CHECKED by running the real programs (tests/context/shell_allow_realprog.py), not only
+               modelled; a doubtful verb or option is left out (touch, mkdir, git add/fetch, grep -r, kubectl ...).
+          "safe" means: the text starts no unlisted program, writes no file and opens no connection as far as the tables
+          and the real-program check can show. It does NOT mean the OUTPUT is free of secrets (git log -p, ps -ef,
+          a tracked .env) and a listed network client (gh) or `systemctl status` may still reach a network.
           EVERYTHING else is `unknown`: an unlisted command, an unlisted option, an expansion ($, `, ~ in a command
           word, brace or glob in a command word), a comment, a heredoc, a function, a group, a keyword (if, for, case,
           time, !), a prefix assignment, a wrapper (sudo, env, timeout, xargs, nohup), an interpreter, a gate script
-          that is given any argument, a redirect to a file, text outside printable ASCII outside quotes, a quote that
+          that is given any argument or follows a `cd`, a redirect to a file, text outside printable ASCII outside quotes, a quote that
           does not close. Silence is never safe: the caller must treat `unknown` as "this tool does not know" and keep
           the enforcing layers (the deny hooks) in charge.
 Why     : a text DENY-list cannot be complete (three review rounds of PR 152 found new spellings each round). An
@@ -21,7 +25,7 @@ Why     : a text DENY-list cannot be complete (three review rounds of PR 152 fou
 Usage   : import (router.py loads it by path); or `shell_allow.py [--json] 'COMMAND'` prints the verdict.
 Exit    : 0 safe, 1 unknown (command line use).
 Pure    : standard library only, no file system, network or process access, no model call.
-Limits  : see docs/scripts/shell_allow.md (residuals): glob expansion can yield option-like file names, PATH shims,
+Limits  : see docs/scripts/shell_allow.md (residuals): glob expansion can yield option-like file names, PATH shims, secret output,
           shell options and functions of the calling shell are outside the text, `jq`/`awk`/`sed` programs are accepted
           only in the narrow forms checked below.
 See also: docs/scripts/shell_allow.md, tests/context/shell_allow_cases.py, tests/context/shell_allow_fuzz.py
@@ -213,11 +217,20 @@ def redirect_ok(fd, op, target):
     if op == ">" or op == ">>":
         return target in ("/dev/null", "/dev/stderr", "/dev/stdout")
     if op == "<":
-        return re.fullmatch(r"(?:/dev/null|[A-Za-z0-9_./~-]{1,300})", target) is not None and ".." not in target.split("/")
+        if target == "/dev/null":
+            return True
+        return re.fullmatch(r"[A-Za-z0-9_./~-]{1,300}", target) is not None and ".." not in target.split("/") \
+            and not target.startswith("/dev/") and not secret_word(target)
     return False
 
 
 # ---------------------------------------------------------------- option modelling
+def value_ok(v):
+    """a value taken from the NEXT word must not look like an option (a program may read `--output=f` as an option, not a value),
+    except a negative number (`head -n -5`)."""
+    return not v.startswith("-") or re.fullmatch(r"-[0-9]{1,9}", v) is not None
+
+
 def scan(args, short="", short_arg="", longs=None, digits=False, pos_min=0, pos_max=None, pos_ok=None):
     """Check args against a flag model.  short: letters that are flags; short_arg: letters that take a value (the rest of
     the cluster or the next word); longs: {name: None|"arg"|"num"|"opt"} (`--name`, `--name=VALUE`, a value-taking long
@@ -252,7 +265,7 @@ def scan(args, short="", short_arg="", longs=None, digits=False, pos_min=0, pos_
             elif kind == "arg":
                 if not eq:
                     i += 1
-                    if i >= n:
+                    if i >= n or not value_ok(args[i]):
                         return None
             # kind == "opt": value only through =
             i += 1
@@ -268,7 +281,7 @@ def scan(args, short="", short_arg="", longs=None, digits=False, pos_min=0, pos_
             elif ch in short_arg:
                 if k + 1 >= len(a):           # the value is the next word (otherwise it is glued to the letter)
                     i += 1
-                    if i >= n:
+                    if i >= n or not value_ok(args[i]):
                         return None
                 break
             else:
@@ -354,14 +367,6 @@ def v_command(args):
     return len(args) >= 2 and args[0] in ("-v", "-V") and all(NAME.fullmatch(x) for x in args[1:])
 
 
-def v_mkdir(args):
-    return scan(args, short="pv", pos_min=1) is not None
-
-
-def v_touch(args):
-    return scan(args, short="acm", pos_min=1) is not None
-
-
 def v_tr(args):
     return scan(args, short="cdsC", pos_min=1, pos_max=2) is not None
 
@@ -413,7 +418,9 @@ def v_free(args):
 
 
 def v_ps(args):
-    return scan(args, short="aexfuwlHhjmAdN", short_arg="opCU", longs={}) is not None
+    # BSD style words (`aux`) may not hold `e` (it prints the ENVIRONMENT of every process); UNIX style `-e` means all processes
+    p = scan(args, short="aexfuwlHhjmAdN", short_arg="opCU", longs={})
+    return p is not None and all(re.fullmatch(r"[auxfwlj]{1,6}", x) for x in p)
 
 
 def v_ls(args):
@@ -474,9 +481,9 @@ def v_uptime(args):
     return scan(args, short="ps") is not None
 
 
-GREP_SHORT = "EFGPivwxcLloqsrRhHaIUzZTbnV"
-GREP_ARG = "efmABCdD"
-GREP_LONG = {"recursive": None, "ignore-case": None, "invert-match": None, "word-regexp": None, "line-regexp": None, "count": None,
+GREP_SHORT = "EFGPivwxcLloqshHaIUzZTbnV"       # no -r/-R: a recursive search reads dotfiles such as .env
+GREP_ARG = "efmABC"
+GREP_LONG = {"ignore-case": None, "invert-match": None, "word-regexp": None, "line-regexp": None, "count": None,
              "files-with-matches": None, "files-without-match": None, "only-matching": None, "quiet": None, "silent": None,
              "no-messages": None, "line-number": None, "with-filename": None, "no-filename": None, "extended-regexp": None,
              "fixed-strings": None, "basic-regexp": None, "perl-regexp": None, "color": "opt", "colour": "opt", "include": "arg",
@@ -488,9 +495,9 @@ def v_grep(args):
     return scan(args, short=GREP_SHORT, short_arg=GREP_ARG, digits=True, longs=GREP_LONG) is not None
 
 
-RG_SHORT = "ivnclLoqsuhHwxFSaUPV"
+RG_SHORT = "ivnclLoqshHwxFSaUPV"
 RG_ARG = "eftgABCmjTEM"
-RG_LONG = {"files": None, "hidden": None, "no-ignore": None, "count": None, "files-with-matches": None, "files-without-match": None,
+RG_LONG = {"files": None, "count": None, "files-with-matches": None, "files-without-match": None,
            "line-number": None, "ignore-case": None, "smart-case": None, "fixed-strings": None, "word-regexp": None, "glob": "arg",
            "type": "arg", "type-not": "arg", "max-count": "num", "no-heading": None, "heading": None, "color": "arg", "only-matching": None,
            "context": "num", "after-context": "num", "before-context": "num", "no-line-number": None, "with-filename": None,
@@ -566,7 +573,7 @@ def v_jq(args):
     return re.search(r"(?<!\w)(?:env|ENV|input_filename)(?!\w)", pos[0]) is None
 
 
-AWK_BAD = re.compile(r"system|getline|\||>(?!=)|@|ENVIRON|close|fflush|\\")
+AWK_BAD = re.compile(r"SYMTAB|PROCINFO|system|getline|\||>(?!=)|@|ENVIRON|close|fflush|\\")
 
 
 def v_awk(args):
@@ -664,7 +671,7 @@ GIT_DIFF_LONG = dict(GIT_LOG_LONG)
 
 
 def git_flags(**kw):
-    return dict(short="pnsuwMCRbaq", short_arg="UGSLxn", digits=True, **kw)
+    return dict(short="pnsuwMCRbaq", short_arg="UGSn", digits=True, **kw)
 
 
 def v_git(args):
@@ -701,11 +708,8 @@ def v_git(args):
         p = scan(rest, short="arvl", longs={"list": None, "show-current": None, "all": None, "remotes": None, "verbose": None,
                  "merged": "opt", "no-merged": "opt", "contains": "opt", "no-contains": "opt", "format": "arg", "sort": "arg",
                  "points-at": "arg"})
-        if p is None:
-            return False
-        listing = any(a in ("-l", "--list", "--show-current", "-a", "-r", "-v", "-vv", "--all", "--remotes", "--verbose") or
-                      a.startswith(("--merged", "--no-merged", "--contains", "--no-contains", "--points-at")) for a in rest)
-        return listing or not p
+        # a positional word names a branch to CREATE unless the list mode is asked for explicitly
+        return p is not None and (not p or any(a in ("-l", "--list") for a in rest))
     if sub == "describe":
         return scan(rest, longs={"tags": None, "always": None, "abbrev": "opt", "dirty": "opt", "long": None, "exact-match": None,
                     "all": None, "match": "arg"}) is not None
@@ -718,27 +722,17 @@ def v_git(args):
     if sub == "for-each-ref":
         return scan(rest, longs={"format": "arg", "sort": "arg", "count": "num", "contains": "arg", "merged": "arg", "points-at": "arg"}) is not None
     if sub == "remote":
-        if rest and rest[0] == "-v" and len(rest) == 1:
-            return True
-        if rest and rest[0] in ("show", "get-url") and len(rest) in (2, 3):
-            return all(GIT_REMOTE.fullmatch(x) or x in ("-n", "--push", "--all") for x in rest[1:])
-        return not rest
+        return not rest                   # `git remote -v` and `show` print URLs that can hold a token
     if sub == "config":
-        return len(rest) >= 1 and rest[0] in ("--get", "--get-all", "--list", "-l", "--get-regexp", "--show-origin") and \
-            all(re.fullmatch(r"[A-Za-z0-9_.*-]{1,100}", x) or x in ("--local", "--global", "--system", "--show-origin", "--name-only") for x in rest[1:])
-    if sub in ("fetch", "ls-remote"):
-        p = scan(rest, short="pqvt", longs={"all": None, "prune": None, "tags": None, "quiet": None, "verbose": None, "heads": None, "refs": None,
-                 "no-tags": None} if sub == "fetch" else {"heads": None, "tags": None, "refs": None}, pos_max=3)
-        return p is not None and all(GIT_REMOTE.fullmatch(x) for x in p[:1]) and all(re.fullmatch(r"[A-Za-z0-9_./*-]{1,100}", x) for x in p[1:])
-    if sub == "add":
-        return scan(rest, short="Auvnf", longs={"all": None, "update": None, "verbose": None, "dry-run": None}) is not None
+        return len(rest) == 2 and rest[0] in ("--get", "--get-all") and re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", rest[1]) is not None \
+            and re.search(r"(?i)url|token|cred|pass|secret|key|helper|auth|proxy", rest[1]) is None
     if sub == "stash":
         return rest == ["list"]
     if sub == "tag":
-        listing = any(a in ("-l", "--list") or a.startswith(("--contains", "--merged", "--sort", "-n", "--points-at")) for a in rest)
         p = scan(rest, short="ln", digits=True, longs={"list": None, "contains": "opt", "no-contains": "opt", "merged": "opt", "no-merged": "opt",
                  "sort": "arg", "points-at": "arg", "format": "arg"})
-        return p is not None and (listing or not p)
+        # a positional word names a tag to CREATE unless the list mode is asked for explicitly
+        return p is not None and (not p or any(a in ("-l", "--list") for a in rest))
     if sub == "merge-base":
         p = scan(rest, longs={"is-ancestor": None, "fork-point": None, "all": None, "octopus": None})
         return p is not None and len(p) >= 1 and all(re.fullmatch(r"[A-Za-z0-9_./~^@{}-]{1,200}", x) for x in p)
@@ -758,24 +752,25 @@ def v_git(args):
 
 # read-only sub-commands of tools that are otherwise out of reach (a sub-command from the list, then plain option/operand words only)
 RO_SUBS = {
-    "docker": {"ps", "images", "logs", "inspect", "version", "info", "top", "port", "history"},
-    "podman": {"ps", "images", "logs", "inspect", "version", "info", "top", "port", "history"},
-    "kubectl": {"get", "describe", "logs", "version", "top", "explain"},
-    "systemctl": {"status", "is-active", "is-enabled", "list-units", "list-unit-files", "show", "list-timers"},
+    "docker": {"ps", "images", "version", "info", "top", "port", "history"},
+    "podman": {"ps", "images", "version", "info", "top", "port", "history"},
+    "systemctl": {"status", "is-active", "is-enabled", "list-units", "list-unit-files", "list-timers"},
     "pip": {"list", "show", "freeze", "check"}, "pip3": {"list", "show", "freeze", "check"},
 }
-RO_WORD = re.compile(r"-{0,2}[A-Za-z0-9_][A-Za-z0-9_./:=@%,-]{0,100}")
+RO_OPTS = {"-a", "--all", "-q", "--quiet", "--no-trunc", "--no-pager", "-l", "--latest", "--outdated", "--user", "--failed", "--full"}
+RO_OPT_EQ = re.compile(r"--(?:type|state)=[A-Za-z0-9_.,-]{1,60}")
+RO_WORD = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./:@-]{0,100}")
 
 
 def v_ro(verb, args):
     a = list(args)
-    if verb == "systemctl" and a[:1] == ["--user"]:
-        a = a[1:]
     if a in (["--version"], ["-V"]):
         return True
-    if any(re.search(r"(?i)secret|token|password|cred", x) for x in a):
-        return False                      # `kubectl get secrets -o yaml` and the like print credentials
-    return len(a) >= 1 and a[0] in RO_SUBS[verb] and all(RO_WORD.fullmatch(x) for x in a[1:])
+    # options come from a fixed list: no `--host`, `--log`, `--kubeconfig`, `-H` or any other option that names a host or a file
+    while a and a[0].startswith("-") and (a[0] in RO_OPTS or RO_OPT_EQ.fullmatch(a[0])):
+        a = a[1:]
+    return len(a) >= 1 and a[0] in RO_SUBS[verb] and all(
+        (x in RO_OPTS or RO_OPT_EQ.fullmatch(x) or RO_WORD.fullmatch(x)) and not re.search(r"(?i)secret|token|password|cred", x) for x in a[1:])
 
 
 GH_FLAGS = {"json": "arg", "jq": "arg", "limit": "num", "state": "arg", "repo": "arg", "label": "arg", "author": "arg", "assignee": "arg",
@@ -794,43 +789,65 @@ def v_gh(args):
         i += 2
     if n - i < 2 or args[i] not in GH_SUBS or args[i + 1] not in GH_SUBS[args[i]]:
         return False
-    return scan(args[i + 2:], short="c", short_arg="qLRsSBHlab", longs=GH_FLAGS) is not None
+    rest = args[i + 2:]
+    if any(re.search(r"(?<!\w)(?:env|ENV|input_filename)(?!\w)", x) for x in rest):
+        return False                      # a jq program that reads the environment
+    return scan(rest, short="c", short_arg="qLRsSBHlab", longs=GH_FLAGS) is not None
 
 
 GATE = re.compile(r"(?:\./)?scripts/gates/[a-z0-9_]{1,80}\.sh")
 
 
-def v_version(args):
-    return len(args) == 1 and args[0] in ("--version", "-V", "--help", "-h", "version")
+def v_version(verb, args):
+    """`--version`/`-V`/`--help`/`-h` for every listed tool; the bare word `version` only where it is a sub-command that prints
+    (for python, node, perl, ruby, make and npx it names a FILE, a target or a package that would run)."""
+    return len(args) == 1 and (args[0] in ("--version", "-V", "--help", "-h") or (args[0] == "version" and verb in ("go", "cargo")))
 
 
 ALLOW = {
     "echo": v_echo, "printf": v_printf, "true": v_true, "false": v_true, ":": v_true, "cd": v_cd, "test": v_test, "[": v_test,
-    "sleep": v_sleep, "date": v_date, "seq": v_seq, "which": v_which, "type": v_type, "command": v_command, "mkdir": v_mkdir,
-    "touch": v_touch, "tr": v_tr, "uniq": v_uniq, "sort": v_sort, "cut": v_cut, "diff": v_diff, "cmp": v_cmp, "md5sum": v_md5,
+    "sleep": v_sleep, "date": v_date, "seq": v_seq, "which": v_which, "type": v_type, "command": v_command,
+    "tr": v_tr, "uniq": v_uniq, "sort": v_sort, "cut": v_cut, "diff": v_diff, "cmp": v_cmp, "md5sum": v_md5,
     "sha1sum": v_md5, "sha256sum": v_md5, "sha512sum": v_md5, "cksum": v_md5, "b2sum": v_md5, "stat": v_stat, "file": v_file, "du": v_du,
     "df": v_df, "free": v_free, "ps": v_ps, "ls": v_ls, "cat": v_cat, "head": v_head, "tail": v_tail, "wc": v_wc, "basename": v_basename,
     "dirname": v_dirname, "realpath": v_realpath, "readlink": v_readlink, "pwd": v_noargs, "whoami": v_noargs, "id": v_id,
     "uname": v_uname, "hostname": v_hostname, "nproc": v_noargs, "uptime": v_uptime, "grep": v_grep, "egrep": v_grep, "fgrep": v_grep,
     "rg": v_rg, "find": v_find, "jq": v_jq, "awk": v_awk, "sed": v_sed, "git": v_git, "gh": v_gh,
 }
-OPTION_SAFE = frozenset("echo printf cat ls head tail wc stat file du df grep egrep fgrep diff cmp basename dirname realpath readlink cd test [ md5sum sha1sum sha256sum sha512sum cksum b2sum type which seq sleep".split())
+OPTION_SAFE = frozenset("echo cat ls head tail wc stat file du df grep egrep fgrep diff cmp basename dirname realpath readlink cd md5sum sha1sum sha256sum sha512sum cksum b2sum type which seq sleep".split())
 VERSION_TOOLS = frozenset("python python3 node npm npx go cargo rustc gcc make shellcheck pandoc java ruby perl php".split())
-SECRET_VAR = re.compile(r"(?i)\$\{?[A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASS|CRED|AUTH)")
-SECRET_PATH = re.compile(r"/proc/[^/]*/(?:environ|mem|maps)|/etc/(?:shadow|sudoers)|(?:^|/)(?:id_rsa|id_ed25519|\.netrc|\.pgpass|\.env)(?:$|[.])")
+# variables whose value is harmless to print or pass: the text cannot assign a variable (a prefix assignment is unknown), so every
+# variable in a safe text comes from the environment, and only these names are known not to hold a secret, an option or code
+SAFE_VARS = frozenset("HOME PWD OLDPWD USER LOGNAME SHELL LANG TERM HOSTNAME TMPDIR PATH".split())
+VAR_NAME = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)")
+SECRET_PATH = re.compile(
+    r"(?:^|/)proc(?:/|$)|(?:^|/)environ$|/etc/(?:shadow|sudoers|gshadow)|(?:^|/)(?:id_[a-z0-9]+|\.netrc|\.pgpass|\.git-credentials|\.npmrc|\.pypirc|\.bash_history)$|"
+    r"(?:^|/)[^/]*\.env(?:\.[^/]*)?$|(?:^|/)\.env(?:\.[^/]*)?$|(?:^|/)\.(?:ssh|aws|gnupg|kube|docker|password-store)(?:/|$)|"
+    r"(?:^|/)[^/]*\.(?:pem|key|p12|pfx)$|(?:^|/)[^/]*credentials?[^/]*$|^/dev/(?:tcp|udp|mem|kmem|port)|^/dev/(?:tcp|udp)/")
+
+
+def secret_word(w):
+    """True for a word that names (after collapsing `//` and `/./`), or can glob to, a place that holds credentials or opens a connection."""
+    t = re.sub(r"/(?:\./)+", "/", re.sub(r"/{2,}", "/", str(w)))
+    if SECRET_PATH.search(t) or SECRET_PATH.search(t + "/"):
+        return True
+    base = t.rsplit("/", 1)[-1]
+    return base.startswith(".") and re.search(r"[*?\[]", base) is not None
+
+
 ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=")
 
 
-def check_simple(argv):
-    """-> (allowed, why)."""
+def check_simple(argv, cd_seen=False):
+    """-> (allowed, why).  cd_seen: an earlier command of the same text was `cd` (a relative gate script then names another file)."""
     verb, args = argv[0], argv[1:]
     if isinstance(verb, Exp):
         return False, "the command word is an expansion"
     for a in args:
-        if isinstance(a, Exp) and SECRET_VAR.search(str(a)):
-            return False, "a variable that looks like a credential"
-        if SECRET_PATH.search(str(a)):
-            return False, "a path that can hold credentials"
+        if isinstance(a, Exp) and any(m not in SAFE_VARS for m in VAR_NAME.findall(str(a))):
+            return False, "a variable outside the harmless list"
+        if secret_word(a):
+            return False, "a path that can hold credentials or open a connection"
     if ASSIGN.match(verb):
         return False, "prefix assignment"
     if any(isinstance(a, Exp) for a in args):
@@ -838,12 +855,14 @@ def check_simple(argv):
         if verb not in OPTION_SAFE:
             return False, "variable argument to a command whose options are modelled"
         args = ["X" if isinstance(a, Exp) else a for a in args]
-    if GATE.fullmatch(verb):
-        return (True, "") if not args else (False, "gate script with arguments")
-    if verb == "bash" and len(argv) == 2 and GATE.fullmatch(argv[1]):
+    if GATE.fullmatch(verb) or (verb == "bash" and len(argv) == 2 and GATE.fullmatch(argv[1])):
+        if cd_seen:
+            return False, "gate script after a cd: the relative path names another file"
+        if verb != "bash" and args:
+            return False, "gate script with arguments"
         return True, ""
     if verb in VERSION_TOOLS:
-        return (True, "") if v_version(args) else (False, "tool %s is allowed only for --version/--help" % verb)
+        return (True, "") if v_version(verb, args) else (False, "tool %s is allowed only for --version/--help" % verb)
     if verb in RO_SUBS:
         return (True, "") if v_ro(verb, args) else (False, "sub-command or arguments of %s are not on its read-only list" % verb)
     fn = ALLOW.get(verb)
@@ -866,9 +885,10 @@ def analyse(cmd):
         return {"status": "unknown", "kind": e.kind, "reason": e.why, "commands": []}
     except RecursionError:
         return {"status": "unknown", "kind": "unsupported", "reason": "too deep", "commands": []}
-    out, status, why = [], "safe", ""
+    out, status, why, cd_seen = [], "safe", "", False
     for c in cmds:
-        ok, w = check_simple(c["argv"])
+        ok, w = check_simple(c["argv"], cd_seen)
+        cd_seen = cd_seen or c["argv"][0] == "cd"
         rd_ok = all(redirect_ok(fd, op, t) for fd, op, t in c["redirs"])
         if ok and not rd_ok:
             ok, w = False, "redirect target not allowed"

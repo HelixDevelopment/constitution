@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Paired mutations of `shell_allow.py`: each mutant weakens one rule in a scratch copy (variable arguments, `find -delete`, redirect targets, backticks in double quotes, secret variable and path checks, version-tool arguments, gate script arguments, comment handling, brace expansion, `sed -i`, `OPTION_SAFE` widening, fetch refspec, `$` expansion). The known-answer cases or the safe-text fuzz must fail on each; the unmutated control must pass.
+Paired mutations of `shell_allow.py`: each mutant weakens one rule or table entry in a scratch copy (variable and secret-path checks, path collapsing, version words, gate script arguments and `cd`, option-value shapes, `/dev/tcp`, `ps` environment words, recursive grep, `rg --hidden`, `touch`, `find -delete`, redirects, comments, braces, `sed -i`, `OPTION_SAFE` widening, and the table rules the PR 161 round-1 reviewer showed survive: git branch/tag NAME, awk getline and SYMTAB, jq/gh env, `gh pr merge`, git config/remote/stash sub-commands, `git log --output`, `uniq IN OUT`, `git diff --ext-diff`, sed `s///e` and `s///w`). The known-answer cases or the safe-text fuzz must fail on each; the unmutated control must pass. 43 mutants in the round-2 run (`docs/qa/ctx_wp3_allowlist/shell_allow_mutation_run.txt`).
 
 ## Prerequisites
 `bash`, `python3`; mktemp directory, fake HOME.

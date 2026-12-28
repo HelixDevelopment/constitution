@@ -154,6 +154,9 @@ done
 # 14c second oracle: every text called safe is run by real bash with logging stubs; only listed words run, nothing is written, vectors equal
 SHELL_ALLOW="${SHELL_ALLOW:-$(dirname "$R")/shell_allow.py}" FUZZ_N="${ROUTER_FUZZ_N:-600}" nice -n 15 python3 -I "$H/shell_allow_fuzz.py" > "$T/safefuzz.txt" 2>&1; rc=$?
 chk "safe-text fuzz (shell_allow_fuzz.py, quick): zero violations" "$rc" 0
+# 14d third oracle: the REAL programs run over the option tables in a throw-away repository; directory, network helper and clock effects compared
+SHELL_ALLOW="${SHELL_ALLOW:-$(dirname "$R")/shell_allow.py}" nice -n 15 python3 -I "$H/shell_allow_realprog.py" "${ROUTER_REALPROG_N:-300}" > "$T/realprog.txt" 2>&1; rc=$?
+chk "real-program check (shell_allow_realprog.py, quick): zero directory/network/clock effects" "$rc" 0
 
 # 15 unseen measured set: reported (never gating), but the runner must work and the counts must match the data
 nice -n 15 python3 -I "$H/router_unseen.py" --root "$DR" --router "$R" > "$T/unseen.txt" 2>&1; rc=$?

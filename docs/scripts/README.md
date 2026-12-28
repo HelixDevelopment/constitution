@@ -982,6 +982,7 @@ Deterministic task-aware router, shadow mode only, with an allow-list command an
 | [shell_allow](shell_allow.md) | Strict allow-list parser for Bash commands; safe only when fully parsed and every command is allow-listed. |
 | [shell_allow_cases](shell_allow_cases.md) | Safe and unknown cases of the allow-list module and the router-level silence checks. |
 | [shell_allow_fuzz](shell_allow_fuzz.md) | Fuzz of the allow-list module against real bash: a safe verdict must run only listed words and write nothing. |
+| [shell_allow_realprog](shell_allow_realprog.md) | Runs the real programs over the allow-list option tables in a throw-away repository and compares directory, network and clock effects. |
 | [router_fuzz](router_fuzz.md) | Fuzz of the router against real bash: no executed risky case may be silent. |
 | [router_golden](router_golden.md) | Golden runner and recall measurement for the router. |
 | [router_unseen](router_unseen.md) | Non-gating measured recall on the 56 unseen reviewer prompts. |

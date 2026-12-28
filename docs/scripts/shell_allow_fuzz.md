@@ -33,7 +33,7 @@ FUZZ_N=6000 FUZZ_SEED=3 python3 -I tests/context/shell_allow_fuzz.py
 `generated G, safe S, executed E, violations V` and up to 8 shortest violations. Exit 0 only when V is 0 and S is large enough; 2 when the control (an off-list verb IS logged) fails.
 
 ## Edge cases
-The real programs are not run, so the flag tables are not exercised here. `[` cannot be redefined and is the shell builtin (it only reads). Background commands share the log file; each write is a single printf.
+The allow-listed programs are stubbed, so the flag tables are not exercised here (see `shell_allow_realprog.py`). `[`, `printf`, `test`, `cd`, `true`, `false` and `:` are shell builtins and are run for real (a builtin can evaluate a subscript, which a stub would hide). Background commands share the log file; each write is a single printf.
 
 ## Internal behaviour
 Work in a mktemp directory removed at the end, fake HOME.

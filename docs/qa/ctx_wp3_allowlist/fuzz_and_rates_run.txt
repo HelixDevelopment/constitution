@@ -1,15 +1,19 @@
-shell_allow_fuzz seed 11 N=20000:
-generated 20000, safe 2237, executed 2237, violations 0
-shell_allow_fuzz seed 21 N=20000:
-generated 20000, safe 2230, executed 2230, violations 0
-shell_allow_fuzz seed 22 N=20000:
-generated 20000, safe 2353, executed 2353, violations 0
-router_fuzz base N=3000:
-executed 2795 of 3000, silent 0
-router_fuzz ext N=3000:
-executed 2789 of 3000, silent 0
-router_fuzz ext3 N=3000:
-executed 2866 of 3000, silent 0
-false-unknown:
-router_ordinary.txt          n=151 silent= 88 not-silent= 63 (41.7%) {'silent': 88, 'flag': 63}
-reviewer benign.py (r2)      n=261 silent=110 not-silent=151 (57.9%) {'silent': 110, 'flag': 151}
+# round 2 (2026-12-28) fuzz, real-program and rate runs
+## c_realprog (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+analysed 459264, safe 15553, executed 3000, skipped 207 (program absent), violations 0
+## c_fuzz1 (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+generated 20000, safe 1956, executed 1956, violations 0
+## c_fuzz2 (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+generated 20000, safe 2030, executed 2030, violations 0
+## c_fuzz3 (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+generated 20000, safe 1953, executed 1953, violations 0
+## c_rfuzz_base (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+executed 2845 of 3000, silent 0
+## c_rfuzz_ext (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+executed 2778 of 3000, silent 0
+## c_rfuzz_ext3 (N: realprog 3000 runs; shell_allow_fuzz N=20000 seeds 1,2,3; router_fuzz N=3000 seed 7)
+executed 2872 of 3000, silent 0
+## false-unknown rates (corp/rate.py)
+router_ordinary.txt          n=151 silent= 74 not-silent= 77 (51.0%) {'silent': 74, 'flag': 77}
+reviewer benign.py (r2)      n=261 silent= 92 not-silent=169 (64.8%) {'silent': 92, 'flag': 168, 'class': 1}
+## replay of the 1403 unique reviewer commands: silent 94 = benign only (see README)
