@@ -70,6 +70,12 @@ VOCABS = [LINES,
 VOCABS.append(['- > a', '  > ===', '- > - # h', '- > 1. # h', '- > - ***', '- >     code', '  >     example', '  >', '- > Note:', 'Some text', '  ```', '```',
                '- > # h', '- > ***', '- > <details>', '- > <textarea>', '- > <div>', '[a]:', '[a]: b', '- [a]: b', '<div\x0b>', '<div\x0c>', 'a\r```', '  > - a', '  > 1.', '- > -', '> a', '>', '', '- a', '  - > b', '> - # h', '>     c', 'lazy'])
 
+# round 5 (structural fix): the three causes of the round-4 false ok (a tag-like line that is not a tag, a tab in the indentation of a list item, a link definition
+# followed by an underline and a list marker), the quote lines that end in something other than text, and plain tab lists
+VOCABS.append(['<x a=>', '<x 1>', '<x / >', '<path to repo, e.g. ~/src>', '<x a=b>', '<x-y>', '</x-y>', '<search>', '<source>', '[a]: b', '[a]:', '[a', '[a] b', '===', '2. x', '2. [b]:',
+               '01. [a]:', '\t  text', '\t  ```', '  \t```', '- step one', 'Some text', '  ```', '```', '', '-\ta', '\t- b', '\t\t```', '> - ', '> - [a]:', '> ```', '> a',
+               '> ***', '>     c', '> - # h', '> <div>', '- <!-- c -->', 'text', '-      c', '- * * *', '      text', 'lazy'])
+VOCABS.append(['-\ta', '-\tb', '\t- c', '\t\t- d', '\ttext', '  \ttext', '\t```', '- a', '', 'text', '1.\tx', '\t1. y', '```', '> quote', '[note] text'])
 
 def main():
     random.seed(SEED)

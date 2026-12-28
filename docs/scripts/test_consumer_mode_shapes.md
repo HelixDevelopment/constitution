@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-26T14:30:00Z |
+| Last modified | 2026-12-27T11:37:15Z |
 | Status | active |
 
 ## Table of contents
@@ -51,3 +51,4 @@ Round 3 of the follow-up: 495 checks, now with 78 more fence shapes (the reviewe
 
 Round 4: about 30 more fence shapes (the round-3 reviewer's quote-in-list-item class, link definitions, a lone CR, VT/FF after a tag name, textarea / details, an empty quote line and a quote ending in a break before a type 7 HTML start, a logical root given as `.` inside a symlink with a space). `MUST_REFUSE` pins a documented refusal (a refusal that turns into an acceptance fails). The fuzz script gained one vocabulary for quotes inside list items and the new refusals. Measured against markdown-it, a sample and not a proof: 0 false ok on 24000 fresh documents (gawk and mawk).
 
+Round 5 (Roadmap-Item CON-PENDING-CTXOPT-WP12-STRUCT): about 134 shapes added (the reviewer's 87 fresh shapes, prefix `R5`, plus own shapes covering tabs in list indentation, one-line and tag-like HTML, `search`/`source`, link definitions and quote lines). Expected "visible" requires markdown-it AND pandoc to read the import as text. Refusals the reader now makes on purpose are listed in `SAFE_REFUSALS` (md-visible but refused: the safe side); `MUST_REFUSE` pins the shapes where the import is code and must never be counted. Two new fence-fuzz vocabularies (the three round-4 false-ok causes plus quote lines; a plain tab list) run on gawk and mawk.

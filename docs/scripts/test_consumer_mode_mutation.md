@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-26T14:30:00Z |
+| Last modified | 2026-12-27T11:37:15Z |
 | Status | active |
 
 ## Table of contents
@@ -55,3 +55,5 @@ Round 3 of the follow-up: the control run now also covers `test_consumer_mode_sa
 Round 4 of the follow-up: the reviewer's 15 round-3 mutants are adopted (n1 and n2 as the corrected `a2` and `a3`, which had set the interpreter to the path and so died for the wrong reason; n3 to n15 as rows of the same names), plus n14b (the quote-in-item refusal removed), n30 to n36 (lone CR, link definitions, VT/FF boundaries). `v12` and `v15` are killed by new shapes (v15 produced a false ok). `v8` (an ordered marker `01.` interrupting a paragraph) and `v10` (the inner break test of the marker loop) are EQUIVALENT: 0 differences in 7000 random documents from the fuzz vocabularies (two seeds), so they have no row. `n14` (the tilde fence in a quote) only refuses less: a documented refusal is pinned by `MUST_REFUSE` in the shapes data, so the mutant that drops it fails the suite.
 
 Late round 4: six round-3 rows (`w3`, `w4`, `w15`, `w22`, `w23`, `w25`) are retired because the quote-in-item rule, link-definition rule, lone-CR rule and VT/FF boundary now refuse the shapes that killed them: each mutant only refuses less, every extra acceptance was correct against CommonMark (0 false ok in 12000+ random documents). They are not counted as killed; the rows file keeps a comment for each.
+
+Round 5 (Roadmap-Item CON-PENDING-CTXOPT-WP12-STRUCT): the reader refuses what it does not model, so mutant rows were re-expressed on the new code. Obsolete rows (w26, n3, n4, n5, n14, n14b, n31, n34 to n36: their seams no longer exist) were removed; w3, w15 (now: `<` dropped from the quote-refusal pattern), w22, w25, v8 and v10 are restored and killed by new shapes; new rows qr1 to qr13 and qp1 (quote refusal), ld1 to ld5 (link definitions), h1 to h5 (HTML), x1 and x2 (tab expansion), q4 and q6. The reviewer's q1 to q3 (link-definition title and quote-prefix edits) are obsolete because that code is now one refusal, covered by ld1 to ld5. w4 (its seam, the quote branch of the item paragraph line, was dead code and is deleted) and w23 (raw start inside an HTML block: a refuse-only conservatism, no false ok found, extra acceptances correct) are retired, not equivalent-claimed. Full runner result: see the CHANGELOG entry of this round.

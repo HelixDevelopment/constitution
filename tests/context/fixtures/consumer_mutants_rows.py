@@ -141,30 +141,15 @@ def fill(add, CM):
     add('w20_tie_before_char_any', CM, 'hk', "case \"${before: -1}\" in ''|' '|'\"'|/) case", 'case "${before: -1}" in *) case')
     add('w21_symlinked_root_not_tested', CM, 'hk', '[[ "$ROOT$ROOT_ARG$ROOT_LOGICAL" =~', '[[ "$ROOT" =~')
     add('w24_item_text_x_is_five_spaces', CM, 'hk', 'if (ismk) para = (!empty && !x5 &&', 'if (ismk) para = (!empty && fl != "x" &&')
-    # v8 (an ordered marker 01. interrupts a paragraph like 1.) is an EQUIVALENT mutant: 0 differences in 7000 random documents from the fuzz vocabularies (two seeds, 3000 and 4000), measured in round 4 (the same mutant had 0 in the reviewer's 2500)
-    # v10 (the inner break test of the marker loop removed) is an EQUIVALENT mutant: the outer test (not isbreak) already skips the loop for a break line; 0 differences in 7000 random documents, round 4
     add('v12_quote_not_block_start', CM, 'hk', 'if (isheading(fl) || fl ~ /^>/ || isbreak(fl) || hk == 1', 'if (isheading(fl) || isbreak(fl) || hk == 1')
     add('v15_blank_keeps_para', CM, 'hk', 'if (blank) { para = 0; qp = 0; htmlblk = 0;', 'if (blank) { qp = 0; htmlblk = 0;')
     add('v16_heading_keeps_para', CM, 'hk', '      else if (und || isheading(fl) || isbreak(fl) || hk == 1', '      else if (und || isbreak(fl) || hk == 1')
-    add('w1_item_heading_is_paragraph', CM, 'hk', '!(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3)))', '!(isbreak(fl) || hk == 1 || hk == 2 || hk == 3)))')
-    add('w2_item_break_is_paragraph', CM, 'hk', '!(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3)))', '!(isheading(fl) || hk == 1 || hk == 2 || hk == 3)))')
-    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
-    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w3_item_html_is_paragraph', CM, 'hk', '!(isheading(fl) 
-    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
-    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w4_item_quote_is_paragraph', CM, 'hk', '(fl ~ /^>/ ? (q
+    add('w1_item_heading_is_paragraph', CM, 'hk', '!(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3))   # a quote', '!(isbreak(fl) || hk == 1 || hk == 2 || hk == 3))   # a quote')
+    add('w2_item_break_is_paragraph', CM, 'hk', '!(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3))   # a quote', '!(isheading(fl) || hk == 1 || hk == 2 || hk == 3))   # a quote')
     add('w5_quote_never_paragraph', CM, 'hk', '      else if (fl ~ /^>/) { para = qpara(fl); qp = para }', '      else if (fl ~ /^>/) { para = 0 }')
     add('w10_raw_html_not_refused', CM, 'hk', 'if (hk == 1 || hk == 4 || (hk == 2 &&', 'if (hk == 4 || (hk == 2 &&')
     add('w11_html_block_not_refused', CM, 'hk', 'else if (hk == 2) htmlblk = 1', 'else if (hk == 2) hk = 2')
     add('w12_html_block_never_ends', CM, 'hk', 'if (blank) { para = 0; qp = 0; htmlblk = 0;', 'if (blank) { para = 0; qp = 0;')
-    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
-    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w15_quote_prefix_html_missed', CM, 'hk', '  while (h ~ 
-    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
-    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w22_html_in_item_not_refused', CM, 'hk', '(hk == 2 && (
-    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
-    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w23_raw_start_in_html_block_missed', CM, 'hk', 'k = htm
-    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
-    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w25_quote_lazy_marker_not_refused', CM, 'hk', 'if (qp &
-    add('w26_quote_fence_not_refused', CM, 'hk', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1', 'if (0) rawseen = 1')
     add('w27_setext_dash_underline_missed', CM, 'hk', '(fl ~ /^=+[ \\t\\r]*$/ || fl ~ /^-+[ \\t\\r]*$/)) und = 1', '(fl ~ /^=+[ \\t\\r]*$/)) und = 1')
     add('w28_type7_interrupts_paragraph', CM, 'hk', '  if (pr) return 0\n', '')
     add('w29_div_not_a_block_name', CM, 'hk', '|div|dl|', '|dl|')
@@ -173,24 +158,58 @@ def fill(add, CM):
     # Round 4 of the WP12 follow-ups: the reviewer's round-3 mutants (n3..n10 on the quote-paragraph, raw HTML and logical-root seams) adopted.
     # With a block quote inside a list item refused outright, a heading or a break in an item quote can no longer reach qpara; n3/n4 are
     # observable only for a quote at the top level, pinned by the R4 shapes
-    add('n3_qpara_heading', CM, 'hk', 'if (q == "" || isheading(q) || isbreak(q)', 'if (q == "" || isbreak(q)')
-    add('n4_qpara_break', CM, 'hk', 'if (q == "" || isheading(q) || isbreak(q)', 'if (q == "" || isheading(q)')
     add('n8_logical_root_not_tested', CM, 'hk', '"$ROOT$ROOT_ARG$ROOT_LOGICAL"', '"$ROOT$ROOT_ARG"')
     add('n9_textarea_not_raw', CM, 'hk', '/^<(pre|script|style|textarea)', '/^<(pre|script|style)')
     add('n10_details_not_block', CM, 'hk', '|dd|details|', '|dd|')
-    add('n14b_item_quote_not_refused', CM, 'hk', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1', 'if (!code && fl ~ /^>/ && qfenced(fl)) rawseen = 1')
     add('n30_lone_cr_not_refused', CM, 'hk', 'if (s ~ /\\r./) rawseen = 1', 'if (0) rawseen = 1')
-    add('n31_linkdef_not_refused', CM, 'hk', 'if (linkdef(fl, d > 0)) rawseen = 1', 'if (0) rawseen = 1')
     add('n32_html_vt_ff_not_a_boundary', CM, 'hk', '/^<(pre|script|style|textarea)([ \\t\\r\\v\\f>]|$)/', '/^<(pre|script|style|textarea)([ \\t\\r>]|$)/')
     add('n33_html_block_name_vt_ff_not_a_boundary', CM, 'hk', 'ul)([ \\t\\r\\v\\f>]|\\/>|$)/) return 2', 'ul)([ \\t\\r>]|\\/>|$)/) return 2')
-    add('n5_qpara_empty', CM, 'hk', 'if (q == "" || isheading(q)', 'if (isheading(q)')
     add('n6_quoted_tag_not_refused', CM, 'hk', 'if (l ~ /"/ || index(l, "\\047")) return 4', 'if (0) return 4')
     add('n7_setext_eq_missed', CM, 'hk', '(fl ~ /^=+[ \\t\\r]*$/ || fl ~ /^-+[ \\t\\r]*$/)', '(fl ~ /^-+[ \\t\\r]*$/)')
     add('n11_type7_close_tag_missed', CM, 'hk', ' || l ~ /^<\\/[a-z][a-z0-9-]*[ \\t]*>[ \\t\\r]*$/) return 2', ') return 2')
     add('n12_cdata_not_raw', CM, 'hk', 'if (substr(l, 1, 9) == "<![cdata[") return index(l, "]]>") ? 3 : 1', '')
     add('n13_pi_not_raw', CM, 'hk', 'if (substr(l, 1, 2) == "<?") return index(l, "?>") ? 3 : 1', '')
-    add('n14_qfenced_tilde', CM, 'hk', '  return (q ~ /^(```|~~~)/)', '  return (q ~ /^```/)')
     add('n15_setext_any_depth', CM, 'hk', 'if (para && d == d0 && (fl ~ /^=+', 'if (para && (fl ~ /^=+')
-    add('n34_linkdef_in_item_accepted', CM, 'hk', '  if (inbox) return 1\n', '')
-    add('n35_linkdef_no_destination_accepted', CM, 'hk', '  if (rest == "") return 1\n', '')
-    add('n36_linkdef_open_title_accepted', CM, 'hk', '  if (n % 2) return 1\n', '')
+
+    # ROUND 5 (structural fix of the markdown reader: refuse what is not modelled). The six rows that round 4 retired as "equivalent" are restored (the reviewer showed each makes a false ok
+    # on a document that markdown-it and pandoc read as code), each now killed by a pinned shape (R5 w3 .. v10 in the shapes data).
+    add('w3_item_html_is_paragraph', CM, 'hk', '!(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3))   # a quote', '!(isheading(fl) || isbreak(fl)))   # a quote')
+    add('w15_quote_html_start_not_refused', CM, 'hk', 'c ~ /^(```|~~~|<)/ || linkdef(c)) return 1', 'c ~ /^(```|~~~)/ || linkdef(c)) return 1')
+    add('w22_html_in_item_not_refused', CM, 'hk', '(hk == 2 && d > 0)) rawseen = 1', '(hk == 2 && 0)) rawseen = 1')
+    add('w25_quote_lazy_marker_not_refused', CM, 'hk', 'if (qp && para && !ismk && (r ~', 'if (0 && qp && para && !ismk && (r ~')
+    add('v8_ordered_zero_one_interrupts', CM, 'hk', 'mtxt !~ /^0*1[.)]$/))) break', 'mtxt !~ /^1[.)]$/))) break')
+    add('v10_inner_break_test_removed', CM, 'hk', 'while (!isbreak(fl) && match(fl,', 'while (match(fl,')
+    # the reviewer's six round-4 mutants (q1..q6), re-expressed on the new code where the old seam no longer exists (q1, q2, q3 were link-definition title and quote-prefix edits of code that is now one refusal: n31, ld1, ld2)
+    add('q4_top_oneline_html_keeps_para', CM, 'hk', 'hk == 1 || hk == 2 || hk == 3) para = 0', 'hk == 1 || hk == 2) para = 0')
+    add('q6_x5_item_is_paragraph', CM, 'hk', 'if (ismk) para = (!empty && !x5 &&', 'if (ismk) para = (!empty &&')
+    # block quote lines: every kind of content other than plain text is refused (qrefuse), one mutant per alternative
+    add('qr1_item_quote_not_refused', CM, 'hk', '(d > 0 || qrefuse(fl))) rawseen = 1', 'qrefuse(fl)) rawseen = 1')
+    add('qr2_quote_never_refused', CM, 'hk', '(d > 0 || qrefuse(fl))) rawseen = 1', '(d > 0)) rawseen = 1')
+    add('qr3_nested_quote_not_refused', CM, 'hk', "if (q ~ /^[ ]*\\t/ || q ~ /^[ ]*>/) return 1", "if (q ~ /^[ ]*\\t/) return 1")
+    add('qr4_quote_tab_not_refused', CM, 'hk', "if (q ~ /^[ ]*\\t/ || q ~ /^[ ]*>/) return 1", "if (q ~ /^[ ]*>/) return 1")
+    add('qr5_quote_code_not_refused', CM, 'hk', "if (q ~ /^    /) return 1", "if (0) return 1")
+    add('qr6_quote_marker_not_refused', CM, 'hk', "if (c ~ /^([-*+]|[0-9]+[.)])([ \\t]|$)/ || isbreak(c)", "if (isbreak(c)")
+    add('qr7_quote_break_not_refused', CM, 'hk', "([ \\t]|$)/ || isbreak(c) || isheading(c)", "([ \\t]|$)/ || isheading(c)")
+    add('qr8_quote_heading_not_refused', CM, 'hk', "isbreak(c) || isheading(c) || c ~", "isbreak(c) || c ~")
+    add('qr9_quote_underline_not_refused', CM, 'hk', "isheading(c) || c ~ /^(=+|-+)[ \\t]*$/ ||", "isheading(c) ||")
+    add('qr10_quote_fence_not_refused', CM, 'hk', 'c ~ /^(```|~~~|<)/ || linkdef(c)) return 1', 'c ~ /^(~~~|<)/ || linkdef(c)) return 1')
+    add('qr11_quote_tilde_fence_not_refused', CM, 'hk', 'c ~ /^(```|~~~|<)/ || linkdef(c)) return 1', 'c ~ /^(```|<)/ || linkdef(c)) return 1')
+    add('qr12_quote_link_not_refused', CM, 'hk', ' || linkdef(c)) return 1', ') return 1')
+    add('qr13_quote_lead_space_kept', CM, 'hk', "  if (q ~ /^ /) q = substr(q, 2)\n  if (q ~ /^    /) return 1", "  if (q ~ /^    /) return 1")
+    add('qp1_quote_empty_is_paragraph', CM, 'hk', "return (q !~ /^[ \\t]*$/)", "return 1")
+    # link reference definitions: any line that can start one is refused (linkdef)
+    add('ld1_linkdef_not_refused', CM, 'hk', 'if (linkdef(fl)) rawseen = 1', 'if (0) rawseen = 1')
+    add('ld2_linkdef_complete_accepted', CM, 'hk', '    else if (c == "]") return (substr(str, i + 1, 1) == ":")', '    else if (c == "]") return 0')
+    add('ld3_linkdef_backslash_not_skipped', CM, 'hk', '    if (c == "\\\\") i++\n', '    if (0) i++\n')
+    add('ld4_linkdef_open_label_accepted', CM, 'hk', '  return 1\n}\n# qrefuse', '  return 0\n}\n# qrefuse')
+    add('ld5_linkdef_open_bracket_is_label', CM, 'hk', '    else if (c == "[") return 0\n', '')
+    # HTML: a tag is exactly what CommonMark calls a tag, a tag-like line that is not one is refused, the two block names the references disagree on are refused
+    add('h1_type7_tag_like_not_refused', CM, 'hk', '  if (l ~ /^<[a-z\\/]/ && index(l, ">")) return 4\n', '')
+    add('h2_type7_attr_name_loose', CM, 'hk', '([ \\t]+[a-z_:][a-z0-9_.:-]*(', '([ \\t]+[a-z0-9_.:-]*(')
+    add('h3_type7_empty_value_ok', CM, 'hk', '[^ \\t"\\047=<>`]+|"', '[^ \\t"\\047=<>`]*|"')
+    add('h5_type7_open_quote_value_ok', CM, 'hk', '|"[^"]*"|', '|"[^"]*|')
+    add('h4_search_source_modelled', CM, 'hk', '  if (l ~ /^<\\/?(search|source)([ \\t\\r\\v\\f>]|\\/>|$)/) return 4\n', '')
+    # tabs in the leading white space are expanded to 4-column stops before anything reads the line
+    add('x1_leading_tab_not_expanded', CM, 'hk', '  s = xtab(s)\n', '')
+    add('x2_tab_stop_three', CM, 'hk', 'w += 4 - (w % 4); else break }\n  return sprintf', 'w += 3 - (w % 3); else break }\n  return sprintf')
+
