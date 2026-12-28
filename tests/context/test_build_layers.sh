@@ -693,5 +693,21 @@ python3 -I "$CENSUS" --canon "$T/nope.md" >/dev/null 2>&1; chk $? 2 "T26i unread
 # T27 F1 the checks that cite counts: structure validator knows §1-§7 and the appendices
 python3 -I "$ROOT/progressive/validate_structure.py" >"$T/vs.out" 2>&1; grep -E 'catalog_complete|anchor_integrity|independent_census' "$T/vs.out" | grep -vq FAIL && ok "T27 validate_structure: catalog_complete, anchor_integrity, independent_census do not fail" || no "T27 a structure check about the anchor set fails: $(grep -E 'FAIL' "$T/vs.out" | head -3 | tr '\n' ' ')"
 
+# T28 review F2 of PR 155: the placeholder scan excludes evidence/ and rules/ by the path RELATIVE to progressive/, so a checkout that sits
+# below a directory named "evidence" is still scanned (it skipped the whole layer and passed when the match was on absolute path parts)
+mkdir -p "$T/evidence/c/progressive/evidence" "$T/evidence/c/progressive/rules"
+cp "$ROOT/progressive/validate_structure.py" "$T/evidence/c/progressive/"
+printf 'x = 1\n' > "$T/evidence/c/progressive/clean.py"
+printf '# FIXME planted\n' > "$T/evidence/c/progressive/evidence/quoted.md"; printf '# FIXME planted\n' > "$T/evidence/c/progressive/rules/src.md"
+vsph() { python3 -I - "$T/evidence/c/progressive/validate_structure.py" <<'PY'
+import importlib.util,sys
+sp=importlib.util.spec_from_file_location("vs",sys.argv[1]); m=importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+ok,msg=m.test_no_placeholders(); print(msg); sys.exit(0 if ok else 1)
+PY
+}
+vsph >"$T/ph0.out" 2>&1; chk $? 0 "T28a a tree below an evidence/ directory with no planted marker passes (evidence/ and rules/ inside progressive stay excluded)"
+printf '# FIXME planted\n' > "$T/evidence/c/progressive/generate_split.py"
+vsph >"$T/ph1.out" 2>&1; chk $? 1 "T28b a planted FIXME in progressive/ is found although the checkout sits below an evidence/ directory"
+
 printf '%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T23:00:00Z |
+| Last modified | 2026-12-27T16:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -34,7 +34,7 @@ nice -n 15 bash scripts/gates/cm_context_footprint_budget.sh /path/to/root --out
 The last line is `VERDICT<TAB>PASS|FAIL|BLIND`. Exit 0 PASS, 1 FAIL, 2 BLIND. With `--out FILE` the engine writes the machine-readable measurement there.
 
 ## Edge cases
-A missing engine or no `python3` is BLIND, never PASS. `CM_CONTEXT_FOOTPRINT_ENGINE` and `CM_CONTEXT_FOOTPRINT_BUILDER` replace the engine and the builder, for the paired test only.
+A missing engine or no `python3` is BLIND, never PASS. `CM_CONTEXT_FOOTPRINT_ENGINE` and `CM_CONTEXT_FOOTPRINT_BUILDER` replace the engine and the builder, for the paired test only. These overrides are routed through `cm_gate_env_set` (scripts/lib/gate_env_override.sh): honoured only with `HELIX_TEST_MODE=1` and a path under the temp root, otherwise ignored with a stderr note; the mutation test sets that switch.
 
 ## Internal behaviour
 The wrapper calls the engine with `python3 -I` and `nice -n 15` and maps the status; limits are data in `config/context/layer_limits.json` (L0 6,144 B, core form 12,288 B, cards form measured + 10 %).
