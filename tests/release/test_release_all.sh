@@ -1523,5 +1523,29 @@ outI3="$(cd "$FI" && FIXTURE_RETEST_RC=0 bash scripts/release/release_all.sh --p
 { [ "$rcI3" = 0 ] && [ ! -e "$FI/docs/qa/release-evidence/retest-topology-gaps.txt" ] && grep -q '"rc":0,' "$FI/docs/qa/release-evidence/retest-latest.json"; } \
     && ok "an inline exit 0 removes a stale gap list" || bad "an inline exit 0 left the stale gap list (rc=$rcI3)"
 
+# --- S5. exports are rendered at the tag: the release turns the formats switch ON for its own export steps -----------------
+# The shipped default is formats_export=false, so before this change the two export steps of the PREPARE phase ran with the
+# switch off and produced nothing (they exit 3, which prep_step reports as a warning). The fixture exporters below record
+# the DOCS_EXPORT value they were run with, in a log OUTSIDE the fixture tree.
+FX="$W/fx-s5"; mkfix "$FX" helixconstitution-v73.8
+printf 'docs/qa/release-evidence/*\n' >>"$FX/.git/info/exclude"
+for _x in export_docs_formats sync_governance_twins; do
+    printf '#!/usr/bin/env bash\nprintf "%%s DOCS_EXPORT=%%s\\n" "%s" "${DOCS_EXPORT:-unset}" >>"%s"\nexit 0\n' "$_x" "$W/fx-s5.exports.log" >"$FX/scripts/testing/$_x.sh"
+done
+chmod +x "$FX"/scripts/testing/*.sh; ( cd "$FX" && git add -A && git commit -qm "export recorders" )
+: >"$W/fx-s5.exports.log"
+outS5="$(cd "$FX" && env -u DOCS_EXPORT bash scripts/release/release_all.sh --prerelease --yes --no-publish 2>&1)"; rcS5=$?
+check "S5 a fixture release with --yes --no-publish completes" "$rcS5" "0"
+check "S5 the html + pdf export step ran with the switch ON" "$(grep -c '^export_docs_formats DOCS_EXPORT=1$' "$W/fx-s5.exports.log")" "1"
+check "S5 the governance twins step ran with the switch ON" "$(grep -c '^sync_governance_twins DOCS_EXPORT=1$' "$W/fx-s5.exports.log")" "1"
+# negative control: a dry run runs no export step at all
+: >"$W/fx-s5.exports.log"
+( cd "$FX" && env -u DOCS_EXPORT bash scripts/release/release_all.sh --prerelease >/dev/null 2>&1 )
+check "S5 a dry run renders no twin" "$(wc -c <"$W/fx-s5.exports.log" | tr -d ' ')" "0"
+# a failing render is reported, not hidden: the step line says WARNING
+sed -i 's/^exit 0$/exit 4/' "$FX/scripts/testing/export_docs_formats.sh"; ( cd "$FX" && git add -A && git commit -qm "failing exporter" ) >/dev/null
+outS5b="$(cd "$FX" && env -u DOCS_EXPORT bash scripts/release/release_all.sh --prerelease --yes --no-publish 2>&1)"
+case "$outS5b" in *"html + pdf exports: WARNING"*) ok "S5 a failing export render is reported as a WARNING, never ok" ;; *) bad "S5 a failing export render was not reported" ;; esac
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

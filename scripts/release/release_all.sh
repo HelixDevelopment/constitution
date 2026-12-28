@@ -2042,6 +2042,10 @@ else
         prep_step "suite manifest" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --generate-manifest --write
         prep_step "runner guide census" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --sync-guide
     fi
+    # TWINS AT THE TAG (speed plan WP-S5). The shipped default is formats_export=false, so a per-PR run renders no
+    # twin and no gate demands one; the RELEASE is where they are rendered and verified, so the two steps below turn
+    # the shared switch ON for their own process only (DOCS_EXPORT=1; nothing persistent, no tracked twin is deleted).
+    # Without this the exporters exit 3 (switch off) and the release published whatever twins were on disk.
     # ROOT GOVERNANCE TWINS (§11.4.60). The exporter's class set stops at the §11.4.60 class instances, so
     # Constitution/CLAUDE/AGENTS/QWEN/GEMINI/CHANGELOG have their own producer — and nothing in this engine
     # ever called it, so every release republished whatever twins happened to be on disk. Measured
@@ -2049,11 +2053,11 @@ else
     # `blocked` for a reason the release could have fixed and never did. Guarded like every other step, so a
     # project without the script (or without pandoc) simply skips it (§11.4.96).
     if [ -x "$PROJECT_ROOT/scripts/testing/sync_governance_twins.sh" ]; then
-        prep_step "governance twins" bash "$PROJECT_ROOT/scripts/testing/sync_governance_twins.sh" --root "$PROJECT_ROOT"
+        prep_step "governance twins" env DOCS_EXPORT=1 bash "$PROJECT_ROOT/scripts/testing/sync_governance_twins.sh" --root "$PROJECT_ROOT"
     fi
     # one final export pass, now that nothing will change a .md again
     if [ -x "$PROJECT_ROOT/scripts/testing/export_docs_formats.sh" ]; then
-        prep_step "html + pdf exports" bash "$PROJECT_ROOT/scripts/testing/export_docs_formats.sh" --root "$PROJECT_ROOT"
+        prep_step "html + pdf exports" env DOCS_EXPORT=1 bash "$PROJECT_ROOT/scripts/testing/export_docs_formats.sh" --root "$PROJECT_ROOT"
     elif [ -x "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" ]; then
         prep_step "html + pdf exports" bash "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" --skip-trackers
     fi

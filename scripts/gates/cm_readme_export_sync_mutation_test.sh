@@ -23,6 +23,9 @@
 # Classification: universal (§11.4.17).
 set -uo pipefail
 
+# Hermetic: the ambient formats switch must not decide any verdict (§11.4.6).
+unset DOCS_EXPORT FORMATS_EXPORT_CONF FORMATS_EXPORT_POLICY FORMATS_EXPORT_ROOT
+
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_readme_export_sync.sh"
 D="$(mktemp -d)"
@@ -34,6 +37,8 @@ note() { echo "MUTATION-TEST: $*"; }
 printf '# project\n\nthe markdown\n' > "$D/README.md"
 printf '<html>export</html>\n' > "$D/README.html"
 printf '%%PDF\n' > "$D/README.pdf"
+# the fixture repository opts in through the ONE shared switch (docs/context/doc_export.policy, scripts/formats_export_lib.sh)
+mkdir -p "$D/docs/context"; printf 'enabled=1\n' > "$D/docs/context/doc_export.policy"
 
 expect_rc() {                          # <label> <expected-rc> [<cite>]
     local label="$1" want="$2" cite="${3:-}" rc
@@ -114,6 +119,42 @@ fi
 # T8 — restore → PASS again
 touch "$D/README.html" "$D/README.pdf"
 expect_rc "T8 restore after mutations" 0 "VERDICT: PASS"
+
+# ---- WP-S5: the gate obeys the shared formats_export switch -------------------------------------------------
+# S1 switch OFF (no policy, shipped default false) + stale twin => SKIP citing the switch, never PASS, never FAIL
+SW="$D/sw"; mkdir -p "$SW"
+printf '# p\n' > "$SW/README.md"; printf '<html/>\n' > "$SW/README.html"; printf '%%PDF\n' > "$SW/README.pdf"
+touch -t 202001010000 "$SW/README.html" "$SW/README.pdf"
+bash "$gate" --root "$SW" >"$OUT" 2>&1; rc=$?
+if [ "$rc" -eq 3 ] && grep -qF 'formats_export' "$OUT" && grep -qF 'VERDICT: SKIP' "$OUT"; then
+    note "S1 switch off + stale twin SKIPs citing formats_export (rc=3)"
+else
+    note "S1 switch off + stale twin INCORRECT rc=${rc} (expected 3 citing formats_export) — output:"; sed 's/^/    /' "$OUT"; fail_count=$((fail_count + 1))
+fi
+# S2 switch ON by the one-run override + stale twin => FAIL STALE
+DOCS_EXPORT=1 bash "$gate" --root "$SW" >"$OUT" 2>&1; rc=$?
+if [ "$rc" -eq 1 ] && grep -qF 'reason=STALE' "$OUT"; then note "S2 switch on (DOCS_EXPORT=1) + stale twin FAILs STALE (rc=1)"
+else note "S2 INCORRECT rc=${rc} (expected 1 STALE) — output:"; sed 's/^/    /' "$OUT"; fail_count=$((fail_count + 1)); fi
+# S3 negative control: DOCS_EXPORT=0 wins over a repository opt-in => SKIP
+DOCS_EXPORT=0 bash "$gate" --root "$D" >"$OUT" 2>&1; rc=$?
+if [ "$rc" -eq 3 ]; then note "S3 DOCS_EXPORT=0 over a repository opt-in SKIPs (rc=3)"
+else note "S3 INCORRECT rc=${rc} (expected 3) — output:"; sed 's/^/    /' "$OUT"; fail_count=$((fail_count + 1)); fi
+# S4 switch source unreadable (no env, no policy, conf missing => fail-closed source) => BLIND, never SKIP/PASS
+FORMATS_EXPORT_CONF="$D/no-such.conf" bash "$gate" --root "$SW" >"$OUT" 2>&1; rc=$?
+if [ "$rc" -eq 2 ]; then note "S4 unreadable switch file is BLIND (rc=2)"
+else note "S4 INCORRECT rc=${rc} (expected 2) — output:"; sed 's/^/    /' "$OUT"; fail_count=$((fail_count + 1)); fi
+# S5 PAIRED MUTATION: a copy of the gate that ignores the switch (resolves to enabled) must break S1's expectation
+MG="$D/mut"; mkdir -p "$MG/scripts/gates" "$MG/scripts/lib" "$MG/config"
+cp "$here/../lib/gate_env_override.sh" "$MG/scripts/lib/"; cp "$here/../formats_export_lib.sh" "$MG/scripts/"
+cp "$here/../../config/formats_export.conf" "$MG/config/"
+sed 's/^\( *\)exports_switch_resolved=.*/\1exports_switch_resolved=enabled/' "$gate" > "$MG/scripts/gates/gate.sh"
+if cmp -s "$gate" "$MG/scripts/gates/gate.sh"; then
+    note "S5 mutation could not be applied (marker line absent) — the gate does not resolve the switch"; fail_count=$((fail_count + 1))
+else
+    bash "$MG/scripts/gates/gate.sh" --root "$SW" >"$OUT" 2>&1; rc=$?
+    if [ "$rc" -ne 3 ]; then note "S5 mutant (switch ignored) is caught: S1 expectation broken (rc=${rc})"
+    else note "S5 mutant (switch ignored) still SKIPs — S1 does not prove the switch is load-bearing"; fail_count=$((fail_count + 1)); fi
+fi
 
 echo
 if [ "$fail_count" -gt 0 ]; then

@@ -65,7 +65,7 @@ _ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/
 # shellcheck source=/dev/null
 if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
 cm_gate_env_set root CM_README_EXPORT_SYNC_ROOT '' value
-cm_gate_env_set exports CM_README_EXPORT_SYNC_EXPORTS enabled value
+cm_gate_env_set exports CM_README_EXPORT_SYNC_EXPORTS auto value
 verbose=0
 
 while [ $# -gt 0 ]; do
@@ -79,8 +79,8 @@ while [ $# -gt 0 ]; do
 done
 
 case "$exports" in
-    enabled|disabled) : ;;
-    *) echo "${GATE}: BLIND — --exports must be 'enabled' or 'disabled' (got '${exports}')" >&2; exit 2 ;;
+    auto|enabled|disabled) : ;;
+    *) echo "${GATE}: BLIND — --exports must be 'auto', 'enabled' or 'disabled' (got '${exports}')" >&2; exit 2 ;;
 esac
 
 [ -n "$root" ] || root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
@@ -128,7 +128,35 @@ if [ ! -r "$readme" ]; then
     echo "${GATE}: BLIND — the README exists but is unreadable: ${readme}" >&2
     exit 2
 fi
+# WP-S5 (speed plan): with no explicit declaration the gate asks the ONE shared formats_export switch
+# (scripts/formats_export_lib.sh: env DOCS_EXPORT > docs/context/doc_export.policy > config/formats_export.conf, default
+# false). A project whose exports are OFF is therefore never failed for stale twins per PR; twins are rendered and
+# verified at tag by the release step. An unreadable switch is BLIND, never a silent enable or disable.
+_resolve_switch() {
+    local lib="${_here}/../formats_export_lib.sh" ans
+    [ -r "$lib" ] || { echo "blind"; return 0; }
+    # shellcheck source=/dev/null
+    . "$lib"
+    ans="$(formats_export_resolve "$root")"
+    case "$ans" in
+        "1 "*) echo enabled ;;
+        "0 fail-closed") echo blind ;;
+        "0 "*) echo "disabled ${ans#0 }" ;;
+        *) echo blind ;;
+    esac
+}
+switch_note=""
+if [ "$exports" = "auto" ]; then
+    exports_switch_resolved="$(_resolve_switch)"
+    case "$exports_switch_resolved" in
+        blind) echo "${GATE}: BLIND — the formats_export switch is unreadable (scripts/formats_export_lib.sh or config/formats_export.conf missing): refusing to guess enabled or disabled" >&2; exit 2 ;;
+        disabled*) switch_note="${exports_switch_resolved#disabled }"; exports=disabled ;;
+        *) exports=enabled ;;
+    esac
+fi
 if [ "$exports" = "disabled" ]; then
+    [ -z "$switch_note" ] || echo "${GATE}: SKIP — formats_export switch is OFF (source: ${switch_note}): no exported sibling is owed per PR; twins are rendered and verified at tag (release_all.sh)"
+    [ -z "$switch_note" ] || { echo "${GATE}: VERDICT: SKIP"; exit 3; }
     echo "${GATE}: SKIP — export is declared disabled for this project (CM_README_EXPORT_SYNC_EXPORTS=disabled): no exported sibling is owed"
     echo "${GATE}: VERDICT: SKIP"
     exit 3

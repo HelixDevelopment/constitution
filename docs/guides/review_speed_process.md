@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T14:10:00Z |
+| Last modified | 2026-12-28T22:30:00Z |
 | Status | active |
 | Status summary | Task-oriented guide for the review and delivery rules of §11.4.276(J): what each rule says, how to follow it, what is decided, what is only a design note, what is owed. |
 | Authority | Constitution §11.4.276(J) (amendment of 2026-12-24) — the canonical text wins where this guide and the constitution disagree. |
@@ -20,6 +20,7 @@
 - [Why these rules](#why-these-rules)
 - [What does not change](#what-does-not-change)
 - [Decided rules (operator decisions 2026-12-24)](#decided-rules-operator-decisions-2026-12-24)
+- [Twins at the tag](#twins-at-the-tag)
 - [Process rules](#process-rules)
 - [Design notes only](#design-notes-only)
 - [Owed work items](#owed-work-items)
@@ -64,6 +65,16 @@ If round 3 ends without GO or `GO-with-follow-ups`, the item stops. There is no 
 2. Move the rest of the scope into a new, strictly smaller item. Record `split_from` the stopped item. Start it with a design-note review (no code). It inherits the consumed round count (a split does not reset it); a further budget needs a recorded operator decision. This is the conductor's conservative reading, open for operator confirmation.
 3. A slice on an (H.9) surface lands only with its own clean GO.
 4. A second cap, a second replacement, or up to 5 rounds for a critical item need a recorded operator decision naming the item.
+
+## Twins at the tag
+
+Speed plan WP-S5. HTML and PDF twins of Markdown documents are a release product, not a per-PR product.
+
+- The shared switch `formats_export` (`config/formats_export.conf`, shipped `false`) decides whether anything renders or is demanded. With it off, `CM-README-EXPORT-SYNC` returns SKIP (exit 3) citing the switch; it no longer fails a pull request for a README twin that is older than `README.md`. With the switch on (`DOCS_EXPORT=1` for one run, or `enabled=1` in `docs/context/doc_export.policy`) a stale or absent twin is still a FAIL. A switch that cannot be read is BLIND (exit 2), never a guess.
+- `scripts/release/release_all.sh` turns the switch on for its own two export steps only (`DOCS_EXPORT=1` on the governance-twins and html + pdf steps), so the tag renders what the pull requests did not. Nothing persistent changes.
+- Reviewers do not ask an author to re-render twins in a pull request.
+- Tracked twins are neither deleted nor untracked (operator decision D6; removal is a §11.4.122 question). **Between tags the tracked twins are therefore stale by design**; the structural `twins` row of `config/generated_artifacts.tsv` still flags a twin that moved without its Markdown or exporter.
+- Not done here: a release-time assertion that every twin equals a fresh render, and ignoring twins in version control. Both need an operator decision.
 
 ## Process rules
 

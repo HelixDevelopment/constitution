@@ -6,9 +6,9 @@
 | Anchor | §11.4.59 |
 | Script | `scripts/gates/cm_readme_export_sync.sh` |
 | Paired mutation test | `scripts/gates/cm_readme_export_sync_mutation_test.sh` |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T21:43:39Z |
+| Last modified | 2026-12-28T22:30:00Z |
 | Status | implemented |
 | Last verified | 2026-12-07 |
 
@@ -78,6 +78,10 @@ declared disabled).
    unreadability, unreadable mtime, or an export older than the Markdown.
 3. Emits one `OK`/`FAIL` line per export, a `SUMMARY` line and a machine-readable
    `VERDICT:` line; the exit code mirrors the verdict.
+
+## Formats switch (WP-S5, 2026-12-28)
+
+With no `--exports` declaration the gate asks the shared formats switch (`scripts/formats_export_lib.sh`: env `DOCS_EXPORT`, then `docs/context/doc_export.policy`, then `config/formats_export.conf`, default off). Switch off: SKIP (exit 3) citing `formats_export`, so no pull request is failed for stale twins; twins are rendered at the tag by `release_all.sh`. Switch on: the mtime-parity rule above applies unchanged. Switch unreadable: BLIND (exit 2). `--exports enabled|disabled` still overrides. Tracked twins are not removed.
 
 ## Related scripts
 
