@@ -21,7 +21,11 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # See also: docs/scripts/cm_context_footprint_budget.md, cm_context_footprint_budget_mutation_test.sh, scripts/context/footprint.py
 set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENGINE="${CM_CONTEXT_FOOTPRINT_ENGINE:-$G/../context/footprint.py}"
+_ge_lib="$G/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set ENGINE CM_CONTEXT_FOOTPRINT_ENGINE "$G/../context/footprint.py" path
+cm_gate_env_set BUILDER CM_CONTEXT_FOOTPRINT_BUILDER "" path --trusted "$(readlink -m "$G/../context/build_layers.py")"
 ROOT="$(cd "$G/../.." && pwd)"; OUT=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -32,7 +36,7 @@ done
 [ -r "$ENGINE" ] || { echo "CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: $ENGINE" >&2; printf 'VERDICT\tBLIND\n'; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "CM-CONTEXT-FOOTPRINT-BUDGET: python3 not found" >&2; printf 'VERDICT\tBLIND\n'; exit 2; }
 args=(--root "$ROOT"); [ -n "$OUT" ] && args+=(--out "$OUT")
-[ -n "${CM_CONTEXT_FOOTPRINT_BUILDER:-}" ] && args+=(--builder "$CM_CONTEXT_FOOTPRINT_BUILDER")
+[ -n "${BUILDER:-}" ] && args+=(--builder "$BUILDER")
 nice -n 15 python3 -I "$ENGINE" "${args[@]}"; rc=$?
 case "$rc" in
   0) printf 'VERDICT\tPASS\n'; exit 0 ;;

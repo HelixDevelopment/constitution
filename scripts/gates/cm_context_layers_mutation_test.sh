@@ -10,6 +10,7 @@ set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL="$(cd "$G/../.." && pwd)"
 GATE="$G/cm_context_layers.sh"
+export HELIX_TEST_MODE=1  # opens the (gate, override) seams listed in scripts/lib/gate_env_override.sh CM_GATE_TM_SEAMS; the engine/builder overrides below are ignored without it
 T="$(mktemp -d)"; : "${T:?}"; trap 'chmod -R u+rwx "${T:?}" 2>/dev/null; rm -rf -- "${T:?}"' EXIT
 pass=0; fail=0
 want() { # name want-rc gate root [env...]
@@ -31,7 +32,12 @@ open(p,"w",encoding="utf-8").write("\n".join(L))
 PY
 rm "$T/nolimits/config/context/layer_limits.json"
 mkdir -p "$T/nocanon/progressive" "$T/nocanon/config"; cp -r "$REAL/config/context" "$T/nocanon/config/context"
-export CM_CONTEXT_LAYERS_ENGINE="$REAL/scripts/context/build_layers.py"
+# the engine is reached through a shim under $T (the override is honoured only for a path under the temp root);
+# the mutant copies below live at scripts/gates/ with the guard library beside them (scripts/lib/), so the wrapper
+# under test runs the SAME override code as the shipped one (without the library the stub ignores every override and
+# every mutant is vacuously killed -- review F1 of PR 155)
+printf 'import runpy,sys\nsys.path.insert(0,"%s")\nsys.argv[0]="%s/build_layers.py"\nrunpy.run_path(sys.argv[0],run_name="__main__")\n' "$REAL/scripts/context" "$REAL/scripts/context" > "$T/engine_shim.py"
+export CM_CONTEXT_LAYERS_ENGINE="$T/engine_shim.py"
 want "untouched layers -> PASS" 0 "$GATE" "$T/good" X=1
 want "edited index.md -> FAIL" 1 "$GATE" "$T/drift" X=1
 want "a card removed -> FAIL" 1 "$GATE" "$T/nocard" X=1
@@ -41,21 +47,30 @@ want "engine missing -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_LAYERS_ENGINE="$T/
 printf 'raise SystemExit(7)\n' > "$T/crash.py"
 want "engine crash (exit 7) -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_LAYERS_ENGINE="$T/crash.py"
 # mutants of the wrapper
-mutant() { # name old new  -> runs the discriminating cases against the mutated copy
-  local n="$1"; mkdir -p "$T/m/$n"; cp "$GATE" "$T/m/$n/cm_context_layers.sh"
-  python3 -I - "$T/m/$n/cm_context_layers.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
-import sys
-p,o,n=sys.argv[1:4]; s=open(p).read()
-if s.count(o)!=1: sys.exit(3)
-open(p,"w").write(s.replace(o,n))
-PY
-  local g="$T/m/$n/cm_context_layers.sh" bad=0 rc
+cases() { # gate-copy -> 0 when every discriminating case gives the shipped rc (unmutated behaviour), 1 otherwise
+  local g="$1" bad=0 rc
   bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1
   bash "$g" "$T/drift" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/nocanon" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   CM_CONTEXT_LAYERS_ENGINE="$T/crash.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   CM_CONTEXT_LAYERS_ENGINE="$T/absent.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
-  if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
+  return "$bad"; }
+mutant() { # name old new expect(killed|survived) -> applies the edit to a copy in the mutant layout, runs the cases
+  local n="$1" exp="${4:-killed}"; mkdir -p "$T/m/$n/scripts/gates" "$T/m/$n/scripts/lib"
+  cp "$REAL/scripts/lib/gate_env_override.sh" "$T/m/$n/scripts/lib/"; cp "$GATE" "$T/m/$n/scripts/gates/cm_context_layers.sh"
+  python3 -I - "$T/m/$n/scripts/gates/cm_context_layers.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
+import sys
+p,o,n=sys.argv[1:4]; s=open(p).read()
+if s.count(o)!=1: sys.exit(3)
+open(p,"w").write(s.replace(o,n))
+PY
+  local res=SURVIVED; cases "$T/m/$n/scripts/gates/cm_context_layers.sh" || res=KILLED
+  if [ "$exp" = killed ] && [ "$res" = KILLED ]; then echo "KILLED   $n"
+  elif [ "$exp" = survived ] && [ "$res" = SURVIVED ]; then echo "SURVIVED $n (expected: a comment-only edit changes no behaviour)"
+  else echo "$res $n (expected $exp)"; fail=$((fail+1)); fi; }
+# permanent controls: the unmutated copy in the mutant layout passes every case, a no-op edit survives
+mutant control-unmutated 'set -uo pipefail' 'set -uo pipefail' survived
+mutant control-comment-only '# See also:' '# See also (no-op edit):' survived
 mutant fail-mapped-to-pass "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant blind-mapped-to-pass "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant blind-mapped-to-fail "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;"
