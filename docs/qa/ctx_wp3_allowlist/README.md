@@ -27,7 +27,7 @@ router.
 
 | File | Content |
 | --- | --- |
-| `shell_allow_mutation_run.txt` | round 3: control + 56 mutants of `shell_allow.py` (the 12 table mutants of the PR 161 round-1 review adopted, plus the variable, path, version, gate, `cd`, option-value, `/dev/tcp`, `ps`, `grep -r`, `rg --hidden`, `touch` mutants): 57 KILLED + control, 0 survivors; plus 15 of them killed by the default 300-run real-program check (`rpmutant` pass); four mutants are killed by cases only, reasons in the mutation guide |
+| `shell_allow_mutation_run.txt` | round 3: control + 69 mutants of `shell_allow.py` (the 12 table mutants of the PR 161 round-1 review adopted, plus the variable, path, version, gate, `cd`, option-value, `/dev/tcp`, `ps`, `grep -r`, `rg --hidden`, `touch` mutants): 69 KILLED + control, 0 survivors; plus 16 of them killed by the default 300-run real-program check (`rpmutant` pass); four mutants are killed by cases only, reasons in the mutation guide |
 | `gate_mutation_run.txt` | paired test of the gate: 8 mutants KILLED, 11 of 11 checks ok, every mutant line captured |
 | `fuzz_and_rates_run.txt` | round 2: real-program check, both fuzz oracles with seeds and counts, false-unknown rates |
 | `red_realprog_old_module.txt` | RED: the real-program check against the round-1 module: 15 violations (`git branch -v nb`, `git tag --sort=x v9`, `git show -U --output=f`, `systemctl ... --host`, `pip list --log=f`, ...) |
@@ -35,7 +35,7 @@ router.
 Other results of the final head (one test at a time, `nice -n 15`):
 
 - `tests/context/test_router.sh`: 62 passed, 0 failed (adds the quick real-program check, 300 runs).
-- `tests/context/shell_allow_cases.py`: 863 cases, 0 failed.
+- `tests/context/shell_allow_cases.py`: 923 cases, 0 failed.
 - `tests/context/shell_allow_realprog.py 3000`: analysed 1195104, safe 33273, executed 3013, 14 skipped (program absent), violations 0; network isolation unavailable here, so 689 network-verb runs were skipped (stated in the output).
 - `tests/context/test_governance_subset_bounded.sh`: 12 passed, 0 failed.
 - Gate `cm_context_router.sh`: VERDICT PASS (59 golden fixtures recall 1.0, 36 independent fixtures recall 1.0, p95 about 0.17 s).

@@ -323,8 +323,14 @@ def v_echo(args):
     return True
 
 
+PRINTF_SPEC = re.compile(r"%(?:%|[-+ #0]?[0-9]{0,3}(?:\.[0-9]{1,3})?[sdiouxXcfeEgG])")
+
+
 def v_printf(args):
-    return bool(args) and not args[0].startswith("-") or (len(args) > 1 and args[0] == "--")
+    """printf with a plain format: -v is unknown, and so is every % conversion outside a fixed list (bash `%n` assigns a variable, `%(..)T` reads the clock)."""
+    if not args or args[0].startswith("-"):
+        return False
+    return PRINTF_SPEC.sub("", args[0]).count("%") == 0
 
 
 def v_true(args):
@@ -608,7 +614,7 @@ def v_awk(args):
         i += 2
     if i >= n or AWK_PROG.fullmatch(args[i]) is None:
         return False
-    return all(re.fullmatch(r"[A-Za-z0-9_./-]{1,300}", x) and not x.startswith("-") and not re.match(r"/?inet(?:/|$)", x.lstrip("/")) and ".." not in x.split("/")
+    return all(re.fullmatch(r"[A-Za-z0-9_./-]{1,300}", x) and not x.startswith("-") and not x.startswith("/") and "inet" not in x and ".." not in x.split("/")
                for x in args[i + 1:])
 
 
@@ -699,9 +705,9 @@ def v_git(args):
     if i >= n:
         return False
     sub, rest = args[i], args[i + 1:]
+    if any("%" in x for x in rest):
+        return False                      # any placeholder: %G.. %+G.. %(signature) start gpg on a signed commit; no custom format is modelled
     if sub in ("log", "show", "diff", "whatchanged"):
-        if any("%G" in x for x in rest):
-            return False                  # a signature placeholder starts gpg on a signed commit
         return scan(rest, longs=GIT_LOG_LONG, **git_flags()) is not None
     if sub == "status":
         return scan(rest, short="sbzuv", longs={"short": None, "branch": None, "porcelain": "opt", "long": None, "ignored": "opt",

@@ -47,10 +47,18 @@ SAFE = [
     "git cherry -v origin/main", "git worktree list", "docker --version",
     # round 3: the glob-safe verbs, the exact ps and date lists, the one awk shape
     "ls *", "ls ~", "echo a*", "wc -l *.txt", "du -sh *", "stat *.md", "ps", "date -I", "date -Idate", "date -u +%F", "awk 'NR>3 {print $1, $NF}' f",
-    "awk -F, '{print $2}' f g", "awk '{print}' f", "[ -d x ]", "[ -f a ] && ls",
+    "awk -F, '{print $2}' f g", "awk '{print}' f", "[ -d x ]", "[ -f a ] && ls", "printf '%s\\n' a", "printf '%d %%\\n' 3", "git log --oneline",
 ]
 
 UNKNOWN = [
+    # PR 161 round 3 repair (P1 to P4): awk /inet4/ and /inet6/ sockets and any absolute operand, printf %n and other conversions, any git %-placeholder
+    "awk '{ print }' /inet4/tcp/0/127.0.0.1/9", "awk '{ print }' /inet6/tcp/0/::1/9", "awk '{ print }' /inet/tcp/0/127.0.0.1/9", "awk '{ print }' /dev/stdin",
+    "printf 'x%n' PATH; ls", "printf '%(%s)T' 1", "printf '%q' a", "printf -v a x", "printf -v 'a[1]' x",
+    "git log --format=%+GK", "git log '--format=% GK'", "git log --format=%GK", "git log --format=%h", "git log '--pretty=format:%G?'",
+    "git branch '--format=%(signature:grade)'", "git for-each-ref '--format=%(signature:grade)'", "git show --format=%GS",
+    # P4: the eleven mutants of the round-3 review
+    "[ -v x ]", "systemctl stop x", "gh run delete 1", "hostname evil", "scripts/gates/../../x.sh", "node --test", "git --paginate log",
+    "git cat-file --textconv HEAD:a", "diff -l a b", "find . -exec touch m ';'",
     # PR 161 review round 2 (N1 to N9): classes, not instances. A glob or tilde operand is unknown except for ls/echo/wc/du/stat
     "ls .e*", "wc .*", "echo $SECRET*", "echo \"$SECRET\"*", "ls $SECRET?", "echo ~$SECRET", "echo $HOME*", "ls ${SECRET}[a]", "uniq *.txt", "uniq [ab].txt", "uniq -- *.txt", "sort *.txt", "cat *", "cat /pro?/self/enviro?", "cat ~/.s*/id_*", "cat ~/.a*/cred*",
     "cat ~", "grep -n x src/*.py", "head *.txt", "diff *.txt", "tail *", "sed -n 1p *.txt", "git log *", "echo x | uniq a*",

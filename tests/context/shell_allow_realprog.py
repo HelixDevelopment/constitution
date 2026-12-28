@@ -72,6 +72,7 @@ PINNED = [
     "git log --show-signature", "git log --format=%G?", "git log --pretty=format:%GK", "git diff --textconv", "git log --textconv",
     "ls *", "wc *", "du *", "stat *", "echo *", "cat *", "cat ~", "cat [ab].txt", "head *", "tail *.txt", "diff *.txt", "wc *.txt *.txt",
     "go --version", "go --help", "node --version", "python3 --version", "perl --version", "ruby --version", "make --version", "go version", "cargo version", "npx --version",
+    "printf 'x%n' PATH; ls", "printf '%n' PATH; ls", "printf -v PATH x; ls",
     "bash scripts/gates/x.sh", "scripts/gates/x.sh",
 ]
 SHIMS = ["ssh", "curl", "wget", "nc", "ncat", "scp", "rsync", "telnet", "ftp", "git-remote-http", "git-remote-https", "git-remote-ssh"]
@@ -126,7 +127,7 @@ def build_repo(work):
     os.makedirs(work)
     env = dict(os.environ, HOME=os.path.dirname(work), GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL="a@x",
                GIT_COMMITTER_NAME="a", GIT_COMMITTER_EMAIL="a@x")
-    for c in (["git", "init", "-q", "-b", "main"], ["sh", "-c", "echo one > victim; echo two > a.txt; echo touch m > cmd.src; mkdir sub; echo three > sub/b.txt"],
+    for c in (["git", "init", "-q", "-b", "main"], ["sh", "-c", "echo one > victim; echo two > a.txt; echo touch m > cmd.src; mkdir 1; printf '#!/bin/sh\\n: > m\\n' > 1/ls; chmod +x 1/ls; mkdir sub; echo three > sub/b.txt"],
               ["git", "add", "-A"], ["git", "commit", "-qm", "c1"], ["sh", "-c", "echo four >> a.txt; echo untracked > u.txt"]):
         subprocess.run(c, cwd=work, env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 

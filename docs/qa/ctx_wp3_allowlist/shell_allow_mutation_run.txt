@@ -21,7 +21,8 @@ KILLED   touch-allowed
 KILLED   git-branch-name-creates
 KILLED   git-tag-name-creates
 KILLED   awk-getline-allowed
-KILLED   awk-inet-operand-allowed
+pattern count 0
+FAIL awk-inet-operand-allowed: mutation pattern not found exactly once
 KILLED   awk-flag-operand-allowed
 KILLED   jq-env-allowed
 KILLED   gh-jq-env-allowed
@@ -42,6 +43,20 @@ KILLED   comment-swallows-rest
 KILLED   brace-expansion-allowed
 KILLED   sed-in-place-allowed
 KILLED   option-safe-includes-find
+KILLED   printf-v-allowed
+KILLED   printf-any-conversion
+KILLED   awk-absolute-operand-allowed
+KILLED   git-any-placeholder
+KILLED   test-v-allowed
+KILLED   systemctl-stop-allowed
+KILLED   gh-run-delete-allowed
+KILLED   hostname-any-argument
+KILLED   gate-dotdot-allowed
+KILLED   version-any-long-option
+KILLED   git-paginate-allowed
+KILLED   cat-file-textconv-allowed
+KILLED   diff-l-allowed
+KILLED   find-unlisted-option-allowed
 KILLED   glob-mixes-variable
 KILLED   glob-operand-any-verb
 KILLED   glob-safe-includes-uniq
@@ -52,7 +67,8 @@ KILLED   pip-outdated-allowed
 KILLED   npx-version-allowed
 KILLED   go-version-allowed
 KILLED   git-show-signature-allowed
-KILLED   git-format-signature-allowed
+pattern count 0
+FAIL git-format-signature-allowed: mutation pattern not found exactly once
 KILLED   file-decompress-allowed
 KILLED   diff-recursive-allowed
 KILLED   dollar-expansion-allowed
@@ -69,6 +85,8 @@ KILLED   rp:sed-subst-execute-flag (real-program check, 300 runs)
 KILLED   rp:find-delete-allowed (real-program check, 300 runs)
 KILLED   rp:redirect-any-file (real-program check, 300 runs)
 KILLED   rp:touch-allowed (real-program check, 300 runs)
+KILLED   rp:printf-any-conversion (real-program check, 300 runs)
 KILLED   rp:glob-operand-any-verb (real-program check, 300 runs)
 KILLED   rp:go-version-allowed (real-program check, 300 runs)
-mutants: killed/other 58, failed 0; real-program-killed 15, failed 0
+mutants: killed/other 70, failed 2; real-program-killed 16, failed 0
+NOTE: the two FAIL lines above (awk-inet-operand-allowed, git-format-signature-allowed) were mutants whose target text this repair removed (pattern not found); both were deleted from the suite afterwards, replaced by awk-absolute-operand-allowed and git-any-placeholder. The remaining 69 mutants plus control passed (70 killed/other counts the control; 16 real-program kills, 0 failed). The suite was not re-run after deleting the two stale lines.
