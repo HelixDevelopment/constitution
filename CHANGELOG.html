@@ -445,6 +445,101 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp4-delivery-hook-per-session-ledger-per-class-blocking-table-gate-cm-context-delivery-not-a-release-roadmap-item-con-pending-ctxopt-wp4-provisional-stacked-on-pr-161-allow-list-router-supersedes-pr-152-independent-review-owed">Context
+efficiency WP4: delivery hook, per-session ledger, per-class blocking
+table, gate CM-CONTEXT-DELIVERY (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP4; PROVISIONAL, stacked on PR 161 (allow-list
+router; supersedes PR 152), independent review owed)</h4>
+<ul>
+<li><strong>New (nothing is registered; no settings file is touched,
+registration is WP10):</strong>
+<code>scripts/context/context_hook.py</code> and its crash-safe wrapper
+<code>context_hook.sh</code> (SessionStart, UserPromptSubmit,
+PreToolUse, PostToolUse, SubagentStart, PostCompact),
+<code>delivery_log.py</code> (append-only hash-chained ledger of ids and
+hashes only, <code>report</code> CLI), <code>context_declare</code>,
+<code>context_brief</code>, <code>settings.fragment.json</code> (all six
+events, the first SessionStart entry equal to the WP7 session-init
+entry, PreToolUse <code>onFailure: block</code>), <code>.mcp.json</code>
+entry for the existing <code>helix-constitution</code> server, and the
+tables <code>config/context/blocking_table.json</code>,
+<code>hook_limits.json</code>, <code>agent_types.json</code>.</li>
+<li><strong>Behaviour:</strong> each rule card is sent once per agent
+key (main conversation, or a child keyed by a hash of its agent id) and
+again after a compaction row; output is capped at 9,000 characters and
+the per-context budgets of <code>budgets.json</code>; L0 at
+SubagentStart is outside the per-context budget. At PreToolUse a
+high-risk action class (recursive-delete, push, merge-main, release,
+credential, governance-edit, component-removal) is refused (exit 2,
+reason on stderr) until its <code>must</code> rules were read in full by
+the calling agent; a card never satisfies the check. A child's full
+credit needs a transcript proof of its compaction count, otherwise the
+action is handed back to the main conversation. A missing session id, an
+unreadable or edited ledger, an unreadable or stale catalog, a class
+with no table row, and a hook crash block high-risk actions only;
+read-only actions and the recovery commands are never blocked. Modes:
+progressive, dual (status only, never blocks), monolith (silent),
+unknown (error notice, runs as progressive).</li>
+<li><strong>Tests (RED recorded first,
+<code>docs/qa/ctx_wp4/</code>):</strong> <code>hook_cases.py</code> 47
+cases (the RED run against a no-op stub hook: 8 passed, 36 failed, taken
+on the first 45 cases; green after the round-5 router merge: 47 of 47);
+<code>test_context_hook_mutation.sh</code> 29 mutants, 29 killed, 0
+survived (re-run end to end after the last code edit,
+<code>docs/qa/ctx_wp4/mutation_run.txt</code>); gate
+<code>scripts/gates/cm_context_delivery.sh</code> (PASS, control
+needles, 3 runs) with <code>cm_context_delivery_mutation_test.sh</code>
+(cases plus wrapper mutants, one documented redundant). Registered in
+<code>config/constitution_rules_sweep.tsv</code> and
+<code>config/full_suite_manifest.tsv</code>. Docs:
+<code>docs/scripts/</code> pages for every new script. <strong>After
+merging PR 161 (allow-list router):</strong> the old structural-router
+tests of PR 152 (<code>router_cases.py</code>,
+<code>router_shapes.py</code>, <code>router_struct.py</code>,
+<code>test_router_mutation.sh</code> and their guides) are removed
+because that router is replaced; the <code>component-removal</code> hook
+case now uses <code>git rm vendor/lib/a.c</code> (the allow-list router
+also classes <code>git rm -r</code> as recursive-delete). Re-run:
+<code>test_context_hook.sh</code> 47 of 47, 29 hook mutants killed and 0
+survived, <code>cm_context_delivery.sh</code> PASS,
+<code>test_router.sh</code> 62 of 62,
+<code>test_governance_subset_bounded.sh</code> 12 of 12.</li>
+<li><strong>Review follow-up (PR 150, automated security finding and PR
+152 merge):</strong> the PreToolUse Agent-brief rewrite no longer
+returns <code>permissionDecision: "allow"</code> (that would have
+skipped the permission prompt and other deny rules for every Agent
+call); it returns <code>updatedInput</code> only, and no hook event
+emits a <code>permissionDecision</code>. The router (now the allow-list
+router of PR 161, which supersedes PR 152; merged by
+<code>git merge</code>, router files taken from it) is advisory: a
+<code>safe</code> verdict of <code>shell_allow.py</code> is never used
+by the hook to skip any deny hook; class <code>none</code> with a null
+<code>fallback</code> is NOT read as safe, <code>should_complete</code>
+is always false, and the existing deny hooks stay the enforcing layer.
+The degraded path now uses the router's own
+<code>fail_closed_risky</code> screen and blocks an input with more
+strings than the router scans. New cases
+<code>router_silence_never_becomes_allow_or_skip</code> and
+<code>degraded_path_blocks_an_input_too_large_to_scan</code>; new
+mutants <code>brief-emits-allow</code>,
+<code>degraded-screen-off</code>,
+<code>degraded-ignores-oversize</code>. The router's residual silent
+shapes (PR 147 round 4 N5, N6, N7 and the stated lists) are not covered
+by this hook and stay with the deny hooks. Nothing is registered in any
+settings file.</li>
+<li><strong>Honest limits:</strong> no live Claude Code session has run
+this hook; payloads are synthetic from the documented shapes. Read and
+<code>load_rule</code> credit rest on the assumed
+<code>tool_response</code> text shape (no text returned means no credit,
+the safe side); the child compaction proof rests on the assumed
+<code>compact_boundary</code> record form; Read-tool per-line truncation
+is not detected. Not exercised live: <code>updatedInput</code> in auto
+mode, the hook timeout with <code>onFailure: block</code>, a forced
+child compaction with PostCompact. The implementation was written before
+part of the suite; RED was shown against a stub afterwards, not before
+the first line of code.</li>
+</ul>
+<h4
 id="context-efficiency-wp3-allow-list-replacement-of-the-routers-text-risk-scan-not-a-release-roadmap-item-con-pending-ctxopt-wp3-allowlist-supersedes-pr-152-provisional-independent-review-owed">Context
 efficiency WP3: allow-list replacement of the router's text risk scan
 (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP3-ALLOWLIST;
