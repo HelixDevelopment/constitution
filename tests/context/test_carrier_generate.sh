@@ -557,10 +557,10 @@ fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --
 run "$T" --form full --carrier all --check >"$S/c43f.out" 2>&1
 check "C43f a refusal after an abandon points at the set-aside copies" bash -c 'grep -q "set aside" "$1"' _ "$S/c43f.out"
 fresh; bd="$T/.git/helix-carrier-backups"; mkdir -p "$bd"
-for k in abandoned leftover; do mkdir "$bd/20200101T000000Z-1-$k"; printf 'keep me' > "$bd/20200101T000000Z-1-$k/x"; done
+for k in abandoned leftover replaced; do for j in 1 2 3 4 5; do mkdir "$bd/2020010${j}T000000Z-1-$k"; printf 'keep me' > "$bd/2020010${j}T000000Z-1-$k/x"; done; done
 for i in 1 2 3 4 5 6; do mkdir "$bd/2020010${i}T000000Z-9-done"; printf 'old' > "$bd/2020010${i}T000000Z-9-done/x"; done
 run "$T" --form cards --carrier all --write >/dev/null 2>&1
-check "C43g only the kinds of finished runs are pruned: abandoned and leftover directories survive, done keeps 3" bash -c 'b="$1"; [ "$(cat "$b/20200101T000000Z-1-abandoned/x")" = "keep me" ] && [ "$(cat "$b/20200101T000000Z-1-leftover/x")" = "keep me" ] && [ "$(ls -d "$b"/*-done | wc -l)" -eq 3 ]' _ "$bd"
+check "C43g only the kinds of finished runs are pruned: abandoned, leftover and replaced directories (5 each, more than the retention) all survive, done keeps 3" bash -c 'b="$1"; for k in abandoned leftover replaced; do [ "$(ls -d "$b"/*-$k | wc -l)" -eq 5 ] || exit 1; [ "$(cat "$b/20200101T000000Z-1-$k/x")" = "keep me" ] || exit 1; done; [ "$(ls -d "$b"/*-done | wc -l)" -eq 3 ]' _ "$bd"
 # C44 (N3) the state of the full-text file and of a link are each checked on their own
 fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1
 printf '\nOPERATOR-EDIT-FULLFILE-ONLY\n' >> "$T/carriers/full/CLAUDE.full.md"; cp "$T/carriers/full/CLAUDE.full.md" "$S/c.edit"; asnap "$T" > "$S/pre.asnap"
