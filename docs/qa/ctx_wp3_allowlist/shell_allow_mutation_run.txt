@@ -21,8 +21,6 @@ KILLED   touch-allowed
 KILLED   git-branch-name-creates
 KILLED   git-tag-name-creates
 KILLED   awk-getline-allowed
-pattern count 0
-FAIL awk-inet-operand-allowed: mutation pattern not found exactly once
 KILLED   awk-flag-operand-allowed
 KILLED   jq-env-allowed
 KILLED   gh-jq-env-allowed
@@ -57,6 +55,13 @@ KILLED   git-paginate-allowed
 KILLED   cat-file-textconv-allowed
 KILLED   diff-l-allowed
 KILLED   find-unlisted-option-allowed
+KILLED   git-for-each-ref-sort-allowed
+KILLED   git-branch-sort-allowed
+KILLED   git-tag-sort-allowed
+KILLED   npm-version-allowed
+KILLED   docker-top-allowed
+KILLED   git-percent-first-argument-only
+KILLED   printf-exact-v-only
 KILLED   glob-mixes-variable
 KILLED   glob-operand-any-verb
 KILLED   glob-safe-includes-uniq
@@ -67,8 +72,6 @@ KILLED   pip-outdated-allowed
 KILLED   npx-version-allowed
 KILLED   go-version-allowed
 KILLED   git-show-signature-allowed
-pattern count 0
-FAIL git-format-signature-allowed: mutation pattern not found exactly once
 KILLED   file-decompress-allowed
 KILLED   diff-recursive-allowed
 KILLED   dollar-expansion-allowed
@@ -88,5 +91,4 @@ KILLED   rp:touch-allowed (real-program check, 300 runs)
 KILLED   rp:printf-any-conversion (real-program check, 300 runs)
 KILLED   rp:glob-operand-any-verb (real-program check, 300 runs)
 KILLED   rp:go-version-allowed (real-program check, 300 runs)
-mutants: killed/other 70, failed 2; real-program-killed 16, failed 0
-NOTE: the two FAIL lines above (awk-inet-operand-allowed, git-format-signature-allowed) were mutants whose target text this repair removed (pattern not found); both were deleted from the suite afterwards, replaced by awk-absolute-operand-allowed and git-any-placeholder. The remaining 69 mutants plus control passed (70 killed/other counts the control; 16 real-program kills, 0 failed). The suite was not re-run after deleting the two stale lines.
+mutants: killed/other 77, failed 0; real-program-killed 16, failed 0

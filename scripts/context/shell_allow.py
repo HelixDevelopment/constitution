@@ -726,7 +726,7 @@ def v_git(args):
                     "exclude-standard": None, "error-unmatch": None, "unmerged": None}) is not None
     if sub == "branch":
         p = scan(rest, short="arvl", longs={"list": None, "show-current": None, "all": None, "remotes": None, "verbose": None,
-                 "merged": "opt", "no-merged": "opt", "contains": "opt", "no-contains": "opt", "format": "arg", "sort": "arg",
+                 "merged": "opt", "no-merged": "opt", "contains": "opt", "no-contains": "opt", "format": "arg",
                  "points-at": "arg"})
         # a positional word names a branch to CREATE unless the list mode is asked for explicitly
         return p is not None and (not p or any(a in ("-l", "--list") for a in rest))
@@ -740,7 +740,7 @@ def v_git(args):
     if sub == "cat-file":
         return scan(rest, short="ptse") is not None
     if sub == "for-each-ref":
-        return scan(rest, longs={"format": "arg", "sort": "arg", "count": "num", "contains": "arg", "merged": "arg", "points-at": "arg"}) is not None
+        return scan(rest, longs={"format": "arg", "count": "num", "contains": "arg", "merged": "arg", "points-at": "arg"}) is not None
     if sub == "remote":
         return not rest                   # `git remote -v` and `show` print URLs that can hold a token
     if sub == "config":
@@ -750,7 +750,7 @@ def v_git(args):
         return rest == ["list"]
     if sub == "tag":
         p = scan(rest, short="ln", digits=True, longs={"list": None, "contains": "opt", "no-contains": "opt", "merged": "opt", "no-merged": "opt",
-                 "sort": "arg", "points-at": "arg", "format": "arg"})
+                 "points-at": "arg", "format": "arg"})
         # a positional word names a tag to CREATE unless the list mode is asked for explicitly
         return p is not None and (not p or any(a in ("-l", "--list") for a in rest))
     if sub == "merge-base":
@@ -772,8 +772,8 @@ def v_git(args):
 
 # read-only sub-commands of tools that are otherwise out of reach (a sub-command from the list, then plain option/operand words only)
 RO_SUBS = {
-    "docker": {"ps", "images", "version", "info", "top", "port", "history"},
-    "podman": {"ps", "images", "version", "info", "top", "port", "history"},
+    "docker": {"ps", "images", "version", "info", "port", "history"},
+    "podman": {"ps", "images", "version", "info", "port", "history"},
     "systemctl": {"status", "is-active", "is-enabled", "list-units", "list-unit-files", "list-timers"},
     "pip": {"list", "show", "freeze", "check"}, "pip3": {"list", "show", "freeze", "check"},
 }
@@ -838,7 +838,7 @@ ALLOW = {
 # verbs that only list, count or print names or sizes and never write: the only ones that accept a glob or a tilde operand
 GLOB_SAFE = frozenset("echo ls wc du stat".split())
 OPTION_SAFE = frozenset("echo cat ls head tail wc stat file du df grep egrep fgrep diff cmp basename dirname realpath readlink cd md5sum sha1sum sha256sum sha512sum cksum b2sum type which seq sleep".split())
-VERSION_TOOLS = frozenset("python python3 node npm cargo rustc gcc make shellcheck pandoc java ruby perl php".split())
+VERSION_TOOLS = frozenset("python python3 node cargo rustc gcc make shellcheck pandoc java ruby perl php".split())
 # variables whose value is harmless to print or pass: the text cannot assign a variable (a prefix assignment is unknown), so every
 # variable in a safe text comes from the environment, and only these names are known not to hold a secret, an option or code
 SAFE_VARS = frozenset("HOME PWD OLDPWD USER LOGNAME SHELL LANG TERM HOSTNAME TMPDIR PATH".split())

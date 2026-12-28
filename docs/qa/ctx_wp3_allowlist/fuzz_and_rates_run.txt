@@ -1,17 +1,16 @@
-# repair round (P1 to P4), one test at a time, nice 15
-RED (old module, classifier): awk '{ print }' /inet4/tcp/0/127.0.0.1/9 safe; awk /dev/stdin safe; printf 'x%n' PATH; ls safe; git log --format=%+GK safe; '% GK' safe; branch/for-each-ref '%(signature:grade)' safe. GREEN: all unknown (923 cases).
-RED (real program, mutated printf rule): VIOLATION "printf 'x%n' PATH; ls": directory changed: ['m'] (the planted 1/ls ran as PATH became 1).
-awk /inet4/ is NOT run by the real-program check (no network probes; no strace shim here); killed by cases and mutant awk-absolute-operand-allowed only.
+# round 4 repair run, one test at a time, nice 15
+RED (old module, classifier): git for-each-ref --sort=signature, git branch --sort=signature --list, git tag --sort=signature -l, npm --help, docker top c auxe all safe. GREEN: unknown (957 cases).
+False-unknown rates (corp/rate.py): router_ordinary 79/151 = 52.3 %, reviewer benign 171/261 = 65.5 %
 == rp3000
-network isolation: NO: network verbs (docker gh npm npx pip pip3 podman systemctl) were not run (689 skipped)
+network isolation: NO: network verbs (docker gh npm npx pip pip3 podman systemctl) were not run (671 skipped)
 pinned effect shapes the analyser called safe (each was run): 14
-analysed 1195104, safe 33273, executed 3013, skipped 14 (program absent), violations 0
+analysed 1181664, safe 33026, executed 3013, skipped 14 (program absent), violations 0
 == fuzz1
-generated 20000, safe 1892, executed 1892, violations 0
+generated 20000, safe 1931, executed 1931, violations 0
 == fuzz2
-generated 20000, safe 1966, executed 1966, violations 0
+generated 20000, safe 1980, executed 1980, violations 0
 == fuzz3
-generated 20000, safe 1885, executed 1885, violations 0
+generated 20000, safe 1900, executed 1900, violations 0
 == rfuzz_base
 executed 2845 of 3000, silent 0
 == rfuzz_ext
@@ -23,10 +22,10 @@ SUMMARY {"gating": false, "overall": {"flagged": 15, "found": 23, "labels": 63, 
 
 62 passed, 0 failed
 == cases
-cases 923, failed 0
+cases 957, failed 0
 == gate
-SUMMARY {"avg_extra_ids_per_fixture": 2.41, "failed": 0, "fixtures": 59, "found": 71, "latency_p95_s": 0.1284, "recall": 1.0, "recall_by_split": {"dev": 1.0, "holdout": 1.0, "independent": null}, "recall_in_budget_should": 0.9577, "required_labels": 71, "runs_each": 3}
-SUMMARY {"avg_extra_ids_per_fixture": 2.81, "failed": 0, "fixtures": 36, "found": 70, "latency_p95_s": 0.1197, "recall": 1.0, "recall_by_split": {"dev": null, "holdout": null, "independent": 1.0}, "recall_in_budget_should": 0.9714, "required_labels": 70, "runs_each": 3}
+SUMMARY {"avg_extra_ids_per_fixture": 2.41, "failed": 0, "fixtures": 59, "found": 71, "latency_p95_s": 0.1246, "recall": 1.0, "recall_by_split": {"dev": 1.0, "holdout": 1.0, "independent": null}, "recall_in_budget_should": 0.9577, "required_labels": 71, "runs_each": 3}
+SUMMARY {"avg_extra_ids_per_fixture": 2.81, "failed": 0, "fixtures": 36, "found": 70, "latency_p95_s": 0.1174, "recall": 1.0, "recall_by_split": {"dev": null, "holdout": null, "independent": 1.0}, "recall_in_budget_should": 0.9714, "required_labels": 70, "runs_each": 3}
 VERDICT	PASS
 == subset
 ok   determinism-check passes for the bounded select

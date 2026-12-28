@@ -92,6 +92,15 @@ mutant git-paginate-allowed '"--no-pager", "-P",' '"--no-pager", "--paginate", "
 mutant cat-file-textconv-allowed 'return scan(rest, short="ptse") is not None' 'return scan(rest, short="ptse", longs={"textconv": None}) is not None'
 mutant diff-l-allowed 'short="uqbBwicsEyaTt", short_arg="UC"' 'short="uqbBwicsEyaTtl", short_arg="UC"'
 mutant find-unlisted-option-allowed 'k = FIND_ARITY.get(a)' 'k = FIND_ARITY.get(a, 0)'
+mutant git-for-each-ref-sort-allowed 'longs={"format": "arg", "count": "num"' 'longs={"format": "arg", "sort": "arg", "count": "num"'
+mutant git-branch-sort-allowed '"no-contains": "opt", "format": "arg",
+                 "points-at": "arg"})' '"no-contains": "opt", "format": "arg", "sort": "arg",
+                 "points-at": "arg"})'
+mutant git-tag-sort-allowed '"points-at": "arg", "format": "arg"})' '"sort": "arg", "points-at": "arg", "format": "arg"})'
+mutant npm-version-allowed 'python python3 node cargo' 'python python3 node npm cargo'
+mutant docker-top-allowed '"docker": {"ps", "images", "version", "info", "port", "history"}' '"docker": {"ps", "images", "version", "info", "top", "port", "history"}'
+mutant git-percent-first-argument-only 'if any("%" in x for x in rest):' 'if rest and "%" in rest[0]:'
+mutant printf-exact-v-only 'if not args or args[0].startswith("-"):' 'if not args or args[0] == "-v":'
 mutant glob-mixes-variable 'if isinstance(a, Pat) and "$" in str(a):' 'if False:'
 mutant glob-operand-any-verb 'if isinstance(a, Pat) and verb not in GLOB_SAFE:' 'if False:'
 mutant glob-safe-includes-uniq 'GLOB_SAFE = frozenset("echo ls wc du stat".split())' 'GLOB_SAFE = frozenset("echo ls wc du stat uniq sort cat grep".split())'
@@ -99,8 +108,8 @@ mutant tilde-not-glob 'or (c == "~" and not have)' ''
 mutant bracket-not-glob 'if c in "*?[" or' 'if c in "*?" or'
 mutant date-numeric-operand 'all(x in DATE_OPTS or x.startswith("+") for x in args) and' 'True and'
 mutant pip-outdated-allowed '"-l", "--latest", "--user"' '"-l", "--latest", "--outdated", "--user"'
-mutant npx-version-allowed 'VERSION_TOOLS = frozenset("python python3 node npm cargo' 'VERSION_TOOLS = frozenset("python python3 node npm npx cargo'
-mutant go-version-allowed 'VERSION_TOOLS = frozenset("python python3 node npm cargo' 'VERSION_TOOLS = frozenset("python python3 node npm go cargo'
+mutant npx-version-allowed 'VERSION_TOOLS = frozenset("python python3 node cargo' 'VERSION_TOOLS = frozenset("python python3 node npx cargo'
+mutant go-version-allowed 'VERSION_TOOLS = frozenset("python python3 node cargo' 'VERSION_TOOLS = frozenset("python python3 node go cargo'
 mutant git-show-signature-allowed '"stdin": None, "source": None, "check": None,' '"stdin": None, "source": None, "show-signature": None, "check": None,'
 mutant file-decompress-allowed 'scan(args, short="bhiLs", pos_min=1)' 'scan(args, short="bhiLsz", pos_min=1)'
 mutant diff-recursive-allowed 'short="uqbBwicsEyaTt", short_arg="UC"' 'short="uqrNbBwicsEyaTt", short_arg="UC"'
@@ -140,7 +149,7 @@ rpmutant redirect-any-file '        return target in ("/dev/null", "/dev/stderr"
 rpmutant touch-allowed '"command": v_command,' '"command": v_command, "touch": v_true,'
 rpmutant printf-any-conversion 'return PRINTF_SPEC.sub("", args[0]).count("%") == 0' 'return True'
 rpmutant glob-operand-any-verb 'if isinstance(a, Pat) and verb not in GLOB_SAFE:' 'if False:'
-rpmutant go-version-allowed 'VERSION_TOOLS = frozenset("python python3 node npm cargo' 'VERSION_TOOLS = frozenset("python python3 node npm go cargo'
+rpmutant go-version-allowed 'VERSION_TOOLS = frozenset("python python3 node cargo' 'VERSION_TOOLS = frozenset("python python3 node go cargo'
 fi
 echo "mutants: killed/other $pass, failed $fail; real-program-killed $rpk, failed $rpf"
 fail=$((fail+rpf))

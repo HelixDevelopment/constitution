@@ -27,23 +27,23 @@ router.
 
 | File | Content |
 | --- | --- |
-| `shell_allow_mutation_run.txt` | round 3: control + 69 mutants of `shell_allow.py` (the 12 table mutants of the PR 161 round-1 review adopted, plus the variable, path, version, gate, `cd`, option-value, `/dev/tcp`, `ps`, `grep -r`, `rg --hidden`, `touch` mutants): 69 KILLED + control, 0 survivors; plus 16 of them killed by the default 300-run real-program check (`rpmutant` pass); four mutants are killed by cases only, reasons in the mutation guide |
+| `shell_allow_mutation_run.txt` | round 3: control + 76 mutants of `shell_allow.py` (the 12 table mutants of the PR 161 round-1 review adopted, plus the variable, path, version, gate, `cd`, option-value, `/dev/tcp`, `ps`, `grep -r`, `rg --hidden`, `touch` mutants): 69 KILLED + control, 0 survivors; plus 16 of them killed by the default 300-run real-program check (`rpmutant` pass); four mutants are killed by cases only, reasons in the mutation guide |
 | `gate_mutation_run.txt` | paired test of the gate: 8 mutants KILLED, 11 of 11 checks ok, every mutant line captured |
-| `fuzz_and_rates_run.txt` | round 2: real-program check, both fuzz oracles with seeds and counts, false-unknown rates |
+| `fuzz_and_rates_run.txt` | round 4: real-program check, both fuzz oracles with seeds and counts, plus the rate measurement line (the rates themselves are re-measured with the rate script of the review corpus and stated in the table below) |
 | `red_realprog_old_module.txt` | RED: the real-program check against the round-1 module: 15 violations (`git branch -v nb`, `git tag --sort=x v9`, `git show -U --output=f`, `systemctl ... --host`, `pip list --log=f`, ...) |
 
 Other results of the final head (one test at a time, `nice -n 15`):
 
 - `tests/context/test_router.sh`: 62 passed, 0 failed (adds the quick real-program check, 300 runs).
-- `tests/context/shell_allow_cases.py`: 923 cases, 0 failed.
-- `tests/context/shell_allow_realprog.py 3000`: analysed 1195104, safe 33273, executed 3013, 14 skipped (program absent), violations 0; network isolation unavailable here, so 689 network-verb runs were skipped (stated in the output).
+- `tests/context/shell_allow_cases.py`: 957 cases, 0 failed.
+- `tests/context/shell_allow_realprog.py 3000`: analysed 1181664, safe 33026, executed 3013, 14 skipped (program absent), violations 0; network isolation unavailable here, so 689 network-verb runs were skipped (stated in the output).
 - `tests/context/test_governance_subset_bounded.sh`: 12 passed, 0 failed.
 - Gate `cm_context_router.sh`: VERDICT PASS (59 golden fixtures recall 1.0, 36 independent fixtures recall 1.0, p95 about 0.17 s).
 - Unseen reviewer prompts (non-gating): recall 0.3651 (23 of 63), unchanged from PR 152 and disclosed.
 
 ## Fuzz results (oracle: zero false-safe)
 
-- `shell_allow_fuzz.py` runs every command the text analyser calls safe in REAL bash with logging stubs; it fails when an unlisted word runs, a file is written, or the argument vector differs for plain words. Round 3 (builtins `[ printf test cd` run for real, `$_`/`$PWD` payloads added): seeds 1, 2, 3 at N=20000: safe 1893, 1966, 1885; violations 0 each. Round 1 (superseded) was seeds 11, 21, 22.
+- `shell_allow_fuzz.py` runs every command the text analyser calls safe in REAL bash with logging stubs; it fails when an unlisted word runs, a file is written, or the argument vector differs for plain words. Round 3 (builtins `[ printf test cd` run for real, `$_`/`$PWD` payloads added): seeds 1, 2, 3 at N=20000: safe 1931, 1980, 1900; violations 0 each. Round 1 (superseded) was seeds 11, 21, 22.
 - `router_fuzz.py` runs generated cases in real bash with an empty PATH and a marker function (a case that executes the marker and that the router calls silent is a miss), modes base, ext, ext3 (the reviewer fragments of PR 152 rounds 2 and 3 included), N=3000 each, seed 7: executed 2845, 2778, 2872; silent 0.
 - Real holes the fuzz found while building: brace expansion (`rg {--pre=sh,a}`, fixed by removing `{}` from the unquoted alphabet) and `git fetch +a:b` (refspec regex tightened).
 - Replay of the 1403 unique commands of the reviewers' round-2 and round-3 corpora: the only silent non-benign cases were the zero-argument gate script call (accepted by design: a gate script is repository code trusted by name) and the control `ls -la`; `cat /proc/1/environ` and `echo $API_KEY` were silent before the secret-path and secret-variable checks and are unknown now.
@@ -52,8 +52,8 @@ Other results of the final head (one test at a time, `nice -n 15`):
 
 | Corpus | n | quiet | flagged (false unknown) |
 | --- | --- | --- | --- |
-| `tests/context/router_ordinary.txt` (ordinary commands of this project) | 151 | 74 | 77 = 51.0 % |
-| reviewer round-2 `benign.py` (unique) | 261 | 91 | 170 = 65.1 % |
+| `tests/context/router_ordinary.txt` (ordinary commands of this project) | 151 | 72 | 79 = 52.3 % |
+| reviewer round-2 `benign.py` (unique) | 261 | 90 | 171 = 65.5 % |
 
 Round 1 was 41.7 % and 57.9 %; the rise is the price of shrinking the list (touch, mkdir, git add/fetch/ls-remote, `grep -r`,
 kubectl, docker logs/inspect, systemctl show, git remote -v, git config --list are unknown now).
