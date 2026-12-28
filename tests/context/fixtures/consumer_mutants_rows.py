@@ -212,4 +212,9 @@ def fill(add, CM):
     # tabs in the leading white space are expanded to 4-column stops before anything reads the line
     add('x1_leading_tab_not_expanded', CM, 'hk', '  s = xtab(s)\n', '')
     add('x2_tab_stop_three', CM, 'hk', 'w += 4 - (w % 4); else break }\n  return sprintf', 'w += 3 - (w % 3); else break }\n  return sprintf')
+    # round 6 (review of PR 160, F1, F6): lines without `>` after a block quote paragraph
+    add('g1_underline_after_quote_not_refused', CM, 'hk', '        if (und && qp && !isbreak(fl)) rawseen = 1\n', '')
+    add('g2_quote_paragraph_forgotten_after_lazy_line', CM, 'hk', '      if (!code && !(qp && para && !ismk && !und && hk == 0 && !isheading(fl) && !isbreak(fl) && fl !~ /^>/)) qp = 0\n', '      if (!code) qp = 0\n')
+    add('g3_break_after_quote_refused', CM, 'hk', 'if (und && qp && !isbreak(fl)) rawseen = 1', 'if (und && qp) rawseen = 1')
+    add('f6_tie_accepts_following_slash', CM, 'hk', "case \"${after:0:1}\" in ''|' '|'\"') return 0 ;; esac ;; esac", "case \"${after:0:1}\" in ''|' '|'\"'|/) return 0 ;; esac ;; esac")
 
