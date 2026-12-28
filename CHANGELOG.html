@@ -636,6 +636,386 @@ and its scratch needle links;
 property of a fresh checkout, not of the content.</li>
 </ul>
 <h4
+id="context-efficiency-wp12-structural-fix-the-import-reader-refuses-what-it-does-not-model-not-a-release-roadmap-item-con-pending-ctxopt-wp12-struct-supersedes-pr-149-after-its-round-4-no-go-provisional-independent-review-owed">Context
+efficiency WP12 structural fix: the import reader refuses what it does
+not model (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP12-STRUCT;
+supersedes PR 149 after its round-4 NO-GO; PROVISIONAL, independent
+review owed)</h4>
+<ul>
+<li><strong>What was wrong (review of PR 149, round 4: R4-1 to
+R4-6).</strong> <code>AWK_NORM</code> in
+<code>scripts/context/consumer_mode.sh</code> still gave a false ok
+(read the import line as text where CommonMark reads it as code) for
+three shapes: a non-HTML angle-bracket line above a code block that
+holds a blank line; a tab in list-item indentation; a complete link
+definition, then <code>===</code>, then <code>2.</code>. Each fix of
+rounds 2 to 4 modelled one more construct and the next shape found the
+next gap.</li>
+<li><strong>Structural change.</strong> Instead of modelling more, the
+reader now refuses (<code>rawseen</code>: the rest of the file is not
+read, the import does not count) every construct it does not model: a
+tab right after a block quote marker, and tag-like lines that are not
+exactly one complete tag; link-definition-like lines (a label closing
+before <code>:</code> or a label that does not close on the line); quote
+lines whose content is a list marker, break, heading, underline, fence,
+HTML, definition or code; any quote inside a list item;
+<code>search</code> and <code>source</code> as block names (markdown-it
+and pandoc disagree on them). Tabs in leading whitespace are expanded to
+4-column stops first, so plain tab lists are read, not refused. Dead
+code (the quote branch of the item paragraph line, <code>qfenced</code>,
+the quote-peel loop) is deleted.</li>
+<li><strong>Measured (this session, a sample and not a proof), against
+markdown-it (pandoc must agree for "visible" in the pinned
+shapes):</strong> 0 false ok on the reviewer's 87 fresh shapes (gawk and
+mawk) and on the 842 pinned shapes of the suite. Fresh fuzz, new seeds,
+8000 documents each, gawk (odd seed) and mawk (even seed); false ok /
+false refusals for the new reader, with <code>main</code> and the
+round-4 reader for comparison: plain markdown 81001 0 / 0 (main 112 /
+387; round 4 0 / 0), 81002 0 / 0 (main 101 / 408); container grammar
+91001 0 / 2407 (main 406 / 647; round 4 23 / 1756), 91002 0 / 2406 (main
+394 / 653; round 4 13 / 1742); grammar without tabs, links and HTML
+71001 0 / 1018 (round 4 0 / 415), 71002 0 / 963 (round 4 0 / 414). The
+suite's own fence fuzz (4000 documents, seed 1, both awks): 0 false ok,
+929 false refusals. The false-refusal rate is the price: the reader
+refuses about 30 percent of the container-grammar documents (a
+vocabulary built from the hard constructs, not real documents) and 18 of
+3134 tracked Markdown files of this repository with the import appended
+(0.6 percent; 10 for the round-4 reader, 0 for <code>main</code>);
+refusals are the safe side.</li>
+<li><strong>Suites and runner (this session, fake HOME, one suite at a
+time):</strong> shapes 842 passed / 0 failed; base 96; safety 184 (0
+skipped); hook step 26; update wiring 15; setup bytes 41; all pass. Full
+mutation runner: 173 mutants, all killed. It was run end to end after
+the last script edit; because the host was loaded (load average 40 to
+58) the last 27 mutants (qr1 to x2 and v12) ran as four parallel streams
+of the same runner with the same names (the runner takes names), a
+deviation from one-at-a-time, and v12 survived the first pass until
+three shapes (a plain quote after a list item) were added, after which
+it was killed. <code>cm_full_suite_manifest_complete</code> PASS;
+<code>cm_carrier_script_classes</code> still reports the 6 defects of
+other files (<code>footprint.py</code>, <code>operator_trims.*</code>,
+<code>cm_context_footprint_budget_mutation_test.sh</code>,
+<code>gate_ledger_deferrals.tsv</code>,
+<code>test_operator_trims.sh</code>), none owned by this change.</li>
+<li><strong>Mutants.</strong> w3, w15 (re-expressed), w22, w25, v8 and
+v10 are restored and killed by new shapes; rows whose seam no longer
+exists are removed; new rows qr1 to qr13, qp1, ld1 to ld5, h1 to h5, x1,
+x2, q4, q6. w4 and w23 stay retired (w4 was dead code; w23 is a
+refuse-only conservatism with no false ok found). The reviewer's q1 to
+q3 are obsolete because that code is one refusal now.</li>
+<li><strong>Corrections of earlier wording (R4-2, R4-6).</strong> Round
+4 said a complete link definition at the top level stays plain text and
+that a destination or multi-line title can no longer carry the import;
+both were false for that code. Round 4 also said data-safety code is
+untouched: <code>swap_import</code> keeps a CRLF heading since PR 149
+(the <code>heol</code> variable; <code>flush_file</code> is
+byte-identical to <code>main</code>, the round-5 wording that it
+differed was wrong, review of PR 160 F3); <code>op_undo</code>,
+<code>op_pin_full</code>, <code>op_opt_in</code>,
+<code>post_check</code>, <code>store_dir</code>, <code>flush_file</code>
+and <code>import_state</code> are byte-identical to <code>main</code>;
+<code>pointer_present</code>, <code>line_exact</code>,
+<code>hooks_registered</code>, <code>hook_command_ok</code>,
+<code>op_check</code> and <code>evidence_ok</code> differ from
+<code>main</code> (the first three were not disclosed before round 2 of
+PR 160). <code>docs/scripts/consumer_mode.md</code> revision header
+updated.</li>
+<li><strong>Round 6 (review of PR 160, round 1: F1 to F8).</strong> (F1,
+blocking) The "0 false ok" of round 5 was refuted for three shapes:
+after a block quote paragraph, one lazy line made the reader forget the
+quote paragraph (<code>if (!code) qp = 0</code>), and a line of only
+<code>=</code> or <code>-</code> was read as a setext underline of that
+paragraph. Class A (<code>&gt; a</code> / <code>===</code> /
+<code>&lt;x-y&gt;</code> / a fence with a blank line / the import) was a
+regression against the merge base, which refused it; classes B
+(<code>&gt; a</code> / <code>-</code> / an item fence) and C
+(<code>&gt; note</code> / a lazy line / <code>2. step</code> / a fence)
+were old. markdown-it (py and js), commonmark.js, marked and micromark
+read the import as code in all three; pandoc differs on
+<code>===</code>. Fix: <code>qp</code> is kept through plain lazy lines,
+and <code>=</code>, <code>==</code>, <code>-</code>, <code>--</code>
+after a quote paragraph are refused (<code>---</code> is a break for
+every parser and still counts). Price: four earlier
+<code>R5 quote setext</code> shapes (a quote, <code>===</code>, then a
+list) became documented safe refusals. (F4) The 19 R6 shapes pin A, B
+and C (also CRLF and <code>--</code>) and the positives that must still
+count; the fuzz vocabulary gained multi-line entries so these shapes are
+found by chance. RED first, observed: with the round-5 reader 11 of the
+new shapes failed (false ok), and the new fuzz vocabulary found 1 and 2
+false ok in 4000 documents (seeds 71, 72); with the fix both are 0. (F6)
+Mutant <code>m9</code> (a path followed by <code>/</code> is tied) is
+killed by a new exact-table case and added as
+<code>f6_tie_accepts_following_slash</code>; <code>m7</code>
+(<code>ROOT_LOGICAL</code>) is the existing
+<code>n8_logical_root_not_tested</code>, killed by the shapes suite (R4
+n8), which the reviewer did not run on it. New mutants <code>g1</code>
+to <code>g3</code> (the new refusal removed, <code>qp</code> forgotten
+again, breaks refused too) are killed. (F3) Corrected disclosure:
+<code>flush_file</code> is byte-identical to the merge base (the CRLF
+heading change is in <code>swap_import</code> only);
+<code>pointer_present</code>, <code>line_exact</code> and
+<code>hooks_registered</code> also differ from the merge base (compared
+function by function, base <code>bbb73a91e</code>). (F8) stale counts in
+<code>docs/scripts/test_consumer_mode_shapes.md</code> and two wording
+slips fixed. (F7) <code>github/main</code> (<code>f80d742e5</code>)
+merged (a merge commit); conflicts in <code>CHANGELOG.md</code>,
+<code>CHANGELOG.pdf</code>/<code>.html</code> and
+<code>config/context/carrier_script_classes.tsv</code> resolved by
+keeping both sides' entries; the CHANGELOG twins are rendered with
+<code>scripts/render/render-governance-twins.sh</code> in the same
+commit as this text (F2).</li>
+<li><strong>Round 6 measured (this session, a sample and not a proof;
+one suite at a time, fake HOME, TMPDIR in
+<code>/dev/shm</code>):</strong> shapes 881 passed / 0 failed; base 96;
+safety 184 (0 skipped); hook step 26; update wiring 15; setup bytes 41.
+The suite's fence fuzz with new seeds 6101 to 6103, 8000 documents each,
+gawk and mawk: 0 false ok (1532 to 1605 false refusals of 8000 in the
+adversarial vocabularies). A wider check against markdown-it js,
+commonmark.js and marked (this review's own harness, seeds 6201 to 6203,
+3000 to 4000 documents, gawk and mawk) found no false ok of the quote
+and underline classes; what it still reports is F5 below and a marked
+list quirk.</li>
+<li><strong>Round 6 mutation runner (partial, stated as such):</strong>
+15 of the 177 mutants were run through
+<code>tests/context/test_consumer_mode_mutation.sh</code>, all killed, 0
+survived, 0 bad, with the runner's control stage (unmutated script
+passes shapes, base and safety) passing each time: the new
+<code>g1</code>, <code>g2</code>, <code>g3</code>,
+<code>f6_tie_accepts_following_slash</code>, the reviewer's
+<code>m7</code> (<code>n8_logical_root_not_tested</code>,
+<code>w21_symlinked_root_not_tested</code>) and nine existing mutants on
+the quote and underline code (<code>v15</code>, <code>v16</code>,
+<code>w5</code>, <code>w12</code>, <code>w27</code>, <code>w25</code>,
+<code>qr1</code>, <code>qr2</code>, <code>ld4</code>). The other 162
+were NOT re-run in this round (about 117 of them cost 2 to 10 minutes
+each on this loaded host, load average about 30); they touch code the
+round-6 edit did not change, except the ones named above. The previous
+full run of 173 (round 5) stands only for the round-5 script. Runs ran
+under <code>setsid</code> with <code>TMPDIR</code> in
+<code>/dev/shm</code>.</li>
+<li><strong>Known and not fixed (F5, placeholder
+CON-PENDING-CTXOPT-WP12-STRUCT-FU, no id minted):</strong> an import
+line inside a multi-line inline construct (an inline code span opened by
+a backtick run on an earlier paragraph line, a multi-line inline
+comment, tag or link title) is counted as text; the oracle reads
+markdown-it <code>inline</code> tokens and the reader models no inline
+spans. The merge base has the same gap. A cheap refusal (an unclosed
+backtick run in paragraph text) would also refuse real documents with a
+stray backtick, so it is left for a decision.</li>
+<li><strong>Not done, not claimed:</strong> no live agent session; no
+proof of CommonMark equivalence; independent review owed.</li>
+</ul>
+<h4
+id="context-efficiency-wp12-follow-ups-round-4-block-quote-inside-a-list-item-refused-manifest-rows-mutants-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed">Context
+efficiency WP12 follow-ups, round 4: block quote inside a list item
+refused, manifest rows, mutants (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>R3-1 (blocking), fence reader
+(<code>scripts/context/consumer_mode.sh</code>,
+<code>AWK_NORM</code>).</strong> Round 3 said a quote inside a list item
+was refused; it was accepted, and a quote whose last line is not
+paragraph text (indented code, a heading, a break, a nested item, HTML,
+a setext underline) let the reader keep the item open where CommonMark
+closes it, so an import in a fence after such a quote counted although
+it is code. The reader now refuses from the first block quote line
+inside a list item (<code>d &gt; 0</code>), and from any fence opened
+inside a quote. At the top level a quote is still read with
+<code>qpara</code>. This is a refusal, not a model of the case: the
+reader still does not model every container shape, it refuses those it
+cannot judge. The two shapes that had required acceptance
+(<code>R2-1 quote item lazy then fence</code>,
+<code>item quote lazy list-fence</code>) are now in
+<code>SAFE_REFUSALS</code>. Also refused after the reviewer's fresh
+shapes (each found by the 102-shape probe, 6 false ok remained after the
+quote fix): a link reference definition inside a list item or a quote,
+or one with no destination or an unclosed title on its line
+(<code>[label]:</code>; a complete one at the top level stays plain
+text), so a destination or a multi-line title can no longer carry the
+import, a lone CR inside a line (a line ending for CommonMark, not for
+awk), and a vertical tab or form feed after an HTML tag name (a boundary
+for markdown-it).</li>
+<li><strong>Measured (this session, a sample and not a proof):</strong>
+against markdown-it, 0 false ok on the reviewer's 102 fresh shapes (gawk
+and mawk; 8 false refusals), on the 57 + 36 shapes of the earlier
+probes, and on 24000 fresh fuzz documents (seeds 9101, 9102, 9201, 9202;
+6000 documents each, gawk and mawk; up to 8 lines; 1223 to 1430 false
+refusals per run, all on the safe side). A 17-shape group the reviewer
+reported (<code>- &gt; - # h</code>, <code>- &gt; 1. # h</code>,
+<code>- &gt; - ***</code>, <code>- &gt;     code</code>,
+<code>- &gt; a</code> then <code>  &gt; ===</code>, and the others) is
+pinned. The claim stops there; a document shape outside those
+vocabularies is not covered. Reading is still not equal to CommonMark:
+the reader refuses where unsure.</li>
+<li><strong>R3-2:</strong> manifest row for
+<code>tests/context/fixtures/consumer_fence_fuzz.py</code> and for the
+new shapes data. <strong>R3-7:</strong> the carrier-class rows of the
+files this PR owns (<code>consumer_fence_fuzz.py</code>,
+<code>consumer_shapes.py</code>, and the line numbers of
+<code>consumer_mode.sh</code> and
+<code>consumer_mutants_rows.py</code>). Six other defects the gate
+reports name files this PR does not touch and are left to their
+owners.</li>
+<li><strong>R3-4 to R3-6, mutants:</strong> n3, n4, n8, n9, n10 and the
+15 reviewer mutants adopted (two shapes added for n8 and for the
+vertical tab / form feed / link definition / lone CR behaviour); a2 and
+a3 rewritten so they fail for the right reason (they had set the
+interpreter to the path); v12 and v15 killed by new shapes (v15 created
+a false ok); v8 and v10 are equivalent (0 differences in 7000 random
+documents, two seeds) and have no row. <strong>Late finding of the full
+run:</strong> the new quote-in-item rule refuses the shapes that killed
+six round-3 rows (<code>w3</code>, <code>w4</code>, <code>w15</code>,
+<code>w22</code>, <code>w23</code>, <code>w25</code>); their mutants now
+only refuse LESS and every extra acceptance was correct (0 false ok in
+12000+ random documents, two seeds), so those rows are retired with a
+comment in the rows file, not claimed killed. <code>w5</code>,
+<code>w24</code>, <code>w27</code>, <code>w26</code>, <code>w18</code>,
+<code>w20</code>, <code>w30</code> and <code>n14b</code> were killed
+with new shapes or a corrected row (the NUL case now puts the NUL last;
+the tie case puts a letter before the path).</li>
+<li><strong>Wording corrected (R3-3, R3-8):</strong> the round-3 title
+said "fixed as a class"; it was not. No wrapper (<code>nice</code>,
+<code>env</code>, <code>nohup</code>, <code>ionice</code>,
+<code>time</code>) is accepted by the closed hook list; the pull request
+body said otherwise and is corrected.</li>
+<li><strong>Not done, not claimed:</strong> no live agent session; no
+proof of CommonMark equivalence; independent review owed.</li>
+</ul>
+<h4
+id="context-efficiency-wp12-follow-ups-round-3-fence-reader-hardened-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed-round-4-below-corrects-what-this-entry-claimed">Context
+efficiency WP12 follow-ups, round 3: fence reader hardened (not a
+release; Roadmap-Item CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL,
+independent review owed; round 4 below corrects what this entry
+claimed)</h4>
+<ul>
+<li><strong>R2-1 (blocking) and R2-6, fence reader
+(<code>scripts/context/consumer_mode.sh</code>,
+<code>AWK_NORM</code>).</strong> The reviewer's finding was a class, not
+one shape: <code>para</code> (paragraph state) was set wrongly after
+list markers and quote lines, so an import after a list item or quote
+paragraph could count while CommonMark treats it as code. The reader now
+sets paragraph state per container (a marker or <code>&gt;</code> line
+ends in paragraph text only when it is not an empty item, heading,
+thematic break, HTML-block start or fence start), reads setext
+underlines, reads a thematic break (one character repeated three or more
+times, so <code>- ***</code> and <code>* - *</code>) before list
+markers, and tracks HTML blocks. Whatever it cannot judge it refuses.
+<strong>Safe-side refusals (documented, not bugs):</strong> an import
+after an HTML block start or an unclosed raw-HTML start (a
+<code>pre</code> or <code>script</code> tag, an HTML comment); a fence
+opened inside a block quote; a quote inside a list item; an empty or
+non-<code>1</code> ordered marker after a quote paragraph (markdown-it
+ends the lazy continuation there, the CommonMark text does not); any
+import that is not at column 0 (never counted). These are the entries of
+<code>SAFE_REFUSALS</code> in the shapes data; any other false refusal
+fails the suite.</li>
+<li><strong>R2-2:</strong> no interval expressions (<code>{n,}</code>)
+are used; the awk program runs under gawk and mawk, and the shapes suite
+runs every fence shape under both. <strong>R2-4:</strong>
+<code>timeout</code> must be a whole number of seconds of at least 1,
+with an optional <code>s|m|h|d</code> (<code>0</code>, <code>0.5</code>,
+<code>010x</code>, <code>10D</code> are refused). <strong>R2-5:</strong>
+the unquoted <code>$CLAUDE_PROJECT_DIR/...</code> form is refused when
+the project root, as given, logical or resolved, contains a character
+outside <code>A-Za-z0-9_./:@%+,=-</code> (a space, also reached through
+a symlink). <strong>R2-7:</strong> a command with a NUL byte is skipped;
+the exact table ties FILE to COMMAND by whole token
+(<code>a.sh.bak</code> does not tie to <code>a.sh</code>); HTML-comment
+and <code>&lt;pre&gt;</code> contents are refused.</li>
+<li><strong>Measured (this session, not a proof):</strong> 0 false ok
+against markdown-it (CommonMark) on the 130 pinned fence shapes (the
+reviewer's 57 among them) and on seeded fuzz runs of 4000 documents each
+(seeds 1, 101 to 103, 7001 to 7007, 8001 to 8008, 9001 to 9018, gawk and
+mawk identical); on seed 1, 563 of 4000 documents were refused on the
+safe side. The original head gave 367 false ok on 2000 documents of seed
+1. The claim stops at those sets: shapes outside the fuzz vocabularies
+are not covered, which is why
+<code>tests/context/fixtures/consumer_fence_fuzz.py</code> takes any
+seed and is run by the shapes suite (4000 documents, seed 1, both awks;
+no markdown-it is an honest SKIP).</li>
+<li><strong>R2-3 and R2-8, tests:</strong> the reviewer's 16 mutants (14
+had survived) are adopted and every one fails the suite; 30 more mutants
+on the new code. The runner's control run now also covers
+<code>test_consumer_mode_safety.sh</code>. Full mutation run: 137
+mutants, 132 killed, 5 survived; v3, v6, v7 and w7 then got new pinned
+shapes and are killed (re-run of those four), and v14
+(<code>fcind</code> of the outer item) is equivalent (an import counts
+only at column 0, where every item and its fence has ended) and has no
+row. Consumer suites on this head: 96 / 184 / 26 / 15 / 41 and the
+shapes suite 507, all with <code>env -i</code> and a throwaway
+HOME.</li>
+<li><strong>Wording corrected (R2-8):</strong> the closed list accepts
+no wrapper (<code>nice</code>, <code>env</code>, <code>nohup</code>,
+<code>ionice</code>, <code>time</code> are refused); the earlier "0
+false ok" was a statement about one 3000-document fuzz and the 36 review
+shapes, not about the reader in general.</li>
+<li><strong>Not done, not claimed:</strong> no live agent session; no
+proof of CommonMark equivalence; independent review owed.</li>
+</ul>
+<h4
+id="context-efficiency-wp12-follow-ups-closed-list-hook-recogniser-and-container-stack-fences-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed">Context
+efficiency WP12 follow-ups: closed-list hook recogniser and
+container-stack fences (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>Round 2 replaces the shell-parsing recogniser (review of PR
+149, NO-GO: 60 false "ok" over 161 command shapes, 18 of them also on
+<code>main</code>).</strong>
+<code>scripts/context/consumer_mode.sh</code> only; data-safety code is
+untouched. A registered hook command now counts only when it is (a) byte
+for byte the form <code>config/ctx_hook_commands.tsv</code> declares for
+that event (one line, FILE tied to COMMAND, a CRLF table and a last row
+without a newline are read, a malformed row is ignored with a note), or
+(b) one of a closed list of templates:
+<code>[timeout N[smhd] ](bash|sh|python3|node) PATH</code>, one line,
+single spaces, no flags, PATH being
+<code>"$CLAUDE_PROJECT_DIR/rel"</code>,
+<code>$CLAUDE_PROJECT_DIR/rel</code> or a project-root-relative
+<code>rel</code> that contains the marker, has no <code>..</code> or
+<code>//</code>, exists and is readable under the project root, fits the
+interpreter (<code>.sh</code>/<code>.bash</code> for bash and sh,
+<code>.py</code>, <code>.js</code>/<code>.mjs</code>/<code>.cjs</code>)
+and, when the table exists, is a file the table declares. A command with
+a line break is skipped by the <code>jq</code> filter.</li>
+<li><strong>Refused on the safe side (documented, not bugs):</strong>
+flags (<code>bash -e</code>, <code>timeout -k</code>), wrappers
+(<code>nice</code>, <code>env</code>, <code>nohup</code>,
+<code>ionice</code>), redirects, <code>|| true</code>,
+<code>; exit 0</code>, <code>&amp;&amp;</code> chains,
+<code>cd d &amp;&amp; bash H</code>, <code>if [ -f H ]</code>,
+<code>. H</code>, <code>time</code>, <code>bash -o pipefail</code>,
+<code>bash -c</code>, a constitution-relative path that exits 127 from
+the project root (F2), a path with a space. Register
+<code>bash &lt;project-relative hook&gt;</code> or the declared
+form.</li>
+<li><strong>Fences (F3, F4):</strong> a container-stack model (open list
+items with content columns, lazy continuation, empty items, tab-aware
+columns) replaces the two flags; checked against CommonMark
+(markdown-it) on the 36 review shapes (0 differ) and a 3000-document
+fuzz (0 false ok; one false refusal, a blockquote with an empty list
+item before a fence, on the safe side). <strong>F5:</strong> the exact
+table reads CRLF and a missing final newline and ties FILE to COMMAND.
+<strong>F8:</strong> <code>heol</code> is local in
+<code>swap_import</code>.</li>
+<li><strong>Tests:</strong> new
+<code>tests/context/test_consumer_mode_shapes.sh</code> (all 161 review
+shapes plus 22 own, each executed with bash, soundness and precision
+against an independent template oracle; 36 fence shapes; exact-table,
+path and interpreter cases). Consumer suites after the change: 96 / 184
+/ 26 / 15 / 41 and the shapes suite. The 12 review mutants are adopted
+(a2 to a6 and a11 re-expressed on the new seams, a7 and a9 equivalent),
+40 mutants on the new code, and the runner starts with an unmutated
+control run of the suites it uses. Full mutation run (93 mutants): 91
+killed, 2 survived (e2, e5: two exact-table cases pointed at a doubled
+path); the cases were corrected and both mutants then fail the shapes
+suite when run alone (the full runner was not repeated). One mutant
+(<code>heol</code> not local, F8) is equivalent in behaviour and has no
+row.</li>
+<li><strong>Not done, not claimed:</strong> no live agent session; the
+closed list does not recognise every command that runs a hook (it
+refuses where unsure); independent review owed.</li>
+</ul>
+<h4
 id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
 efficiency WP2: generated L0 core and footprint gate (not a release;
 Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review
