@@ -6,7 +6,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 SRC="$ROOT/scripts/speed/pr_metrics.py"
-SCR_BASE="${SPEED_S0_SCRATCH:-/mnt/DATA1TB/claude-tmp-work/speed_s0}"
+SCR_BASE="${SPEED_S0_SCRATCH:-${TMPDIR:-/tmp}/speed_s0}"
 mkdir -p "${SCR_BASE:?}"
 W="$(mktemp -d "${SCR_BASE:?}/m.XXXXXX")" || exit 2
 case "$W" in "${SCR_BASE:?}"/m.*) ;; *) echo "bad scratch"; exit 2;; esac
@@ -32,9 +32,34 @@ mut "missing queue prints 0"         'out["queue_h"] = round(sum(q) / 3600, 2) i
 mut "closed event set not enforced" 'if a.event not in EVENTS:' 'if False:'
 mut "journal-in-tree check dropped" 'if top and (jpath == top or jpath.startswith(top + os.sep)):' 'if False:'
 mut "empty range not BLIND"          'if not prs:  # control needle' 'if False:  # control needle'
-mut "baseline hash check dropped"    'if canon_sha(vals) != base.get("values_sha256") or (' 'if False or ('
+mut "baseline hash check dropped"    'if (canon_sha(vals) != base.get("values_sha256") or canon_sha(meta)' 'if (False or canon_sha(meta)'
 mut "regression not flagged"         'if k in lower and d > 0:' 'if False:'
 mut "merge count dropped"            'k["merge_commits"] = len(git(repo, "rev-list", "--merges", rng).split())' 'k["merge_commits"] = 0'
-mut "rounds counted as NO-GO only"   'return len(files), nogo' 'return nogo, nogo'
+mut "rounds counted as NO-GO only"   'return len(files), nogo, unparsed' 'return nogo, nogo, unparsed'
+mut "quoted-hash check off"          'canon_sha(base["quoted"]) != base.get("quoted_sha256")' 'False'
+mut "quoted block may be deleted"    'or ("quoted_sha256" in base' 'or ("quoted_sha256" in base and "quoted" in base'
+mut "meta hash check off"            'canon_sha(meta) != base.get("meta_sha256")' 'False'
+mut "committer time as start"        '%H%x09%at' '%H%x09%ct'
+mut "UNKNOWN line dropped"           'print("%-26s baseline=%s current=UNKNOWN" % (k, b))' 'pass'
+mut "nothing comparable not BLIND"   'if not lower:' 'if False:'
+mut "round ignored when pairing"     'for r in mine if r["round"] == rd and r["event"] in (s, e))' 'for r in mine if r["event"] in (s, e))'
+mut "closed set not checked on read" 'if r.get("event") not in EVENTS:' 'if False:'
+mut "wall_h dropped from lower-better" 'DEFAULT_LOWER = ("wall_h_median", "wall_h_p75", "merge_commits", "twin_only_commits")' 'DEFAULT_LOWER = ("merge_commits", "twin_only_commits")'
+mut "negative seconds on read"       'or sec < 0:' 'or sec < -1e18:'
+mut "negative seconds on record"     'if a.seconds is not None and a.seconds < 0:' 'if False:'
+mut "missing lower-better not BLIND" 'blind = blind or k in lower' 'blind = False'
+mut "unknown lower-better accepted"  'if bad:' 'if False:'
+mut "earliest start paired"          'open_t = t' 'open_t = open_t or t'
+mut "dead start not counted"         'unpaired += 1 if open_t is not None else 0  # an earlier start never ended' 'pass'
+mut "unpaired events not summed"     'summary["unpaired_events"] = sum(v.get(k + "_unpaired", 0) for v in per.values() for k in PAIRS)' 'summary["unpaired_events"] = 0'
+mut "ancestor search dropped"        'while anc and not os.path.isdir(anc)' 'while False'
+mut ".git path allowed"              'if ".git" in jpath.split(os.sep):' 'if False:'
+mut "journal row type unchecked"     'if not isinstance(r, dict):' 'if False:'
+mut "journal pr type unchecked"      'if not isinstance(r.get("pr"), int) or isinstance(r.get("pr"), bool):' 'if False:'
+mut "journal t unchecked"            'if not isinstance(r.get("t"), str):' 'if False:'
+mut "unparsed not counted"           'unparsed += 1' 'pass'
+mut "folderless PRs not counted"     'summary["review_prs_without_folder"] = len(per) - len(known)' 'summary["review_prs_without_folder"] = 0'
+mut "non-ASCII path quoting"         '"--name-only", "-z", ch' '"--name-only", ch'
+mut "non-object report accepted"     'if not isinstance(base, dict) or not isinstance(cur, dict):' 'if False:'
 echo "RESULT: mutation failures=$fails"
 [ "$fails" -eq 0 ]

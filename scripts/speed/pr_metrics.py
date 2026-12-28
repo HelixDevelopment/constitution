@@ -14,7 +14,7 @@ Rules (see docs/guides/pr_metrics_guide.md):
     one report file; its verdict is the first GO / GO-with-follow-ups / NO-GO token after the word
     "verdict".
 Exit codes: 0 ok, 1 compare found a regression or a baseline hash mismatch, 2 BLIND / usage /
-unreadable input (never a pass).
+unreadable or malformed input, or a lower-better key missing from the current report (never a pass).
 """
 import argparse, hashlib, json, os, re, statistics, subprocess, sys
 from datetime import datetime, timezone
@@ -64,9 +64,16 @@ def cmd_record(a):
         die("event %r is not in the closed set: %s" % (a.event, ", ".join(EVENTS)))
     if a.round < 0:
         die("round must be >= 0")
+    if a.seconds is not None and a.seconds < 0:
+        die("seconds must be >= 0")
     jpath = os.path.realpath(a.journal)
     jdir = os.path.dirname(jpath)
-    top = toplevel(jdir if os.path.isdir(jdir) else ".")
+    if ".git" in jpath.split(os.sep):
+        die("journal %s is under a .git directory" % jpath)
+    anc = jdir
+    while anc and not os.path.isdir(anc) and os.path.dirname(anc) != anc:
+        anc = os.path.dirname(anc)  # nearest existing ancestor of the TARGET directory
+    top = toplevel(anc)
     if top and (jpath == top or jpath.startswith(top + os.sep)):
         die("journal %s is inside a git work tree (%s); it must live outside the tree" % (jpath, top))
     t = parse_t(a.t).astimezone(timezone.utc) if a.t else datetime.now(timezone.utc)
@@ -97,8 +104,21 @@ def load_journal(path):
                 r = json.loads(line)
             except Exception:
                 die("journal line %d is not JSON" % n)
+            if not isinstance(r, dict):
+                die("journal line %d is not an object" % n)
             if r.get("event") not in EVENTS:
                 die("journal line %d has an event outside the closed set" % n)
+            if not isinstance(r.get("pr"), int) or isinstance(r.get("pr"), bool):
+                die("journal line %d: pr missing or not an integer" % n)
+            if not isinstance(r.get("round"), int) or isinstance(r.get("round"), bool):
+                die("journal line %d: round missing or not an integer" % n)
+            if not isinstance(r.get("t"), str):
+                die("journal line %d: t missing" % n)
+            parse_t(r["t"])
+            if r["event"] == "queue_wait":
+                sec = r.get("seconds")
+                if not isinstance(sec, (int, float)) or isinstance(sec, bool) or sec < 0:
+                    die("journal line %d: queue_wait needs seconds >= 0" % n)
             rows.append(r)
     return rows
 
@@ -108,15 +128,24 @@ def journal_durations(rows, pr):
     out = {}
     mine = [r for r in rows if r["pr"] == pr]
     for kind, (s, e) in PAIRS.items():
-        total, found = 0.0, False
+        total, found, unpaired = 0.0, False, 0
         for rd in sorted({r["round"] for r in mine}):
-            st = sorted(parse_t(r["t"]) for r in mine if r["round"] == rd and r["event"] == s)
-            en = sorted(parse_t(r["t"]) for r in mine if r["round"] == rd and r["event"] == e)
-            for x, y in zip(st, en):
-                if y >= x:
-                    total += (y - x).total_seconds()
-                    found = True
+            # walk the round's events in time order; an end pairs with the latest open start
+            evs = sorted((parse_t(r["t"]), 0 if r["event"] == s else 1)
+                         for r in mine if r["round"] == rd and r["event"] in (s, e))
+            open_t = None
+            for t, is_end in evs:
+                if not is_end:
+                    unpaired += 1 if open_t is not None else 0  # an earlier start never ended
+                    open_t = t
+                elif open_t is None:
+                    unpaired += 1  # an end with no start
+                else:
+                    total += (t - open_t).total_seconds()
+                    found, open_t = True, None
+            unpaired += 1 if open_t is not None else 0
         out[kind + "_h"] = round(total / 3600, 2) if found else UNKNOWN
+        out[kind + "_unpaired"] = unpaired
     q = [r["seconds"] for r in mine if r["event"] == "queue_wait"]
     out["queue_h"] = round(sum(q) / 3600, 2) if q else UNKNOWN
     return out
@@ -125,15 +154,17 @@ def journal_durations(rows, pr):
 def review_rounds(reviews_dir, pr):
     d = os.path.join(reviews_dir, "pr%d" % pr)
     if not os.path.isdir(d):
-        return UNKNOWN, UNKNOWN
+        return UNKNOWN, UNKNOWN, UNKNOWN
     files = sorted(f for f in os.listdir(d) if re.fullmatch(r"report.*\.md", f))
-    nogo = 0
+    nogo = unparsed = 0
     for f in files:
         with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
             m = VERDICT_RE.search(fh.read())
-        if m and m.group(1).upper() == "NO-GO":
+        if m is None:
+            unparsed += 1
+        elif m.group(1).upper() == "NO-GO":
             nogo += 1
-    return len(files), nogo
+    return len(files), nogo, unparsed
 
 
 def med(v):
@@ -179,7 +210,7 @@ def cmd_report(a):
             if c.startswith("commit "):
                 continue
             ch, at = c.split("\t")
-            files = [f for f in git(repo, "show", "--format=", "--name-only", ch).split("\n") if f]
+            files = [f for f in git(repo, "show", "--format=", "--name-only", "-z", ch).split("\0") if f]
             k["non_merge_commits"] += 1
             if files and all(TWIN.search(f) for f in files):
                 k["twin_only_commits"] += 1
@@ -197,8 +228,8 @@ def cmd_report(a):
         entry = dict(k, wall_h=wall)
         entry.update(journal_durations(jr, n))
         if a.reviews_dir:
-            rr, ng = review_rounds(a.reviews_dir, n)
-            entry["review_rounds"], entry["review_no_go"] = rr, ng
+            rr, ng, up = review_rounds(a.reviews_dir, n)
+            entry["review_rounds"], entry["review_no_go"], entry["review_unparsed"] = rr, ng, up
         per[str(n)] = entry
     summary = dict(tot, merged_prs=len(per), prs_with_base_merge=prs_with_merge,
                    wall_h_median=med(walls), wall_h_p75=p75(walls))
@@ -206,10 +237,14 @@ def cmd_report(a):
         known = [v for v in per.values() if v["review_rounds"] != UNKNOWN]
         summary["review_reports"] = sum(v["review_rounds"] for v in known) if known else UNKNOWN
         summary["review_no_go"] = sum(v["review_no_go"] for v in known) if known else UNKNOWN
+        summary["review_unparsed"] = sum(v["review_unparsed"] for v in known) if known else UNKNOWN
+        summary["review_prs_with_folder"] = len(known)
+        summary["review_prs_without_folder"] = len(per) - len(known)
     for kind in ("precheck", "review", "fix", "harness", "queue"):
         vals = [v[kind + "_h"] for v in per.values() if v[kind + "_h"] != UNKNOWN]
         summary[kind + "_h_total"] = round(sum(vals), 2) if vals else UNKNOWN
         summary[kind + "_prs_with_data"] = len(vals)
+    summary["unpaired_events"] = sum(v.get(k + "_unpaired", 0) for v in per.values() for k in PAIRS)
     rep = {"definitions": "docs/guides/pr_metrics_guide.md", "ref": a.ref,
            "pr_range": [a.pr_min, a.pr_max], "summary": summary, "per_pr": per}
     print(json.dumps(rep, indent=2, sort_keys=True) if a.json else render(rep))
@@ -227,34 +262,57 @@ def canon_sha(values):
     return hashlib.sha256(json.dumps(values, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+META_KEYS = ("schema", "name", "frozen", "pr_range", "source_ref", "source_hashes")
+DEFAULT_LOWER = ("wall_h_median", "wall_h_p75", "merge_commits", "twin_only_commits")
+
+
 def cmd_compare(a):
     try:
         base = json.load(open(a.baseline, encoding="utf-8"))
         cur = json.load(open(a.current, encoding="utf-8"))
     except Exception as e:
         die("cannot read inputs: %s" % e)
+    if not isinstance(base, dict) or not isinstance(cur, dict):
+        die("BLIND: baseline and current report must be JSON objects")
     vals = base.get("values")
     if not isinstance(vals, dict) or not vals:
         die("BLIND: baseline has no values")
-    if canon_sha(vals) != base.get("values_sha256") or (
-            "quoted" in base and canon_sha(base["quoted"]) != base.get("quoted_sha256")):
+    meta = {k: base.get(k) for k in META_KEYS}
+    if (canon_sha(vals) != base.get("values_sha256") or canon_sha(meta) != base.get("meta_sha256")
+            or ("quoted_sha256" in base
+                and ("quoted" not in base or canon_sha(base["quoted"]) != base.get("quoted_sha256")))):
         print("pr_metrics: baseline does not match its recorded sha256 (edited)", file=sys.stderr)
         sys.exit(1)
+    numeric = {k for k, v in vals.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    if a.lower_better is None:
+        lower = [k for k in DEFAULT_LOWER if k in numeric]
+    else:
+        lower = [k for k in a.lower_better.split(",") if k]
+        bad = [k for k in lower if k not in numeric]
+        if bad:
+            die("--lower-better names not numeric baseline values: %s" % ", ".join(bad))
+    if not lower:
+        die("BLIND: no lower-better key to compare")
     cs = cur.get("summary", cur)
-    lower = a.lower_better.split(",")
-    worse = False
+    if not isinstance(cs, dict):
+        die("BLIND: current report has no summary object")
+    worse, blind = False, False
     for k in sorted(vals):
         b, c = vals[k], cs.get(k, UNKNOWN)
-        if not isinstance(b, (int, float)) or isinstance(b, bool):
+        if k not in numeric:
             continue
-        if c == UNKNOWN or not isinstance(c, (int, float)):
+        if c == UNKNOWN or not isinstance(c, (int, float)) or isinstance(c, bool):
             print("%-26s baseline=%s current=UNKNOWN" % (k, b))
+            blind = blind or k in lower
             continue
         d = c - b
         flag = ""
         if k in lower and d > 0:
             flag, worse = "  WORSE", True
         print("%-26s baseline=%s current=%s delta=%+g%s" % (k, b, c, d, flag))
+    if blind:
+        print("pr_metrics: BLIND: a lower-better key is UNKNOWN in the current report", file=sys.stderr)
+        sys.exit(2)
     sys.exit(1 if worse else 0)
 
 
@@ -283,7 +341,8 @@ def main():
     c = sp.add_parser("compare")
     c.add_argument("--baseline", required=True)
     c.add_argument("--current", required=True)
-    c.add_argument("--lower-better", default="wall_h_median,wall_h_p75,merge_commits,twin_only_commits")
+    c.add_argument("--lower-better", default=None,
+                   help="comma list of baseline keys where an increase is a regression (default: %s)" % ",".join(DEFAULT_LOWER))
     c.set_defaults(f=cmd_compare)
     a = p.parse_args()
     a.f(a)

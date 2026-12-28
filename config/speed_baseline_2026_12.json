@@ -1,5 +1,6 @@
 {
   "frozen": "2026-12-28",
+  "meta_sha256": "9dd7474ccaee12c4f87be70924f70769e3fa8d4c32a76108bbc653a43b0d1d46",
   "name": "speed_baseline_2026_12",
   "pr_range": [
     120,
@@ -19,15 +20,18 @@
     "reopen_or_escape_rate": "UNKNOWN",
     "review_no_go_quoted_measure_md": 82,
     "review_no_go_quoted_rounds_replay": 84,
+    "review_no_go_round_definition_result": 55,
     "review_reports_quoted_measure_md": 112,
     "review_reports_quoted_rounds_replay": 117,
+    "review_reports_round_definition_result": 84,
     "review_round_definition": "one report file; verdict = first GO / GO-with-follow-ups / NO-GO token after the word 'verdict' (fixes the 112 vs 117 difference by one definition; both quoted counts stay as history)",
     "round1_no_go_share_quoted": "36 of 42 (86%)",
+    "round_definition_result_note": "computed by scripts/speed/pr_metrics.py report on source_ref, PRs 120-161, one report file = one round; reports are machine-local (not in the repository), so this is a frozen quote, re-checked by the test only where the reports exist. The reopen/escape rate was NOT computed in S0 and stays UNKNOWN.",
     "wall_h_mean_quoted": 8.0,
     "wall_h_median_quoted": 3.8,
     "wall_h_p75_quoted": 9.3
   },
-  "quoted_sha256": "b49cd4dd6a402784acabc11f9b59e2cfd9b55dca5762494abb426eeffc3a1f52",
+  "quoted_sha256": "fa6ece6f718c53ae2f1afad4f7c9e73c6a67aa0c30c18e2a30012f88f9dfc840",
   "schema": 1,
   "source_hashes": {
     "PLAN_v3.md": "sha256:5df2df68389e82a6ee425ebad7e63fba8edf58e6d5aec118a419b5c023a852d5",

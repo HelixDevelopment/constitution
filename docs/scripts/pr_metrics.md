@@ -10,6 +10,9 @@
 ## Table of contents
 
 - [Overview](#overview)
+- [Usage](#usage)
+- [Exit codes](#exit-codes)
+- [Definitions](#definitions)
 - [Related scripts](#related-scripts)
 
 ## Overview
@@ -17,11 +20,12 @@ Records PR measurement events to an append-only journal outside the work tree, r
 
 ## Usage
 - `record --journal J --pr N --item ID --round R --event E --head SHA [--t ISO] [--seconds S]` appends one JSON line. `E` is one of
-  the closed set (see the guide); `queue_wait` needs `--seconds`. A journal path inside a git work tree is refused.
+  the closed set (see the guide); `queue_wait` needs `--seconds`. A journal path inside a git work tree (judged on the nearest existing ancestor of the target directory) or under a `.git` directory is refused and nothing is created. A malformed journal row is exit 2.
 - `report --repo . --ref REF --pr-min A --pr-max B [--journal J] [--reviews-dir D] [--json]` lists merged PRs found as first-parent
   `Merge pull request #N` commits, per PR and in total: non-merge commits, base merges, twin-only commits, twin-touching commits, wall hours.
-- `compare --baseline B --current C` prints the delta of every numeric baseline value; exit 1 when a lower-is-better value rose
-  or the baseline no longer matches its recorded sha256.
+- `compare --baseline B --current C [--lower-better a,b]` prints the delta of every numeric baseline value; exit 1 when a lower-is-better value rose
+  or the baseline (values, metadata, quoted block) no longer matches its recorded sha256; exit 2 when a lower-is-better key is missing or
+  `UNKNOWN` in the current report, or a `--lower-better` name is not a numeric baseline value.
 
 ## Exit codes
 0 ok; 1 regression or edited baseline; 2 BLIND, usage error or unreadable input (never a pass).

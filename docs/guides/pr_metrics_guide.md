@@ -61,7 +61,10 @@ must be outside any git work tree; the tool refuses a path inside one.
 python3 scripts/speed/pr_metrics.py report --repo . --ref origin/main --pr-min 162 [--journal J] [--reviews-dir D] [--json]
 ```
 
-An empty PR range is BLIND (exit 2), not "zero PRs". A start event without its end event gives `UNKNOWN`.
+An empty PR range is BLIND (exit 2), not "zero PRs". Events of one round are walked in time order and an end pairs with the
+latest open start; a start without an end, or an end without a start, is not counted as time and shows up as
+`<kind>_unpaired` per PR and `unpaired_events` in the summary (a kind with no complete pair is `UNKNOWN`). With `--reviews-dir`,
+`review_unparsed` counts reports without a recognisable verdict and `review_prs_without_folder` counts PRs with no report folder.
 
 ## Compare with the baseline
 
@@ -70,8 +73,9 @@ python3 scripts/speed/pr_metrics.py report --json ... > current.json
 python3 scripts/speed/pr_metrics.py compare --baseline config/speed_baseline_2026_12.json --current current.json
 ```
 
-Exit 0 no regression, 1 a lower-is-better value rose or the baseline no longer matches its recorded
-sha256, 2 unreadable input. Compare within the same tier and size band; a week of small PRs would
+Exit 0 no regression, 1 a lower-is-better value rose or the baseline (values, metadata or quoted block) no longer matches its recorded
+sha256, 2 unreadable input, or a lower-is-better key is missing or `UNKNOWN` in the current report (nothing was compared), or a
+`--lower-better` name is not a numeric baseline value. Compare within the same tier and size band; a week of small PRs would
 otherwise look like a speed-up.
 
 ## The frozen baseline
@@ -79,7 +83,7 @@ otherwise look like a speed-up.
 `config/speed_baseline_2026_12.json` holds `values` (git-reproducible, on `source_ref`) and `quoted`
 (figures quoted from the study, kept as context), each with a sha256. Re-running the report on
 `source_ref` for #120 to #161 gives 33 merged PRs, 206 non-merge commits, 18 twin-only commits and
-48 base merges. Editing a value without the hash makes `compare` exit 1. Harness, fix and queue time
+48 base merges. Editing a value, the metadata (`source_ref`, `pr_range`, `source_hashes`, name, frozen) or the quoted block without its hash, or deleting the quoted block, makes `compare` exit 1. The round-definition result on the reports of #120 to #161 (84 reports, 55 NO-GO) is frozen in `quoted`. The reopen/escape rate was not computed in S0 and stays `UNKNOWN`. Harness, fix and queue time
 have no baseline (`UNKNOWN`); they exist only from the first recorded events onward.
 
 ## Honest limits
