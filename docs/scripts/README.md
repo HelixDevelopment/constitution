@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 45
-**Last modified:** 2026-12-28T00:00:00Z
+**Revision:** 46
+**Last modified:** 2026-12-28T12:30:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -952,6 +952,9 @@ the carriers (with a stated token estimate), the frozen probe corpus and the BEF
 | [cm_live_ab_harness_mutation_test](cm_live_ab_harness_mutation_test.md) | Paired §1.1 test of the gate. |
 | [operator_trims](operator_trims.md) | WP11 operator-configuration trims: `plan` (read-only measurement), `apply` (verified timestamped backup, then guarded write) and `undo` for the user-scope `CLAUDE.md` anchor list and plugin enablement; hook texts are reported only. |
 | [operator_trims_py](operator_trims_py.md) | The engine behind `operator_trims.sh`. |
+| [pr_metrics](pr_metrics.md) | WP-S0: records PR measurement events to an append-only journal outside the tree, reports merged-PR metrics, compares with the frozen speed baseline; `UNKNOWN` for missing data. |
+| [test_pr_metrics](test_pr_metrics.md) | The golden, negative-control and real-history suite for `pr_metrics.py`. |
+| [test_pr_metrics_mutation](test_pr_metrics_mutation.md) | Ten paired mutants of `pr_metrics.py`; each must fail the suite. |
 | [test_operator_trims](test_operator_trims.md) | The suite for `operator_trims.sh`, written before the tool; fixture HOMEs only. |
 | [test_operator_trims_mutation](test_operator_trims_mutation.md) | Paired mutants of `operator_trims.py`; each must make the suite fail. |
 
