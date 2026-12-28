@@ -53,7 +53,7 @@ mk_consumer() {
 }
 reg_hooks() { # root: register fixture hooks carrying the default marker in SessionStart and PreToolUse (the hook files exist)
   mkdir -p "$1/.claude" "$1/$REL/scripts/context/hooks"; : >"$1/$REL/scripts/context/hooks/session_start.sh"; : >"$1/$REL/scripts/context/hooks/pre_tool.sh"
-  printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bash scripts/context/hooks/session_start.sh"}]}],"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"bash scripts/context/hooks/pre_tool.sh"}]}]}}\n' >"$1/.claude/settings.json"
+  printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bash %s/scripts/context/hooks/session_start.sh"}]}],"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"bash %s/scripts/context/hooks/pre_tool.sh"}]}]}}\n' "$REL" "$REL" >"$1/.claude/settings.json"
 }
 gate_rc() { env -i PATH=/usr/bin:/bin HOME="$HOMEDIR" TMPDIR="$SB" bash "$GATE" --const-dir "$1" --consumer-root "$2" --quiet >/dev/null 2>&1; echo $?; }
 
@@ -68,7 +68,7 @@ for LAYOUT in sub legacy; do
   reg_hooks "$R"; run_cm check --root "$R"
   eq "$LAYOUT check thin import + core constitution + hooks registered: exit 0" 0 "$RC"
   mk_consumer $LAYOUT core; mkdir -p "$R/.claude"
-  printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bash scripts/context/hooks/session_start.sh"}]}]}}\n' >"$R/.claude/settings.json"
+  printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bash %s/scripts/context/hooks/session_start.sh"}]}]}}\n' "$REL" >"$R/.claude/settings.json"
   run_cm check --root "$R"
   eq "$LAYOUT check with only SessionStart registered (PreToolUse missing): exit 1" 1 "$RC"
 
@@ -158,8 +158,8 @@ run_cm pin-full --root "$R"; eq "pin-full with no import to pin: exit 2" 2 "$RC"
 mk_consumer sub core; printf '@%s/CLAUDE.md\n@%s/CLAUDE.md\n' "$REL" "$REL" >"$R/CLAUDE.md"
 run_cm pin-full --root "$R"; eq "pin-full with two thin imports (ambiguous): exit 2" 2 "$RC"
 # the marker is configurable data
-mk_consumer sub core; mkdir -p "$R/.claude" "$C/x/other_marker"; : >"$C/x/other_marker/a"; : >"$C/x/other_marker/b"
-printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"x/other_marker/a"}]}],"PreToolUse":[{"hooks":[{"type":"command","command":"x/other_marker/b"}]}]}}\n' >"$R/.claude/settings.json"
+mk_consumer sub core; mkdir -p "$R/.claude" "$C/x/other_marker"; : >"$C/x/other_marker/a.sh"; : >"$C/x/other_marker/b.sh"
+printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bash submodules/constitution/x/other_marker/a.sh"}]}],"PreToolUse":[{"hooks":[{"type":"command","command":"bash submodules/constitution/x/other_marker/b.sh"}]}]}}\n' >"$R/.claude/settings.json"
 run_cm_env HELIX_CTX_HOOK_MARKER=other_marker check --root "$R"; eq "a declared hook marker is honoured" 0 "$RC"
 run_cm check --root "$R"; eq "the default marker does not match another marker" 1 "$RC"
 

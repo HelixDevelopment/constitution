@@ -52,7 +52,7 @@ mk_consumer() { # FORM(full|core) -> R, C
   printf '## INHERITED FROM %s/CLAUDE.md\n\n@%s/CLAUDE.md\n\nProject rules below.\n' "$REL" "$REL" >"$R/CLAUDE.md"
 }
 reg_hooks() { # root [command-for-both-events]
-  local cmd="${2:-bash scripts/context/hooks/session_start.sh}"; mkdir -p "$1/.claude"
+  local cmd="${2:-bash $REL/scripts/context/hooks/session_start.sh}"; mkdir -p "$1/.claude"
   jq -n --arg c "$cmd" '{hooks:{SessionStart:[{hooks:[{type:"command",command:$c}]}],PreToolUse:[{matcher:"*",hooks:[{type:"command",command:$c}]}]}}' >"$1/.claude/settings.json"
 }
 litter() { find "$1" -maxdepth 1 -name '.CLAUDE.md.cmode.*' | wc -l; }
@@ -142,7 +142,7 @@ T='@submodules/constitution/CLAUDE.md'; P='@submodules/constitution/carriers/ful
 R="$M/r"; C="$R/submodules/constitution"; mkdir -p "$C/carriers/full" "$C/config" "$C/scripts/context/hooks" "$R/.claude"
 echo c >"$C/Constitution.md"; echo f >"$C/carriers/full/CLAUDE.full.md"; printf 'CLAUDE.md\tcore\tx\n' >"$C/config/carrier_forms.tsv"
 : >"$C/scripts/context/hooks/a.sh"
-h='bash scripts/context/hooks/a.sh'; printf '{"hooks":{"SessionStart":[{"hooks":[{"command":"%s"}]}],"PreToolUse":[{"hooks":[{"command":"%s"}]}]}}' "$h" "$h" >"$R/.claude/settings.json"
+h='bash submodules/constitution/scripts/context/hooks/a.sh'; printf '{"hooks":{"SessionStart":[{"hooks":[{"command":"%s"}]}],"PreToolUse":[{"hooks":[{"command":"%s"}]}]}}' "$h" "$h" >"$R/.claude/settings.json"
 printf 'HELIX-CTX ACTIVE ts=%s project=%s\n' "$(date +%s)" "$R" >"$M/ev"
 imp="$T"; want="$P"; [ "$OP" = opt-in ] && { imp="$P"; want="$T"; }
 { for i in $(seq 1 330); do echo "user line $i with some text to fill it up"; done; echo "$HD"; printf '%s\n' "$imp"; } >"$R/CLAUDE.md"
@@ -280,16 +280,19 @@ echo "== R3 hook command operators"
 hook_case() { # LABEL WANT-RC COMMAND
   mk_consumer core; reg_hooks "$R" "$3"; run_cm check --root "$R"; eq "R3 hook $1" "$2" "$RC"
 }
-hook_case "'bash <hook>; exit 0' runs the hook" 0 'bash scripts/context/hooks/session_start.sh; exit 0'
-hook_case "'<hook>||true' runs the hook" 0 'bash scripts/context/hooks/session_start.sh||true'
-hook_case "'bash <hook> >/dev/null 2>&1' runs the hook" 0 'bash scripts/context/hooks/session_start.sh >/dev/null 2>&1'
-hook_case "'cd . && bash <hook>' runs the hook" 0 'cd . && bash scripts/context/hooks/session_start.sh'
-hook_case "'FOO=1 bash <hook>' runs the hook" 0 'FOO=1 bash scripts/context/hooks/session_start.sh'
-hook_case "a hook that is only inside a comment is not run" 1 'cd . # note; bash scripts/context/hooks/session_start.sh'
-hook_case "'echo <hook>' does not run it" 1 'echo scripts/context/hooks/session_start.sh'
-hook_case "'true <hook>' does not run it" 1 'true scripts/context/hooks/session_start.sh'
-hook_case "'false && bash <hook>' does not run it" 1 'false && bash scripts/context/hooks/session_start.sh'
-hook_case "'exit 0; bash <hook>' does not run it" 1 'exit 0; bash scripts/context/hooks/session_start.sh'
+HK="$REL/scripts/context/hooks/session_start.sh"
+hook_case "control: 'bash <hook>' (project-relative path of an existing file) runs the hook" 0 "bash $HK"
+hook_case "'bash <hook>; exit 0' is refused (an operator: the recogniser is a closed list)" 1 "bash $HK; exit 0"
+hook_case "'<hook>||true' is refused (an operator)" 1 "bash $HK||true"
+hook_case "'bash <hook> >/dev/null 2>&1' is refused (a redirection)" 1 "bash $HK >/dev/null 2>&1"
+hook_case "'cd . && bash <hook>' is refused (an operator)" 1 "cd . && bash $HK"
+hook_case "'FOO=1 bash <hook>' is refused (a variable assignment)" 1 "FOO=1 bash $HK"
+hook_case "a hook that is only inside a comment is not run" 1 "cd . # note; bash $HK"
+hook_case "'echo <hook>' does not run it" 1 "echo $HK"
+hook_case "'true <hook>' does not run it" 1 "true $HK"
+hook_case "'false && bash <hook>' does not run it" 1 "false && bash $HK"
+hook_case "'exit 0; bash <hook>' does not run it" 1 "exit 0; bash $HK"
+hook_case "F2 the constitution-relative path (exits 127 from the project root) is refused" 1 "bash scripts/context/hooks/session_start.sh"
 
 echo "== R3 write and evidence failures"
 mk_consumer core; reg_hooks "$R"; b="$(sha "$R/CLAUDE.md")"; mkshim
@@ -301,6 +304,69 @@ run_cm opt-in --root "$R" --live-evidence "$SB/no_such_evidence_file"; eq "R3 op
 hasnt "R3 ... with no shell error noise" "syntax error" "$OUT"; hasnt "R3 ... and no stat error" "cannot stat" "$OUT"; eq "R3 ... pin unchanged" "$pinned" "$(sha "$R/CLAUDE.md")"
 
 # ===== F11 =======================================================================================================
+# ===== WP12 follow-ups (B1 wrappers, B2 list fences, T2, R4, R5) ===============================================
+echo "== FU B1 the closed list: [timeout <number>] bash|sh|python3|node <path>, nothing else is accepted"
+hook_case "'timeout 10 bash <hook>' runs the hook" 0 "timeout 10 bash $HK"
+hook_case "'timeout 2s sh <hook>' runs the hook" 0 "timeout 2s sh $HK"
+hook_case "'bash \"\$CLAUDE_PROJECT_DIR/<hook>\"' runs the hook" 0 "bash \"\$CLAUDE_PROJECT_DIR/$HK\""
+hook_case "'bash \$CLAUDE_PROJECT_DIR/<hook>' (unquoted) runs the hook" 0 "bash \$CLAUDE_PROJECT_DIR/$HK"
+hook_case "a single-quoted \$CLAUDE_PROJECT_DIR is a literal and is refused" 1 "bash '\$CLAUDE_PROJECT_DIR/$HK'"
+echo "== FU B1 / T2 a command that does NOT run the hook (or is not on the closed list) is refused"
+hook_case "'timeout bash <hook>' (no duration: invalid) is refused" 1 "timeout bash $HK"
+hook_case "'timeout -k 5 10 bash <hook>' (a flag) is refused" 1 "timeout -k 5 10 bash $HK"
+hook_case "'timeout --version 1 bash <hook>' is refused" 1 "timeout --version 1 bash $HK"
+hook_case "'command -v <hook>' only looks the name up" 1 "command -v $HK"
+hook_case "'command -V <hook> >/dev/null 2>&1 && true' only looks the name up" 1 "command -V $HK >/dev/null 2>&1 && true"
+hook_case "'nohup --version <hook>' prints and exits" 1 "nohup --version $HK"
+hook_case "'echo \"x; bash <hook>\"' is text, not a command" 1 "echo \"x; bash $HK\""
+hook_case "'bash --version <hook>' prints the version" 1 "bash --version $HK"
+hook_case "'bash --help <hook>' prints the help" 1 "bash --help $HK"
+hook_case "'bash -s <hook>' reads the script from stdin" 1 "bash -s $HK"
+hook_case "'python3 -V <hook>' prints the version" 1 "python3 -V $HK"
+hook_case "'node --check <hook>' only checks" 1 "node --check $HK"
+hook_case "'bash -n <hook>' only checks the syntax" 1 "bash -n $HK"
+hook_case "'sh -n <hook>' only checks the syntax" 1 "sh -n $HK"
+hook_case "'bash -c <hook>' is inline code" 1 "bash -c $HK"
+hook_case "'bash -e <hook>' (a flag, safe side) is refused" 1 "bash -e $HK"
+hook_case "'nice -n 5 bash <hook>' (a wrapper, safe side) is refused" 1 "nice -n 5 bash $HK"
+hook_case "'env -i FOO=1 bash <hook>' is refused" 1 "env -i FOO=1 bash $HK"
+hook_case "'true || bash <hook>' never runs it" 1 "true || bash $HK"
+hook_case "'exit 0 <newline> bash <hook>' (two lines) is refused" 1 "$(printf 'exit 0\nbash %s' "$HK")"
+hook_case "'bash <hook> <newline> exit 0' (two lines) is refused" 1 "$(printf 'bash %s\nexit 0' "$HK")"
+hook_case "'timeout 10 echo <hook>' does not run it" 1 "timeout 10 echo $HK"
+hook_case "'[ -f <hook> ]' alone does not run it" 1 "[ -f $HK ]"
+hook_case "'python3 -c <hook>' is inline code" 1 "python3 -c $HK"
+hook_case "'python3 <hook>.sh' (the interpreter does not fit the file) is refused" 1 "python3 $HK"
+echo "== FU B1 the exact form the constitution declares"
+exact_case() { # LABEL WANT-RC DECLARED-COMMAND REGISTERED-COMMAND [FILE-PRESENT yes|no]
+  mk_consumer core; reg_hooks "$R" "$4"
+  [ "${5:-yes}" = yes ] || find "$C/scripts/context/hooks" -type f -delete
+  printf 'SessionStart\t%s\tscripts/context/hooks/session_start.sh\nPreToolUse\t%s\tscripts/context/hooks/session_start.sh\n' "$3" "$3" >"$C/config/ctx_hook_commands.tsv"
+  run_cm check --root "$R"; eq "FU exact $1" "$2" "$RC"
+}
+exact_case "a declared form the tolerant parser cannot read is accepted when registered byte for byte" 0 'bash -c "{REL}/scripts/context/hooks/session_start.sh"' "bash -c \"$REL/scripts/context/hooks/session_start.sh\""
+exact_case "the same form with one character changed is refused" 1 'bash -c "{REL}/scripts/context/hooks/session_start.sh"' "bash -c \"$REL/scripts/context/hooks/session_start.shx\""
+exact_case "a declared form whose hook file is missing is refused" 1 'bash -c "{REL}/scripts/context/hooks/session_start.sh"' "bash -c \"$REL/scripts/context/hooks/session_start.sh\"" no
+mk_consumer core; reg_hooks "$R" "bash -c \"$REL/scripts/context/hooks/session_start.sh\""; run_cm check --root "$R"
+eq "FU exact: with no declaring table the same command is refused (the table is what makes it known)" 1 "$RC"
+echo "== FU B2 list-item fences"
+fence_case "a list fence closed at column 0: the unindented fence line opens a NEW block, the import is code" 1 '## INHERITED FROM %s/CLAUDE.md\n\n- ```\n  c\n```\n@%s/CLAUDE.md\n```\n'
+fence_case "a list fence never closed, then dedented: the import is real" 0 '## INHERITED FROM %s/CLAUDE.md\n\n- ```\n  code\n\n@%s/CLAUDE.md\n'
+fence_case "a list-like fence line indented 5 after a blank line is indented code, not a fence" 0 '## INHERITED FROM %s/CLAUDE.md\n\n     - ```\n@%s/CLAUDE.md\n'
+fence_case "a list-like fence line indented 5 inside a paragraph is text, not a fence" 0 '## INHERITED FROM %s/CLAUDE.md\n\ntext\n     - ```\n@%s/CLAUDE.md\n'
+fence_case "a list fence closed at 4 or more spaces past the item content stays open" 1 '## INHERITED FROM %s/CLAUDE.md\n\n- ```\n  c\n      ```\n  @%s/CLAUDE.md\n  ```\n'
+fence_case "a fence inside a nested list item closed at the item content is closed" 0 '## INHERITED FROM %s/CLAUDE.md\n\n1. a\n   - ```\n     x\n     ```\n@%s/CLAUDE.md\n'
+fence_case "a numbered-list fence closed at the item content is closed" 0 '## INHERITED FROM %s/CLAUDE.md\n\n1. ```\n   c\n   ```\n@%s/CLAUDE.md\n'
+fence_case "a blank line inside a list fence does not end it" 1 '## INHERITED FROM %s/CLAUDE.md\n\n- ```\n  a\n\n  @%s/CLAUDE.md\n  ```\n'
+echo "== FU R4 CRLF file, import on the last line without a line end, heading missing"
+mk_consumer core; printf '# Mine\r\n@%s/CLAUDE.md' "$REL" >"$R/CLAUDE.md"; run_cm pin-full --root "$R"; eq "FU R4 pin-full: exit 0" 0 "$RC"
+eq "FU R4 the inserted heading line ends in CRLF like the rest of the file" "$(printf '# Mine\r\n## INHERITED FROM %s/CLAUDE.md\r\n@%s/carriers/full/CLAUDE.full.md' "$REL" "$REL" | od -An -tx1 | tr -d ' \n')" "$(hex "$R/CLAUDE.md")"
+echo "== FU R5 a project path holding a backslash"
+mk_consumer core; reg_hooks "$R"; run_cm pin-full --root "$R"; NR="$SB/bk\\sl"; mv "$R" "$NR"
+printf 'HELIX-CTX ACTIVE ts=%s project=%s\n' "$(date +%s)" "$NR" >"$SB/ev_bs"
+run_cm check --root "$NR"; eq "FU R5 check on a pinned consumer under a backslash path: exit 0" 0 "$RC"
+run_cm opt-in --root "$NR" --live-evidence "$SB/ev_bs"; eq "FU R5 opt-in under a backslash path accepts the evidence: exit 0" 0 "$RC"
+
 echo "== F11"
 run_cm --help; eq "F11 --help exits 0" 0 "$RC"; has "F11 --help prints the usage" "Usage" "$OUT"
 run_cm check --help; eq "F11 check --help exits 0" 0 "$RC"
