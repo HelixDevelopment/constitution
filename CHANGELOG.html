@@ -481,13 +481,13 @@ read-only actions and the recovery commands are never blocked. Modes:
 progressive, dual (status only, never blocks), monolith (silent),
 unknown (error notice, runs as progressive).</li>
 <li><strong>Tests (RED recorded first,
-<code>docs/qa/ctx_wp4/</code>):</strong> <code>hook_cases.py</code> 66
+<code>docs/qa/ctx_wp4/</code>):</strong> <code>hook_cases.py</code> 67
 cases (47 before the round-1 review fixes) (the RED run against a no-op
 stub hook: 8 passed, 36 failed, taken on the first 45 cases; green after
 the round-5 router merge: 47 of 47);
-<code>test_context_hook_mutation.sh</code> 29 mutants, 29 killed, 0
-survived (re-run end to end after the last code edit,
-<code>docs/qa/ctx_wp4/mutation_run.txt</code>); gate
+<code>test_context_hook_mutation.sh</code> 57 mutants, 57 killed, 0
+survived after review round 2 (re-run end to end after the last code
+edit, <code>docs/qa/ctx_wp4/mutation_run.txt</code>); gate
 <code>scripts/gates/cm_context_delivery.sh</code> (PASS, control
 needles, 3 runs) with <code>cm_context_delivery_mutation_test.sh</code>
 (cases plus wrapper mutants, one documented redundant). Registered in
@@ -531,23 +531,45 @@ settings file.</li>
 <li><strong>Round-1 review fixes (PR 150, F1 to F14):</strong> (F1)
 <code>load_rule</code> credit decodes the real server's JSON
 (<code>verified</code>, <code>anchor_id</code>, <code>body</code>); (F2)
-read-only Read/Grep/Glob and allow-listed or inert Bash are no longer
-blocked (credential and declared classes stay), commit messages are
-neutralised for the router; (F3) a resumed session clears the stale mark
-when the catalogue matches (<code>fresh</code> ledger row); (F4) a cut
-or oversized stdin spool blocks a risky PreToolUse; (F5) the wrapper's
-outage screen is pure bash and matches the healthy hook's risky forms;
-(F6) the incomplete-selection note is sent once per key
+read-only Read/Grep/Glob and Bash commands the allow-list fully parses
+and allows are no longer blocked (credential and declared classes stay);
+the round-1 commit-message rewrite and inert-command denylist were
+removed in round 2 (N1, N2); (F3) a resumed session clears the stale
+mark when the catalogue matches (<code>fresh</code> ledger row); (F4) a
+cut or oversized stdin spool blocks a risky PreToolUse; (F5) the
+wrapper's outage screen is pure bash and matches the healthy hook's
+risky forms; (F6) the incomplete-selection note is sent once per key
 (<code>note</code> row) and not charged to the card budget; (F7)
 concurrency and private-file tests; (F8) <code>docs/qa/README.md</code>
 links the WP4 evidence; (F10) <code>context_declare</code> says the
 phase changes no selection; (F11) a Read ending on blank lines needs
 proof of the last text line; (F13) superseded
-<code>docs/qa/ctx_wp3</code> evidence dropped. Tests: hook suite 66
-passed 0 failed, mutation suite 55 mutants (26 new, 13 the reviewer's),
-gate 66 x 3 PASS, gate test 11 killed, router 62 passed 0 failed. Left
-open: (F9) <code>declaration.json</code> is shared per state directory
-(no session id reaches <code>context_declare</code>).</li>
+<code>docs/qa/ctx_wp3</code> evidence dropped. Tests (after round 2):
+hook suite 67 passed 0 failed, mutation suite 57 mutants killed, gate 67
+x 3 PASS. Left open: (F9) <code>declaration.json</code> is shared per
+state directory (no session id reaches
+<code>context_declare</code>).</li>
+<li><strong>Round-2 review fixes (PR 150, N1 to N7):</strong> (N1, N2,
+N3) the commit-message regex (<code>commit_text_for_router</code>) and
+the inert-command denylist (<code>inert_argv</code>) are deleted; every
+risky command is classified on its original text again, and a Bash
+command is read-only only when the allow-list fully parses and allows
+every simple command. Accepted cost: <code>git push --dry-run</code>,
+<code>gh release list|view</code> and <code>grep -r</code> are blocked
+again for their classes. Every N1 and N2 payload is a must-block case of
+the real-hook suite, plus a test that many option words after
+<code>git commit</code> finish fast (no regex over raw shell). (N4)
+reviewer mutants n1, n2, n4, n6 lived in the removed code; n3 and n4 are
+equivalent (the allow-list already refuses redirected and over-long
+commands, measured); n6, n7 and n1 are killed. (N7) mutant count
+corrected, <code>docs/CONTINUATION</code> title change reverted,
+revision of <code>docs/scripts/context_hook.md</code> bumped. Follow-up
+placeholders, none minted as an item: CON-PENDING-CTXOPT-WP4-FU-F9
+(shared declaration), -FU-N5 (a command over 20000 characters and
+<code>bash -c "ls; git push"</code> are not blocked, pre-existing),
+-FU-N6 (outage screen gaps, pre-existing), -FU-N8
+(<code>./git push --dry-run</code> is not classed as a push,
+pre-existing).</li>
 <li><strong>Honest limits:</strong> no live Claude Code session has run
 this hook; payloads are synthetic from the documented shapes. Read and
 <code>load_rule</code> credit rest on the assumed

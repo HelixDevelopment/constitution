@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-26T12:00:00Z |
+| Last modified | 2026-12-29T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -46,6 +46,8 @@ Handlers per event (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Sub
 ## Last verified
 2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 161; independent review owed. No live Claude Code session has run this hook.
 
-**Round-1 review fixes (PR 150).** Read-only actions are not blocked: Read/Grep/Glob and a Bash command the allow-list parses whole (or grep/rg without `--pre`, `git push --dry-run`, `gh release list|view`) keep only the `credential` class and declared classes, so governance files can be read. A `git commit -m` message is neutralised before the router sees it. A `load_rule` result is credited only after decoding the server's JSON (`verified` true, matching `anchor_id`, body present). A resumed session whose catalogue matches again clears the stale mark (ledger row `fresh`). The incomplete-selection note is sent once per key (ledger row `note`) and is not charged to the card budget. A cut or oversized stdin spool blocks a risky PreToolUse (exit 2). The wrapper's Python-outage screen is pure bash and matches the healthy hook's risky forms (rm/shred/find -delete, git with global options, gh, credential tokens), including JSON-escaped whitespace. `context_declare` records the phase only; it changes no selection.
+**Round-1 review fixes (PR 150).** Read-only actions are not blocked: Read/Grep/Glob and a Bash command whose every simple command the allow-list fully parses and allows (no redirection) keep only the `credential` class and declared classes, so governance files can be read. A `load_rule` result is credited only after decoding the server's JSON (`verified` true, matching `anchor_id`, body present). A resumed session whose catalogue matches again clears the stale mark (ledger row `fresh`). The incomplete-selection note is sent once per key (ledger row `note`) and is not charged to the card budget. A cut or oversized stdin spool blocks a risky PreToolUse (exit 2). The wrapper's Python-outage screen is pure bash and matches the healthy hook's risky forms (rm/shred/find -delete, git with global options, gh, credential tokens), including JSON-escaped whitespace. `context_declare` records the phase only; it changes no selection.
 
 **Router silence is not safety (review of PR 147 round 4, PR 152).** The router is advisory: an action class `none` with a null `fallback` only means the router found nothing, and `should_complete` is always false (`should` is a ranked suggestion, never the full set). The hook therefore never reads silence as "allowed" or "no rule applies": it emits no `permissionDecision` of any kind on any event (the Agent-brief rewrite returns `updatedInput` only, so the permission prompt and every other deny rule still decide), it never skips a check because the router was silent, and blocking comes only from `blocked`, a blocking class row, or the degraded path (which uses the router's own `fail_closed_risky` screen). The existing deny hooks stay the enforcing layer; this hook adds cards and a block for the classes the router does name. Test `router_silence_never_becomes_allow_or_skip`.
+
+**Round-2 review fixes (PR 150).** Decisions are made on the original, unmodified command text. The regex that neutralised commit messages and the denylist of "inert" commands are removed (they let a second command through, N1 and N2). Consequence, accepted: `git push --dry-run`, `gh release list|view` and `grep -r` are blocked again for the classes they name. Every N1 and N2 payload is a must-block case of the real-hook suite.

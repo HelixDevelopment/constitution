@@ -48,6 +48,7 @@ ok   settings_fragment_is_valid_and_registers_nothing
 ok   real_load_rule_result_is_credited_in_every_response_shape
 ok   load_rule_with_a_failed_verification_or_another_server_is_not_credited
 ok   read_only_actions_on_carriers_and_gates_are_not_blocked_but_writes_are
+ok   slow_regex_input_finishes_fast
 ok   stale_mark_clears_when_the_catalog_matches_again_on_resume
 ok   a_cut_stdin_spool_blocks_a_risky_pretooluse
 ok   python_outage_screen_matches_the_healthy_hook_on_common_risky_forms
@@ -64,4 +65,4 @@ ok   child_transcript_with_a_corrupt_boundary_record_is_not_proof
 ok   wrapper_without_a_temporary_directory_blocks_risky_and_allows_the_rest
 ok   only_cards_are_charged_to_the_context_budget
 ok   read_ending_on_a_blank_line_needs_proof_of_the_last_text_line
-66 passed, 0 failed
+67 passed, 0 failed

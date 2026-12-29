@@ -345,46 +345,14 @@ def is_recovery(table, tool, tin):
     return False
 
 
-# a commit message is data, not a command: quoted text without expansions, or a heredoc with a QUOTED tag inside `$(cat ...)`.
-# Only the text the router classifies is changed (the command itself is not), so `git commit -m "... git push ..."` is not a push.
-_COMMIT_HEAD = (r"(?<![\w-])git(?:\s+-C\s+[^\s;&|]+)?\s+commit(?:\s+(?:--?[A-Za-z][\w-]*|[\w./-]+))*\s+-[A-Za-z]*m\s+")
-_COMMIT_MSG = (r"""(?:"[^"$`\\\n]*"|'[^'\n]*'|"\$\(cat\s+<<-?\s*'(?P<tag>\w{1,30})'\n(?:(?!\n(?P=tag)\n).)*\n(?P=tag)\n\)")""")
-COMMIT_MESSAGE = re.compile("(?P<head>" + _COMMIT_HEAD + ")" + _COMMIT_MSG, re.S)
-SANITIZE_MAX = 20000
-
-
-def commit_text_for_router(cmd):
-    if not isinstance(cmd, str) or len(cmd) > SANITIZE_MAX or "commit" not in cmd:
-        return cmd
-    return COMMIT_MESSAGE.sub(lambda m: m.group("head") + "x", cmd)
-
-
-def inert_argv(router, argv):
-    """True for a command that cannot write, delete, publish or release whatever its arguments: a search or a listing,
-    `git push --dry-run`, `gh release list|view`. Anything else is not inert."""
-    if not argv:
-        return False
-    verb = os.path.basename(argv[0])
-    if verb in ("grep", "egrep", "fgrep", "rg"):
-        return not any(a.startswith("--pre") for a in argv[1:])
-    if verb in ("git", "gh"):
-        t = router.drop_globals([verb] + list(argv[1:]))
-        if verb == "git" and len(t) > 1 and t[1] == "push":
-            return any(a in ("--dry-run", "-n") for a in t[2:]) and not any(
-                a.startswith(("--receive-pack", "--exec")) for a in t[2:])
-        if verb == "gh" and len(t) > 2 and t[1] == "release":
-            return t[2] in ("list", "view")
-    return False
-
-
 def read_only_action(ctx, tool, tin):
     """True when the action cannot change anything: a Read, Grep or Glob, or a Bash command whose every simple command the
-    allow-list models as safe or is inert. The class of such an action never blocks, except credential access (a read of a
+    allow-list fully parses and allows. The class of such an action never blocks, except credential access (a read of a
     secret is the risk). Unparseable or unlisted text is never read-only."""
     if tool in ("Read", "Grep", "Glob"):
         return True
     cmd = tin.get("command")
-    if tool != "Bash" or not isinstance(cmd, str) or len(cmd) > SANITIZE_MAX:
+    if tool != "Bash" or not isinstance(cmd, str):        # the allow-list refuses a command over 20000 characters itself
         return False
     try:
         sa = ctx.router.load_allow()
@@ -392,9 +360,7 @@ def read_only_action(ctx, tool, tin):
         if not res or not res["commands"]:
             return False
         for c in res["commands"]:
-            if c["allowed"]:
-                continue
-            if c["redirs"] or not inert_argv(ctx.router, c["argv"]):
+            if not c["allowed"]:        # a redirection already makes the allow-list say "not allowed"
                 return False
         return True
     except Exception:
@@ -414,10 +380,7 @@ def handle_pretool(ctx, payload, key, path, window, mode, notes):
     declare, dnote = take_declaration(ctx.sdir)
     if dnote:
         notes.append(dnote)
-    rpay = payload
-    if tool == "Bash" and isinstance(tin.get("command"), str):
-        rpay = dict(payload, tool_input=dict(tin, command=commit_text_for_router(tin["command"])))
-    out = ctx.router.build(d, "PreToolUse", rpay, window, declare)
+    out = ctx.router.build(d, "PreToolUse", payload, window, declare)
     if read_only_action(ctx, tool, tin) and not out["blocked"]:
         keep = [c for c in out["action_classes"] if c == "credential" or c in declare.get("class_names", [])]
         by = {c["name"]: c["must"] for c in d["classes"]["classes"]}

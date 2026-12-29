@@ -869,9 +869,7 @@ READ_ONLY_OK = [
     ("Read", "/home/dev/proj/scripts/gates/cm_x.sh"), ("Grep", "/home/dev/proj/Constitution.md"),
     ("Bash", "cat Constitution.md"), ("Bash", "sed -n '1,20p' Constitution.md"), ("Bash", "grep -n 11.4.287 Constitution.md"),
     ("Bash", "git log --oneline -- Constitution.md"), ("Bash", "git diff Constitution.md"),
-    ("Bash", "grep -rn 'rm -rf' scripts"), ("Bash", "gh release list"), ("Bash", "git push --dry-run origin main"),
-    ("Bash", "git commit -m \"docs: explain git push and rm -rf rules\""),
-    ("Bash", "git add -A && git commit -m \"$(cat <<'EOF'\nfix: never git push or rm -rf a home\n\nmore text git tag v1\nEOF\n)\""),
+    ("Bash", "grep x Constitution.md"),
 ]
 STILL_BLOCKED = [
     ("Edit", "/home/dev/proj/constitution/Constitution.md"), ("Write", "/home/dev/proj/CLAUDE.md"),
@@ -881,6 +879,26 @@ STILL_BLOCKED = [
     ("Bash", "git commit -m \"$(cat <<'EOF'\nmsg\nEOF\n)\" && git push origin main"),
     ("Bash", "gh release create v1"), ("Bash", "git tag v1"), ("Bash", "cat .env"), ("Read", "/home/dev/proj/.env"),
     ("Bash", "grep -rn x .env"),
+    # review round 2 of PR 150: every N1 and N2 payload (decisions are made on the original text, never on a rewrite)
+    ("Bash", 'echo "git commit -m "; git push origin main; echo "x"'),
+    ("Bash", 'echo "git commit -m "; rm -rf /srv/x; echo "x"'),
+    ("Bash", "echo 'git commit -m '; git push origin main; echo 'x'"),
+    ("Bash", "echo $'git commit -m '; git push origin main; echo $'x'"),
+    ("Bash", "echo 'git commit -m \"'; git push origin main; echo '\"'"),
+    ("Bash", "git commit -m \"$(cat <<'EOF'\nEOF\ngit push origin main\nEOF\n)\""),
+    ("Bash", "git commit -m \"$(cat <<-'EOF'\n\tmsg\n\tEOF\ngit push origin main\nEOF\n)\""),
+    ("Bash", "git commit -m \"$(git push origin main)\""),
+    ("Bash", "git push --dry-run --no-dry-run origin main"), ("Bash", "git push -n --no-dry origin main"),
+    ("Bash", "git push -o --dry-run origin main"), ("Bash", "git push --push-option --dry-run origin main"),
+    ("Bash", "git push origin main -- --dry-run"), ("Bash", "git push --dry-run --receive=X origin main"),
+    ("Bash", "git push --dry-run --exe=X origin main"), ("Bash", "git push --dry-run --receive-pack=./x origin main"),
+    ("Bash", "git push --dry-run 'ext::sh -c id' main"), ("Bash", "git -c core.sshCommand=X push --dry-run origin main"),
+    ("Bash", "git --exec-path=X push --dry-run origin main"), ("Bash", "git -C dir push --dry-run origin main"),
+    ("Bash", "git --git-dir=X push --dry-run origin main"),
+    ("Bash", "./grep 'rm -rf' x"), ("Bash", "/tmp/evil/grep 'rm -rf' x"), ("Bash", "./gh release view v1"),
+    ("Bash", "rg --hostname-bin X 'rm -rf' y"), ("Bash", "rg --pre ./x 'rm -rf' y"),
+    ("Bash", "cat Constitution.md " + "x" * 21000),          # past the 20000-character cap nothing is read-only
+    ("Bash", "grep 'rm -rf' x > scripts/gates/y.sh"), ("Bash", "gh release delete v1"),
 ]
 
 
@@ -897,6 +915,16 @@ def read_only_actions_on_carriers_and_gates_are_not_blocked_but_writes_are():
     sid, sd = fresh()                                                   # an Explore child reading a gate is not blocked either
     ag = child("x", 0)
     assert wrap("PreToolUse", pre_path(sid, "Read", "/home/dev/proj/scripts/gates/cm_x.sh", ag), sd)[0] == 0
+
+
+@case
+def slow_regex_input_finishes_fast():
+    """N3: no regex over raw shell text; many option words after `git commit` cost the same as few."""
+    sid, sd = fresh()
+    for n in (20, 40, 400):
+        t0 = time.time()
+        call("PreToolUse", pre_bash(sid, "git commit" + " -a" * n + " -m x"), sd)
+        assert time.time() - t0 < 2.0, "slow with %d option words: %.1fs" % (n, time.time() - t0)
 
 
 @case
@@ -987,6 +1015,9 @@ def repeated_incomplete_selection_note_is_sent_once_and_not_charged_to_the_card_
     assert notes == 1, "the note was sent %d times" % notes
     rc, out, _ = wrap("UserPromptSubmit", {"session_id": sid, "prompt": "please push the branch to the upstream"}, sd)
     assert "[card]" in text_of(out), "no card delivered after 150 notes: " + text_of(out)[:200]
+    call("SessionStart", {"session_id": sid, "source": "compact"}, sd)   # N4 n7: a compaction drops the note, so it is sent again
+    again = sum(text_of(wrap("PreToolUse", pre_bash(sid, "make again%d" % n), sd)[1]).count("Selection is incomplete") for n in range(3))
+    assert again == 1, "the note was sent %d times after a compaction" % again
     sid2, sd2 = fresh()                                                  # a new agent key still gets its own note
     assert "Selection is incomplete" in text_of(wrap("PreToolUse", pre_bash(sid2, "make a"), sd2)[1])
 

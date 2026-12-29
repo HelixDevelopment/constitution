@@ -98,8 +98,7 @@ mut f1-load-rule-json-not-decoded "$HK" '    if s.lstrip().startswith("{"):' '  
 mut f1-load-rule-unverified-credited "$HK" 'return (j.get("verified") is True and isinstance' 'return (isinstance'
 mut f2-read-only-exemption-off "$HK" '    if read_only_action(ctx, tool, tin) and not out["blocked"]:' '    if False:'
 mut f2-read-only-exempts-credential "$HK" 'keep = [c for c in out["action_classes"] if c == "credential" or' 'keep = [c for c in out["action_classes"] if False or'
-mut f2-commit-message-not-neutralised "$HK" '    return COMMIT_MESSAGE.sub(lambda m: m.group("head") + "x", cmd)' '    return cmd'
-mut f2-unlisted-command-read-only "$HK" '            if c["redirs"] or not inert_argv(ctx.router, c["argv"]):' '            if False:'
+mut f2-unlisted-command-read-only "$HK" '            if not c["allowed"]:        # a redirection already makes the allow-list say "not allowed"' '            if False:'
 mut f3-fresh-row-not-written "$HK" '        append(ctx, path, agent="main", ev="SessionStart", kind="fresh")' '        pass'
 mut f4-spool-failure-allows "$SH" '  echo "context_hook: the hook input could not be spooled." >&2; [ "$EV" = PreToolUse ] && exit 2; exit 0' '  echo "context_hook: the hook input could not be spooled." >&2; exit 0'
 mut f5-wrapper-screen-misses-global-options "$SH" '([^|;&"]{0,200}[[:space:]])?(push|merge' '(push|merge'
@@ -109,4 +108,14 @@ mut f6-note-charged-to-the-budget "$HK" 'kind="emit", chars=sum(len(card_line(ct
 mut f11-blank-tail-credits "$HK" '        tail = shown[-1][-60:] if shown else ""
         if not seen or not tail or tail not in seen:' '        tail = lines[b - 1].strip()[-60:]
         if not seen or (tail and tail not in seen):'
+# review round 2 of PR 150: the reviewer's mutants n3 and n7 adopted verbatim; n1, n2, n4, n6 lived in code that is removed, so their
+# payloads are must-block cases and the mutants below re-introduce the same weakness in the remaining exemption
+# n3 (redirect check removed) is equivalent: the allow-list already reports a redirected command as not allowed (measured), so the check was deleted
+# n4 (length cap removed) is equivalent: the allow-list returns no commands for text over 20000 characters (measured); the 21000-character case stays in the suite
+mut n6-any-listed-command-or-not-read-only "$HK" '            if not c["allowed"]:        # a redirection already makes the allow-list say "not allowed"' '            if not c["allowed"] and not c["argv"]:'
+mut n7-note-kept-after-compaction "$DL" '                  "compactions": st["compactions"] + 1, "started": False, "stale": st["stale"], "noted": False}' '                  "compactions": st["compactions"] + 1, "started": False, "stale": st["stale"], "noted": st["noted"]}'
+mut n1-read-only-exemption-ignores-analyser "$HK" '        if not res or not res["commands"]:
+            return False' '        if not res:
+            return False'
+# n2 (an exception counted as read-only) cannot be driven: the analyser raised nothing on any input tried; the handler stays fail-safe (returns False)
 printf '\n%s killed, %s survived\n' "$killed" "$survived"; [ "$survived" -eq 0 ]
