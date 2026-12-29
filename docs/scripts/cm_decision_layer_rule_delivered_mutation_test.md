@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Paired §1.1 test of `CM-DECISION-LAYER-RULE-DELIVERED`: real data PASS; a core without the rule, a removed router pin and a removed path class FAIL; a missing core, router or control needle is BLIND; six wrapper mutants must each be killed.
+Paired §1.1 test of `CM-DECISION-LAYER-RULE-DELIVERED`: real data PASS; a core without the rule, a removed router pin and a removed path class FAIL; a missing core, router or control needle is BLIND; seventeen wrapper mutants must each be killed (two further no-op control mutants must survive).
 
 ## Prerequisites
 `bash`, `python3`.

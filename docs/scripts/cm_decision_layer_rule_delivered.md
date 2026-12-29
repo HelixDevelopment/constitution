@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Gate `CM-DECISION-LAYER-RULE-DELIVERED`: fails when the text an agent would load holds no decision-layer (Jev) rule. It checks that the always-loaded L0 core (`progressive/core.md`) has a §11.4.284 rule line naming the decision model and pointing to §11.4.279 and §11.4.285, and that the shadow router delivers §11.4.285, §11.4.284, §11.4.291 (prompts) and §11.4.279 (an edit of a `scripts/jev/` file) in `must` or `should`. The covenant gates for these anchors read the full carrier and cannot see this loss (Jev regression audit, scope C).
+Gate `CM-DECISION-LAYER-RULE-DELIVERED`: fails when the text an agent would load holds no decision-layer (Jev) rule. It checks that the always-loaded L0 core (`progressive/core.md`) has a §11.4.284 rule line naming the decision model and pointing to §11.4.279 and §11.4.285, and that the shadow router delivers §11.4.285, §11.4.284, §11.4.291 (prompts) and §11.4.279 (an edit of a `scripts/jev/` file) in `must` or `should`. The core rule line must also contain the word `escalates` (the below-threshold escalation of §11.4.284(C)). The same rule is checked in the four governance carriers (CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md) at the project root: a carrier that has flipped to the compact form must hold the line too; an unflipped carrier is skipped, and so is a missing carrier (known follow-up: a missing carrier is skipped silently). The covenant gates for these anchors read the full carrier and cannot see this loss (Jev regression audit, scope C).
 
 ## Prerequisites
 `bash`, `python3`.
