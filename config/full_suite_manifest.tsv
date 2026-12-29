@@ -915,6 +915,7 @@ scripts/hooks/test_guard_destructive_paths.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_evidence_store_write.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_forbidden_commands.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_nul_regression.sh	sh	entry	default	bash	-	auto
+scripts/hooks/test_guard_review_precheck.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_track_branch_label.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_work_track_binding.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_issue_sync_hooks.sh	sh	entry	heavy	bash	-	auto
@@ -1433,6 +1434,7 @@ tests/pr/test_pr_edge_cases.sh	sh	entry	default	bash	-	auto
 tests/pr/test_pr_independence.sh	sh	entry	default	bash	-	auto
 tests/pr/test_pr_lifecycle.sh	sh	entry	default	bash	-	auto
 tests/pr/test_pr_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/pr/test_pr_precheck.sh	sh	entry	default	bash	-	auto
 tests/pr/test_pr_preflight.sh	sh	entry	default	bash	-	auto
 tests/pr/test_pr_recovery.sh	sh	entry	default	bash	-	auto
 tests/prompts/allowlist_bypass_forms.py	py	excluded	-	-	-	reason: library: bypass-form injector used by tests/prompts round tests
@@ -1526,6 +1528,8 @@ tests/release/version_code_boundaries.py	py	member	default	-	tests/release/test_
 tests/replace_targets/lib/replace_targets.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/replace_targets/test_replace_targets_mutations.sh
 tests/replace_targets/test_replace_targets_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 0.51s/0.50s/0.56s over three runs (mktemp fixtures, awk/grep only, no build, no network, no Go toolchain); it is the paired §1.1 mutation proof for the go.mod replace-target derivation (tests/replace_targets/lib/replace_targets.sh) that feeds the helixqa.go_build leg of tests/helixqa/test_helixqa.sh: 12 cases, 4 proven RED-capable (hardcoded-list, directory-counts, declaration-lookup-off, one-line-form-off), incl. the defect it closes — the former hardcoded eight-target literal was blind to an added ninth target, so the leg would have run `go build ./…` and FAILed on absent topology (§11.4.1). Deliberately carries NO test-type token in its path so it neither inflates the HelixQA row count in tests/test_type_coverage.sh nor promotes HelixQA off PARTIAL (§11.4.201(1))
 tests/reporting/test_report_item_bug_states.sh	sh	entry	default	bash	-	auto
+tests/review/test_precheck.sh	sh	entry	default	bash	-	auto
+tests/review/test_precheck_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/scaling/test_parallel_scaling.sh	sh	entry	default	bash	-	auto
 tests/scaling/test_parallel_scaling_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/fixtures/bin/curl	sh	fixture	-	-	-	fixture path (not a test entry point)

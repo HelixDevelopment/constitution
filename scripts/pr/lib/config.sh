@@ -63,6 +63,9 @@ skip_reason_allowlist:T
 required_checks_assume_run:B
 parity_before_retire:B
 pr_provider:S:github|gitlab|gitea|
+precheck_required:B
+precheck_receipt_dir:T
+precheck_size_target:N
 "
 
 pr_cfg_spec() { # pr_cfg_spec KEY -> the spec token (R/S:.../I/N/L/T/B/M) or empty when unknown
@@ -108,6 +111,7 @@ pr_cfg_defaults() {
   _pr_cfg_set required_checks_assume_run "off"
   _pr_cfg_set parity_before_retire "on"
   _pr_cfg_set pr_provider ""
+  _pr_cfg_set precheck_required "on"; _pr_cfg_set precheck_receipt_dir ""; _pr_cfg_set precheck_size_target "1500"
 }
 
 pr_cfg_file() {
