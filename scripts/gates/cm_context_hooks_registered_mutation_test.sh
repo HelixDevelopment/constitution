@@ -191,4 +191,33 @@ import sys; p=sys.argv[1]; s=open(p).read(); o='blockrc() { [ "$DUAL" = 1 ] && e
 PY
 env -i HOME="$FH" PATH="$PATH" TMPDIR=/nonexistent/x HELIX_CONSTITUTION_MODE=dual bash "$d/scripts/context/context_hook.sh" PreToolUse < "$T/o3.in" >/dev/null 2>&1; rc=$?
 if [ "$rc0" = 0 ] && [ "$rc" = 2 ]; then kill_ "O3 dual mask removed from the wrapper"; else surv "O3 dual mask removed from the wrapper (ref rc=$rc0 mut rc=$rc)"; fi
+# ---- review round 2 of PR 166: mutants of the hook and installer that only the installer suite can kill (each runs the whole suite in a copy)
+# N1 an internal crash is rc 2 again; L lock wait 3 s -> 300 s; I incomplete last ledger row accepted; S staged-change refusal off;
+# M manifest name-set check off; C context hooks copied to the local file again; K --check ignores a local mode override;
+# W dual degraded text claims a block. Each must make test_install_context_hooks.sh report at least one failure.
+smut() { # name relative_file old new
+  local n="$1" f="$2" o="$3" w="$4" sd="$T/s_${1// /_}"; rm -rf "${sd:?}"; mkdir -p "$sd/tests/context" "$sd/.claude"
+  cp -a "$REAL/scripts" "$REAL/config" "$REAL/progressive" "$REAL/Constitution.md" "$REAL/.gitignore" "$sd/" 2>/dev/null; cp "$REAL/.claude/settings.json" "$sd/.claude/"
+  cp "$REAL/tests/context/test_install_context_hooks.sh" "$sd/tests/context/"
+  python3 -I - "$sd/$f" "$o" "$w" <<'PY'
+import sys; p,o,n=sys.argv[1:4]; s=open(p).read(); assert s.count(o)==1,(o,s.count(o)); open(p,"w").write(s.replace(o,n))
+PY
+  [ "$?" = 0 ] || { surv "$n (mutation did not apply)"; return; }
+  ( cd "$sd" && CTX_WP10_SCRATCH="$T" nice -n 15 bash tests/context/test_install_context_hooks.sh > "$T/s.out" 2>&1 )
+  if grep -q ' 0 failed' "$T/s.out"; then surv "$n"; else kill_ "$n ($(tail -1 "$T/s.out"))"; fi
+  rm -rf "${sd:?}"
+}
+# anti-tautology: the UNMUTATED copy must pass the whole suite, otherwise every "kill" below would be an artefact of the copy
+sd="$T/s_base"; rm -rf "${sd:?}"; mkdir -p "$sd/tests/context" "$sd/.claude"
+cp -a "$REAL/scripts" "$REAL/config" "$REAL/progressive" "$REAL/Constitution.md" "$REAL/.gitignore" "$sd/" 2>/dev/null; cp "$REAL/.claude/settings.json" "$sd/.claude/"; cp "$REAL/tests/context/test_install_context_hooks.sh" "$sd/tests/context/"
+( cd "$sd" && CTX_WP10_SCRATCH="$T" nice -n 15 bash tests/context/test_install_context_hooks.sh > "$T/s.out" 2>&1 ); rm -rf "${sd:?}"
+grep -q ' 0 failed' "$T/s.out" || { printf 'FAIL the unmutated suite copy does not pass: %s\n' "$(grep -E '^FAIL' "$T/s.out" | head -3 | tr '\n' '|')"; exit 1; }
+smut "N1 internal crash is rc 2" scripts/context/context_hook.py '        rc = 1       # not 2' '        rc = 2       # not 2'
+smut "N6 lock wait 300 s" scripts/context/delivery_log.py 'LOCK_WAIT_SECONDS = 3.0' 'LOCK_WAIT_SECONDS = 300.0'
+smut "N6 incomplete last row accepted" scripts/context/delivery_log.py '    if not data.endswith(b"\n"):' '    if False:'
+smut "N6 staged-change refusal off" scripts/context/install_context_hooks.py 'if git(root, "diff", "--cached", "--quiet", "HEAD", "--", ".claude/settings.json")[0] != 0:' 'if False:'
+smut "N6 manifest name-set check off" scripts/context/install_context_hooks.py 'if set(man) != want_names: raise ValueError("manifest names")' 'pass'
+smut "N2 context hooks copied to local file" scripts/context/install_context_hooks.py 'cur_doc, dropped_ctx = strip_ctx(cur_doc)' 'dropped_ctx = 0'
+smut "N3 --check ignores a local mode override" scripts/context/install_context_hooks.py 'if lk == "mode": out("state=mode-override' 'if False: out("state=mode-override'
+smut "N4 dual degraded text claims a block" scripts/context/context_hook.py 'DEGRADED (dual mode, nothing is blocked)' 'DEGRADED (high-risk actions are blocked until fixed)'
 printf '%d killed, %d survived\n' "$pass" "$fail"; [ "$fail" -eq 0 ]

@@ -637,6 +637,8 @@ def handle_session_start(ctx, payload, path, window, mode):
 
 def degraded(ev, raw, ctx, why):
     """Router, tables or ledger unusable: say so, and block a high-risk PreToolUse (plan 2.5)."""
+    if os.environ.get("HELIX_CONSTITUTION_MODE", "") == "dual":
+        return 0, hso(ev, "HELIX-CTX DEGRADED (dual mode, nothing is blocked): routing is down (%s)." % why), ""
     note = "HELIX-CTX DEGRADED: routing is down (%s). L0 and L1 are in force; high-risk actions are blocked until it is fixed." % why
     if ev != "PreToolUse":
         return 0, hso(ev, note), ""
@@ -754,8 +756,8 @@ def main(argv):
         raise
     except BaseException as exc:                 # a defect of the hook itself is never a traceback read as a block
         sys.stderr.write("context_hook: internal error: %s\n" % type(exc).__name__)
-        rc = 2
-    if dual and rc == 2:
+        rc = 1       # not 2: a crash of the hook is no block; the wrapper's own high-risk screen decides (progressive), dual allows
+    if dual and rc:
         sys.stderr.write("context_hook: dual mode: a block (or failure) was turned into an allow (nothing is blocked in dual mode).\n")
         return 0
     return rc

@@ -40,6 +40,34 @@ def mode_conflict(doc, trk_doc):
     if isinstance(env, dict) and MODE_KEY in env and env[MODE_KEY] != want: return env[MODE_KEY]
     return None
 
+def local_state(L, trk_doc):
+    """(kind, detail) for settings.local.json: ok | absent | invalid | mode (it overrides the registered context mode)."""
+    if not os.path.isfile(L): return "absent", None
+    try: ld = json.load(open(L))
+    except (ValueError, OSError): return "invalid", None
+    if not isinstance(ld, dict): return "invalid", None
+    mc = mode_conflict(ld, trk_doc)
+    return ("mode", mc) if mc is not None else ("ok", None)
+
+def strip_ctx(doc):
+    """doc without the hook groups that run context_hook (they are the tracked file's job, never a local setting); and how many."""
+    n = 0
+    hk = doc.get("hooks") if isinstance(doc, dict) else None
+    if not isinstance(hk, dict): return doc, 0
+    new = {}
+    for ev, groups in hk.items():
+        if not isinstance(groups, list): new[ev] = groups; continue
+        keep = []
+        for g in groups:
+            cmds = [h.get("command", "") for h in g.get("hooks", []) if isinstance(h, dict)] if isinstance(g, dict) and isinstance(g.get("hooks"), list) else []
+            if any("context_hook" in str(c) for c in cmds): n += 1
+            else: keep.append(g)
+        if keep: new[ev] = keep
+    d = dict(doc)
+    if new: d["hooks"] = new
+    else: d.pop("hooks", None)
+    return d, n
+
 def file_mode(path):
     try: return stat.S_IMODE(os.stat(path).st_mode)
     except OSError: return None
@@ -143,6 +171,9 @@ def main(argv):
     orig_mode_s = file_mode(S); orig_mode_l = file_mode(L)
     if mode == "check":
         if cur is None: out("state=absent"); out("next: --apply after the pull, or --prepare first when a local file exists"); return 1
+        lk, ld = local_state(L, trk_doc)
+        if lk == "mode": out("state=mode-override: .claude/settings.local.json sets env %s=%r, overriding the registered context mode" % (MODE_KEY, ld)); out("next: remove that key from settings.local.json"); return 1
+        if lk == "invalid": out("state=local-invalid: .claude/settings.local.json is not a valid JSON object, so the effective mode cannot be read"); out("next: fix or move that file"); return 1
         if cur == trk: out("state=ok"); return 0
         out("state=" + ("modified" if in_head_index else "conflict")); out("next: --prepare (backs up, moves unknown keys to settings.local.json)"); return 1
     if mode == "apply":
@@ -152,10 +183,10 @@ def main(argv):
             out("refused: .claude/settings.json differs from the tracked file; run --prepare first"); return 1
         else: out("ok: tracked file present, bytes equal %s" % ref_used)
         if os.path.isfile(L):
-            try: ld = json.load(open(L))
-            except ValueError: ld = None
-            mc = mode_conflict(ld, trk_doc) if ld is not None else None
-            if mc is not None:
+            lk, mc = local_state(L, trk_doc)
+            if lk == "invalid":
+                out("refused: .claude/settings.local.json is not a valid JSON object, so the effective context mode cannot be read; fix or move it."); return 1
+            if lk == "mode":
                 out("refused: .claude/settings.local.json sets env %s=%r, which overrides the tracked value; the effective context mode is not the registered one. Remove that key from settings.local.json." % (MODE_KEY, mc)); return 1
         gate = os.path.join(root, "scripts", "gates", "cm_context_hooks_registered.sh")
         if os.path.isfile(gate):
@@ -176,6 +207,7 @@ def main(argv):
         try: loc_doc = json.loads(loc_b)
         except ValueError: out("refused: .claude/settings.local.json is not valid JSON; nothing changed"); return 1
         if not isinstance(loc_doc, dict): out("refused: .claude/settings.local.json is not a JSON object"); return 1
+    cur_doc, dropped_ctx = strip_ctx(cur_doc)    # an operator-edited context hook is never copied to the local file (it would run twice); the backup keeps it
     head_doc = None
     if in_head_index:                        # a locally modified TRACKED file: what HEAD already holds is tracked content, not a local setting
         rc, hb = git(root, "show", "HEAD:.claude/settings.json")
@@ -229,6 +261,7 @@ def main(argv):
     else: os.unlink(S)
     out("backup=" + bdir)
     out("moved=%d top-level keys to .claude/settings.local.json" % (len(rem) if isinstance(rem, dict) else 0))
+    if dropped_ctx: out("warning: %d context hook group(s) in the old file were not moved (the tracked file registers them; an edited timeout or command is kept only in the backup)" % dropped_ctx)
     for p in scalar_overrides(rem, trk_doc): out("warning: settings.local.json overrides the tracked value of " + p)
     out("undo: bash scripts/context/install_context_hooks.sh --undo --backup " + bdir)
     return 0

@@ -259,6 +259,96 @@ el="$(python3 -I -c 'import sys;print("%.1f"%(float(sys.argv[2])-float(sys.argv[
 python3 -I -c 'import sys;sys.exit(0 if float(sys.argv[1])<8.0 else 1)' "$el" && [ "$bad" = 0 ] && ok "F1 perf: 16 parallel calls on a 45,000-row ledger took ${el} s (< 8 s, hook timeout 15 s), all exit 0" || no "F1 perf" "elapsed=$el failures=$bad"
 python3 -I -c 'import sys;sys.path.insert(0,sys.argv[1]);import delivery_log as d;r=d.read_rows(d.ledger_path(sys.argv[2],"s-perf"));assert len(r)==45016,len(r)' "$SB/scripts/context" "$T/f1led" 2>"$T/perf.err" && ok "F1 perf: the ledger is still a valid chain of 45,016 rows after the parallel appends" || no "F1 perf chain" "$(tail -2 "$T/perf.err")"
 
+# ---- review round 2 (PR 166): N1 progressive crash is not a block, N2 edited context hook, N3 check/apply local file, N4 wording, N6 adopted mutants
+# N1: a broken delivery_log.py (conflict marker) must not turn into rc 2 for harmless events in progressive mode; a push stays blocked
+SC="$T/hooksb_dl"; rm -rf "${SC:?}"; cp -a "$SB" "$SC"; printf '<<<<<<< HEAD\nx = (\n' >> "$SC/scripts/context/delivery_log.py"
+n1() { # name mode payload expected_rc
+  printf '%s' "$3" > "$T/n1.in"
+  env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$SC" HELIX_CONTEXT_STATE_DIR="$T/n1st" HELIX_CONSTITUTION_MODE="$2" bash "$T/hc_pt.sh" < "$T/n1.in" > "$T/n1.out" 2>&1; local rc=$?
+  [ "$rc" = "$4" ] && ok "N1: $1 -> exit $4" || no "N1: $1 expected exit $4" "rc=$rc $(head -c 200 "$T/n1.out")"; }
+n1 "progressive, broken delivery_log.py, ls" progressive "$LSP" 0
+n1 "progressive, broken delivery_log.py, Read of the broken file" progressive '{"session_id":"s-n1","hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"scripts/context/delivery_log.py"}}' 0
+n1 "progressive, broken delivery_log.py, git push stays blocked" progressive "$PUSH" 2
+n1 "dual, broken delivery_log.py, git push" dual "$PUSH" 0
+# the python entry alone: an internal crash is rc 1 (not 2) in progressive
+printf '%s' "$LSP" > "$T/n1.in"; env -i HOME="$FH" PATH="$PATH" HELIX_CONTEXT_STATE_DIR="$T/n1st" HELIX_CONSTITUTION_MODE=progressive python3 -I "$SC/scripts/context/context_hook.py" PreToolUse --root "$SC" < "$T/n1.in" >/dev/null 2>&1; rc=$?
+[ "$rc" = 1 ] && ok "N1: context_hook.py alone returns 1 (an internal error, not a block) in progressive" || no "N1 python alone rc 1" "rc=$rc"
+# N4: the dual degraded text must not claim anything is blocked
+SC="$T/hooksb_conf2"; rm -rf "${SC:?}"; cp -a "$SB" "$SC"; f="$(ls "$SC"/config/context/*.json | head -1)"; printf '<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> x\n' > "$f"
+printf '%s' "$PUSH" > "$T/n4.in"; env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$SC" HELIX_CONTEXT_STATE_DIR="$T/n4st" HELIX_CONSTITUTION_MODE=dual bash "$T/hc_pt.sh" < "$T/n4.in" > "$T/n4.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && grep -q 'DEGRADED' "$T/n4.out" && ! grep -qiE 'are blocked|was blocked|blocked until' "$T/n4.out" && ok "N4: dual degraded notice says nothing is blocked (and nothing is)" || no "N4 dual degraded wording" "rc=$rc $(head -c 300 "$T/n4.out")"
+# N6a: a ledger lock held by another process delays a dual call by at most the bounded wait (3 s), never 300 s
+python3 -I - "$SB/scripts/context" "$T/n6st" <<'PY'
+import sys, os, json
+sys.path.insert(0, sys.argv[1]); import delivery_log as d
+os.makedirs(sys.argv[2], mode=0o700, exist_ok=True)
+p = d.ledger_path(sys.argv[2], "s-n6lock")
+r = {"agent": "main", "ev": "PreToolUse", "kind": "shadow", "must": [], "should": [], "blocked": False, "catalog": "x", "seq": 1}
+r["h"] = d._chain("", {k: v for k, v in r.items() if k != "h"})
+open(p, "w").write(json.dumps(r, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n"); os.chmod(p, 0o600)
+PY
+LEDG="$(python3 -I -c 'import sys;sys.path.insert(0,sys.argv[1]);import delivery_log as d;print(d.ledger_path(sys.argv[2],"s-n6lock"))' "$SB/scripts/context" "$T/n6st")"
+python3 -I -c 'import fcntl,sys,time;f=open(sys.argv[1],"ab");fcntl.flock(f.fileno(),fcntl.LOCK_EX);time.sleep(25)' "$LEDG" & HOLD=$!
+sleep 1; printf '%s' '{"session_id":"s-n6lock","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}' > "$T/n6.in"
+t0=$(date +%s.%N); env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$SB" HELIX_CONTEXT_STATE_DIR="$T/n6st" HELIX_CONSTITUTION_MODE=dual bash "$T/hc_pt.sh" < "$T/n6.in" > "$T/n6.out" 2>&1; rc=$?; t1=$(date +%s.%N)
+kill "$HOLD" 2>/dev/null; wait "$HOLD" 2>/dev/null
+el="$(python3 -I -c 'import sys;print("%.1f"%(float(sys.argv[2])-float(sys.argv[1])))' "$t0" "$t1")"
+python3 -I -c 'import sys;sys.exit(0 if float(sys.argv[1])<8.0 else 1)' "$el" && [ "$rc" = 0 ] && ok "N6: a held ledger lock delays a dual call ${el} s (< 8 s), exit 0" || no "N6 lock wait bounded" "elapsed=$el rc=$rc"
+# N6b: a last ledger row that is complete JSON but has no newline is not appended to (the file is left as it is)
+python3 -I - "$SB/scripts/context" "$T/n6st" <<'PY'
+import sys, os, json
+sys.path.insert(0, sys.argv[1]); import delivery_log as d
+p = d.ledger_path(sys.argv[2], "s-n6inc")
+r = {"agent": "main", "ev": "PreToolUse", "kind": "shadow", "must": [], "should": [], "blocked": False, "catalog": "x", "seq": 1}
+r["h"] = d._chain("", {k: v for k, v in r.items() if k != "h"})
+open(p, "w").write(json.dumps(r, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + " "); os.chmod(p, 0o600)   # complete JSON, no newline (one trailing space: dropping the last char still parses)
+PY
+LEDI="$(python3 -I -c 'import sys;sys.path.insert(0,sys.argv[1]);import delivery_log as d;print(d.ledger_path(sys.argv[2],"s-n6inc"))' "$SB/scripts/context" "$T/n6st")"
+s0="$(stat -c %s "$LEDI")"; printf '%s' '{"session_id":"s-n6inc","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}' > "$T/n6.in"
+env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$SB" HELIX_CONTEXT_STATE_DIR="$T/n6st" HELIX_CONSTITUTION_MODE=dual bash "$T/hc_pt.sh" < "$T/n6.in" > "$T/n6.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && [ "$(stat -c %s "$LEDI")" = "$s0" ] && ok "N6: an incomplete last ledger row is not appended to (exit 0, file unchanged)" || no "N6 incomplete last row" "rc=$rc size=$(stat -c %s "$LEDI") was $s0"
+# N6c: a staged change to the tracked file is refused by prepare, nothing changed
+S="$T/t7s"; rm -rf "${S:?}"; mkdir -p "$S"
+( cd "$S" && G init -q -b main && cp "$REAL/.gitignore" . && mkdir -p .claude && cp "$REAL/.claude/settings.json" .claude/settings.json && G add -A && G add -f .claude/settings.json && G commit -qm tracked \
+  && python3 -I -c 'import json;d=json.load(open(".claude/settings.json"));d["permissions"]={"allow":["Bash(ls:*)"]};json.dump(d,open(".claude/settings.json","w"),indent=2)' && G add -f .claude/settings.json )
+cp "$S/.claude/settings.json" "$T/t7s.orig"
+run --prepare --root "$S" --from HEAD > "$T/t7s.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q 'staged change' "$T/t7s.out" && cmp -s "$S/.claude/settings.json" "$T/t7s.orig" && [ ! -e "$S/.claude/settings.local.json" ] && ok "N6: prepare refuses a staged change to the tracked file, nothing changed" || no "N6 staged change refused" "rc=$rc $(cat "$T/t7s.out")"
+# N6d: a manifest that names a local file the backup never had is refused before the live file is written
+S="$(mksb u4)"; ( cd "$S" && mkdir -p .claude && printf '%s\n' "$OPER" > .claude/settings.json )
+run --prepare --root "$S" --from up > "$T/u4p.out" 2>&1; BU="$(sed -n 's/^backup=//p' "$T/u4p.out" | head -1)"
+printf '{}\n' > "$BU/settings.local.json"; printf '%s  settings.local.json\n' "$(sha256sum "$BU/settings.local.json" | cut -d' ' -f1)" >> "$BU/manifest.sha256"   # a known name that this backup never had (had_local is false)
+run --undo --root "$S" --backup "$BU" > "$T/u4u.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && [ ! -e "$S/.claude/settings.json" ] && ok "N6: a manifest naming a local file the backup never had is refused, nothing written" || no "N6 manifest name set" "rc=$rc $(cat "$T/u4u.out")"
+# N2: an operator-edited context hook is not copied into settings.local.json (it would run twice); own non-context hooks are kept
+S="$T/t2"; rm -rf "${S:?}"; mkdir -p "$S"
+EDITED="$(python3 -I - "$REAL/.claude/settings.json" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]))
+d["hooks"]["PostToolUse"][0]["hooks"][0]["timeout"]=30
+d["hooks"]["Stop"]=[{"hooks":[{"type":"command","command":"echo stop"}]}]
+print(json.dumps(d,indent=2))
+PY
+)"
+( cd "$S" && G init -q -b main && cp "$REAL/.gitignore" . && mkdir -p .claude && cp "$REAL/.claude/settings.json" .claude/settings.json && G add -A && G add -f .claude/settings.json && G commit -qm tracked && printf '%s\n' "$EDITED" > .claude/settings.json )
+run --prepare --root "$S" --from HEAD > "$T/t2.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && ok "N2: prepare with an edited context hook rc 0" || no "N2 prepare rc 0" "rc=$rc $(cat "$T/t2.out")"
+chk "N2: no context hook was copied into settings.local.json" bash -c "! grep -q context_hook '$S/.claude/settings.local.json'"
+chk "N2: the operator's own Stop hook was kept in settings.local.json" bash -c "grep -q 'echo stop' '$S/.claude/settings.local.json'"
+chk "N2: the edited context hook is warned about and kept in the backup" bash -c "grep -q 'context hook group' '$T/t2.out' && grep -rq '\"timeout\": 30' \"\$(sed -n 's/^backup=//p' '$T/t2.out' | head -1)/settings.json\""
+# N3: --check reports a local mode override and an invalid local file; --apply refuses an invalid local file
+S="$(mksb c1)"; ( cd "$S" && mkdir -p .claude && cp "$REAL/.claude/settings.json" .claude/settings.json && printf '{"env":{"HELIX_CONSTITUTION_MODE":"progressive"}}\n' > .claude/settings.local.json )
+run --check --root "$S" --from up > "$T/c1.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q 'state=mode-override' "$T/c1.out" && ok "N3: --check reports a local progressive override (rc 1, not state=ok)" || no "N3 check mode override" "rc=$rc $(cat "$T/c1.out")"
+S="$(mksb c2)"; ( cd "$S" && mkdir -p .claude && cp "$REAL/.claude/settings.json" .claude/settings.json && printf '{not json\n' > .claude/settings.local.json )
+run --check --root "$S" --from up > "$T/c2.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q 'state=local-invalid' "$T/c2.out" && ok "N3: --check reports an invalid settings.local.json (rc 1)" || no "N3 check invalid local" "rc=$rc $(cat "$T/c2.out")"
+run --apply --root "$S" --from up > "$T/c2a.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q 'not a valid JSON object' "$T/c2a.out" && ok "N3: --apply refuses an invalid settings.local.json (rc 1)" || no "N3 apply invalid local" "rc=$rc $(cat "$T/c2a.out")"
+S="$(mksb c3)"; ( cd "$S" && mkdir -p .claude && cp "$REAL/.claude/settings.json" .claude/settings.json )
+run --check --root "$S" --from up > "$T/c3.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && grep -q 'state=ok' "$T/c3.out" && ok "N3 false-positive guard: --check without a local file stays state=ok rc 0" || no "N3 check ok" "rc=$rc $(cat "$T/c3.out")"
+
 # 7 nothing real was touched
 [ "$(sha256sum "$REAL/.claude/settings.json" | cut -d' ' -f1)" = "$real_before" ] && ok "the real checkout's .claude/settings.json is unchanged" || no "real settings.json unchanged"
 [ -z "$(ls -A "$FH")" ] && ok "fake HOME stayed empty" || no "fake HOME stayed empty" "$(ls -A "$FH")"
