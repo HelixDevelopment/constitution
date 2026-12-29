@@ -1,7 +1,7 @@
 # Unfiled follow-up register (CON-PENDING placeholders, 2026-12-29)
 
 **Revision:** 2
-**Last modified:** 2026-12-29T17:45:00Z
+**Last modified:** 2026-12-29T17:44:00Z
 
 Register of every `CON-PENDING-*` follow-up placeholder that the Markdown documents under `docs/` (excluding `docs/qa/`,
 the tracker exports and the changelogs) name, read on `github/main` ab7f7d49 (merged into this branch). Each row gives the
