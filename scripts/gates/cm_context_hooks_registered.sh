@@ -4,10 +4,13 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #
 # Purpose : assert that the tracked project .claude/settings.json registers exactly the context hooks of
 #           config/ctx_hook_commands.tsv: every event/matcher/command/timeout present, the command path resolving to a real
-#           script, onFailure present where the table has it (PreToolUse: block), no other hook in the file, the env mode row
-#           (dual), the file tracked, the ignore rule allowing exactly .claude/settings.json, and no second tracked file under
-#           .claude/. Two control needles (§11.4.273): a known-good document built from the table passes the checker and the
-#           same document with one hook dropped fails it.
+#           script, no other hook in the file, the env mode row (dual), the file tracked, the ignore rule allowing exactly the
+#           root .claude/settings.json (nested .claude/ directories stay ignored), and no second tracked file under .claude/.
+#           The whole document must EQUAL the document generated from the table: any extra key at any level (disableAllHooks,
+#           async/if on a hook, permissions, apiKeyHelper, statusLine, other env keys, a duplicated entry) is a FAIL.
+#           Dual blocks nothing: a table row with onFailure block, or a dual command without the exit-0 mask, makes the table
+#           itself unusable (BLIND). Control needles (§11.4.273): the known-good document built from the table passes the checker;
+#           the same document with one hook dropped, with disableAllHooks added, and with async added to a hook each fail it.
 #           Honest boundary: registration is necessary, not sufficient; the live `HELIX-CTX DUAL` line of a real session is
 #           the operator proof (docs/scripts/install_context_hooks.md).
 # Usage   : cm_context_hooks_registered.sh [PROJECT_ROOT]      (default: the repository root)
@@ -32,7 +35,34 @@ for c in lines:
     if c[0] == "@env": envs[c[1]] = c[4]
     else: rows.append(c)
 if not rows: blind("table has no hook rows")
-if not any(r[0] == "PreToolUse" and r[3] == "block" for r in rows): blind("table has no PreToolUse row with onFailure block")
+if envs.get("HELIX_CONSTITUTION_MODE") == "dual":
+    for r in rows:
+        if r[3] != "-": blind("table row %s has onFailure %r: a blocking failure policy is not allowed while the mode is dual" % (r[0], r[3]))
+        if '= dual ] && exit 0' not in r[4] or 'HELIX_CONSTITUTION_MODE:-dual' not in r[4]: blind("table row %s lacks the dual exit-0 mask in its command" % r[0])
+
+def expected():
+    good = {"env": dict(envs), "hooks": {}}
+    for ev, matcher, timeout, onf, cmd in rows:
+        h = {"type": "command", "command": cmd, "timeout": int(timeout)}
+        if onf != "-": h["onFailure"] = onf
+        e = {"hooks": [h]}
+        if matcher: e["matcher"] = matcher
+        good["hooks"].setdefault(ev, []).append(e)
+    return good
+
+def diffpaths(a, b, p=""):
+    if isinstance(a, dict) and isinstance(b, dict):
+        r = []
+        for k in sorted(set(a) | set(b)):
+            if k not in a: r.append("missing " + p + "/" + k)
+            elif k not in b: r.append("unexpected " + p + "/" + k)
+            else: r += diffpaths(a[k], b[k], p + "/" + k)
+        return r
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        r = []
+        for i, (x, y) in enumerate(zip(a, b)): r += diffpaths(x, y, "%s[%d]" % (p, i))
+        return r
+    return [] if a == b else ["differs at " + (p or "/")]
 
 def check(doc, root_for_paths):
     f = []
@@ -59,6 +89,9 @@ def check(doc, root_for_paths):
         rel = cmd.split('"$CLAUDE_PROJECT_DIR/')[1].split('"')[0] if '"$CLAUDE_PROJECT_DIR/' in cmd else None
         if rel is None: f.append("command of %s does not use $CLAUDE_PROJECT_DIR" % ev)
         elif root_for_paths and not os.path.isfile(os.path.join(root_for_paths, rel)): f.append("command path does not exist: %s" % rel)
+    if not f:
+        exp = expected()
+        if doc != exp: f.append("settings.json differs from the document generated from the table: %s" % ", ".join(diffpaths(doc, exp)[:6]))
     for ev, ents in hooks.items():
         for e in ents if isinstance(ents, list) else []:
             for h in (e.get("hooks", []) if isinstance(e, dict) else []):
@@ -68,19 +101,14 @@ def check(doc, root_for_paths):
         if envd.get(k) != v: f.append("env %s is %r, table says %r" % (k, envd.get(k), v))
     return f
 
-# control needles on the checker itself
-good = {"env": dict(envs), "hooks": {}}
-for ev, matcher, timeout, onf, cmd in rows:
-    h = {"type": "command", "command": cmd, "timeout": int(timeout)}
-    if onf != "-": h["onFailure"] = onf
-    e = {"hooks": [h]}
-    if matcher: e["matcher"] = matcher
-    good["hooks"].setdefault(ev, []).append(e)
+good = expected()
 if check(good, None): blind("instrument: the known-good document built from the table does not pass: %r" % check(good, None))
 bad = json.loads(json.dumps(good)); del bad["hooks"][rows[0][0]]
 if not check(bad, None): blind("instrument: a document with a dropped hook passes (checker blind)")
-bad = json.loads(json.dumps(good)); bad["hooks"]["PreToolUse"][0]["hooks"][0].pop("onFailure")
-if not check(bad, None): blind("instrument: a document without onFailure passes (checker blind)")
+bad = json.loads(json.dumps(good)); bad["disableAllHooks"] = True
+if not check(bad, None): blind("instrument: a document with disableAllHooks passes (checker blind)")
+bad = json.loads(json.dumps(good)); bad["hooks"]["PreToolUse"][0]["hooks"][0]["async"] = True
+if not check(bad, None): blind("instrument: a document with an async hook passes (checker blind)")
 
 findings = []
 S = os.path.join(root, ".claude", "settings.json")
@@ -94,7 +122,7 @@ if os.path.isdir(os.path.join(root, ".git")) or os.path.isfile(os.path.join(root
     if git("ls-files", "--error-unmatch", ".claude/settings.json").returncode != 0: findings.append("not tracked: .claude/settings.json is not in the git index")
     extra = [p for p in git("ls-files", ".claude").stdout.split("\n") if p and p != ".claude/settings.json"]
     if extra: findings.append("second tracked file under .claude/: %s" % ", ".join(extra))
-    for probe, want in ((".claude/zz_probe.json", True), (".claude/settings.local.json", True), (".claude/sub/zz_probe", True), (".claude/settings.json", False)):
+    for probe, want in ((".claude/zz_probe.json", True), (".claude/settings.local.json", True), (".claude/sub/zz_probe", True), ("zz/sub/.claude/settings.json", True), ("zz/a/.claude/.credentials.json", True), ("zz/x/.claude/projects/s.jsonl", True), ("zz/.claude/settings.local.json", True), (".claude/settings.json", False)):
         ign = git("check-ignore", "-q", "--no-index", probe).returncode == 0
         if ign != want: findings.append("ignore rule: %s is %s, must be %s" % (probe, "ignored" if ign else "not ignored", "ignored" if want else "not ignored"))
 else: print("note: not a git work tree; tracked-ness and ignore rule not checked")

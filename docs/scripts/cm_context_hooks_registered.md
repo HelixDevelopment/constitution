@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Gate `CM-CONTEXT-HOOKS-REGISTERED`. Asserts that the tracked `.claude/settings.json` registers exactly the hooks of `config/ctx_hook_commands.tsv`: event, matcher, command, timeout, `onFailure: block` on PreToolUse, a command path that resolves to a real script, no other hook, the env mode row (`dual`), the file tracked, the ignore rule allowing exactly `.claude/settings.json`, and no second tracked file under `.claude/`.
+Gate `CM-CONTEXT-HOOKS-REGISTERED`. Asserts that the tracked `.claude/settings.json` registers exactly the hooks of `config/ctx_hook_commands.tsv`: event, matcher, command, timeout, no `onFailure` key, the dual mask in every command (a hook can never block), a command path that resolves to a real script, no other hook, the env mode row (`dual`), the file tracked, the ignore rule allowing exactly `.claude/settings.json`, no second tracked file under `.claude/`, and finally that the whole document equals the one generated from the table (so `disableAllHooks`, `async`, `if`, permission or `env` additions such as TMPDIR fail). The ignore rule must also ignore nested `.claude/` directories.
 
 ## Prerequisites
 `python3`, `git`.
@@ -33,7 +33,7 @@ bash scripts/gates/cm_context_hooks_registered.sh [PROJECT_ROOT]
 One finding line per problem, then `VERDICT<TAB>PASS|FAIL|BLIND`. Exit 0 PASS, 1 FAIL, 2 BLIND (table, file or python unreadable, or a control needle failed).
 
 ## Edge cases
-Two control needles run first (known-good document passes, the same with one hook dropped or without `onFailure` fails); a blind checker reports BLIND, never PASS. Outside a git work tree the tracked and ignore checks are skipped with a note.
+Four control needles run first (known-good document passes; one hook dropped, `disableAllHooks` added, or `async` added fails). A table row with `onFailure` other than `-` in dual mode, or a command without the dual mask, is BLIND; a blind checker reports BLIND, never PASS. Outside a git work tree the tracked and ignore checks are skipped with a note.
 
 ## Internal behaviour
 Read-only; git is only queried (`ls-files`, `check-ignore --no-index`).
@@ -42,4 +42,4 @@ Read-only; git is only queried (`ls-files`, `check-ignore --no-index`).
 [install_context_hooks](install_context_hooks.md), [cm_context_hooks_registered_mutation_test](cm_context_hooks_registered_mutation_test.md).
 
 ## Last verified
-2026-12-29: PASS on the worktree. Registration is necessary, not sufficient.
+2026-12-29 (round-1 fixes): PASS on the worktree. Registration is necessary, not sufficient.

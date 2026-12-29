@@ -24,7 +24,7 @@ run() { env HOME="$FH" bash "$INST" "$@"; }
 # sandbox: main without settings.json, branch up with the tracked file
 mksb() { local d="${T:?}/${1:?}"; mkdir -p "$d"; ( cd "$d" && G init -q -b main && cp "$REAL/.gitignore" . && printf 'x\n' > a.txt && G add -A && G commit -qm base \
   && G checkout -qb up && mkdir -p .claude && cp "$REAL/.claude/settings.json" .claude/settings.json && G add -f .claude/settings.json && G commit -qm tracked && G checkout -q main ); echo "$d"; }
-OPER='{"env":{"FOO":"bar","HELIX_CONSTITUTION_MODE":"progressive"},"permissions":{"allow":["Bash(ls:*)"]},"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"bash /home/x/label_sync.sh","timeout":5}]}],"Stop":[{"hooks":[{"type":"command","command":"echo stop"}]}]}}'
+OPER='{"env":{"FOO":"bar"},"permissions":{"allow":["Bash(ls:*)"]},"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"bash /home/x/label_sync.sh","timeout":5}]}],"Stop":[{"hooks":[{"type":"command","command":"echo stop"}]}]}}'
 leaves() { python3 -I - "$@" <<'PY'
 import json,sys
 def walk(v,p=()):
@@ -112,17 +112,153 @@ grep -q 'HELIX-CTX DUAL' "$T/ss.out" && [ "$rc" = 0 ] && ok "registered SessionS
 printf '{"session_id":"s-wp10","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls -la"}}' > "$T/pt.json"
 env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$REAL" HELIX_CONTEXT_STATE_DIR="$T/st" HELIX_CONSTITUTION_MODE=dual bash "$T/hc_pt.sh" < "$T/pt.json" > "$T/pt.out" 2>&1; rc=$?
 if [ "$rc" = 0 ] && ! grep -q 'permissionDecision' "$T/pt.out"; then ok "router-safe command: hook exits 0 and never emits a permissionDecision (cannot skip a deny hook)"; else no "safe verdict emits no permission decision" "rc=$rc $(head -c 300 "$T/pt.out")"; fi
-chk "PreToolUse matcher is * and onFailure is block (no narrowing a deny hook could be skipped by)" python3 -I -c '
+chk "PreToolUse matcher is * and NO hook carries onFailure (a failing hook can never block the operator)" python3 -I -c '
 import json,sys
-d=json.load(open(sys.argv[1]))["hooks"]["PreToolUse"]
-assert len(d)==1 and d[0]["matcher"]=="*" and d[0]["hooks"][0]["onFailure"]=="block"
-assert "permissionDecision" not in json.dumps(d)' "$REAL/.claude/settings.json"
+doc=json.load(open(sys.argv[1])); d=doc["hooks"]["PreToolUse"]
+assert len(d)==1 and d[0]["matcher"]=="*" and "onFailure" not in d[0]["hooks"][0]
+assert "onFailure" not in json.dumps(doc) and "permissionDecision" not in json.dumps(d)' "$REAL/.claude/settings.json"
+# F-3 (corrected): only a risky word or path in the text blocks in progressive mode; plain `grep -r` is allowed
+for c in 'grep -r foo .' 'grep -r password .'; do
+  printf '{"session_id":"s-f9","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s"}}' "$c" > "$T/f9.json"
+  env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$REAL" HELIX_CONTEXT_STATE_DIR="$T/st9" HELIX_CONSTITUTION_MODE=progressive bash "$REAL/scripts/context/context_hook.sh" PreToolUse < "$T/f9.json" > "$T/f9.out" 2>&1; rc=$?
+  [ "$rc" = 0 ] && ok "F-3: '$c' is not blocked in progressive mode" || no "F-3 plain grep -r allowed ($c)" "rc=$rc"
+done
 # F-3: commit messages that mention a risky command are blocked by the current hook (accepted cost, documented)
 printf '%s' '{"session_id":"s-f3","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git commit -F - <<EOF\nnote: do not git push or rm -rf here\nEOF"}}' > "$T/f3.json"
 env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$REAL" HELIX_CONTEXT_STATE_DIR="$T/st3" HELIX_CONSTITUTION_MODE=progressive bash "$REAL/scripts/context/context_hook.sh" PreToolUse < "$T/f3.json" > "$T/f3.out" 2>&1; rc=$?
 [ "$rc" = 2 ] && ok "F-3: a heredoc commit message that mentions git push / rm -rf is blocked in progressive mode (documented cost)" || no "F-3 blocked" "rc=$rc"
 env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$REAL" HELIX_CONTEXT_STATE_DIR="$T/st4" HELIX_CONSTITUTION_MODE=dual bash "$REAL/scripts/context/context_hook.sh" PreToolUse < "$T/f3.json" > "$T/f3d.out" 2>&1; rc=$?
 [ "$rc" = 0 ] && ok "F-3: the same payload in dual mode (the registered mode) is not blocked" || no "F-3 dual not blocked" "rc=$rc"
+# ---- review round 1 (PR 166): F3 nested ignore, F4 undo safety, F6 mode override, F7 modified tracked file, F9-F13 minors
+S="$(mksb ig2)"; ( cd "$S" && mkdir -p sub/.claude tests/a/.claude scripts/x/.claude/projects && : > sub/.claude/settings.json && : > tests/a/.claude/.credentials.json && : > scripts/x/.claude/projects/s.jsonl && : > sub/.claude/settings.local.json )
+for f in sub/.claude/settings.json tests/a/.claude/.credentials.json scripts/x/.claude/projects/s.jsonl sub/.claude/settings.local.json; do chk "F3: nested $f stays ignored" bash -c "cd '$S' && git check-ignore -q $f"; done
+# F4a: an edit made after prepare is never overwritten by undo
+S="$(mksb u1)"; ( cd "$S" && mkdir -p .claude && printf '%s\n' "$OPER" > .claude/settings.json )
+run --prepare --root "$S" --from up > "$T/u1p.out" 2>&1; BU="$(sed -n 's/^backup=//p' "$T/u1p.out" | head -1)"
+printf '{"edited":"after prepare"}\n' > "$S/.claude/settings.json"
+run --undo --root "$S" --backup "$BU" > "$T/u1u.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q 'settings.json changed after prepare' "$T/u1u.out" && [ "$(cat "$S/.claude/settings.json")" = '{"edited":"after prepare"}' ] && ok "F4a: undo refuses and keeps a settings.json edited after prepare" || no "F4a undo keeps a post-prepare edit" "rc=$rc $(cat "$T/u1u.out")"
+# F4b: an empty manifest or a tampered backup is refused BEFORE the live file is written
+S="$(mksb u2)"; ( cd "$S" && mkdir -p .claude && printf '%s\n' "$OPER" > .claude/settings.json )
+run --prepare --root "$S" --from up > "$T/u2p.out" 2>&1; BU="$(sed -n 's/^backup=//p' "$T/u2p.out" | head -1)"
+printf 'LIVE\n' > "$S/.claude/settings.json"; : > "$BU/manifest.sha256"; printf 'TAMPER\n' > "$BU/settings.json"
+run --undo --root "$S" --backup "$BU" > "$T/u2u.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && [ "$(cat "$S/.claude/settings.json")" = LIVE ] && ok "F4b: empty manifest + tampered backup refused, live file untouched" || no "F4b empty manifest refused before writing" "rc=$rc live=$(cat "$S/.claude/settings.json") $(cat "$T/u2u.out")"
+S="$(mksb u3)"; ( cd "$S" && mkdir -p .claude && printf '%s\n' "$OPER" > .claude/settings.json )
+run --prepare --root "$S" --from up > "$T/u3p.out" 2>&1; BU="$(sed -n 's/^backup=//p' "$T/u3p.out" | head -1)"
+printf '../x  settings.json\n' > "$BU/manifest.sha256"
+run --undo --root "$S" --backup "$BU" > "$T/u3u.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && ok "F4b: a manifest naming a path outside the backup is refused" || no "F4b manifest path refused" "rc=$rc"
+# F6: a local mode override is refused at prepare and reported at apply
+S="$(mksb m1)"; ( cd "$S" && mkdir -p .claude && printf '{"env":{"HELIX_CONSTITUTION_MODE":"progressive"}}\n' > .claude/settings.json )
+cp "$S/.claude/settings.json" "$T/m1.orig"
+run --prepare --root "$S" --from up > "$T/m1.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q 'overriding the registered context mode' "$T/m1.out" && cmp -s "$S/.claude/settings.json" "$T/m1.orig" && [ ! -e "$S/.claude/settings.local.json" ] && ok "F6: prepare refuses to carry a local progressive mode; nothing changed" || no "F6 prepare refuses a mode override" "rc=$rc $(cat "$T/m1.out")"
+S="$(mksb m2)"; ( cd "$S" && mkdir -p .claude && printf '{"env":{"HELIX_CONSTITUTION_MODE":"progressive"}}\n' > .claude/settings.local.json )
+run --apply --root "$S" --from up > "$T/m2.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q 'overrides the tracked value' "$T/m2.out" && ok "F6: apply returns 1 when settings.local.json overrides the mode" || no "F6 apply flags the override" "rc=$rc $(cat "$T/m2.out")"
+S="$(mksb m3)"; ( cd "$S" && mkdir -p .claude && printf '{"env":{"HELIX_CONSTITUTION_MODE":"dual","K":"v"}}\n' > .claude/settings.json )
+run --prepare --root "$S" --from up > "$T/m3.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && ok "F6 false-positive guard: a local mode equal to the registered one is carried (rc 0)" || no "F6 same mode is allowed" "rc=$rc $(cat "$T/m3.out")"
+# F7: a locally modified TRACKED file: the pull must work afterwards and the old context hooks are not copied
+S="$T/t7"; mkdir -p "$S"
+OLD="$(python3 -I - "$REAL/.claude/settings.json" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]))
+for ev,es in d["hooks"].items():
+    for e in es:
+        for h in e["hooks"]:
+            h["command"]='bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" '+ev
+            if ev=="PreToolUse": h["onFailure"]="block"
+d["env"]["OLDONLY"]="1"
+print(json.dumps(d,indent=2))
+PY
+)"
+( cd "$S" && G init -q -b main && cp "$REAL/.gitignore" . && mkdir -p .claude && printf '%s\n' "$OLD" > .claude/settings.json && G add -A && G add -f .claude/settings.json && G commit -qm old \
+  && G checkout -qb up && cp "$REAL/.claude/settings.json" .claude/settings.json && G commit -qam new && G checkout -q main \
+  && python3 -I -c 'import json;d=json.load(open(".claude/settings.json"));d["permissions"]={"allow":["Bash(ls:*)"]};json.dump(d,open(".claude/settings.json","w"),indent=2)' )
+run --prepare --root "$S" --from up > "$T/t7.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && ok "F7: prepare of a locally modified tracked file rc 0" || no "F7 prepare rc 0" "rc=$rc $(cat "$T/t7.out")"
+chk "F7: the old context hooks were not copied into settings.local.json" bash -c "! grep -q context_hook '$S/.claude/settings.local.json'"
+chk "F7: the local permission survived in settings.local.json" bash -c "grep -q 'Bash(ls:\*)' '$S/.claude/settings.local.json'"
+chk "F7: the tracked file is clean again (no local change left)" bash -c "cd '$S' && git diff --quiet HEAD -- .claude/settings.json"
+chk "F7: the pull now succeeds" bash -c "cd '$S' && git -c user.name=t -c user.email=t@t merge --no-edit up"
+# F11: a symlinked backups directory is refused
+S="$(mksb sl)"; ( cd "$S" && mkdir -p .claude "$T/elsewhere" && printf '%s\n' "$OPER" > .claude/settings.json && ln -s "$T/elsewhere" .claude/backups )
+run --prepare --root "$S" --from up > "$T/sl.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && [ -z "$(ls -A "$T/elsewhere")" ] && ok "F11: a symlinked .claude/backups is refused, nothing written outside" || no "F11 symlinked backups" "rc=$rc $(cat "$T/sl.out")"
+# F12: HOME unset still refuses via the passwd entry; GIT_* variables are ignored
+HD="$(env -u HOME python3 -I -c 'import sys;sys.path.insert(0,sys.argv[1]);import install_context_hooks as m;print("|".join(sorted(m.homes())))' "$REAL/scripts/context")"
+[ -n "$HD" ] && ok "F12: with HOME unset the home directory still comes from the passwd entry" || no "F12 HOME unset" "homes=$HD"
+S="$(mksb gv)"; ( cd "$S" && mkdir -p .claude && printf '%s\n' "$OPER" > .claude/settings.json )
+env HOME="$FH" GIT_DIR=/nonexistent GIT_INDEX_FILE=/nonexistent GIT_WORK_TREE=/nonexistent bash "$INST" --prepare --root "$S" --from up > "$T/gv.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && ok "F12: inherited GIT_DIR / GIT_INDEX_FILE / GIT_WORK_TREE do not redirect the installer" || no "F12 GIT_* ignored" "rc=$rc $(cat "$T/gv.out")"
+# F13: undo restores the original file mode
+S="$(mksb md)"; ( cd "$S" && mkdir -p .claude && printf '%s\n' "$OPER" > .claude/settings.json && chmod 0640 .claude/settings.json )
+run --prepare --root "$S" --from up > "$T/md.out" 2>&1; BM="$(sed -n 's/^backup=//p' "$T/md.out" | head -1)"
+run --undo --root "$S" --backup "$BM" >/dev/null 2>&1
+[ "$(stat -c %a "$S/.claude/settings.json")" = 640 ] && ok "F13: undo restores the original mode 0640" || no "F13 mode restored" "mode=$(stat -c %a "$S/.claude/settings.json")"
+[ "$(stat -c %a "$BM/settings.json")" = 600 ] && ok "backup files are mode 0600" || no "backup file mode 0600"
+
+# ---- F1: registration never locks the operator out in dual mode (the REAL registered commands, every failure mode)
+SB="$T/hooksb"; mkdir -p "$SB"; ( cd "$REAL" && cp -a scripts config progressive Constitution.md "$SB/" 2>/dev/null ); rm -rf "${SB:?}/scripts/gates" 2>/dev/null
+PUSH='{"session_id":"s-f1","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push origin main"}}'
+EDIT='{"session_id":"s-f1","hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"Constitution.md","old_string":"a","new_string":"b"}}'
+LSP='{"session_id":"s-f1","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}'
+dualrc() { # name project_dir payload [extra env assignments...] ; runs the REAL registered PreToolUse command
+  local n="$1" pd="$2" pl="$3"; shift 3
+  printf '%s' "$pl" > "$T/f1.in"
+  env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$pd" HELIX_CONTEXT_STATE_DIR="$T/f1st" HELIX_CONSTITUTION_MODE=dual "$@" bash "$T/hc_pt.sh" < "$T/f1.in" > "$T/f1.out" 2>&1; local rc=$?
+  [ "$rc" = 0 ] && ok "F1 dual: $n -> exit 0" || no "F1 dual: $n must exit 0" "rc=$rc $(head -c 200 "$T/f1.out")"; }
+dualrc "healthy risky push" "$SB" "$PUSH"
+dualrc "TMPDIR unusable (mktemp fails)" "$SB" "$LSP" TMPDIR=/nonexistent/dir
+dualrc "TMPDIR unusable, risky push" "$SB" "$PUSH" TMPDIR=/nonexistent/dir
+: > "$T/notadir"; dualrc "state dir is a file (unwritable), push" "$SB" "$PUSH" HELIX_CONTEXT_STATE_DIR="$T/notadir"
+dualrc "state dir is a file, governance edit" "$SB" "$EDIT" HELIX_CONTEXT_STATE_DIR="$T/notadir"
+mkdir -p "$T/nopy"; for b in bash nice head mktemp rm dirname cat; do ln -sf "$(command -v $b)" "$T/nopy/$b"; done
+printf '%s' "$PUSH" > "$T/f1.in"; env -i HOME="$FH" PATH="$T/nopy" CLAUDE_PROJECT_DIR="$SB" HELIX_CONTEXT_STATE_DIR="$T/f1st" HELIX_CONSTITUTION_MODE=dual "$T/nopy/bash" "$T/hc_pt.sh" < "$T/f1.in" > "$T/f1.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && ok "F1 dual: python3 missing -> exit 0" || no "F1 dual: python3 missing" "rc=$rc $(head -c 200 "$T/f1.out")"
+SC="$T/hooksb_conf"; rm -rf "${SC:?}"; cp -a "$SB" "$SC"; f="$(ls "$SC"/config/context/*.json | head -1)"; printf '<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> x\n' > "$f"
+dualrc "conflict markers in a context table, push" "$SC" "$PUSH"
+dualrc "conflict markers in a context table, governance edit" "$SC" "$EDIT"
+SC="$T/hooksb_syn"; rm -rf "${SC:?}"; cp -a "$SB" "$SC"; printf '<<<<<<< HEAD\nif then fi (\n' >> "$SC/scripts/context/context_hook.sh"
+dualrc "syntax error / conflict marker in context_hook.sh, push" "$SC" "$PUSH"
+dualrc "syntax error in context_hook.sh, ls" "$SC" "$LSP"
+dualrc "wrapper script missing" "$T/nowhere" "$PUSH"
+dualrc "CLAUDE_PROJECT_DIR empty" "" "$PUSH"
+dualrc "no session_id, risky push" "$SB" '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push origin main"}}'
+dualrc "unusual agent_id, risky push" "$SB" '{"session_id":"s","agent_id":"bad id!!","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push origin main"}}'
+dualrc "payload is not JSON, push text" "$SB" 'git push origin main {{{'
+python3 -I -c 'import sys;sys.stdout.write("{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git push\"},\"pad\":\""+"x"*(9*1024*1024)+"\"}")' > "$T/big.json"
+env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$SB" HELIX_CONTEXT_STATE_DIR="$T/f1st" HELIX_CONSTITUTION_MODE=dual bash "$T/hc_pt.sh" < "$T/big.json" > "$T/f1.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && ok "F1 dual: input over 8 MiB -> exit 0" || no "F1 dual: oversize input" "rc=$rc"
+# the python entry itself never returns 2 in dual (also without the shell mask)
+printf '%s' "$PUSH" > "$T/f1.in"; env -i HOME="$FH" PATH="$PATH" HELIX_CONTEXT_STATE_DIR="$T/notadir" HELIX_CONSTITUTION_MODE=dual python3 -I "$SB/scripts/context/context_hook.py" PreToolUse --root "$SB" < "$T/f1.in" >/dev/null 2>&1; rc=$?
+[ "$rc" = 0 ] && ok "F1 dual: context_hook.py alone returns 0 even when its state dir is unusable" || no "F1 dual: python alone" "rc=$rc"
+# the same failures still block in progressive mode (the mask is dual-only; WP9 keeps the fail-closed behaviour)
+printf '%s' "$PUSH" > "$T/f1.in"; env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$SB" HELIX_CONTEXT_STATE_DIR="$T/notadir" HELIX_CONSTITUTION_MODE=progressive bash "$T/hc_pt.sh" < "$T/f1.in" >/dev/null 2>&1; rc=$?
+[ "$rc" = 2 ] && ok "F1 guard: the same unwritable state dir still blocks a push in progressive mode (fail-closed kept)" || no "F1 progressive still fails closed" "rc=$rc"
+# bounded ledger cost: 45,000 rows, 16 parallel PreToolUse calls, well under the 15 s hook timeout
+python3 -I - "$SB/scripts/context" "$T/f1led" <<'PY'
+import sys, os, json
+sys.path.insert(0, sys.argv[1]); import delivery_log as d
+os.makedirs(sys.argv[2], mode=0o700, exist_ok=True)
+p = d.ledger_path(sys.argv[2], "s-perf"); prev = ""
+with open(p, "w") as f:
+    for n in range(1, 45001):
+        r = {"agent": "main", "ev": "PreToolUse", "kind": "shadow", "must": [], "should": [], "blocked": False, "catalog": "x", "seq": n}
+        r["h"] = d._chain(prev, {k: v for k, v in r.items() if k != "h"}); prev = r["h"]
+        f.write(json.dumps(r, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n")
+os.chmod(p, 0o600)
+PY
+printf '%s' '{"session_id":"s-perf","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls -la"}}' > "$T/perf.in"
+t0=$(date +%s.%N); pids=""
+for i in $(seq 16); do env -i HOME="$FH" PATH="$PATH" CLAUDE_PROJECT_DIR="$SB" HELIX_CONTEXT_STATE_DIR="$T/f1led" HELIX_CONSTITUTION_MODE=dual bash "$T/hc_pt.sh" < "$T/perf.in" > "$T/perf.$i.out" 2>&1 & pids="$pids $!"; done
+bad=0; for p in $pids; do wait "$p" || bad=$((bad+1)); done; t1=$(date +%s.%N)
+el="$(python3 -I -c 'import sys;print("%.1f"%(float(sys.argv[2])-float(sys.argv[1])))' "$t0" "$t1")"
+python3 -I -c 'import sys;sys.exit(0 if float(sys.argv[1])<8.0 else 1)' "$el" && [ "$bad" = 0 ] && ok "F1 perf: 16 parallel calls on a 45,000-row ledger took ${el} s (< 8 s, hook timeout 15 s), all exit 0" || no "F1 perf" "elapsed=$el failures=$bad"
+python3 -I -c 'import sys;sys.path.insert(0,sys.argv[1]);import delivery_log as d;r=d.read_rows(d.ledger_path(sys.argv[2],"s-perf"));assert len(r)==45016,len(r)' "$SB/scripts/context" "$T/f1led" 2>"$T/perf.err" && ok "F1 perf: the ledger is still a valid chain of 45,016 rows after the parallel appends" || no "F1 perf chain" "$(tail -2 "$T/perf.err")"
+
 # 7 nothing real was touched
 [ "$(sha256sum "$REAL/.claude/settings.json" | cut -d' ' -f1)" = "$real_before" ] && ok "the real checkout's .claude/settings.json is unchanged" || no "real settings.json unchanged"
 [ -z "$(ls -A "$FH")" ] && ok "fake HOME stayed empty" || no "fake HOME stayed empty" "$(ls -A "$FH")"

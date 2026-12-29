@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Behaviour suite of the installer and of the tracked `.claude/settings.json` (41 cases): ignore rule, the pull collision, `--check/--prepare/--apply/--undo`, byte-identical backup, no key lost, undo refusals (changed local file, tampered backup, missing backup), refusals of `HOME` as root, the gate on the real tree, the registered commands run by hand, the router-safe property (the hook never emits a `permissionDecision`), the PreToolUse matcher `*` with `onFailure: block`, and the F-3 caveats in both modes. RED run: `docs/qa/ctx_wp10/red_run.txt`.
+Behaviour suite of the installer and of the tracked `.claude/settings.json` (83 cases): ignore rule, the pull collision, `--check/--prepare/--apply/--undo`, byte-identical backup, no key lost, undo refusals (changed local file, tampered backup, missing backup), refusals of `HOME` as root, the gate on the real tree, the registered commands run by hand, the router-safe property (the hook never emits a `permissionDecision`), the PreToolUse matcher `*` with no `onFailure`, the F-3 caveats in both modes (plain `grep -r` is allowed in progressive; only risky words or paths block), nested ignore, undo safety (post-prepare edits, tampered or foreign backup manifest, symlinked backups dir, file modes), refusal of a local mode override, a modified tracked file, `HOME` unset and inherited `GIT_*`, and the lock-out modes run through the real registered command (unusable TMPDIR, state dir that is a file, python3 missing, conflict markers, syntax error or missing wrapper, bad payloads): every one exits 0 in dual mode, plus 16 parallel calls on a 45,000-row ledger. RED run: `docs/qa/ctx_wp10/red_run.txt`.
 
 ## Prerequisites
 `bash`, `python3`, `git`.
@@ -42,4 +42,4 @@ Drives the real installer; sandboxes are git repositories with a `main` and an `
 [install_context_hooks](install_context_hooks.md), [cm_context_hooks_registered](cm_context_hooks_registered.md).
 
 ## Last verified
-2026-12-29: 41 passed, 0 failed.
+2026-12-29: 83 passed, 0 failed.

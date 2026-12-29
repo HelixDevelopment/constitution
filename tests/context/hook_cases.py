@@ -807,7 +807,21 @@ def settings_fragment_is_valid_and_registers_nothing():
     out = subprocess.run(["git", "-C", REPO, "ls-files", "--", ".claude/settings.json", ".claude/settings.local.json", "settings.json"],
                          capture_output=True, text=True).stdout.split()
     for f in out:
-        assert "context_hook" not in open(os.path.join(REPO, f), errors="replace").read(), "registered in " + f
+        text = open(os.path.join(REPO, f), errors="replace").read()
+        if f == ".claude/settings.json":
+            # WP10: the ONE tracked registration. It must be exactly the canonical dual registration: every context_hook command
+            # comes from config/ctx_hook_commands.tsv, the mode is dual, and no hook carries onFailure (dual blocks nothing).
+            tsv = [l.rstrip("\n").split("\t") for l in open(os.path.join(REPO, "config", "ctx_hook_commands.tsv")) if l.strip() and not l.startswith("#")]
+            canon = {r[4] for r in tsv if r[0] != "@env"}
+            doc = json.loads(text)
+            assert doc.get("env", {}).get("HELIX_CONSTITUTION_MODE") == "dual", "the registered mode is not dual"
+            assert "onFailure" not in text, "a registered hook carries onFailure"
+            for evs in doc["hooks"].values():
+                for e in evs:
+                    for hk in e["hooks"]:
+                        assert hk["command"] in canon, "a registered command is not in the canonical table: " + hk["command"][:80]
+            continue
+        assert "context_hook" not in text, "registered in " + f
     mcp = json.load(open(os.path.join(ROOT, ".mcp.json")))["mcpServers"]
     assert "helix-constitution" in mcp and mcp["helix-constitution"]["type"] == "stdio"
 

@@ -1,12 +1,14 @@
 # config/ctx_hook_commands.tsv -- canonical context hooks of the project .claude/settings.json (context-efficiency WP10).
 # Read by scripts/context/install_context_hooks.sh and scripts/gates/cm_context_hooks_registered.sh; .claude/settings.json is generated from it and the gate compares both.
-# Columns (TAB): event matcher timeout onFailure command.  matcher empty = no matcher key; onFailure '-' = none.
+# Columns (TAB): event matcher timeout onFailure command.  matcher empty = no matcher key; onFailure '-' = none. No row may use onFailure
+# block while the registered mode is dual (the gate refuses it): dual blocks nothing, and a failing hook must never lock the operator out.
+# The command defaults the mode to dual, runs the wrapper and exits 0 whatever the wrapper returns (also a missing or broken wrapper) in dual.
 # A row whose event is @env sets env KEY (matcher column) to VALUE (command column): the context mode of the registration (dual until WP9).
 # The path assumes this repository is the project ($CLAUDE_PROJECT_DIR); a consumer that vendors the constitution uses scripts/context/settings.fragment.json.
-SessionStart	startup|resume|clear|compact	15	-	bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" SessionStart
-UserPromptSubmit		15	-	bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" UserPromptSubmit
-PreToolUse	*	15	block	bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" PreToolUse
-PostToolUse	Read|mcp__helix-constitution__load_rule	15	-	bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" PostToolUse
-SubagentStart		15	-	bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" SubagentStart
-PostCompact		15	-	bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" PostCompact
+SessionStart	startup|resume|clear|compact	15	-	export HELIX_CONSTITUTION_MODE="${HELIX_CONSTITUTION_MODE:-dual}"; bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" SessionStart; rc=$?; [ "$HELIX_CONSTITUTION_MODE" = dual ] && exit 0; exit $rc
+UserPromptSubmit		15	-	export HELIX_CONSTITUTION_MODE="${HELIX_CONSTITUTION_MODE:-dual}"; bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" UserPromptSubmit; rc=$?; [ "$HELIX_CONSTITUTION_MODE" = dual ] && exit 0; exit $rc
+PreToolUse	*	15	-	export HELIX_CONSTITUTION_MODE="${HELIX_CONSTITUTION_MODE:-dual}"; bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" PreToolUse; rc=$?; [ "$HELIX_CONSTITUTION_MODE" = dual ] && exit 0; exit $rc
+PostToolUse	Read|mcp__helix-constitution__load_rule	15	-	export HELIX_CONSTITUTION_MODE="${HELIX_CONSTITUTION_MODE:-dual}"; bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" PostToolUse; rc=$?; [ "$HELIX_CONSTITUTION_MODE" = dual ] && exit 0; exit $rc
+SubagentStart		15	-	export HELIX_CONSTITUTION_MODE="${HELIX_CONSTITUTION_MODE:-dual}"; bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" SubagentStart; rc=$?; [ "$HELIX_CONSTITUTION_MODE" = dual ] && exit 0; exit $rc
+PostCompact		15	-	export HELIX_CONSTITUTION_MODE="${HELIX_CONSTITUTION_MODE:-dual}"; bash "$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh" PostCompact; rc=$?; [ "$HELIX_CONSTITUTION_MODE" = dual ] && exit 0; exit $rc
 @env	HELIX_CONSTITUTION_MODE	-	-	dual

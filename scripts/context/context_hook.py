@@ -82,6 +82,7 @@ class Ctx:
         self.limits = None
         self.types = None
         self.err = ""
+        self.fast = False          # dual mode: shadow rows continue from the last ledger row (bounded cost per call)
 
     def load(self):
         try:
@@ -225,7 +226,7 @@ def transcript_count(payload, agent_id, cap):
 def append(ctx, path, **row):
     from delivery_log import append as _a
     row.setdefault("catalog", ctx.data["catalog_sha256"][:16] if ctx.data else "")
-    return _a(path, row)
+    return _a(path, row, verify=not ctx.fast)
 
 
 def take_declaration(sdir):
@@ -386,16 +387,18 @@ def handle_pretool(ctx, payload, key, path, window, mode, notes):
         by = {c["name"]: c["must"] for c in d["classes"]["classes"]}
         out = dict(out, action_classes=keep, action_class=keep[0] if keep else "none",
                    must=list(dict.fromkeys(i for c in keep for i in by[c])))
+    if mode == "dual":
+        try:                                              # shadow row only; the ledger is not re-read (bounded cost, never blocks)
+            append(ctx, path, agent=key, ev="PreToolUse", kind="shadow", must=out["must"], should=out["should"],
+                   blocked=bool(out["blocked"] or out["must"]))
+        except LedgerError:
+            pass
+        return 0, "", ""
     ledger_err = ""
     try:
         rows = read_rows(path)
     except LedgerError as exc:
         rows, ledger_err = None, str(exc)
-    if mode == "dual":
-        if rows is not None:
-            append(ctx, path, agent=key, ev="PreToolUse", kind="shadow", must=out["must"], should=out["should"],
-                   blocked=bool(out["blocked"] or out["must"]))
-        return 0, "", ""
     reason = ""
     if out["blocked"]:
         reason = "HELIX-CTX BLOCKED: %s." % out["blocked_reason"]
@@ -660,6 +663,7 @@ def run(ev, raw, ctx):
         mode = "progressive"
     if mode == "monolith":
         return 0, "", ""                      # the router is off; the full carrier is loaded
+    ctx.fast = mode == "dual"
     try:
         payload = json.loads(raw)
     except (ValueError, RecursionError):
@@ -742,6 +746,22 @@ def check_data(root):
 
 
 def main(argv):
+    """In dual mode (the mode the project registration sets) this never returns 2: nothing is blocked, whatever fails."""
+    dual = os.environ.get("HELIX_CONSTITUTION_MODE", "") == "dual" and "--check-data" not in argv and "--brief" not in argv
+    try:
+        rc = _main(argv)
+    except SystemExit:
+        raise
+    except BaseException as exc:                 # a defect of the hook itself is never a traceback read as a block
+        sys.stderr.write("context_hook: internal error: %s\n" % type(exc).__name__)
+        rc = 2
+    if dual and rc == 2:
+        sys.stderr.write("context_hook: dual mode: a block (or failure) was turned into an allow (nothing is blocked in dual mode).\n")
+        return 0
+    return rc
+
+
+def _main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("event", nargs="?")
     ap.add_argument("--root", default=os.path.abspath(os.path.join(HERE, "..", "..")))
