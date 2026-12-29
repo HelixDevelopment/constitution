@@ -56,7 +56,7 @@ which turns a threshold into a coin flip.
 | `0` | report produced — **promotion is data, not an exit code** |
 | `1` | nothing to calibrate (no decisions / no calibratable rows) |
 | `2` | usage error, or a required tool missing (cannot determine) |
-| `3` | `labeler-failed`: every label call of the run failed (zero labeled, at least one error). Nothing is promoted or demoted by such a run |
+| `3` | `labeler-failed`: every label call of the run failed (zero labeled, at least one error). Such a run promotes nothing. Thresholds earned against unchanged inputs are kept untouched; when the inputs changed (or a file is unreadable) the existing demotion of promoted types and endpoint groups applies, as before |
 
 The `0`-on-nothing-promoted rule matters: a run that labelled 30 rows and promoted nothing is a
 successful run. Signalling it as a failure would pressure the next operator into lowering the floor.

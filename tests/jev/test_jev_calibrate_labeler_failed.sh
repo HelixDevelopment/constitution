@@ -184,4 +184,46 @@ assert_contains "$(ls "$JEV_REPORT_DIR"/jev-report-*.md | head -1)" "labeler-fai
 JEV_CALIBRATE_ALIAS_CMD="$GOODF" bash "$CAL" --now --sample 3 >/dev/null 2>&1
 bash "$BN" >"$T/b2.out" 2>/dev/null
 assert_not_contains "$T/b2.out" "labeler-failed" "H1 a healthy run prints no labeler-failed text"
+# ---- review round 2 (PR 168) ---------------------------------------------------------------------------------------
+zsample() { local i; for ((i=0;i<$2;i++)); do jq -nc --argjson ts $(($1+i)) '{ts:$ts,question:"q",question_type:"zzz",criteria:{yes:"y",no:"n"},state_text:"s GT:yes",answer:"yes",confidence:0.95}' >> "$SMP"; done; }
+reset_state() { rm -f "$ST" "$THR" "$JEV_EVIDENCE_DIR/jev-thresholds.json"; rm -f "$JEV_CONFIG_DIR"/jev-thresholds.[0-9]*.json "$JEV_EVIDENCE_DIR"/jev-thresholds.[0-9]*.json; }
+# N1a promoted type has NO rows in the failed run on a changed model: main demoted it (file rewritten without it)
+reset_state; good_run modelA
+: > "$SMP"; zsample 100 40
+JEV_NOW_EPOCH=1700001000 fail_run modelB "$AUTHF"
+assert_rc 3 "$rc" "N1a failed run rc 3"
+assert_eq "null" "$(jq -r '.per_type.gate.promoted' "$THR")" "N1a changed model + promoted type without rows in the run: the stale enforce entry is gone"
+# N1a2 same via --question-type other
+reset_state; good_run modelA; zsample 5000 40
+JEV_NOW_EPOCH=1700001100 JEV_MODEL=modelB JEV_CALIBRATE_ALIAS_CMD="$AUTHF" bash "$CAL" --now --sample 100 --question-type zzz >"$T/o" 2>"$T/e"
+assert_eq "null" "$(jq -r '.per_type.gate.promoted' "$THR")" "N1a2 --question-type other on a changed model drops the stale enforce entry"
+# N1b a promoted per_endpoint-only entry
+reset_state; good_run modelA
+jq '.per_type.gate.promoted=false | .per_type.gate.mode="shadow" | .per_endpoint={"epA|m1":{gate:{threshold:0.9,n:40,agreement:1,promoted:true,mode:"enforce"}}}' "$THR" > "$T/thr.b" && cp "$T/thr.b" "$THR" && cp "$T/thr.b" "$JEV_EVIDENCE_DIR/jev-thresholds.json"
+JEV_NOW_EPOCH=1700001200 fail_run modelB "$AUTHF"
+assert_eq "{}" "$(jq -c '.per_endpoint' "$THR")" "N1b changed model: a promoted per_endpoint entry does not survive a failed run"
+# N1b2 same inputs: that per_endpoint entry is retained untouched
+reset_state; good_run modelA
+jq '.per_endpoint={"epA|m1":{gate:{threshold:0.9,n:40,agreement:1,promoted:true,mode:"enforce"}}}' "$THR" > "$T/thr.b" && cp "$T/thr.b" "$THR"; cp "$THR" "$T/thr.b2"
+JEV_NOW_EPOCH=1700001250 fail_run modelA "$AUTHF"
+assert_eq "$(cat "$T/thr.b2")" "$(cat "$THR")" "N1b2 same inputs: thresholds including per_endpoint untouched"
+# N1c model B first seen by a nothing-calibratable run, then a failed run: the thresholds were earned on model A, so they are stale
+reset_state; good_run modelA
+fp_a="$(fp_status)"
+: > "$SMP"; for i in 1 2 3; do jq -nc --argjson ts $((3000+i)) '{ts:$ts,answer:"yes"}' >> "$SMP"; done
+JEV_NOW_EPOCH=1700001300 JEV_MODEL=modelB JEV_CALIBRATE_ALIAS_CMD="$GOODF" bash "$CAL" --now --sample 100 >"$T/o" 2>"$T/e"; rc=$?
+assert_eq nothing-calibratable "$(jq -r .result "$ST")" "N1c precondition: a no-label run recorded"
+: > "$SMP"; sample 40 4000 yes yes
+JEV_NOW_EPOCH=1700001400 fail_run modelB "$AUTHF"
+assert_eq false "$(jq -r '.per_type.gate.promoted' "$THR")" "N1c thresholds earned on model A are demoted once model B is in use, even after a no-label run"
+# N2 unreadable thresholds file with unchanged inputs: still a labeler-failed status (so the backoff starts), never exit 2/5
+reset_state; good_run modelA
+printf 'not json{' > "$THR"; printf 'not json{' > "$JEV_EVIDENCE_DIR/jev-thresholds.json"
+JEV_NOW_EPOCH=1700001500 fail_run modelA "$AUTHF"
+assert_rc 3 "$rc" "N2 corrupt thresholds + failed labeler: rc 3 (not 2/5)"
+assert_eq labeler-failed "$(jq -r .result "$ST")" "N2 status written, so the scheduler backoff can start"
+# N4 further real login failures are authentication
+for m in 'API Error: 401 {"type":"error","error":{"type":"authentication_error"}}' 'OAuth token revoked' 'Your session has expired. Please log in again'; do
+  assert_eq authentication "$(cls "echo '$m'")" "N4 login failure text is authentication: ${m:0:30}"
+done
 finish

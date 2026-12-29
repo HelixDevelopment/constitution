@@ -30,7 +30,7 @@ non-dry run of `jev-calibrate.sh`, also when nothing was calibratable. Schema ve
 | --- | --- | --- |
 | `version` | int | always 1 |
 | `last_run_ts` | number (epoch s) | clock of the last calibrator run |
-| `result` | string | `calibrated`, `nothing-calibratable`, `no-decisions` or `labeler-failed` (every label call of the run failed; exit 3; also carries `labeler` = `{cause, errors, alias}` with `cause` `authentication` or `unavailable`, every `per_type` reason reads `labeler-failed (<cause>)`, and `samples_watermark_ts` and `inputs_fingerprint` are not advanced; `per_type` promoted/mode show the thresholds actually in force) |
+| `result` | string | `calibrated`, `nothing-calibratable`, `no-decisions` or `labeler-failed` (every label call of the run failed; exit 3; also carries `labeler` = `{cause, errors, alias}` with `cause` `authentication` or `unavailable`, every `per_type` reason reads `labeler-failed (<cause>)`, and `samples_watermark_ts` and `inputs_fingerprint` are not advanced; `thresholds_inputs_fingerprint` (present only when it differs from `inputs_fingerprint`) records the inputs the thresholds in force were earned against and is carried forward by runs that do not write thresholds; `per_type` promoted/mode show the thresholds actually in force) |
 | `floor`, `min_sample` | number, int | the promotion floor and minimum labelled sample used |
 | `rows` | object | `total`, `calibratable`, `skipped_uncalibratable` |
 | `per_type` | object | `<type>` -> `{n, agreement, promoted, mode, reason}` (`n` labelled rows, `agreement` 0..1, `promoted` bool, `mode` `shadow` or `enforce`) |

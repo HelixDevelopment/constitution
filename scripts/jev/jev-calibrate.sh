@@ -57,7 +57,7 @@
 #
 # Exit codes: 0 report produced (promotion is data, not an exit code);
 #             1 nothing to calibrate (no decisions / no calibratable rows);
-#             3 labeler-failed: every label call failed (the thresholds file is still written as before; the report names the cause);
+#             3 labeler-failed: every label call failed (thresholds earned against unchanged inputs are kept untouched; with changed inputs a promoted entry is demoted as before; the report names the cause);
 #             2 usage error or a required tool is missing (cannot determine).
 #
 # Usage: jev-calibrate.sh [--now] [--sample N] [--question-type T] [--alias A] [--dry-run]
@@ -124,6 +124,9 @@ STATUS="$JEV_STATE_DIR/jev-calibration-status.json"
 # §11.4.285: the identity of what this calibration was EARNED against (constitution revision + decision-model id).
 # Recorded in the status file so jev-calibrate-schedule.sh --run stale can force a recalibration when either moves.
 INPUTS_FP="$(jev_inputs_fingerprint)"
+# The inputs the CURRENT thresholds were earned against. Carried forward by runs that do not touch the thresholds (no labels,
+# no rows), so a run that merely records a new fingerprint cannot make old thresholds look current (PR 168 round 2, N1c).
+THR_FP="$(jq -r '.thresholds_inputs_fingerprint // .inputs_fingerprint // ""' "$STATUS" 2>/dev/null || true)"
 INTERVAL_S="${JEV_CALIBRATE_INTERVAL_S:-86400}"; TRIGGER_N="${JEV_CALIBRATE_TRIGGER_N:-200}"
 case "$INTERVAL_S$TRIGGER_N" in ''|*[!0-9]*) echo "jev-calibrate: JEV_CALIBRATE_INTERVAL_S / JEV_CALIBRATE_TRIGGER_N must be integers" >&2; exit 2 ;; esac
 
@@ -134,11 +137,12 @@ write_status() {
   jq -cn --argjson now "$NOW" --arg result "$1" --argjson floor "$FLOOR" --argjson min "$MIN_SAMPLE" \
         --argjson total "$2" --argjson cal "$3" --argjson skip "$4" --argjson pt "$5" --arg dem "$6" \
         --argjson wm "$7" --argjson interval "$INTERVAL_S" --argjson trig "$TRIGGER_N" \
-        --arg fp "${INPUTS_FP:-unknown}" --argjson lf "${8:-null}" \
+        --arg fp "${INPUTS_FP:-unknown}" --arg tfp "${THR_FP:-}" --argjson lf "${8:-null}" \
     '{version:1, last_run_ts:$now, result:$result, floor:$floor, min_sample:$min,
       rows:{total:$total, calibratable:$cal, skipped_uncalibratable:$skip}, per_type:$pt,
       demoted:($dem | split(" ") | map(select(length>0))), samples_watermark_ts:$wm,
       next_due_ts:($now+$interval), trigger_n:$trig, inputs_fingerprint:$fp}
+     + (if $tfp == "" or $tfp == $fp then {} else {thresholds_inputs_fingerprint:$tfp} end)
      + (if $lf == null then {} else {labeler:$lf} end)' | jev_write_atomic "$STATUS"
   chmod 600 "$STATUS" 2>/dev/null || true
 }
@@ -245,7 +249,7 @@ while IFS= read -r type; do
       # credential file, a request time limit or "in region" is NOT an authentication failure.
       { printf '%s\n' "$out"; cat "$TMPD/label.err" 2>/dev/null; } > "$TMPD/label.all"
       { head -c 2000 "$TMPD/label.all"; printf '\n'; tail -c 2000 "$TMPD/label.all"; } > "$TMPD/label.ht"
-      if grep -qiE 'failed to authenticate|authentication (failed|error|required)|not logged in|auth login|login (has )?(expired|reached its time limit)|unauthori[sz]ed|invalid (x-)?api[ -]?key|(http|status)[ :=]*40[13]\b|\b40[13] (unauthorized|forbidden)|credentials? (are |is )?(expired|invalid|rejected)' "$TMPD/label.ht"; then ERR_AUTH=$((ERR_AUTH + 1)); fi
+      if grep -qiE 'failed to authenticate|authentication (failed|error|required)|not logged in|auth login|login (has )?(expired|reached its time limit)|authentication_error|oauth token (has been )?(revoked|expired)|token (has been )?revoked|(please )?log ?in again|unauthori[sz]ed|invalid (x-)?api[ -]?key|(http|status)[ :=]*40[13]\b|\b40[13] (unauthorized|forbidden)|credentials? (are |is )?(expired|invalid|rejected)' "$TMPD/label.ht"; then ERR_AUTH=$((ERR_AUTH + 1)); fi
       continue
     fi
     n_labeled=$((n_labeled + 1))
@@ -313,17 +317,25 @@ done < "$TMPD/types.txt"
 # while the inputs they were earned against are unchanged (nothing is written, nothing is demoted), and (d) when the inputs
 # changed (constitution revision or decision model, §11.4.285) a stale enforce threshold must not keep running, so the existing
 # demotion applies - but only when something is promoted, so a repeated failed run rewrites nothing.
+# any_promoted: a type OR an endpoint group is promoted in a thresholds file on disk, or a file is unreadable/mis-shaped (then the
+# normal write path replaces it, as before). retainable: the file is absent or has an object per_type.
+any_promoted() {
+  local f; for f in "$JEV_CONFIG_DIR/jev-thresholds.json" "$JEV_EVIDENCE_DIR/jev-thresholds.json"; do
+    [ -f "$f" ] || continue
+    jq -e '((.per_type | type) == "object") and ([.per_type, (.per_endpoint // {} | .[])] | [.[] | .[]? | .promoted == true] | any | not)' "$f" >/dev/null 2>&1 || return 0
+  done; return 1; }
+retainable() { local f="$JEV_CONFIG_DIR/jev-thresholds.json"; [ -f "$f" ] || f="$JEV_EVIDENCE_DIR/jev-thresholds.json"; [ ! -f "$f" ] || jq -e '.per_type | type == "object"' "$f" >/dev/null 2>&1; }
 LABELER_JSON="null"; SKIP_THRESHOLDS_WRITE=0; RETAINED=""
 if [ "$LAB_OK" -eq 0 ] && [ "$LAB_ERR" -gt 0 ]; then
   if [ $((ERR_AUTH * 2)) -ge "$LAB_ERR" ]; then LF_CAUSE=authentication; else LF_CAUSE=unavailable; fi
   LF_REASON="labeler-failed ($LF_CAUSE)"
   PREV_FP="$(jq -r '.inputs_fingerprint // ""' "$STATUS" 2>/dev/null || true)"
-  if [ -n "$PREV_FP" ] && [ "$PREV_FP" != "unknown" ] && [ "$PREV_FP" = "${INPUTS_FP:-}" ]; then
+  if [ -n "$THR_FP" ] && [ "$THR_FP" != "unknown" ] && [ "$THR_FP" = "${INPUTS_FP:-}" ] && retainable; then
     : > "$TMPD/demote.msgs"; DEMOTED=""; SKIP_THRESHOLDS_WRITE=1
     RETAINED="$JEV_CONFIG_DIR/jev-thresholds.json"; [ -f "$RETAINED" ] || RETAINED="$JEV_EVIDENCE_DIR/jev-thresholds.json"
     [ -f "$RETAINED" ] || RETAINED=""
-  elif [ -z "$DEMOTED" ]; then
-    SKIP_THRESHOLDS_WRITE=1   # nothing promoted: nothing to demote, nothing to rewrite
+  elif ! any_promoted; then
+    SKIP_THRESHOLDS_WRITE=1   # nothing promoted anywhere on disk: nothing to demote, nothing to rewrite
   fi
   jq -Rr --arg r "$LF_REASON" 'split("\t") as $a | $a[0] + "\t" + ($a[1] | fromjson | .reason = $r | tojson)' "$TMPD/frags.tsv" > "$TMPD/frags.f"
   awk -F'\t' -v OFS='\t' -v r="$LF_REASON" '{ $6 = r } 1' "$TMPD/report.tsv" > "$TMPD/report.f"
@@ -363,6 +375,7 @@ if [ "$DRY_RUN" = "0" ]; then
     write_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json"
   fi
   _res=calibrated; [ "$LABELER_JSON" = "null" ] || _res=labeler-failed
+  [ "$_res" != "calibrated" ] || THR_FP="$INPUTS_FP"   # fresh thresholds were just written against these inputs
   _pt="$(jq -c '.per_type | map_values({n, agreement, promoted, mode, reason})' <<<"$OUTPUT")"
   if [ -n "$RETAINED" ]; then   # retained thresholds: the status reports what is really in force
     _pt="$(jq -c --slurpfile r "$RETAINED" 'with_entries(.value += (($r[0].per_type[.key] // {}) | {n, agreement, promoted, mode} | with_entries(select(.value != null))))' <<<"$_pt")"

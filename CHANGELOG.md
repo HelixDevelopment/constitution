@@ -1,5 +1,12 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Jev calibration: labeler-failed round-2 follow-up (PR 168; review N1 to N5)
+
+- **N1 stale enforce threshold:** a failed run on changed inputs now rewrites (demotes) whenever ANY type or endpoint group is promoted in a thresholds file on disk, not only types with rows in this run; and the status carries `thresholds_inputs_fingerprint` (the inputs the thresholds were earned against, carried forward by no-label runs), so a nothing-calibratable run can no longer make old thresholds look current.
+- **N2:** an unreadable or mis-shaped thresholds file is never "retained"; the normal write path replaces it, so the status is written and the scheduler backoff starts (no exit 2/5, no retry storm).
+- **N3:** five empty files at the repository root (`ERROR FAIL PASS SKIP TIMEOUT`) removed; cause: a recorded test log was executed as a script by mistake during the round-1 work, not a repository test. **N4:** `authentication_error`, revoked/expired OAuth token and "log in again" read as `authentication`. **N5:** script header and exit-code table no longer contradict the retention rule.
+- **Tests:** RED first (8 failing checks), then GREEN; paired mutants for each. Success and partial-failure outputs stay byte-identical to main.
+
 #### Jev calibration: labeler-failed round-1 follow-up (PR 168; review F1 to F7)
 
 - **F1 retry storm:** with the watermark frozen the 15-minute trigger fired every tick. `jev-calibrate-schedule.sh` now skips `trigger` and `stale` runs for `JEV_CALIBRATE_FAILED_BACKOFF_S` (default 21600, `0` disables) after a `labeler-failed` result; daily and weekly runs still retry. The T7 scheduler test keeps its original expectation (`1 0 1 0`) with a labeler that answers, and a new T8 covers the all-failed case (one attempt per window; RED against the old scheduler: 12 calls instead of 4).
