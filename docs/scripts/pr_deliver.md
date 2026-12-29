@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 5 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-05 |
+| Last modified | 2026-12-29 |
 | Status | active |
 
 ## Table of contents
@@ -159,6 +159,7 @@ success. A consumer may parse stdout alone.
 `task_branch_absent:<branch>`, `tree_not_quiescent:<detail>`, `tree_detached`, `no_changes_to_deliver`,
 `roadmap_item_absent`, `roadmap_item_annotated:<id>`, `multi_task_reason_absent`,
 `push_rejected:<branch>`, `push_readback_mismatch:<a>_vs_<b>`, `pr_create_failed:<text>`,
+`precheck_red:<result>`, `precheck_blind:<why>`, `receipt_invalid:<why>`, `receipt_head_mismatch:<a>_vs_<b>`, `receipt_unreadable`,
 `pr_create_unverified:head`, `pr_absent:<branch>`, `pr_not_adopted:<n>`, `pr_is_draft:<n>`,
 `duplicate_pr:<branch>`, `base_mismatch:<n>`, `fork_pr_unsupported:<owner>`, `review_absent`,
 `review_incomplete:verdict_file`, `review_failed:<reviewer>`, `review_head_mismatch:<a>_vs_<b>`,

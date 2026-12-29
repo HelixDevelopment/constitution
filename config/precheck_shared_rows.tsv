@@ -1,0 +1,4 @@
+# config/precheck_shared_rows.tsv -- paths that, when ADDED, need a first-column row in a shared file (WP-S3).
+# Columns (TAB): glob (fnmatch, * crosses /)  row-file  reason. A row with an empty column is ignored.
+tests/*test_*.sh	config/full_suite_manifest.tsv	a new test entry needs its manifest row
+scripts/*_mutation_test.sh	config/full_suite_manifest.tsv	a new mutation test needs its manifest row
