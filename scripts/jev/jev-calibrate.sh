@@ -127,6 +127,8 @@ INPUTS_FP="$(jev_inputs_fingerprint)"
 # The inputs the CURRENT thresholds were earned against. Carried forward by runs that do not touch the thresholds (no labels,
 # no rows), so a run that merely records a new fingerprint cannot make old thresholds look current (PR 168 round 2, N1c).
 THR_FP="$(jq -r '.thresholds_inputs_fingerprint // .inputs_fingerprint // ""' "$STATUS" 2>/dev/null || true)"
+# thresholds on disk whose inputs nobody recorded (status lost, unreadable or older) are of UNKNOWN origin, never "current" (round 3, R1)
+if [ -z "$THR_FP" ] && { [ -f "$JEV_CONFIG_DIR/jev-thresholds.json" ] || [ -f "$JEV_EVIDENCE_DIR/jev-thresholds.json" ]; }; then THR_FP=unknown; fi
 INTERVAL_S="${JEV_CALIBRATE_INTERVAL_S:-86400}"; TRIGGER_N="${JEV_CALIBRATE_TRIGGER_N:-200}"
 case "$INTERVAL_S$TRIGGER_N" in ''|*[!0-9]*) echo "jev-calibrate: JEV_CALIBRATE_INTERVAL_S / JEV_CALIBRATE_TRIGGER_N must be integers" >&2; exit 2 ;; esac
 
@@ -249,7 +251,7 @@ while IFS= read -r type; do
       # credential file, a request time limit or "in region" is NOT an authentication failure.
       { printf '%s\n' "$out"; cat "$TMPD/label.err" 2>/dev/null; } > "$TMPD/label.all"
       { head -c 2000 "$TMPD/label.all"; printf '\n'; tail -c 2000 "$TMPD/label.all"; } > "$TMPD/label.ht"
-      if grep -qiE 'failed to authenticate|authentication (failed|error|required)|not logged in|auth login|login (has )?(expired|reached its time limit)|authentication_error|oauth token (has been )?(revoked|expired)|token (has been )?revoked|(please )?log ?in again|unauthori[sz]ed|invalid (x-)?api[ -]?key|(http|status)[ :=]*40[13]\b|\b40[13] (unauthorized|forbidden)|credentials? (are |is )?(expired|invalid|rejected)' "$TMPD/label.ht"; then ERR_AUTH=$((ERR_AUTH + 1)); fi
+      if grep -qiE 'failed to authenticate|authentication (failed|error|required)|not logged in|auth login|login (has )?(expired|reached its time limit)|authentication_error|oauth token (has )?(been )?(revoked|expired)|token (has )?(been )?revoked|(please )?log ?in again|unauthori[sz]ed|invalid (x-)?api[ -]?key|(http|status)[ :=]*40[13]\b|\b40[13] (unauthorized|forbidden)|credentials? (are |is )?(expired|invalid|rejected)' "$TMPD/label.ht"; then ERR_AUTH=$((ERR_AUTH + 1)); fi
       continue
     fi
     n_labeled=$((n_labeled + 1))
@@ -324,7 +326,7 @@ any_promoted() {
     [ -f "$f" ] || continue
     jq -e '((.per_type | type) == "object") and ([.per_type, (.per_endpoint // {} | .[])] | [.[] | .[]? | .promoted == true] | any | not)' "$f" >/dev/null 2>&1 || return 0
   done; return 1; }
-retainable() { local f="$JEV_CONFIG_DIR/jev-thresholds.json"; [ -f "$f" ] || f="$JEV_EVIDENCE_DIR/jev-thresholds.json"; [ ! -f "$f" ] || jq -e '.per_type | type == "object"' "$f" >/dev/null 2>&1; }
+retainable() { local f="$JEV_CONFIG_DIR/jev-thresholds.json"; [ -f "$f" ] || f="$JEV_EVIDENCE_DIR/jev-thresholds.json"; [ ! -f "$f" ] || jq -e '(.per_type | type == "object") and ([.per_type[] | type == "object"] | all)' "$f" >/dev/null 2>&1; }
 LABELER_JSON="null"; SKIP_THRESHOLDS_WRITE=0; RETAINED=""
 if [ "$LAB_OK" -eq 0 ] && [ "$LAB_ERR" -gt 0 ]; then
   if [ $((ERR_AUTH * 2)) -ge "$LAB_ERR" ]; then LF_CAUSE=authentication; else LF_CAUSE=unavailable; fi

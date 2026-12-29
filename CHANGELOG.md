@@ -1,5 +1,11 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Jev calibration: labeler-failed round-3 follow-up (PR 168; review R1 to R3)
+
+- **R1:** thresholds on disk whose inputs were never recorded (status file lost, unreadable or older) count as of unknown origin, never as current, so a failed run after a model change demotes them as main does. Limit: thresholds that an older main already stamped with the new model's fingerprint cannot be told apart from current ones.
+- **R2:** a thresholds file with a `per_type` entry that is not an object is repaired by the normal write path (exit 3, status written, backoff starts) instead of exiting 5. **R3:** "OAuth token has expired" reads as `authentication`.
+- **Tests:** RED first (4 failing checks), then GREEN; a paired mutant for each. `docs/guides/full_suite_runner_guide.md` census re-synced to 1730 after merging main.
+
 #### Jev calibration: labeler-failed round-2 follow-up (PR 168; review N1 to N5)
 
 - **N1 stale enforce threshold:** a failed run on changed inputs now rewrites (demotes) whenever ANY type or endpoint group is promoted in a thresholds file on disk, not only types with rows in this run; and the status carries `thresholds_inputs_fingerprint` (the inputs the thresholds were earned against, carried forward by no-label runs), so a nothing-calibratable run can no longer make old thresholds look current.

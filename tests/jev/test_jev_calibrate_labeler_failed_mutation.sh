@@ -38,7 +38,10 @@ mutant n1_demoted_only      's/elif ! any_promoted; then/elif [ -z "$DEMOTED" ];
 mutant n1_endpoint_blind    's/\[\.per_type, (\.per_endpoint \/\/ {} | \.\[\])\]/[.per_type]/'
 mutant n1c_fp_not_carried   's/^THR_FP="\$(jq -r .*$/THR_FP="$(jq -r ".inputs_fingerprint \/\/ \\"\\"" "$STATUS" 2>\/dev\/null || true)"/'
 mutant n2_not_retainable    's/ && retainable; then/; then/'
-mutant n4_no_oauth          's/authentication_error|oauth token (has been )?(revoked|expired)|token (has been )?revoked|(please )?log ?in again|//'
+mutant n4_no_oauth          's/authentication_error|oauth token (has )?(been )?(revoked|expired)|token (has )?(been )?revoked|(please )?log ?in again|//'
+mutant r1_unknown_origin    's/^if \[ -z "\$THR_FP" \] \&\& .*$/:/'
+mutant r2_entry_shape       's/ and (\[\.per_type\[\] | type == "object"\] | all)//'
+mutant r3_oauth_has_expired 's/oauth token (has )?(been )?(revoked|expired)/oauth token (has been )?(revoked|expired)/'
 mutant cause_any_auth      's/\$((ERR_AUTH \* 2)) -ge "\$LAB_ERR"/"$ERR_AUTH" -ge 1/'
 mutant banner_no_result    's/ - result labeler-failed (cause/ - x (cause/' jev-banner.sh
 mutant report_no_result    's/ - result labeler-failed (cause/ - x (cause/' jev-report.sh

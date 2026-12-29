@@ -226,4 +226,27 @@ assert_eq labeler-failed "$(jq -r .result "$ST")" "N2 status written, so the sch
 for m in 'API Error: 401 {"type":"error","error":{"type":"authentication_error"}}' 'OAuth token revoked' 'Your session has expired. Please log in again'; do
   assert_eq authentication "$(cls "echo '$m'")" "N4 login failure text is authentication: ${m:0:30}"
 done
+# ---- review round 3 (PR 168) ---------------------------------------------------------------------------------------
+# R1 thresholds earned on model A, status LOST; a run on model B finds nothing to label, then a failing labeler: must end shadow
+reset_state; good_run modelA
+rm -f "$ST"
+: > "$SMP"; for i in 1 2 3; do jq -nc --argjson ts $((3000+i)) '{ts:$ts,answer:"yes"}' >> "$SMP"; done
+JEV_NOW_EPOCH=1700002000 JEV_MODEL=modelB JEV_CALIBRATE_ALIAS_CMD="$GOODF" bash "$CAL" --now --sample 100 >"$T/o" 2>"$T/e"
+: > "$SMP"; sample 40 4000 yes yes
+JEV_NOW_EPOCH=1700002100 fail_run modelB "$AUTHF"
+assert_rc 3 "$rc" "R1 failed run rc 3"
+assert_eq false "$(jq -r '.per_type.gate.promoted' "$THR")" "R1 status lost + no-label run on model B: thresholds of unknown origin are demoted, not kept"
+# R1b an older status WITHOUT any fingerprint: thresholds of unknown origin are not 'current'
+reset_state; good_run modelA
+jq 'del(.inputs_fingerprint, .thresholds_inputs_fingerprint)' "$ST" > "$T/st.old" && cp "$T/st.old" "$ST"
+JEV_NOW_EPOCH=1700002200 fail_run modelA "$AUTHF"
+assert_eq false "$(jq -r '.per_type.gate.promoted' "$THR")" "R1b status without a fingerprint: unknown origin, demoted as main does"
+# R2 a thresholds entry that is not an object: repaired like main (rc 3, status written)
+reset_state; good_run modelA
+jq '.per_type.gate="x"' "$THR" > "$T/thr.r2" && cp "$T/thr.r2" "$THR" && cp "$T/thr.r2" "$JEV_EVIDENCE_DIR/jev-thresholds.json"
+JEV_NOW_EPOCH=1700002300 fail_run modelA "$AUTHF"
+assert_rc 3 "$rc" "R2 per_type entry that is not an object: rc 3 (not 5)"
+assert_eq labeler-failed "$(jq -r .result "$ST")" "R2 status written so the backoff can start"
+# R3 bare OAuth expiry text
+assert_eq authentication "$(cls "echo 'OAuth token has expired'")" "R3 'OAuth token has expired' is authentication"
 finish
