@@ -1,0 +1,76 @@
+{
+  "env": {
+    "HELIX_CONSTITUTION_MODE": "dual"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "export HELIX_CONSTITUTION_MODE=\"${HELIX_CONSTITUTION_MODE:-dual}\"; bash \"$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh\" SessionStart; rc=$?; [ \"$HELIX_CONSTITUTION_MODE\" = dual ] && exit 0; exit $rc",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "export HELIX_CONSTITUTION_MODE=\"${HELIX_CONSTITUTION_MODE:-dual}\"; bash \"$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh\" UserPromptSubmit; rc=$?; [ \"$HELIX_CONSTITUTION_MODE\" = dual ] && exit 0; exit $rc",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "export HELIX_CONSTITUTION_MODE=\"${HELIX_CONSTITUTION_MODE:-dual}\"; bash \"$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh\" PreToolUse; rc=$?; [ \"$HELIX_CONSTITUTION_MODE\" = dual ] && exit 0; exit $rc",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|mcp__helix-constitution__load_rule",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "export HELIX_CONSTITUTION_MODE=\"${HELIX_CONSTITUTION_MODE:-dual}\"; bash \"$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh\" PostToolUse; rc=$?; [ \"$HELIX_CONSTITUTION_MODE\" = dual ] && exit 0; exit $rc",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "export HELIX_CONSTITUTION_MODE=\"${HELIX_CONSTITUTION_MODE:-dual}\"; bash \"$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh\" SubagentStart; rc=$?; [ \"$HELIX_CONSTITUTION_MODE\" = dual ] && exit 0; exit $rc",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "export HELIX_CONSTITUTION_MODE=\"${HELIX_CONSTITUTION_MODE:-dual}\"; bash \"$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh\" PostCompact; rc=$?; [ \"$HELIX_CONSTITUTION_MODE\" = dual ] && exit 0; exit $rc",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
