@@ -3,14 +3,14 @@
  "card_long_max_bytes": 2000,
  "card_normal_max_bytes": 600,
  "card_target_bytes": 350,
- "cards_bytes": 151835,
+ "cards_bytes": 152023,
  "cards_form_hard_ceiling_bytes": 210000,
- "cards_form_limit_bytes": 179329,
- "core_form_bytes": 10960,
+ "cards_form_limit_bytes": 179536,
+ "core_form_bytes": 11182,
  "core_form_limit_bytes": 12288,
  "l0_budget_bytes": 6144,
- "l0_bytes": 5913,
+ "l0_bytes": 6135,
  "l1_bytes": 5047,
  "l1_max_bytes": 6144,
- "measured_cards_form_bytes": 163026
+ "measured_cards_form_bytes": 163214
 }

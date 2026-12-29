@@ -1,0 +1,17 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 61,
+ "labelled_by": "author, from the Jev regression audit (scope C), before the router pins were written; independent labelling owed",
+ "name": "jev_typed_decision",
+ "payload": {
+  "prompt": "Route this typed decision through TypeSafe Jev before using an LLM"
+ },
+ "required": [
+  "11.4.284"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

@@ -973,6 +973,8 @@ Generated L0 core, L1 index and L2 cards of the context-efficiency plan, the gat
 | [test_build_layers_mutation](test_build_layers_mutation.md) | Paired mutants of `build_layers.py`; each must make the suite fail. |
 | [cm_context_layers](cm_context_layers.md) | Gate `CM-CONTEXT-LAYERS-GENERATED`: the tracked layers equal the generated ones. |
 | [cm_context_layers_mutation_test](cm_context_layers_mutation_test.md) | Paired §1.1 test of the gate. |
+| [cm_decision_layer_rule_delivered](cm_decision_layer_rule_delivered.md) | Gate `CM-DECISION-LAYER-RULE-DELIVERED`: the always-loaded core and the router deliver the decision-layer (Jev) rule. |
+| [cm_decision_layer_rule_delivered_mutation_test](cm_decision_layer_rule_delivered_mutation_test.md) | Paired §1.1 test of the gate. |
 | [test_core_layer](test_core_layer.md) | The suite for the generated L0 core (WP2), written before the generator code; 43 checks. |
 | [test_core_layer_mutation](test_core_layer_mutation.md) | Paired mutation test for the core part of the layer builder; 15 mutants. |
 | [footprint](footprint.md) | Measures bytes and a bytes/4 token proxy per layer and carrier form, writes the JSON, judges the budgets. |

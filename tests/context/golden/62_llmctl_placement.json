@@ -1,0 +1,17 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 62,
+ "labelled_by": "author, from the Jev regression audit (scope C), before the router pins were written; independent labelling owed",
+ "name": "llmctl_placement",
+ "payload": {
+  "prompt": "Update the llmctl decision model placement"
+ },
+ "required": [
+  "11.4.291"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

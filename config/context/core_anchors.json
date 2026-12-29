@@ -121,6 +121,17 @@
    ]
   },
   {
+   "anchor": "§11.4.284",
+   "label": "Decision layer",
+   "reviewed_sha": "27bce0a10b2f84ea",
+   "spans": [
+    "typed decision (bool/choice/score) MUST be answered by a decision model, not by any ladder rung.",
+    "falls below its §11.4.285 threshold, the decision",
+    "escalates",
+    "§11.4.279"
+   ]
+  },
+  {
    "anchor": "§12",
    "label": "Host safety",
    "reviewed_sha": "f0fd0e6da75f88a5",
