@@ -445,6 +445,53 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp10-registration-of-the-context-hooks-in-the-tracked-project-settings-mode-dual-not-a-release-roadmap-item-con-pending-ctxopt-wp10-provisional-independent-review-owed">Context
+efficiency WP10: registration of the context hooks in the tracked
+project settings, mode dual (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP10; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>New:</strong> the tracked <code>.claude/settings.json</code>
+registers the six hooks of <code>scripts/context/context_hook.sh</code>
+(SessionStart, UserPromptSubmit, PreToolUse with
+<code>onFailure: block</code>, PostToolUse, SubagentStart, PostCompact)
+with <code>HELIX_CONSTITUTION_MODE=dual</code>; the canonical table is
+<code>config/ctx_hook_commands.tsv</code>. <code>.gitignore</code> now
+allows exactly <code>.claude/settings.json</code> (every other file
+under <code>.claude/</code>, <code>settings.local.json</code> included,
+stays ignored).</li>
+<li><strong>New:</strong>
+<code>scripts/context/install_context_hooks.sh</code> and
+<code>.py</code> (<code>--check | --prepare | --apply | --undo</code>):
+<code>--prepare</code> backs up an existing untracked
+<code>.claude/settings.json</code> (verified, hash manifest), moves keys
+the tracked file lacks into the ignored
+<code>settings.local.json</code>, so the pull succeeds with no key lost;
+<code>--undo</code> restores the original bytes. Gate
+<code>CM-CONTEXT-HOOKS-REGISTERED</code>
+(<code>scripts/gates/cm_context_hooks_registered.sh</code>, row in the
+rules sweep) with a paired mutation test of 7 mutants (drop a hook, drop
+<code>onFailure</code>, wrong path, a second tracked file, a mutated
+ignore rule, an installer without backup, a changed env mode).</li>
+<li><strong>Tests (RED first,
+<code>docs/qa/ctx_wp10/red_run.txt</code>):</strong>
+<code>tests/context/test_install_context_hooks.sh</code> 41 passed, 0
+failed; mutation test 7 killed, 0 survived. All runs in
+<code>mktemp</code> sandboxes with a fake HOME; no real settings were
+touched.</li>
+<li><strong>Accepted costs (F-3), progressive mode only:</strong> a
+heredoc commit message that mentions <code>git push</code> or
+<code>rm -rf</code> is blocked; <code>git push --dry-run</code>,
+<code>gh release list|view</code> and <code>grep -r</code> are blocked
+for their classes; workaround: write the message to a file and use
+<code>git commit -F file</code>. Dual mode, the registered mode, never
+blocks.</li>
+<li><strong>Not verified:</strong> no live Claude Code session has run
+the registered hooks. Owed operator step: start one real session and
+require the <code>HELIX-CTX DUAL</code> line and ledger rows; a
+registered file alone is not proof. Each checkout must run
+<code>--prepare</code> before its pull.</li>
+</ul>
+<h4
 id="context-efficiency-wp4-delivery-hook-per-session-ledger-per-class-blocking-table-gate-cm-context-delivery-not-a-release-roadmap-item-con-pending-ctxopt-wp4-provisional-stacked-on-pr-161-allow-list-router-supersedes-pr-152-independent-review-owed">Context
 efficiency WP4: delivery hook, per-session ledger, per-class blocking
 table, gate CM-CONTEXT-DELIVERY (not a release; Roadmap-Item
