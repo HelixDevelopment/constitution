@@ -18,7 +18,7 @@ verdict_file() { { printf 'VERDICT: PASS\nHEAD: %s\nREVIEWER: reviewer-one\nSUBS
 posted() { if pt_called gh 'pr review' || pt_called gh 'pr comment'; then echo 1; else echo 0; fi; }
 RECDIR="$(git -C "$PT_WORK" rev-parse --git-common-dir)"; case "$RECDIR" in /*) ;; *) RECDIR="$PT_WORK/$RECDIR" ;; esac
 RECDIR="$RECDIR/precheck-receipts"
-review() { verdict_file "$(head_of)" "$PT_SBX/v.txt"; pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one "$@"; }
+review() { verdict_file "$(head_of)" "$PT_SBX/v.txt"; pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one; }
 commit_as() { git -C "$PT_WORK" add -A; git -C "$PT_WORK" commit -q -m "$1"; }
 
 printf 'review me\n' >"$PT_WORK/rev.txt"
@@ -30,7 +30,6 @@ review
 pt_ok "P1 engine commit passes its own precheck (exit 4 = only the 2-review quorum is unmet)" "$PT_RC" 4
 pt_has "P1 precheck line" "$PT_OUT" "PRECHECK: green for"
 pt_has "P1 the review landed" "$PT_OUT" "REVIEW: reviewer-one PASS on"
-GOOD="$(head_of)"
 
 # P2 a later commit without the trailer -> RED, refused, nothing posted
 : >"$PT_SBX/requests.log"
