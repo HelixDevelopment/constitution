@@ -48,7 +48,7 @@ mut_py() { # mut_py ID FROM TO LABEL [PACK]
   out="$(PC_UNDER_TEST="$r" PC_SKIP_PACK="${5:-1}" bash "$ROOT/tests/review/test_precheck.sh" 2>&1)"; rc=$?
   verdict "$id" "$rc" "$out" "$4"
 }
-mut_py M01-trailer-adjacency 'if i + 1 >= len(msg) or not msg[i + 1].startswith("Co-Authored-By: "):' 'if False:' "D02"
+mut_py M01-trailer-adjacency 'if not TRAILER_RE.match(l):' 'if False:' "D02"
 mut_py M02-trailer-missing 'if not idx:' 'if False:' "D01"
 mut_py M03-revision-unchanged 'if mo.group(1) == mn.group(1):' 'if False:' "D06"
 mut_py M04-stated-count 'if int(m.group(1)) != real:' 'if False:' "D08"
@@ -61,6 +61,19 @@ mut_py M10-verify-sha 'if rec.get("sha256") != want:' 'if False:' "R4"
 mut_py M11-verify-derived 'if overall(rec["checks"]) != rec.get("result"):' 'if False:' "R5"
 mut_py M12-blind-shellcheck 'return res("shellcheck_pack", "BLIND", "shellcheck_not_found")' 'return res("shellcheck_pack", "PASS", "shellcheck_not_found")' "D19" 0
 mut_py M13-overall-never-red 'return "RED" if "FAIL" in rs else "GREEN"' 'return "GREEN"' "D01"
+# round 2: reviewer mutants (C, D) adopted verbatim in effect, then mutants the reviewer did not write
+mut_py M15-blind-receipt-accepted 'if rec["result"] != "GREEN":' 'if rec["result"] == "RED":' "R9"
+mut_py M16-unreadable-rules-not-blind 'raise Blind("%s_file_named_but_absent:%s" % (what, path))' 'return None' "E7b"
+mut_py M17-empty-range-accepted 'if ncommits == 0:' 'if False:' "E1"
+mut_py M18-pack-off-with-shell 'if shell:
+            return res("shellcheck_pack", "BLIND", "pack_off_with_' 'if False:
+            return res("shellcheck_pack", "BLIND", "pack_off_with_' "E2"
+mut_py M19-exception-any-check 'if echeck == check and sha.startswith(esha):' 'if sha.startswith(esha):' "E4b"
+mut_py M20-two-dot-diff 'mb = mbp.stdout.strip()' 'mb = base' "E6"
+mut_py M21-pack-blind-as-fail 'if blind:  # the pack says BLIND' 'if False:  # the pack says BLIND' "F9"
+mut_py M22-tool-not-bound 'if rec.get("tool") != tool_hash():' 'if False:' "R10"
+mut_py M23-paths-not-nul-separated 't = gitz(repo, "diff", "--name-status", "-z", "--no-renames", a, b)' 't = gitz(repo, "diff", "--name-status", "--no-renames", a, b)' "E8"
+mut_py M24-merge-base-not-checked 'if mbp.returncode != 0 or mbp.stdout.strip() != rec["merge_base"]:' 'if False:' "R11"
 mut_py M14-skip-counts-as-red 'return res("stated_counts", "SKIP", "no_stated_counts_in_range")' 'return res("stated_counts", "FAIL", "x")' "clean twin"
 
 # ---- engine seam ------------------------------------------------------------------------------------
@@ -72,13 +85,20 @@ engine_mut() { # engine_mut ID FILE FROM TO LABEL
   verdict "$1" "$rc" "$out" "$5"
 }
 engine_mut E01-gate-not-called scripts/pr/lib/steps.sh '  pr_precheck_gate "$head" || return $?' '  :' "P1"
-engine_mut E02-receipt-absent-allowed scripts/pr/lib/steps.sh 'if [ ! -f "$rec" ]; then' 'if false; then' "P1"
 engine_mut E03-verify-result-ignored scripts/pr/lib/steps.sh '  if [ "$rc" -ne 0 ]; then
     pr_out "RESULT: REFUSED"
     case' '  if false; then
     pr_out "RESULT: REFUSED"
     case' "P2"
 engine_mut E04-default-off scripts/pr/lib/config.sh '_pr_cfg_set precheck_required "on"' '_pr_cfg_set precheck_required "off"' "P9"
+# E05 (verify of the engine's own receipt skipped) is a KNOWN EQUIVALENT mutant: the engine overwrites the receipt by running the
+# check in the same call, so the verify step is a defensive second look (tool hash, merge base) that no engine-level test can
+# separate; the module-level mutants M10, M22 and M24 kill the same checks where they can be driven.
+engine_mut E06-base-is-head scripts/pr/lib/steps.sh '--base "$bref" --head "$head" --out-dir' '--base "$head" --head "$head" --out-dir' "P1"
+engine_mut E07-skip-journalled-as-state scripts/pr/lib/steps.sh 'pr_journal_append "$cur" "event=precheck_skipped"' 'pr_journal_append precheck_skipped "event=precheck_skipped"' "P6"
+engine_mut E08-dry-run-journals scripts/pr/lib/steps.sh 'if [ "$PR_DRY_RUN" -eq 1 ]; then
+      pr_out "PRECHECK: skipped' 'if false; then
+      pr_out "PRECHECK: skipped' "P6b"
 # ---- dispatch hook ----------------------------------------------------------------------------------
 r="$(mkroot H01)"; mutate "$r/scripts/hooks/guard-review-precheck.sh" 'if out="$(bash "$PRECHECK" verify' 'if true || out="$(bash "$PRECHECK" verify' || { FAIL=$((FAIL+1)); echo "NOT-APPLIED H01"; }
 out="$(GRP_UNDER_TEST="$r/scripts/hooks/guard-review-precheck.sh" bash "$ROOT/scripts/hooks/test_guard_review_precheck.sh" 2>&1)"; rc=$?; verdict H01-verify-skipped "$rc" "$out" "G3"

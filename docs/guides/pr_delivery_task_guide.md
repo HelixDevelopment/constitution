@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-06T15:31:49Z |
+| Last modified | 2026-12-29T10:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -98,6 +98,8 @@ FINDINGS: 0
 ---
 src/a.sh:12: minor: an example finding
 ```
+
+Before it records the verdict, `review` runs the mechanical pre-review check (`scripts/review/precheck.sh`) itself for the base branch and this head, and refuses with `precheck_red` or `precheck_blind` when it is not green, so a reviewer is never paid for a missing trailer or an orphan document. See the [precheck receipt guide](precheck_receipt_guide.md).
 
 ### 5. Post the verdict and read it back
 

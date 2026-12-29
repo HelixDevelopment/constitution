@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tests/pr/test_pr_precheck.sh -- WP-S3 engine seam: `pr_deliver.sh review` needs a GREEN mechanical receipt.
 # CLASS (section 11.4.289(C)(2)): gate-logic / unit; provider replayed from fixtures, git side a real throwaway repo.
-# The receipts are produced by the real scripts/review/precheck_run.py `seal` (never typed by hand); the
-# engine verifies them through the real scripts/review/precheck.sh verify path.
+# The engine runs the real scripts/review/precheck.sh for the PR's own base and head; nothing hand-makes a receipt
+# except P12, which plants a forged one to prove the engine does not trust a file it did not write.
 # Run: bash tests/pr/test_pr_precheck.sh
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -15,69 +15,109 @@ pt_repo
 pt_scenario_file gh_lifecycle
 head_of() { git -C "$PT_WORK" rev-parse HEAD; }
 verdict_file() { { printf 'VERDICT: PASS\nHEAD: %s\nREVIEWER: reviewer-one\nSUBSTRATE: opus-xhigh\nFINDINGS: 0\n---\n' "$1"; } >"$2"; }
+posted() { if pt_called gh 'pr review' || pt_called gh 'pr comment'; then echo 1; else echo 0; fi; }
 RECDIR="$(git -C "$PT_WORK" rev-parse --git-common-dir)"; case "$RECDIR" in /*) ;; *) RECDIR="$PT_WORK/$RECDIR" ;; esac
 RECDIR="$RECDIR/precheck-receipts"
-# mkreceipt HEAD RESULT_OF_FIRST_CHECK : a receipt sealed by the real module
-mkreceipt() { # mkreceipt HEAD CHECKRESULT [OUTFILE]
-  mkdir -p "$RECDIR"
-  python3 -I - "$PT_ROOT/scripts/review/lib" "$1" "$2" "${3:-$RECDIR/$1.json}" <<'PY'
-import sys, json
-sys.path.insert(0, sys.argv[1])
-import precheck_run as p
-checks = [p.res("trailers", sys.argv[3], "fixture")]
-rec = p.seal({"schema": 1, "head": sys.argv[2], "base": "b" * 40, "protocol": "old", "checks": checks, "result": p.overall(checks)})
-json.dump(rec, open(sys.argv[4], "w"))
-PY
-}
+review() { verdict_file "$(head_of)" "$PT_SBX/v.txt"; pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one "$@"; }
+commit_as() { git -C "$PT_WORK" add -A; git -C "$PT_WORK" commit -q -m "$1"; }
 
 printf 'review me\n' >"$PT_WORK/rev.txt"
 pt_run create --task PC1 --roadmap-item PC1 --message "PC1: review"
-H="$(head_of)"; verdict_file "$H" "$PT_SBX/v.txt"
+pt_ok "P0 create made the engine commit" "$PT_RC" 0
+# P1 (review F1) the documented path create -> review works: the ENGINE's own commit (Roadmap-Item, no
+# Co-Authored-By) is GREEN because the engine runs the check itself against the PR's own base
+review
+pt_ok "P1 engine commit passes its own precheck (exit 4 = only the 2-review quorum is unmet)" "$PT_RC" 4
+pt_has "P1 precheck line" "$PT_OUT" "PRECHECK: green for"
+pt_has "P1 the review landed" "$PT_OUT" "REVIEW: reviewer-one PASS on"
+GOOD="$(head_of)"
 
-# P1 no receipt -> refused, nothing posted
-pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one
-pt_ok "P1 exit refused" "$PT_RC" 3
-pt_has "P1 reason" "$PT_OUT" "REASON: precheck_receipt_absent:${H:0:12}"
-pt_ok "P1 nothing was posted to the provider" "$(pt_called gh 'pr review' && echo 1 || echo 0)$(pt_called gh 'pr comment' && echo 1 || echo 0)" 00
-# P2 a RED receipt -> refused
-mkreceipt "$H" FAIL
-pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one
+# P2 a later commit without the trailer -> RED, refused, nothing posted
+: >"$PT_SBX/requests.log"
+printf 'more\n' >>"$PT_WORK/rev.txt"; commit_as "no trailer here"; BAD="$(head_of)"
+review
 pt_ok "P2 exit refused" "$PT_RC" 3
-pt_has "P2 reason" "$PT_OUT" "REASON: precheck_red:RED"
-# P3 a GREEN receipt for ANOTHER head -> refused (the file is for the right name but the wrong content)
-mkreceipt "$(printf '%040d' 7)" PASS "$RECDIR/$H.json"
+pt_has "P2 reason" "$PT_OUT" "REASON: precheck_red"
+pt_has "P2 names the failing check" "$PT_OUT" "trailers"
+pt_ok "P2 nothing was posted" "$(posted)" 0
+# P12 a forged GREEN receipt planted in the receipt directory does not help: the engine overwrites it by running
+python3 -I - "$PT_ROOT/scripts/review/lib" "$BAD" "$RECDIR/$BAD.json" <<'PY'
+import sys, os
+sys.path.insert(0, sys.argv[1])
+import precheck_run as p
+os.makedirs(os.path.dirname(sys.argv[3]), exist_ok=True)
+import json
+checks = [p.res("trailers", "PASS", "forged")]
+json.dump(p.new_receipt(sys.argv[2], "b" * 40, "c" * 40, 1, "old", checks, []), open(sys.argv[3], "w"))
+PY
+review
+pt_ok "P12 a planted green receipt is ignored, exit refused" "$PT_RC" 3
+pt_has "P12 still RED" "$PT_OUT" "REASON: precheck_red"
+# P3 (review F3) the unfixable old commit: a tracked per-commit exception with a reason makes the head GREEN again
+printf '%s\ttrailers\tfixture: the commit predates the trailer rule\n' "$BAD" >"$PT_WORK/config_exc.tsv"
+mkdir -p "$PT_WORK/config"; mv "$PT_WORK/config_exc.tsv" "$PT_WORK/config/precheck_commit_exceptions.tsv"
+commit_as $'record the exception\n\nRoadmap-Item: PC1'
+review
+pt_ok "P3 a recorded exception passes the precheck (exit 4 = quorum only)" "$PT_RC" 4
+pt_has "P3 the exception is announced" "$PT_OUT" "exceptions applied"
+# P4 an exception row without a reason is refused as BLIND, never silently applied
+printf '%s\ttrailers\t\n' "$BAD" >"$PT_WORK/config/precheck_commit_exceptions.tsv"
+commit_as $'break the exception\n\nRoadmap-Item: PC1'
+review
+pt_ok "P4 exception without reason refused" "$PT_RC" 3
+pt_has "P4 reason is blind" "$PT_OUT" "REASON: precheck_blind"
+# P4b an exception for a check outside the immutable-history set (size) is refused as well
+printf '%s\tsize\tnice try\n' "$BAD" >"$PT_WORK/config/precheck_commit_exceptions.tsv"
+commit_as $'wrong check\n\nRoadmap-Item: PC1'
+review
+pt_ok "P4b exception for a non-excusable check refused" "$PT_RC" 3
+git -C "$PT_WORK" rm -q -f config/precheck_commit_exceptions.tsv; commit_as $'drop exceptions\n\nRoadmap-Item: PC1'
+
+# P5 (review F2) an empty range is BLIND, never green: head equals the base
+git -C "$PT_WORK" checkout -q -B main origin/main 2>/dev/null || git -C "$PT_WORK" checkout -q main
+verdict_file "$(head_of)" "$PT_SBX/v.txt"
+: >"$PT_SBX/requests.log"
 pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one
-pt_ok "P3 exit refused" "$PT_RC" 3
-pt_has "P3 reason" "$PT_OUT" "REASON: receipt_head_mismatch"
-# P4 an edited receipt (result flipped without re-sealing) -> refused
-mkreceipt "$H" FAIL; sed -i 's/"result": "RED"/"result": "GREEN"/; s/"result":"RED"/"result":"GREEN"/' "$RECDIR/$H.json"
+pt_ok "P5 empty range refused" "$PT_RC" 3
+pt_has "P5 reason names the empty range" "$PT_OUT" "blind_empty_range"
+pt_ok "P5 nothing was posted" "$(posted)" 0
+git -C "$PT_WORK" checkout -q task/PC1 2>/dev/null || git -C "$PT_WORK" checkout -q -
+# P13 the config command shows both keys
+pt_run config
+pt_has "P13 config prints precheck_required" "$PT_OUT" "precheck_required=on"
+pt_has "P13 config prints precheck_receipt_dir" "$PT_OUT" "precheck_receipt_dir="
+
+# P6 (review F4) the gate OFF must not break recover: a skipped gate is an EVENT on the current state
+sed -i 's/^precheck_required=on$/precheck_required=off/' "$PT_CFG"
+rm -f "$PT_SBX/v.txt"
 pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one
-pt_ok "P4 exit refused" "$PT_RC" 3
-pt_has "P4 reason" "$PT_OUT" "REASON: receipt_invalid:sha256"
-# P5 garbage receipt -> refused, not a crash and not a pass
-printf 'garbage' >"$RECDIR/$H.json"
+pt_has "P6 the skip is announced" "$PT_OUT" "PRECHECK: skipped (precheck_required=off)"
+pt_has "P6 the skip is journalled as an event" "$(cat "$PT_JOURNAL_DIR/PC1.jsonl")" "precheck_required_off"
+pt_run recover --task PC1
+pt_lacks "P6 recover does not meet an unknown state" "$PT_OUT" "unknown state"
+pt_ok "P6 recover is not exit 5" "$([ "$PT_RC" -eq 5 ] && echo 5 || echo ok)" ok
+# P6b a dry run with the gate off journals nothing
+LINES_BEFORE="$(wc -l <"$PT_JOURNAL_DIR/PC1.jsonl")"
+verdict_file "$(head_of)" "$PT_SBX/v.txt"
+pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one --dry-run
+pt_ok "P6b dry run with the gate off wrote no journal line" "$(wc -l <"$PT_JOURNAL_DIR/PC1.jsonl")" "$LINES_BEFORE"
+pt_run recover --task PC1
+pt_lacks "P6b recover after a dry run meets no unknown state" "$PT_OUT" "unknown state"
+# P7 control needle: with the gate off a RED head is let through (the documented rollback)
 pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one
-pt_ok "P5 exit refused" "$PT_RC" 3
-pt_has "P5 reason" "$PT_OUT" "REASON: receipt_unreadable"
-# P6 a GREEN receipt for this head -> the normal flow proceeds (the review is read back)
-mkreceipt "$H" PASS
-pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one
-pt_has "P6 precheck line" "$PT_OUT" "PRECHECK: receipt green for ${H:0:12}"
-pt_has "P6 the review landed" "$PT_OUT" "REVIEW: reviewer-one PASS on"
-# P7 control needle: the same green flow with the gate OFF journals the skip and needs no receipt
-rm -f "$RECDIR/$H.json"; sed -i 's/^precheck_required=on$/precheck_required=off/' "$PT_CFG"
-pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one
-pt_lacks "P7 no refusal with the gate off" "$PT_OUT" "precheck_receipt_absent"
-pt_has "P7 the skip is journalled" "$(cat "$PT_JOURNAL_DIR/PC1.jsonl")" "precheck_required_off"
+pt_lacks "P7 no refusal with the gate off" "$PT_OUT" "REASON: precheck"
 # P8 a key outside the closed set is refused by the strict config reader
 sed -i 's/^precheck_required=off$/precheck_required=maybe/' "$PT_CFG"
 pt_run config
 pt_ok "P8 config refuses a non-boolean" "$PT_RC" 6
 
-# P9 the DEFAULT is on: a delivery.conf that never mentions the key still refuses a review without a receipt
+# P9 the DEFAULT is on: a delivery.conf that never mentions the key still runs the check (a RED head is refused)
 pt_base_conf; sed -i '/^precheck_required=/d' "$PT_CFG"
+git -C "$PT_WORK" reset -q --hard "$BAD" 2>/dev/null
+pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one
+verdict_file "$(head_of)" "$PT_SBX/v.txt"
 pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one
 pt_ok "P9 default-on exit refused" "$PT_RC" 3
-pt_has "P9 default-on reason" "$PT_OUT" "REASON: precheck_receipt_absent"
+pt_has "P9 default-on reason" "$PT_OUT" "REASON: precheck_red"
 
 pt_done "test_pr_precheck"

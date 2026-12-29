@@ -61,7 +61,7 @@ parity_incomplete mirror_lag unreachable_upstream
 lock_held
 interrupted state_unreadable state_unreachable
 already_landed nothing_to_do
-precheck_receipt_absent precheck_receipt_invalid
+precheck_red precheck_blind precheck_receipt_invalid receipt_invalid receipt_head_mismatch receipt_unreadable
 "
 pr_reason_known() {
   case " $(printf '%s' "$PR_REASONS" | tr '\n' ' ') " in *" $1 "*) return 0 ;; esac

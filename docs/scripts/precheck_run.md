@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-28 |
-| Last modified | 2026-12-28 |
+| Last modified | 2026-12-29 |
 | Status | active |
 
 ## Overview
@@ -14,8 +14,8 @@ The implementation behind `scripts/review/precheck.sh` (work package S3 of the r
 ## Inputs
 
 - `run --repo DIR --base REV [--head REV] [--protocol old|v3] [--class-inventory P] [--scope-manifest P] [--size-target N] [--pack auto|off|require] [--out-dir D] [--config F]`
-- `verify --receipt FILE --head SHA`
-- Read from the tree it lives in: `config/doc_entrypoint_exempt.tsv`, `config/precheck_shared_rows.tsv`, and `scripts/fastcycle/review/precheck_pack_build.sh`.
+- `verify --receipt FILE --head SHA [--repo DIR --base REV]`
+- Read from the head tree of the repository under review (consumer data): `config/doc_entrypoint_exempt.tsv`, `config/precheck_shared_rows.tsv`, `config/precheck_commit_exceptions.tsv`. Read from the tool's own tree: `scripts/fastcycle/review/precheck_pack_build.sh`.
 
 ## Outputs
 
@@ -23,7 +23,7 @@ One line per check (`PASS`, `FAIL`, `SKIP` with reason, `BLIND`), `RESULT: GREEN
 
 ## Side effects
 
-Writes the receipt file only. The shellcheck pack builds a temporary worktree through `precheck_pack_build.sh` and removes it. No network, no push, no change to any repository.
+Writes the receipt file. The shellcheck pack, when it runs, builds a temporary worktree through `precheck_pack_build.sh` and removes it, and keeps its pack output under `<parent of the repository>/qa-results/fastcycle/precheck_packs/` (outside the repository, not removed). No network, no push, no change to any repository.
 
 ## Dependencies
 

@@ -15,7 +15,7 @@ seal_to() { python3 -I - "$ROOT/scripts/review/lib" "$1" "$2" "$3" <<'PY'
 import sys, json
 sys.path.insert(0, sys.argv[1]); import precheck_run as p
 c = [p.res("trailers", sys.argv[3], "fixture")]
-json.dump(p.seal({"schema": 1, "head": sys.argv[2], "base": "b" * 40, "protocol": "old", "checks": c, "result": p.overall(c)}), open(sys.argv[4], "w"))
+json.dump(p.new_receipt(sys.argv[2], "b" * 40, "c" * 40, 1, "old", c, []), open(sys.argv[4], "w"))
 PY
 }
 seal_to "$H1" PASS "$SBX/green.json"; seal_to "$H1" FAIL "$SBX/red.json"

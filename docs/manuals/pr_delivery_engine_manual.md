@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-28 |
+| Last modified | 2026-12-29 |
 | Status | active |
 
 ## Table of contents
@@ -140,7 +140,7 @@ a closed set are all refused** (exit 6, see §6).
 | `mergeable_poll_budget_s` | N | `90` | engine (S9 mergeability poll) |
 | `delivery_journal_dir` | T | *(empty → `$HOME/.local/state/helix-pr-delivery/<slug>`)* | engine (`journal.md`) |
 | `parity_before_retire` | B | `on` | engine (S11) |
-| `precheck_required` | B | `on` | engine (review step): a green mechanical receipt for the head, see `docs/guides/precheck_receipt_guide.md` |
+| `precheck_required` | B | `on` | engine (review step): the engine runs the mechanical pre-review check itself for the base and the head and needs it GREEN, see `docs/guides/precheck_receipt_guide.md` |
 | `precheck_receipt_dir` | T | *(empty → `<git common dir>/precheck-receipts`)* | engine (review step) |
 | `required_checks_assume_run` | B | `off` | preflight P8 (the operator's recorded assumption that required checks run) |
 | `pr_provider` | `S:github / gitlab / gitea / (empty)` | *(empty)* | engine (must agree with `config/forge/hosts.tsv`) |
