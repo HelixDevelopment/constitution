@@ -16,6 +16,8 @@ sx_sandbox
 echo "== $T_NAME (sandbox $SB)"
 export CONSTITUTION_JEV_HOOK=off
 unset CONSTITUTION_DIR CLAUDE_PROJECT_DIR PROJECT_ROOT CONST_DIR CONSTITUTION_SYNC_UPSTREAMS CONSTITUTION_SYNC_CHECK 2>/dev/null || true
+# shellcheck source=../../scripts/gates/lib/carrier_body.sh
+. "$SX_REPO/scripts/gates/lib/carrier_body.sh"
 LIB="$SX_REPO/scripts/sync/sync_step_lib.sh"
 # shellcheck source=../../scripts/sync/sync_step_lib.sh
 . "$LIB"
@@ -90,7 +92,9 @@ for f in Constitution.md CLAUDE.md AGENTS.md scripts/setup.sh scripts/lib/consti
          scripts/lib/safe_rm.sh scripts/lib/protected_paths.list scripts/hooks/post-merge \
          scripts/hooks/constitution-submodule-post-checkout scripts/hooks/guard-evidence-store-write.sh \
          scripts/gates/cm_canonical_root_clarity.sh scripts/sync/sync_step_lib.sh; do
-  [ -e "$SX_REPO/$f" ] && { mkdir -p "$(dirname "$FC/$f")"; cp -a "$SX_REPO/$f" "$FC/$f"; }
+  [ -e "$SX_REPO/$f" ] || continue
+  mkdir -p "$(dirname "$FC/$f")"
+  case "$f" in CLAUDE.md|AGENTS.md) cp -a "$(carrier_body "$SX_REPO" "$f")" "$FC/$f" ;; *) cp -a "$SX_REPO/$f" "$FC/$f" ;; esac
 done
 cp "$ED/sync_all_upstreams.py" "$ED/sync_all_upstreams.sh" "$FC/scripts/sync/"
 printf '#!/usr/bin/env bash\n# TEST DOUBLE (gate-logic class, §11.4.289): records that setup.sh called it.\necho called >>"%s/pu_called"\nexit 0\n' "$SB" >"$FC/scripts/post_update_hook.sh"

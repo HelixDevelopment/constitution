@@ -1,0 +1,37 @@
+ok   control: the real tool passes the test
+ok   RED: a missing tool fails the test
+ok   M01-root-written-before-full-text: killed
+ok   M02-declaration-not-restored: killed
+ok   M03-index-dropped: killed
+ok   M04-qwen-body-differs: killed
+ok   M05-mode-lost: killed
+ok   M06-check-ignores-content: killed
+ok   M07-cards-limit-ignored: killed
+ok   M08-index-inside-a-comment: killed
+ok   M09-core-truncated: killed
+ok   M10-cards-truncated: killed
+ok   M11-failing-carrier-not-restored: killed
+ok   M12-extra-row-guard-off: killed
+ok   M13-wrong-full-pointer: killed
+ok   M14-journal-copy-not-verified: killed
+ok   M15-check-ignores-recorded-sha: killed
+FAIL M16-emit-into-root-allowed: SURVIVED (the test passed with the defect)
+ok   M17-thin-root-taken-as-full-text: killed
+ok   M18-journal-root-copy-skipped: killed
+ok   M19-lock-removed: killed
+ok   M20-symlink-root-accepted: killed
+ok   M21-sigterm-handler-removed: killed
+ok   M22-emit-through-symlink-allowed: killed
+ok   M23-post-check-removed: killed
+ok   M24-check-ignores-journal: killed
+ok   M25-two-modes-allowed: killed
+ok   M26-timestamp-in-thin-text: killed
+ok   M27-lockstep-removed: killed
+FAIL M28-partly-full-allowed: SURVIVED (the test passed with the defect)
+ok   M29-link-not-restored-on-full: killed
+ok   M30-recovery-not-run: killed
+RESULT: 28 of 30 mutations killed
+
+real	64m30.660s
+user	10m23.166s
+sys	2m32.167s

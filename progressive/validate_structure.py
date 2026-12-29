@@ -31,6 +31,21 @@ ANCHOR_RE = re.compile(r"§\d+(?:\.\d+)*")
 LETTERED_RE = re.compile(r"§\d+(?:\.\d+)*(?:\.[A-Z]\b|\([A-Z]\))")
 
 
+def carrier_body(root, name):
+    """Full text of a governance carrier (context-efficiency WP5b): the one resolution is
+    scripts/gates/lib/carrier_body.sh. A tree without that library has not adopted it: the root file."""
+    import os
+    import subprocess
+    from pathlib import Path
+    lib = os.path.join(str(root), "scripts", "gates", "lib", "carrier_body.sh")
+    if not os.path.isfile(lib):
+        return Path(root) / name
+    r = subprocess.run(["bash", lib, str(root), name], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("carrier_body: " + r.stderr.strip())
+    return Path(r.stdout.strip())
+
+
 def load_catalog():
     if not CATALOG.is_file():
         return None
@@ -136,13 +151,13 @@ def test_twin_consistency(cat) -> tuple[bool, str]:
     defined = set(a["id"] for a in cat["anchors"])
     mentioned = set(ANCHOR_RE.findall(src))  # references the canon itself makes
     known = defined | mentioned
-    twins = [n for n in ("AGENTS.md", "CLAUDE.md", "QWEN.md", "GEMINI.md") if (ROOT / n).is_file()]
+    twins = [n for n in ("AGENTS.md", "CLAUDE.md", "QWEN.md", "GEMINI.md") if (ROOT / n).is_file()]  # full text read below
     if not twins:
         return False, "no twin governance file found"
     referenced = set()
     invented = []
     for name in twins:
-        twin_text = (ROOT / name).read_text(encoding="utf-8", errors="ignore")
+        twin_text = carrier_body(ROOT, name).read_text(encoding="utf-8", errors="ignore")
         refs = set(ANCHOR_RE.findall(twin_text))
         referenced |= set(LETTERED_RE.findall(twin_text)) & defined
         referenced |= refs

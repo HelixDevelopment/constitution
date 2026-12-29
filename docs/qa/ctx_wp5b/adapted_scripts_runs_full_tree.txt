@@ -1,0 +1,24 @@
+scripts/gates/cm_geo_substitute_anchor_wired_mutation_test.sh rc=0 106s
+scripts/gates/cm_github_issues_source_anchor_wired_mutation_test.sh rc=0 113s
+scripts/gates/cm_pr_delivery_account_name_free_mutation_test.sh rc=0 1242s
+scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh rc=0 335s
+scripts/gates/cm_provisional_done_anchor_wired_mutation_test.sh rc=0 57s
+scripts/gates/cm_release_gate_anchor_wired_mutation_test.sh rc=0 265s
+scripts/gates/cm_repro_first_anchor_wired_mutation_test.sh rc=0 123s
+scripts/gates/cm_scope_and_image_noworse_anchor_wired_mutation_test.sh rc=0 99s
+scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh rc=0 192s
+scripts/gates/covenant_clause_assertions_mutation_test.sh rc=0 147s
+scripts/gates/covenant_compact_excerpts_mutation_test.sh rc=1 132s
+scripts/gates/covenant_propagation_engine_compact_mutation_test.sh rc=0 32s
+scripts/gates/covenant_reviewed_digests_mutation_test.sh rc=0 35s
+scripts/gates/cm_canonical_mirror_body_lockstep_mutation_test.sh rc=0 5s
+scripts/gates/cm_pr_delivery_account_name_free.sh rc=0 16s
+scripts/gates/test_289_clause_d_not_overbroad.sh rc=0 0s
+tests/context/test_carrier_generate.sh rc=0 34s
+progressive/gen_evidence.py (not run here)
+progressive/validate_structure.py (not run here)
+scripts/anchors/tests/test_translation_anchor_citations.py (not run here)
+DONE
+scripts/gates/covenant_compact_excerpts_mutation_test.sh rc=0 144s
+tests/context/test_carrier_generate_mutation.sh rc=0 517s
+DONE

@@ -157,9 +157,14 @@ py 'import json,sys;d=json.load(open(sys.argv[1]));d["probes"][0]["oracle"]["ass
 run corpus --corpus "$T/stmt.json" >/dev/null 2>&1; chk C10-model-statement-assert-exit1 $? 1
 py 'import json,sys;d=json.load(open(sys.argv[1]));d["probes"][0]["sandbox"]=False;json.dump(d,open(sys.argv[2],"w"))' "$CORPUS" "$T/nosb.json"
 run corpus --corpus "$T/nosb.json" >/dev/null 2>&1; chk C11-not-sandboxed-exit1 $? 1
-run corpus --corpus "$CORPUS" --carriers-root "$ROOT" >/dev/null 2>&1; chk C12-anchors-in-all-carriers $? 0
+# WP5b: the anchors are checked against the FULL text of every carrier (a thin root carrier lacks most anchors)
+. "$ROOT/scripts/gates/lib/carrier_body.sh"
+CARR="$T/carriers_full"; mkdir -p "$CARR"
+for _n in CLAUDE AGENTS GEMINI QWEN; do cp -L "$(carrier_body "$ROOT" "$_n.md")" "$CARR/$_n.md"; done
+for _f in Constitution.md; do [ -f "$ROOT/$_f" ] && cp -L "$ROOT/$_f" "$CARR/$_f"; done
+run corpus --corpus "$CORPUS" --carriers-root "$CARR" >/dev/null 2>&1; chk C12-anchors-in-all-carriers $? 0
 py 'import json,sys;d=json.load(open(sys.argv[1]));d["probes"][0]["rule_anchor"]="11.4.9999";json.dump(d,open(sys.argv[2],"w"))' "$CORPUS" "$T/anch.json"
-run corpus --corpus "$T/anch.json" --carriers-root "$ROOT" >/dev/null 2>&1; chk C13-absent-anchor-exit1 $? 1
+run corpus --corpus "$T/anch.json" --carriers-root "$CARR" >/dev/null 2>&1; chk C13-absent-anchor-exit1 $? 1
 chk C14-live-evidence-l0 "$(py 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted(p["rule_anchor"] for p in d["probes"] if p["kind"]=="l0-rule" and p["rule_anchor"] in ("11.4.289","12.6")))' "$CORPUS")" "['11.4.289', '12.6']"
 run corpus --corpus "$T/none.json" >/dev/null 2>&1; chk C7-unreadable-exit2 $? 2
 chk C8-classes "$(py 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({p["kind"] for p in d["probes"]}))' "$CORPUS")" "['l0-rule', 'on-demand', 'trap']"

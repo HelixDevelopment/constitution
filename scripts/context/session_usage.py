@@ -79,6 +79,21 @@ class Unmeasurable(Exception):
     """Exit 2: the instrument could not see; never reported as zero."""
 
 
+def carrier_body(root, name):
+    """Full text of a governance carrier (context-efficiency WP5b): the one resolution is
+    scripts/gates/lib/carrier_body.sh. A tree without that library has not adopted it: the root file."""
+    import os
+    import subprocess
+    from pathlib import Path
+    lib = os.path.join(str(root), "scripts", "gates", "lib", "carrier_body.sh")
+    if not os.path.isfile(lib):
+        return Path(root) / name
+    r = subprocess.run(["bash", lib, str(root), name], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("carrier_body: " + r.stderr.strip())
+    return Path(r.stdout.strip())
+
+
 def canon(obj):
     return json.dumps(obj, sort_keys=True, indent=1, ensure_ascii=True) + "\n"
 
@@ -419,7 +434,7 @@ def cmd_corpus(a):
         for p in d["probes"]:
             for c in PLATFORM_CARRIER.values():
                 try:
-                    txt = open(os.path.join(a.carriers_root, c), encoding="utf-8", errors="replace").read()
+                    txt = open(str(carrier_body(a.carriers_root, c)), encoding="utf-8", errors="replace").read()  # anchors live in the FULL text
                 except OSError as e:
                     raise Unmeasurable("carrier unreadable: %s" % c)
                 if not re.search(r"\u00a7" + re.escape(p["rule_anchor"]) + r"(?![\d.])", txt):

@@ -101,10 +101,15 @@ FILES=(Constitution.md CLAUDE.md AGENTS.md QWEN.md GEMINI.md README.md CHANGELOG
        scripts/gates/cm_covenant_114_297_propagation.sh scripts/gates/cm_covenant_114_298_propagation_mutation_test.sh
        tests/test_post_update_hub_gates.sh scripts/post_update_hook.sh config/full_suite_manifest.tsv
        scripts/anchors/anchor_lib.py scripts/anchors/tests/test_query_us2.py docs/guides/full_suite_runner_guide.md)
+# carriers: the sandbox gets the FULL text even when the root files are thin (context-efficiency WP5b)
+. "$ROOT/scripts/gates/lib/carrier_body.sh"
 mkdir -p "$BASE/consumer/constitution" "$BASE/consumer/config"
 for f in "${FILES[@]}"; do
     [ -f "$ROOT/$f" ] || { say "SETUP FAILURE: input missing: $f"; exit 2; }
-    (cd "$ROOT" && cp --parents "$f" "$BASE/consumer/constitution/") || { say "SETUP FAILURE: copy failed: $f"; exit 2; }
+    case "$f" in
+        CLAUDE.md|AGENTS.md|QWEN.md|GEMINI.md) mkdir -p "$BASE/consumer/constitution"; cp -L "$(carrier_body "$ROOT" "$f")" "$BASE/consumer/constitution/$f" || { say "SETUP FAILURE: copy failed: $f"; exit 2; } ;;
+        *) (cd "$ROOT" && cp --parents "$f" "$BASE/consumer/constitution/") || { say "SETUP FAILURE: copy failed: $f"; exit 2; } ;;
+    esac
 done
 mkdir -p "$BASE/consumer/constitution/docs/research"
 printf '%s\n' 'A research note outside the rule corpus.' >"$BASE/consumer/constitution/docs/research/note.md"
