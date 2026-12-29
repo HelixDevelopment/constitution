@@ -539,6 +539,7 @@ scripts/gates/cm_constitution_auto_propagation_mutation_test.sh	sh	entry	heavy	b
 scripts/gates/cm_constitution_extensions_auto_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 460ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_constitution_index_fresh_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_constitution_never_enables_llmctl_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 704ms (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_context_delivery_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_footprint_budget_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_layers_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_router_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -843,12 +844,6 @@ scripts/gates/cm_status_summary_revision_header_mutation_test.sh	sh	entry	heavy	
 scripts/gates/cm_status_summary_two_audience_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 262ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_storage_floor_and_scratch_budget_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh	sh	member	heavy	-	scripts/gates/submodule_pin_not_downgraded_mutation_shard_1of6.sh	override: run in six shards (MUT_SHARD=k/6, one wrapper per shard, each its own timer row); as one unit it did not finish in the 14400 s cap (B5 run rc 124); covered_by names shard 1 (one entry per row); every shard wrapper is an entry; partition proved by tests/gates/test_pin_mutation_shards.sh
-scripts/gates/submodule_pin_not_downgraded_mutation_shard_1of6.sh	sh	entry	heavy	bash	-	auto: shard 1 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
-scripts/gates/submodule_pin_not_downgraded_mutation_shard_2of6.sh	sh	entry	heavy	bash	-	auto: shard 2 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
-scripts/gates/submodule_pin_not_downgraded_mutation_shard_3of6.sh	sh	entry	heavy	bash	-	auto: shard 3 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
-scripts/gates/submodule_pin_not_downgraded_mutation_shard_4of6.sh	sh	entry	heavy	bash	-	auto: shard 4 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
-scripts/gates/submodule_pin_not_downgraded_mutation_shard_5of6.sh	sh	entry	heavy	bash	-	auto: shard 5 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
-scripts/gates/submodule_pin_not_downgraded_mutation_shard_6of6.sh	sh	entry	heavy	bash	-	auto: shard 6 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
 scripts/gates/cm_subsystem_shortcuts_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_summary_clarity_descriptions_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 456ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_sync_upstreams_ff_only_mutation_test.sh	sh	member	heavy	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
@@ -897,6 +892,12 @@ scripts/gates/lib/gate_mutation_harness.sh	sh	excluded	-	-	-	reason: library: mu
 scripts/gates/lib/shell_mutation_engine.sh	sh	excluded	-	-	-	reason: library: mutation engine library used by cm_mutation_score_on_diff.sh
 scripts/gates/scanner_gate_false_positive_repairs_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/scanner_gate_false_positive_repairs_test.sh	sh	entry	default	bash	-	auto
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_1of6.sh	sh	entry	heavy	bash	-	auto: shard 1 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_2of6.sh	sh	entry	heavy	bash	-	auto: shard 2 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_3of6.sh	sh	entry	heavy	bash	-	auto: shard 3 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_4of6.sh	sh	entry	heavy	bash	-	auto: shard 4 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_5of6.sh	sh	entry	heavy	bash	-	auto: shard 5 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_6of6.sh	sh	entry	heavy	bash	-	auto: shard 6 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
 scripts/gates/suite_verdict_set_check_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/test_289_clause_d_not_overbroad.sh	sh	entry	default	bash	-	auto
 scripts/gates/test_adoption_sweep_fresh.sh	sh	entry	heavy	sh	-	auto
@@ -942,8 +943,8 @@ scripts/label-sync/hook_mutants.py	py	excluded	-	-	-	reason: library: mutant cat
 scripts/label-sync/mcp/prove_mcp_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/prove_adapter_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/prove_hook_mutations.sh	sh	entry	heavy	bash	-	auto
-scripts/label-sync/prove_prompt_delta_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/prove_mutations.sh	sh	entry	heavy	bash	-	auto
+scripts/label-sync/prove_prompt_delta_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/render/prove_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/render/tests/a4_precondition.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/label-sync/render/tests/test_render.sh
 scripts/label-sync/render/tests/prove_a4_precondition.sh	sh	entry	default	bash	-	auto
@@ -1087,6 +1088,7 @@ tests/constitution_cmd/test_install_cli_agent_plugins_ownership.sh	sh	entry	defa
 tests/constitution_cmd/test_register.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/context/hook_cases.py	py	fixture	-	-	-	override: in-process case runner of the delivery hook, run by test_context_hook.sh and the gate; not a test entry point
 tests/context/router_fuzz.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
 tests/context/router_golden.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
 tests/context/router_unseen.py	py	member	default	-	tests/context/test_router.sh	auto: run by tests/context/test_router.sh
@@ -1109,6 +1111,8 @@ tests/context/test_consumer_setup_bytes.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_consumer_update_wiring.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_context_hook.sh	sh	entry	default	bash	-	auto
+tests/context/test_context_hook_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_carrier_generate.sh	sh	entry	default	bash	-	auto
 tests/context/test_carrier_generate_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_carrier_generate_interrupt.sh	sh	entry	heavy	bash	-	auto

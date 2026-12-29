@@ -1,0 +1,85 @@
+{
+  "_comment": "Fragment, NOT applied by anything in this repository: registration into a project's own .claude/settings.json is WP10 (dual mode first). The path assumes the constitution is vendored at <project>/constitution. PreToolUse carries onFailure block (Claude Code 2.1.295 or later; an older version selects monolith). The SessionStart startup entry is the session-init entry of the skill surface (WP7, scripts/skill_activation/settings.session-init.fragment.json): it runs only at startup, never at resume, clear or compact, which would prune skills activated since.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/constitution/scripts/skill_activation/skill_activate.sh\" session-init \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/constitution/scripts/context/context_hook.sh\" SessionStart",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/constitution/scripts/context/context_hook.sh\" UserPromptSubmit",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/constitution/scripts/context/context_hook.sh\" PreToolUse",
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|mcp__helix-constitution__load_rule",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/constitution/scripts/context/context_hook.sh\" PostToolUse",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/constitution/scripts/context/context_hook.sh\" SubagentStart",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/constitution/scripts/context/context_hook.sh\" PostCompact",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
