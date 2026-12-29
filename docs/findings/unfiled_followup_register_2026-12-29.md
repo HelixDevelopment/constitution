@@ -1,7 +1,7 @@
 # Unfiled follow-up register (CON-PENDING placeholders, 2026-12-29)
 
-**Revision:** 2
-**Last modified:** 2026-12-29T17:44:00Z
+**Revision:** 3
+**Last modified:** 2026-12-29T18:40:00Z
 
 Register of every `CON-PENDING-*` follow-up placeholder that the Markdown documents under `docs/` (excluding `docs/qa/`,
 the tracker exports and the changelogs) name, read on `github/main` ab7f7d49 (merged into this branch). Each row gives the
@@ -10,9 +10,7 @@ placeholder and the documents that cite it. This file is generated from the docu
 **Boundary, stated plainly.** A placeholder is a name for work that was reported in a review or a hand-back and had no
 tracker id at the time. This register does NOT say whether a real id was later minted for a placeholder. Measured against
 `docs/Issues.md` and `docs/Fixed.md`: 1 heading (`CON-PENDING-TERMINATOR-DEPENDABOT`, in the heading of CON-324) and 3 names in total
-appear there (`CON-PENDING-CON446-CHECK-ROBUSTNESS`, `CON-PENDING-SCANNER-TRIAGE`, `CON-PENDING-TERMINATOR-DEPENDABOT`; the others appear in body text). So for those names a tracker item exists and "unfiled" is false; for
-every other row "unfiled" is **UNCONFIRMED**, because the tracker may hold the item under a `CON-NNN` id without the
-placeholder text. Citing an existing id is not minting. No new `CON-NNN` id is minted or proposed here, and no next-id
+appear there (`CON-PENDING-CON446-CHECK-ROBUSTNESS`, `CON-PENDING-SCANNER-TRIAGE`, `CON-PENDING-TERMINATOR-DEPENDABOT`). Only `CON-PENDING-TERMINATOR-DEPENDABOT` is a tracker item (the CON-324 heading); for it "unfiled" is false. The other two names appear only inside other items' verification notes, so they are still **UNCONFIRMED**, like every other row: the tracker may hold an item under a `CON-NNN` id without the placeholder text. Citing an existing id is not minting. No new `CON-NNN` id is minted or proposed here, and no next-id
 candidate is written: ids come only from the engine allocator (§11.4.54). Test fixtures, scripts and `config/` rows also
 use placeholder spellings; they are not listed (the register reads documents only). Example spellings used in documents
 to show the grammar (`CON-PENDING-x2`, `CON-PENDING-X`) and one truncated token (`CON-PENDING-TERMINATOR-DEPE`, a prefix
