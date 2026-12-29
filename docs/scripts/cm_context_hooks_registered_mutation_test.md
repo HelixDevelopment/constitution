@@ -1,0 +1,45 @@
+# scripts/gates/cm_context_hooks_registered_mutation_test.sh
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-12-29 |
+| Last modified | 2026-12-29T14:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Output and exit codes](#output-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
+## Overview
+Paired §1.1 test of `CM-CONTEXT-HOOKS-REGISTERED` and of the installer's backup. Seven mutants in sandbox git copies: M1 drop one hook, M2 drop `onFailure`, M3 wrong command path, M4 track a second file under `.claude/`, M5 mutate the ignore rule, M6 installer that overwrites the local file without a backup, M7 (own) env mode row changed to `progressive`. The baseline gate and the baseline installer backup must pass first; a mutant identical to the original is reported as survived.
+
+## Prerequisites
+`bash`, `python3`, `git`.
+
+## Usage examples
+```bash
+bash scripts/gates/cm_context_hooks_registered_mutation_test.sh
+```
+
+## Output and exit codes
+`killed` / `SURVIVED` per mutant and `N killed, M survived`. Exit 0 only when none survived.
+
+## Edge cases
+Scratch under `CTX_WP10_SCRATCH` (default `/mnt/DATA1TB/claude-tmp-work/wp10`, else `TMPDIR`), removed on exit; a fake `HOME` is used.
+
+## Internal behaviour
+Settings mutants are JSON edits; M6 cuts the backup block out of a copy of the engine and checks that no byte-identical backup exists.
+
+## Related scripts
+[cm_context_hooks_registered](cm_context_hooks_registered.md), [install_context_hooks](install_context_hooks.md).
+
+## Last verified
+2026-12-29: 7 killed, 0 survived.

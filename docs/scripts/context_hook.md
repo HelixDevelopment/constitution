@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-29T12:00:00Z |
+| Last modified | 2026-12-29T14:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-The delivery hook of the context-efficiency plan (WP4). It reads a Claude Code hook payload on stdin, asks the router which rules apply, emits only the rule cards this agent context does not hold yet, records what it delivered in a per-session ledger, and at PreToolUse refuses a high-risk action (recursive delete, push, merge to main, release, credential, governance edit, component removal) until the rules of that action class were read in full by the calling agent. Blocking is table driven (`config/context/blocking_table.json`) and fail-closed. The shell wrapper `context_hook.sh` makes a crash of the python hook read as a block for a high-risk PreToolUse and as a notice otherwise. Nothing registers the hook: registration is WP10 (`scripts/context/settings.fragment.json` is a fragment only).
+The delivery hook of the context-efficiency plan (WP4). It reads a Claude Code hook payload on stdin, asks the router which rules apply, emits only the rule cards this agent context does not hold yet, records what it delivered in a per-session ledger, and at PreToolUse refuses a high-risk action (recursive delete, push, merge to main, release, credential, governance edit, component removal) until the rules of that action class were read in full by the calling agent. Blocking is table driven (`config/context/blocking_table.json`) and fail-closed. The shell wrapper `context_hook.sh` makes a crash of the python hook read as a block for a high-risk PreToolUse and as a notice otherwise. Registration (WP10): the tracked `.claude/settings.json` registers it in mode `dual` (see [install_context_hooks](install_context_hooks.md), gate [cm_context_hooks_registered](cm_context_hooks_registered.md)); `scripts/context/settings.fragment.json` stays the fragment for consumers.
 
 ## Prerequisites
 `python3` (standard library only) and `bash`. The router, catalog and rule files of WP1 to WP3 (`scripts/context/router.py`, `progressive/`).
@@ -41,7 +41,7 @@ Exit 0 allow (optional hook JSON with `additionalContext` on stdout); exit 2 blo
 Handlers per event (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart, PostCompact) share `compose` for the status line, missing-must list and cards under the per-event and per-context budgets of `config/context/budgets.json`. PostToolUse credits a Read of `progressive/rules/<id>.md` or a `load_rule` result only when the last requested line arrived. The Agent-tool PreToolUse appends cards to the brief through `updatedInput`, idempotent through the marker `HELIX-CTX BRIEF`, and credits nothing. The ledger is written by `delivery_log.py`.
 
 ## Related scripts
-[delivery_log](delivery_log.md), [context_declare](context_declare.md), [context_brief](context_brief.md), [router](router.md), [hook_cases](hook_cases.md), [cm_context_delivery](cm_context_delivery.md).
+[delivery_log](delivery_log.md), [context_declare](context_declare.md), [context_brief](context_brief.md), [router](router.md), [hook_cases](hook_cases.md), [cm_context_delivery](cm_context_delivery.md), [install_context_hooks](install_context_hooks.md).
 
 ## Last verified
 2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 161; independent review owed. No live Claude Code session has run this hook.

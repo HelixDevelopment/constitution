@@ -1,0 +1,45 @@
+# tests/context/test_install_context_hooks.sh
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-12-29 |
+| Last modified | 2026-12-29T14:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Output and exit codes](#output-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
+## Overview
+Behaviour suite of the installer and of the tracked `.claude/settings.json` (41 cases): ignore rule, the pull collision, `--check/--prepare/--apply/--undo`, byte-identical backup, no key lost, undo refusals (changed local file, tampered backup, missing backup), refusals of `HOME` as root, the gate on the real tree, the registered commands run by hand, the router-safe property (the hook never emits a `permissionDecision`), the PreToolUse matcher `*` with `onFailure: block`, and the F-3 caveats in both modes. RED run: `docs/qa/ctx_wp10/red_run.txt`.
+
+## Prerequisites
+`bash`, `python3`, `git`.
+
+## Usage examples
+```bash
+bash tests/context/test_install_context_hooks.sh
+```
+
+## Output and exit codes
+One `ok`/`FAIL` line per case and `N passed, M failed`; exit 0 only when none failed.
+
+## Edge cases
+About 40 s. Works only in `mktemp` sandboxes under a fake `HOME`; the real checkout's `.claude/settings.json` is hash-checked unchanged.
+
+## Internal behaviour
+Drives the real installer; sandboxes are git repositories with a `main` and an `up` branch.
+
+## Related scripts
+[install_context_hooks](install_context_hooks.md), [cm_context_hooks_registered](cm_context_hooks_registered.md).
+
+## Last verified
+2026-12-29: 41 passed, 0 failed.

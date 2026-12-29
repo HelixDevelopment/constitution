@@ -1,0 +1,57 @@
+ok   gitignore: .claude/other.json stays ignored
+ok   gitignore: .claude/settings.local.json stays ignored
+ok   gitignore: .claude/sub/y stays ignored
+ok   gitignore: .claude/settings.json is not ignored
+ok   RED fact: a plain merge is refused by the untracked file
+FAIL check: conflict reported
+     rc=127 bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/context/install_context_hooks.sh: No such file or directory
+FAIL prepare rc 0
+     rc=127 bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/context/install_context_hooks.sh: No such file or directory
+FAIL prepare: backup byte-identical
+     B=
+FAIL prepare: backup manifest verifies
+FAIL prepare: collided file moved away
+FAIL prepare: the pull now succeeds
+     Please move or remove them before you merge.|Aborting|Updating 942e402..faf7d82|
+ok   prepare: no key lost (tracked + local cover every original leaf)
+FAIL prepare: label hook, permissions and Stop hook are in settings.local.json
+     grep: /mnt/DATA1TB/claude-tmp-work/wp10/t.cbyw6E/p1/.claude/settings.local.json: No such file or directory|
+FAIL prepare: tracked file untouched (equals upstream bytes)
+ok   prepare: settings.local.json stays ignored
+FAIL after merge: --check is ok
+     bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/context/install_context_hooks.sh: No such file or directory|
+FAIL apply: verifies the tracked file after the pull
+     bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/context/install_context_hooks.sh: No such file or directory|
+FAIL undo rc 0
+     rc=127 bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/context/install_context_hooks.sh: No such file or directory
+ok   undo: original bytes restored (sha256)
+ok   undo: settings.local.json that did not exist is removed
+FAIL prepare with an existing local file
+     rc=127 bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/context/install_context_hooks.sh: No such file or directory
+ok   existing local keys survive
+ok   settings keys survive
+ok   undo restores both files byte-identically
+FAIL undo refuses on changed local
+     rc=127 bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/context/install_context_hooks.sh: No such file or directory
+FAIL undo without a backup
+tests/context/test_install_context_hooks.sh: line 92: /settings.json: Permission denied
+FAIL undo refuses a tampered backup
+     rc=127 bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/context/install_context_hooks.sh: No such file or directory
+FAIL prepare no-op
+FAIL apply materialises
+     rc=127 bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/context/install_context_hooks.sh: No such file or directory
+FAIL apply refuses a differing file
+     rc=127
+FAIL refuses HOME as root
+FAIL refuses fake HOME as root
+FAIL unknown argument
+FAIL tracked settings.json: gate passes on the real tree
+     bash: /mnt/DATA7TB/helix-work/wt-ctx-wp10/scripts/gates/cm_context_hooks_registered.sh: No such file or directory|
+ok   registered SessionStart command runs and prints the HELIX-CTX DUAL line (hook run by hand, not a live session)
+ok   router-safe command: hook exits 0 and never emits a permissionDecision (cannot skip a deny hook)
+ok   PreToolUse matcher is * and onFailure is block (no narrowing a deny hook could be skipped by)
+ok   F-3: a heredoc commit message that mentions git push / rm -rf is blocked in progressive mode (documented cost)
+ok   F-3: the same payload in dual mode (the registered mode) is not blocked
+ok   the real checkout's .claude/settings.json is unchanged
+ok   fake HOME stayed empty
+19 passed, 22 failed
