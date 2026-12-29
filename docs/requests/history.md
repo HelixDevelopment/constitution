@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-27T01:00:00Z |
+| Last modified | 2026-12-29T16:00:00Z |
 | Status | active; **reconstruction** for requests before 2026-12-05 (§1); **measured capture** from 2026-12-07 onward (§1.1) |
 | Anchor | §11.4.208 (project-local, append-only, newest-first operator-request ledger) with §11.4.210 (capture must be mechanical) |
 | Scope | Requests the operator made **to this repository** (HelixDevelopment/HelixConstitution, the helix constitution canon). Requests the operator made to a *consuming* project about this repository are recorded by that project and summarised here only where this repository's own record cites them |
@@ -15,6 +15,7 @@
 - [1. What this file is, and the boundary of the reconstruction](#1-what-this-file-is-and-the-boundary-of-the-reconstruction)
 - [1.1 The capture source that exists from 2026-12-07 onward (measured)](#11-the-capture-source-that-exists-from-2026-12-07-onward-measured)
 - [1.2 Backfill of 2026-12-09 to 2026-12-27 (reconstruction boundary)](#12-backfill-of-2026-12-09-to-2026-12-27-reconstruction-boundary-written-2026-12-27)
+- [1.3 Backfill of 2026-12-28 to 2026-12-29](#13-backfill-of-2026-12-28-to-2026-12-29-written-2026-12-29)
 - [2. The ledger (newest first)](#2-the-ledger-newest-first)
 - [3. What this ledger proves about the project](#3-what-this-ledger-proves-about-the-project)
 - [4. Append protocol (for the next row)](#4-append-protocol-for-the-next-row)
@@ -105,6 +106,10 @@ credentials in plain text; those values are in the transcripts only and their ro
 2026-12-03 to 2026-12-09 and the 222 genuine messages of 2026-12-15 to 2026-12-26 that the audit counted.
 
 
+## 1.3 Backfill of 2026-12-28 to 2026-12-29 (written 2026-12-29)
+
+Revision 7 adds the rows for 2026-12-28 and 2026-12-29, read from the Claude Code transcript of the conductor session (UTC timestamps; CET is UTC+1 in December). The model is the one the transcript reports for that session; effort, track and alias are not recorded there and stay `UNKNOWN`. No row exists for 2026-12-27 (no operator message found in that transcript window; `UNKNOWN`, not "no requests"). Message texts are condensed; where the operator wrote typos the row says paraphrase. No credential or account name appears.
+
 ## 2. The ledger (newest first)
 
 Columns: **ID** · **Request** (content, with the verbatim excerpt where one survives and its source) ·
@@ -112,6 +117,13 @@ Columns: **ID** · **Request** (content, with the verbatim excerpt where one sur
 
 | ID | Request | Accepted | Track | Alias | Model / effort | Where it went |
 | --- | --- | --- | --- | --- | --- | --- |
+| `R-2026-12-29T13-36Z` | CRITICAL: do not break the pre-operation use and the real-time calibration of the TypeSafe.ai Jev model and the other decision models the project supports; they are used regularly, must stay in regular use, fully calibrated in real time and finely tuned; nothing of those power features may be broken, corrupted or lost (paraphrased from a message with typos) | `2026-12-29T13:36Z` **UTC** (= 14:36 CET) | `UNKNOWN` | `UNKNOWN` | claude-sonnet-5-5 (as the transcript reports it for the conductor session); effort `UNKNOWN` | Applied as a constraint on the speed-plan work (PR #165 cache-adapter review, PR #164); no separate tracker item known (`UNKNOWN`) |
+| `R-2026-12-29T09-29Z` | "ask us NOW any open questions to unblock" (verbatim). Answers in the question dialog (relayed, not verbatim): drop S5 and close PR 163; redesign S3 (PR 164) now; close PR 147 as superseded; after the V74 tag stop and wait for V75 materials; then close PR 148 as superseded, fix PR 135 with a small structural fix, regenerate the docs-sync PR (old PR 100) from current main; at `10:35Z` confirm staging `.claude/settings.json` for WP10 in its own worktree and running that suite | `2026-12-29T09:29Z` **UTC** (= 10:29 CET); answers `09:30Z`, `09:31Z`, `10:35Z` | `UNKNOWN` | `UNKNOWN` | claude-sonnet-5-5 (as the transcript reports it for the conductor session); effort `UNKNOWN` | This branch regenerates the docs-sync PR; PRs 163, 147, 148 closed by the conductor |
+| `R-2026-12-29T09-28Z` | "fan out dedicated skilled subagents! rise all caps as much as needed! keep it up! keep it up to the finalizations we wait!!!" (verbatim; same wording sent at `19:34Z` and `22:23Z` on 2026-12-28 and folded here) | `2026-12-29T09:28Z` **UTC** (= 10:28 CET); earlier sends `2026-12-28T19:34Z` and `22:23Z` (= 23:23 CET) | `UNKNOWN` | `UNKNOWN` | claude-sonnet-5-5 (as the transcript reports it for the conductor session); effort `UNKNOWN` | Standing default (§11.4.230(C), §11.4.183); no item |
+| `R-2026-12-28T21-32Z` | "keep it up! do not stop until full delivery of everything we expect to have!!!" (paraphrase of a message with typos) | `2026-12-28T21:32Z` **UTC** (= 22:32 CET) | `UNKNOWN` | `UNKNOWN` | claude-sonnet-5-5 (as the transcript reports it for the conductor session); effort `UNKNOWN` | Loop done-condition (§11.4.126); no item |
+| `R-2026-12-28T21-31Z` | IMPORTANT: fan out more independent specialised agents; run exhaustive deep (web) research rounds with exhaustive analysis and planning for the most proper solutions (paraphrased) | `2026-12-28T21:31Z` **UTC** (= 22:31 CET) | `UNKNOWN` | `UNKNOWN` | claude-sonnet-5-5 (as the transcript reports it for the conductor session); effort `UNKNOWN` | Speed-study audit and speed waves S0 to S14 (PR #162, #164) |
+| `R-2026-12-28T21-30Z` | CRITICAL: the development process is absolutely inefficient, with endless rounds in a loop with many gates and mutation checks; this MUST be solved and delivery times cut at least 10 times (paraphrased from a message with typos; repeats the 2026-12-24 order) | `2026-12-28T21:30Z` **UTC** (= 22:30 CET) | `UNKNOWN` | `UNKNOWN` | claude-sonnet-5-5 (as the transcript reports it for the conductor session); effort `UNKNOWN` | Speed plan PRs #162, #164 and `docs/guides/review_speed_process.md`; measured gain is not 10x (UNCONFIRMED, gap W3-21) |
+| `R-2026-12-28T10-27Z` | Status and finalisation nudges of the day: "how are we progressing? how close are we to everything being merged to main and start finalization work on prod. V74 !?" (`10:27Z`, repeated `11:38Z`); "keep it up!" (`10:27Z`, `11:38Z`); "fan out dedicated skilled subagents! rise all caps as much as needed! keep it up!" (`11:39Z`); "keep it up! do not stop!!!" (`18:34Z`) (paraphrased apart from the quoted words; folded into one row) | `2026-12-28T10:27Z` to `18:34Z` **UTC** (= 11:27 to 19:34 CET) | `UNKNOWN` | `UNKNOWN` | claude-sonnet-5-5 (as the transcript reports it for the conductor session); effort `UNKNOWN` | Progress answers only; no item |
 | `R-2026-12-26T12-13Z` | "Are all pre-V74 optimizations merged to main yet?" plus keep going and raise the agent caps (asked again at `17:07Z`; paraphrased from the audit extract, not verbatim) | `2026-12-26T12:13Z` **UTC** (= 13:13 CET); second ask `17:07Z` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Honest answer at the time: no (context-efficiency WP3, WP4, WP5b, WP8, WP9, WP10 not on `main`). Recorded in `docs/CONTINUATION.md` rev 24 and `docs/audit/prompt_history_gaps_2026_12_27.md` (W3-25) |
 | `R-2026-12-24T16-57Z` | Context efficiency: send only the context each turn needs, no redundancy, prevent token burn; deep research; live deterministic validation; deliver via PRs; give a clear ALL-CAPS notice when it is on `main`; finish ALL FOUR carrier documents before V74; "everything fully smart and dynamic" (paraphrased; the earlier ask at `13:56Z` for the ALL-CAPS notice is folded in) | `2026-12-24T16:57Z` **UTC** (= 17:57 CET); notice order first at `13:56Z` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Plan `docs/superpowers/plans/2026-12-24-context-efficiency.md` (PR #137); landed WP0 #139, WP6 #138, WP7 #140, WP5a #141, WP1 #142, WP12 #143, f7 #144, WP11 #145, WP2 #146. Open: #147 (NO-GO, superseded by #152), #148, #149, #150, #151. ALL-CAPS notice still OWED. Decisions Q1..Q7 in `docs/operator_decisions/2026-12-24_speedup_and_context_efficiency.md` |
 | `R-2026-12-24T13-04Z` | Make dev and delivery cycles at least 10x faster: research, bottleneck analysis, heavy optimisation, deterministic evidence, fan out subagents, apply the new rules to deliver V74, merge via PRs (paraphrased) | `2026-12-24T13:04Z` **UTC** (= 14:04 CET) | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | PRs #133, #134, #136; `docs/guides/review_speed_process.md`. Measured combined estimate was 2-2.5x, not 10x (UNCONFIRMED); gap W3-21 |
