@@ -1,0 +1,118 @@
+# RED run of tests/context/test_install_context_hooks.sh with the new P1/P4 cases against the round-2 installer code (head 196b727f4): P1a and P1b FAIL as expected. The two N3 failures below come from a mis-placed test block (variable reuse), fixed before the GREEN run.
+ok   gitignore: .claude/other.json stays ignored
+ok   gitignore: .claude/settings.local.json stays ignored
+ok   gitignore: .claude/sub/y stays ignored
+ok   gitignore: .claude/settings.json is not ignored
+ok   RED fact: a plain merge is refused by the untracked file
+ok   check: conflict reported, rc 1
+ok   prepare rc 0
+ok   prepare: backup is byte-identical
+ok   prepare: backup manifest verifies
+ok   prepare: collided file moved away
+ok   prepare: the pull now succeeds
+ok   prepare: no key lost (tracked + local cover every original leaf)
+ok   prepare: label hook, permissions and Stop hook are in settings.local.json
+ok   prepare: tracked file untouched (equals upstream bytes)
+ok   prepare: settings.local.json stays ignored
+ok   after merge: --check is ok
+ok   apply: verifies the tracked file after the pull
+ok   undo rc 0
+ok   undo: original bytes restored (sha256)
+ok   undo: settings.local.json that did not exist is removed
+ok   prepare with an existing local file rc 0
+ok   existing local keys survive
+ok   settings keys survive
+ok   undo restores both files byte-identically
+ok   undo refuses when settings.local.json changed after prepare
+ok   undo without a backup: rc 2
+ok   undo refuses a tampered backup
+ok   prepare with no collided file: no-op rc 0
+ok   apply on a checkout that has not pulled: materialises the tracked file
+ok   apply refuses a differing file and leaves it untouched
+ok   refuses HOME as root
+ok   refuses the fake HOME as root
+ok   unknown argument: rc 2
+ok   tracked settings.json: gate passes on the real tree
+ok   registered SessionStart command runs and prints the HELIX-CTX DUAL line (hook run by hand, not a live session)
+ok   router-safe command: hook exits 0 and never emits a permissionDecision (cannot skip a deny hook)
+ok   PreToolUse matcher is * and NO hook carries onFailure (a failing hook can never block the operator)
+ok   F-3: 'grep -r foo .' is not blocked in progressive mode
+ok   F-3: 'grep -r password .' is not blocked in progressive mode
+ok   F-3: a heredoc commit message that mentions git push / rm -rf is blocked in progressive mode (documented cost)
+ok   F-3: the same payload in dual mode (the registered mode) is not blocked
+ok   F3: nested sub/.claude/settings.json stays ignored
+ok   F3: nested tests/a/.claude/.credentials.json stays ignored
+ok   F3: nested scripts/x/.claude/projects/s.jsonl stays ignored
+ok   F3: nested sub/.claude/settings.local.json stays ignored
+ok   F4a: undo refuses and keeps a settings.json edited after prepare
+ok   F4b: empty manifest + tampered backup refused, live file untouched
+ok   F4b: a manifest naming a path outside the backup is refused
+ok   F6: prepare refuses to carry a local progressive mode; nothing changed
+ok   F6: apply returns 1 when settings.local.json overrides the mode
+ok   F6 false-positive guard: a local mode equal to the registered one is carried (rc 0)
+ok   F7: prepare of a locally modified tracked file rc 0
+ok   F7: the old context hooks were not copied into settings.local.json
+ok   F7: the local permission survived in settings.local.json
+ok   F7: the tracked file is clean again (no local change left)
+ok   F7: the pull now succeeds
+ok   F11: a symlinked .claude/backups is refused, nothing written outside
+ok   F12: with HOME unset the home directory still comes from the passwd entry
+ok   F12: inherited GIT_DIR / GIT_INDEX_FILE / GIT_WORK_TREE do not redirect the installer
+ok   F13: undo restores the original mode 0640
+ok   backup files are mode 0600
+ok   F1 dual: healthy risky push -> exit 0
+ok   F1 dual: TMPDIR unusable (mktemp fails) -> exit 0
+ok   F1 dual: TMPDIR unusable, risky push -> exit 0
+ok   F1 dual: state dir is a file (unwritable), push -> exit 0
+ok   F1 dual: state dir is a file, governance edit -> exit 0
+ok   F1 dual: python3 missing -> exit 0
+ok   F1 dual: conflict markers in a context table, push -> exit 0
+ok   F1 dual: conflict markers in a context table, governance edit -> exit 0
+ok   F1 dual: syntax error / conflict marker in context_hook.sh, push -> exit 0
+ok   F1 dual: syntax error in context_hook.sh, ls -> exit 0
+ok   F1 dual: wrapper script missing -> exit 0
+ok   F1 dual: CLAUDE_PROJECT_DIR empty -> exit 0
+ok   F1 dual: no session_id, risky push -> exit 0
+ok   F1 dual: unusual agent_id, risky push -> exit 0
+ok   F1 dual: payload is not JSON, push text -> exit 0
+ok   F1 dual: input over 8 MiB -> exit 0
+ok   F1 dual: context_hook.py alone returns 0 even when its state dir is unusable
+ok   F1 guard: the same unwritable state dir still blocks a push in progressive mode (fail-closed kept)
+ok   F1 perf: 16 parallel calls on a 45,000-row ledger took 0.3 s (< 8 s, hook timeout 15 s), all exit 0
+ok   F1 perf: the ledger is still a valid chain of 45,016 rows after the parallel appends
+ok   N1: progressive, broken delivery_log.py, ls -> exit 0
+ok   N1: progressive, broken delivery_log.py, Read of the broken file -> exit 0
+ok   N1: progressive, broken delivery_log.py, git push stays blocked -> exit 2
+ok   N1: dual, broken delivery_log.py, git push -> exit 0
+ok   N1: context_hook.py alone returns 1 (an internal error, not a block) in progressive
+ok   N4: dual degraded notice says nothing is blocked (and nothing is)
+ok   N6: a held ledger lock delays a dual call 3.2 s (< 8 s), exit 0
+ok   N6: an incomplete last ledger row is not appended to (exit 0, file unchanged)
+ok   N6: prepare refuses a staged change to the tracked file, nothing changed
+ok   N6: a manifest naming a local file the backup never had is refused, nothing written
+ok   N2: prepare with an edited context hook rc 0
+ok   N2: no context hook was copied into settings.local.json
+ok   N2: the operator's own Stop hook was kept in settings.local.json
+ok   N2: the edited context hook is warned about and kept in the backup
+ok   N3: --check reports a local progressive override (rc 1, not state=ok)
+ok   N3: --check reports an invalid settings.local.json (rc 1)
+ok   P4: --check reports a settings.local.json that is valid JSON but not an object (rc 1)
+ok   P1a: prepare rc 0 (operator hook in the same group as ours)
+FAIL P1a: the operator hook in our group is kept in settings.local.json
+     grep: /mnt/DATA1TB/claude-tmp-work/wp10fix3/t.F2f7WN/p1a/.claude/settings.local.json: No such file or directory|
+ok   P1a: our own hook is not copied to settings.local.json
+ok   P1b: prepare rc 0 (operator hook named *context_hook* in its own group)
+FAIL P1b: the operator hook with context_hook in its file name is kept
+     grep: /mnt/DATA1TB/claude-tmp-work/wp10fix3/t.F2f7WN/p1b/.claude/settings.local.json: No such file or directory|
+ok   P1b: our own hook is not copied to settings.local.json
+FAIL N3 apply invalid local
+     rc=2 .claude/settings.json is not tracked at up
+error: .claude/settings.json is not tracked at up
+warning: re-init: ignored --initial-branch=main
+fatal: a branch named 'up' already exists
+FAIL N3 check ok
+     rc=1 state=local-invalid: .claude/settings.local.json is not a valid JSON object, so the effective mode cannot be read
+next: fix or move that file
+ok   the real checkout's .claude/settings.json is unchanged
+ok   fake HOME stayed empty
+104 passed, 4 failed

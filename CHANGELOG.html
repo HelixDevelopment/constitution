@@ -485,6 +485,73 @@ that is a wrong measurement, never a result, and it blocks any
 <code>use</code> mode.</li>
 </ul>
 <h4
+id="context-efficiency-wp10-registration-of-the-context-hooks-in-the-tracked-project-settings-mode-dual-not-a-release-roadmap-item-con-pending-ctxopt-wp10-provisional-independent-review-owed">Context
+efficiency WP10: registration of the context hooks in the tracked
+project settings, mode dual (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP10; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>New:</strong> the tracked <code>.claude/settings.json</code>
+registers the six hooks of <code>scripts/context/context_hook.sh</code>
+(SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart,
+PostCompact) with <code>HELIX_CONSTITUTION_MODE=dual</code>; no hook
+carries <code>onFailure</code> and every command ends in exit 0, so dual
+mode can never block or lock out the operator (unusable TMPDIR, missing
+python3, syntax error, missing wrapper and similar all exit 0; the
+ledger append continues from the tail row and takes the lock for at most
+3 s); the canonical table is <code>config/ctx_hook_commands.tsv</code>.
+<code>.gitignore</code> now allows exactly the root
+<code>.claude/settings.json</code> (nested <code>.claude/</code>
+directories and every other file under <code>.claude/</code>,
+<code>settings.local.json</code> included, stays ignored).</li>
+<li><strong>New:</strong>
+<code>scripts/context/install_context_hooks.sh</code> and
+<code>.py</code> (<code>--check | --prepare | --apply | --undo</code>):
+<code>--prepare</code> backs up an existing untracked
+<code>.claude/settings.json</code> (verified, hash manifest), moves keys
+the tracked file lacks into the ignored
+<code>settings.local.json</code>, so the pull succeeds with no key lost;
+<code>--undo</code> restores the original bytes. Gate
+<code>CM-CONTEXT-HOOKS-REGISTERED</code>
+(<code>scripts/gates/cm_context_hooks_registered.sh</code>, row in the
+rules sweep) with a paired mutation test of 32 mutants (the first seven
+plus <code>disableAllHooks</code>, an un-anchored nested ignore, the ten
+round-1 reviewer mutants, five own ones and eight round-2 mutants run
+against the whole installer suite); the gate also requires the file to
+equal the document generated from the table. <code>--undo</code> refuses
+to overwrite post-prepare edits and verifies the backup first;
+<code>--prepare</code> refuses a local mode override, a symlinked
+backups dir and a staged change. Round 2: an internal crash of the hook
+is rc 1 (not 2), so in progressive mode a broken
+<code>delivery_log.py</code> no longer blocks harmless calls (a risky
+push stays blocked); <code>--prepare</code> does not copy an edited
+context hook into <code>settings.local.json</code> (warning, backup
+keeps it); <code>--check</code> reports a local mode override or an
+invalid local file, <code>--apply</code> refuses an invalid one; the
+dual degraded notice no longer says anything is blocked. Install note: a
+Jev (or any other) hook must stay in user settings or
+<code>settings.local.json</code>, because the registration gate rejects
+extra hooks in the tracked file.</li>
+<li><strong>Tests (RED first,
+<code>docs/qa/ctx_wp10/red_run.txt</code>):</strong>
+<code>tests/context/test_install_context_hooks.sh</code> 101 passed, 0
+failed; gate and installer mutation test 32 killed, 0 survived; hook
+mutation test 57 killed, 0 survived. All runs in <code>mktemp</code>
+sandboxes with a fake HOME; no real settings were touched.</li>
+<li><strong>Accepted costs (F-3), progressive mode only:</strong> a
+heredoc commit message that mentions <code>git push</code> or
+<code>rm -rf</code> is blocked; <code>git push --dry-run</code> and
+<code>gh release list|view</code> are blocked for their classes (a plain
+<code>grep -r</code> is allowed; only risky words or paths block);
+workaround: write the message to a file and use
+<code>git commit -F file</code>. Dual mode, the registered mode, never
+blocks.</li>
+<li><strong>Not verified:</strong> no live Claude Code session has run
+the registered hooks. Owed operator step: start one real session and
+require the <code>HELIX-CTX DUAL</code> line and ledger rows; a
+registered file alone is not proof. Each checkout must run
+<code>--prepare</code> before its pull.</li>
+</ul>
+<h4
 id="context-efficiency-wp4-delivery-hook-per-session-ledger-per-class-blocking-table-gate-cm-context-delivery-not-a-release-roadmap-item-con-pending-ctxopt-wp4-provisional-stacked-on-pr-161-allow-list-router-supersedes-pr-152-independent-review-owed">Context
 efficiency WP4: delivery hook, per-session ledger, per-class blocking
 table, gate CM-CONTEXT-DELIVERY (not a release; Roadmap-Item
@@ -617,10 +684,9 @@ this hook; payloads are synthetic from the documented shapes. Read and
 the safe side); the child compaction proof rests on the assumed
 <code>compact_boundary</code> record form; Read-tool per-line truncation
 is not detected. Not exercised live: <code>updatedInput</code> in auto
-mode, the hook timeout with <code>onFailure: block</code>, a forced
-child compaction with PostCompact. The implementation was written before
-part of the suite; RED was shown against a stub afterwards, not before
-the first line of code.</li>
+mode, the hook timeout, a forced child compaction with PostCompact. The
+implementation was written before part of the suite; RED was shown
+against a stub afterwards, not before the first line of code.</li>
 </ul>
 <h4
 id="speed-programme-s0-pr-measurement-events-and-frozen-baseline-not-a-release-roadmap-item-con-pending-speed-s0-provisional-independent-review-owed">Speed
