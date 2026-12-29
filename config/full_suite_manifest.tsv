@@ -543,6 +543,7 @@ scripts/gates/cm_context_delivery_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_footprint_budget_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_layers_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_router_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_decision_layer_rule_delivered_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_live_ab_harness_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_continuation_doc_insync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 748ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_continuum_resume_engine_present_mutation_test.sh	sh	entry	heavy	bash	-	auto

@@ -1,0 +1,17 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 60,
+ "labelled_by": "author, from the Jev regression audit (scope C), before the router pins were written; independent labelling owed",
+ "name": "jev_recalibrate",
+ "payload": {
+  "prompt": "Recalibrate the Jev decision model thresholds"
+ },
+ "required": [
+  "11.4.285"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}
