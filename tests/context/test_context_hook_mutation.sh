@@ -50,9 +50,12 @@ mut block-row-logs-the-input "$HK" 'kind="block", must=out["must"], cls=out["act
 mut chain-not-verified "$DL" '                if r.get("seq") != n or _chain(prev, body) != h:' '                if False:'
 mut unknown-class-does-not-block "$HK" 'blocking = [c for c in classes if table_rows.get(c, {"block": True})["block"]]' 'blocking = [c for c in classes if table_rows.get(c, {"block": False})["block"]]'
 mut recovery-regex-leaks-separators "$HK" '(?:[ \t][^;&|`$()<>\n\r\\]{0,500})?' '(?:[ \t][^`$()<>\n\r\\]{0,500})?'
-mut dual-mode-blocks "$HK" '                   blocked=bool(out["blocked"] or out["must"]))
-        return 0, "", ""' '                   blocked=bool(out["blocked"] or out["must"]))
-        pass'
+mut dual-mode-blocks "$HK" '        except LedgerError:
+            pass
+        return 0, "", ""
+    ledger_err = ""' '        except LedgerError:
+            pass
+    ledger_err = ""'
 mut stale-catalog-not-blocking "$HK" '        elif replay(rows, "main")["stale"]:' '        elif False:'
 mut changed-rule-keeps-credit "$DL" '        if cur_sha is not None and c["fsha"] != cur_sha:' '        if False:'
 mut read-tail-not-checked "$HK" '        if not seen or not tail or tail not in seen:' '        if False:'
@@ -75,7 +78,7 @@ mut brief-emits-allow "$HK" '{"hookSpecificOutput": {"hookEventName": "PreToolUs
 mut degraded-screen-off "$HK" '            risky = bool(cut) or any(r.fail_closed_risky(t) for t in texts)' '            risky = False'
 mut degraded-ignores-oversize "$HK" '            risky = bool(cut) or any(r.fail_closed_risky(t) for t in texts)' '            risky = any(r.fail_closed_risky(t) for t in texts)'
 # review round 1 of PR 150: the reviewer's own mutants (R1 to R13), adopted verbatim (§11.4.276(D)), and one mutant per fix
-mut r1-ledger-lock-removed "$DL" '        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)' '        pass'
+mut r1-ledger-lock-removed "$DL" '        _lock(fh)' '        pass'
 mut r2-stale-checked-for-the-calling-key-only "$HK" 'elif replay(rows, "main")["stale"]:' 'elif replay(rows, key)["stale"]:'
 mut r3-child-proof-any-read "$DL" 'c["t"] == {tcount_now}' 'tcount_now in c["t"]'
 mut r4-internal-error-allows "$HK" '        return degraded(ev, raw, ctx, "internal error: %s" % type(exc).__name__)' '        return 0, "", ""'
@@ -100,7 +103,7 @@ mut f2-read-only-exemption-off "$HK" '    if read_only_action(ctx, tool, tin) an
 mut f2-read-only-exempts-credential "$HK" 'keep = [c for c in out["action_classes"] if c == "credential" or' 'keep = [c for c in out["action_classes"] if False or'
 mut f2-unlisted-command-read-only "$HK" '            if not c["allowed"]:        # a redirection already makes the allow-list say "not allowed"' '            if False:'
 mut f3-fresh-row-not-written "$HK" '        append(ctx, path, agent="main", ev="SessionStart", kind="fresh")' '        pass'
-mut f4-spool-failure-allows "$SH" '  echo "context_hook: the hook input could not be spooled." >&2; [ "$EV" = PreToolUse ] && exit 2; exit 0' '  echo "context_hook: the hook input could not be spooled." >&2; exit 0'
+mut f4-spool-failure-allows "$SH" '  echo "context_hook: the hook input could not be spooled." >&2; blockrc' '  echo "context_hook: the hook input could not be spooled." >&2; exit 0'
 mut f5-wrapper-screen-misses-global-options "$SH" '([^|;&"]{0,200}[[:space:]])?(push|merge' '(push|merge'
 mut f5-python-screen-misses-find-delete "$HK" '    r"|(?<![\w-])find\s' '    r"|(?<![\w-])findx\s'
 mut f6-note-not-once "$HK" '    if out.get("fallback") and not noted:' '    if False:'
