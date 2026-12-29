@@ -49,8 +49,10 @@ def local_state(L, trk_doc):
     mc = mode_conflict(ld, trk_doc)
     return ("mode", mc) if mc is not None else ("ok", None)
 
+CTX_CMD = "/scripts/context/context_hook.sh"
+
 def strip_ctx(doc):
-    """doc without the hook groups that run context_hook (they are the tracked file's job, never a local setting); and how many."""
+    """doc without OUR context hooks (single hooks whose command runs /scripts/context/context_hook.sh; the tracked file registers them); the operator's other hooks, in the same group or not, stay. Returns (doc, number of hooks dropped)."""
     n = 0
     hk = doc.get("hooks") if isinstance(doc, dict) else None
     if not isinstance(hk, dict): return doc, 0
@@ -59,9 +61,11 @@ def strip_ctx(doc):
         if not isinstance(groups, list): new[ev] = groups; continue
         keep = []
         for g in groups:
-            cmds = [h.get("command", "") for h in g.get("hooks", []) if isinstance(h, dict)] if isinstance(g, dict) and isinstance(g.get("hooks"), list) else []
-            if any("context_hook" in str(c) for c in cmds): n += 1
-            else: keep.append(g)
+            if not (isinstance(g, dict) and isinstance(g.get("hooks"), list)): keep.append(g); continue
+            hs = [h for h in g["hooks"] if not (isinstance(h, dict) and CTX_CMD in str(h.get("command", "")))]
+            n += len(g["hooks"]) - len(hs)
+            if len(hs) == len(g["hooks"]): keep.append(g)
+            elif hs: keep.append(dict(g, hooks=hs))
         if keep: new[ev] = keep
     d = dict(doc)
     if new: d["hooks"] = new
@@ -261,7 +265,7 @@ def main(argv):
     else: os.unlink(S)
     out("backup=" + bdir)
     out("moved=%d top-level keys to .claude/settings.local.json" % (len(rem) if isinstance(rem, dict) else 0))
-    if dropped_ctx: out("warning: %d context hook group(s) in the old file were not moved (the tracked file registers them; an edited timeout or command is kept only in the backup)" % dropped_ctx)
+    if dropped_ctx: out("warning: %d context hook(s) in the old file were not moved (the tracked file registers them; an edited timeout or command is kept only in the backup)" % dropped_ctx)
     for p in scalar_overrides(rem, trk_doc): out("warning: settings.local.json overrides the tracked value of " + p)
     out("undo: bash scripts/context/install_context_hooks.sh --undo --backup " + bdir)
     return 0

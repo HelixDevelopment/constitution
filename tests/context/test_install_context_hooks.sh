@@ -335,7 +335,7 @@ run --prepare --root "$S" --from HEAD > "$T/t2.out" 2>&1; rc=$?
 [ "$rc" = 0 ] && ok "N2: prepare with an edited context hook rc 0" || no "N2 prepare rc 0" "rc=$rc $(cat "$T/t2.out")"
 chk "N2: no context hook was copied into settings.local.json" bash -c "! grep -q context_hook '$S/.claude/settings.local.json'"
 chk "N2: the operator's own Stop hook was kept in settings.local.json" bash -c "grep -q 'echo stop' '$S/.claude/settings.local.json'"
-chk "N2: the edited context hook is warned about and kept in the backup" bash -c "grep -q 'context hook group' '$T/t2.out' && grep -rq '\"timeout\": 30' \"\$(sed -n 's/^backup=//p' '$T/t2.out' | head -1)/settings.json\""
+chk "N2: the edited context hook is warned about and kept in the backup" bash -c "grep -q 'context hook(s)' '$T/t2.out' && grep -rq '\"timeout\": 30' \"\$(sed -n 's/^backup=//p' '$T/t2.out' | head -1)/settings.json\""
 # N3: --check reports a local mode override and an invalid local file; --apply refuses an invalid local file
 S="$(mksb c1)"; ( cd "$S" && mkdir -p .claude && cp "$REAL/.claude/settings.json" .claude/settings.json && printf '{"env":{"HELIX_CONSTITUTION_MODE":"progressive"}}\n' > .claude/settings.local.json )
 run --check --root "$S" --from up > "$T/c1.out" 2>&1; rc=$?
@@ -349,6 +349,31 @@ S="$(mksb c3)"; ( cd "$S" && mkdir -p .claude && cp "$REAL/.claude/settings.json
 run --check --root "$S" --from up > "$T/c3.out" 2>&1; rc=$?
 [ "$rc" = 0 ] && grep -q 'state=ok' "$T/c3.out" && ok "N3 false-positive guard: --check without a local file stays state=ok rc 0" || no "N3 check ok" "rc=$rc $(cat "$T/c3.out")"
 
+S="$(mksb c3)"; ( cd "$S" && mkdir -p .claude && cp "$REAL/.claude/settings.json" .claude/settings.json && printf '[1]\n' > .claude/settings.local.json )
+run --check --root "$S" --from up > "$T/c4.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q 'state=local-invalid' "$T/c4.out" && ok "P4: --check reports a settings.local.json that is valid JSON but not an object (rc 1)" || no "P4 check non-object local" "rc=$rc $(cat "$T/c4.out")"
+# P1 (review round 3): operator hooks next to / named like ours are kept; only our own single hook is dropped
+p1case() { # name mode(same|own)
+  S="$T/$1"; rm -rf "${S:?}"; mkdir -p "$S"
+  EDP1="$(python3 -I - "$REAL/.claude/settings.json" "$2" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1])); mode=sys.argv[2]
+if mode=="same":   d["hooks"]["PreToolUse"][0]["hooks"].append({"type":"command","command":"bash /op/jev-gate.sh"})
+else:              d["hooks"]["PreToolUse"].append({"hooks":[{"type":"command","command":"/home/op/my_context_hook_logger.sh"}]})
+print(json.dumps(d,indent=2))
+PY
+)"
+  ( cd "$S" && G init -q -b main && cp "$REAL/.gitignore" . && mkdir -p .claude && cp "$REAL/.claude/settings.json" .claude/settings.json && G add -A && G add -f .claude/settings.json && G commit -qm tracked && printf '%s\n' "$EDP1" > .claude/settings.json )
+  run --prepare --root "$S" --from HEAD > "$T/$1.out" 2>&1; rc=$?
+}
+p1case p1a same
+[ "$rc" = 0 ] && ok "P1a: prepare rc 0 (operator hook in the same group as ours)" || no "P1a rc" "rc=$rc $(cat "$T/p1a.out")"
+chk "P1a: the operator hook in our group is kept in settings.local.json" bash -c "grep -q 'jev-gate.sh' '$S/.claude/settings.local.json'"
+chk "P1a: our own hook is not copied to settings.local.json" bash -c "! grep -q '/scripts/context/context_hook.sh' '$S/.claude/settings.local.json'"
+p1case p1b own
+[ "$rc" = 0 ] && ok "P1b: prepare rc 0 (operator hook named *context_hook* in its own group)" || no "P1b rc" "rc=$rc $(cat "$T/p1b.out")"
+chk "P1b: the operator hook with context_hook in its file name is kept" bash -c "grep -q 'my_context_hook_logger.sh' '$S/.claude/settings.local.json'"
+chk "P1b: our own hook is not copied to settings.local.json" bash -c "! grep -q '/scripts/context/context_hook.sh' '$S/.claude/settings.local.json'"
 # 7 nothing real was touched
 [ "$(sha256sum "$REAL/.claude/settings.json" | cut -d' ' -f1)" = "$real_before" ] && ok "the real checkout's .claude/settings.json is unchanged" || no "real settings.json unchanged"
 [ -z "$(ls -A "$FH")" ] && ok "fake HOME stayed empty" || no "fake HOME stayed empty" "$(ls -A "$FH")"

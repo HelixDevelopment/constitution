@@ -218,6 +218,9 @@ smut "N6 incomplete last row accepted" scripts/context/delivery_log.py '    if n
 smut "N6 staged-change refusal off" scripts/context/install_context_hooks.py 'if git(root, "diff", "--cached", "--quiet", "HEAD", "--", ".claude/settings.json")[0] != 0:' 'if False:'
 smut "N6 manifest name-set check off" scripts/context/install_context_hooks.py 'if set(man) != want_names: raise ValueError("manifest names")' 'pass'
 smut "N2 context hooks copied to local file" scripts/context/install_context_hooks.py 'cur_doc, dropped_ctx = strip_ctx(cur_doc)' 'dropped_ctx = 0'
+smut "P1 strip_ctx drops operator hooks again (any hook naming context_hook, whole group)" scripts/context/install_context_hooks.py 'CTX_CMD = "/scripts/context/context_hook.sh"' 'CTX_CMD = "context_hook"'
+smut "P1 strip_ctx matches a loose substring only in a kept group (filter off)" scripts/context/install_context_hooks.py 'hs = [h for h in g["hooks"] if not (isinstance(h, dict) and CTX_CMD in str(h.get("command", "")))]' 'hs = [] if any(isinstance(h, dict) and CTX_CMD in str(h.get("command", "")) for h in g["hooks"]) else list(g["hooks"])'
+smut "P4 local file that is JSON but not an object is ok" scripts/context/install_context_hooks.py '    if not isinstance(ld, dict): return "invalid", None' '    pass'
 smut "N3 --check ignores a local mode override" scripts/context/install_context_hooks.py 'if lk == "mode": out("state=mode-override' 'if False: out("state=mode-override'
 smut "N4 dual degraded text claims a block" scripts/context/context_hook.py 'DEGRADED (dual mode, nothing is blocked)' 'DEGRADED (high-risk actions are blocked until fixed)'
 printf '%d killed, %d survived\n' "$pass" "$fail"; [ "$fail" -eq 0 ]
