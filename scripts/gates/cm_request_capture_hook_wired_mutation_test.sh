@@ -18,6 +18,8 @@
 #      capture hook is still wired -> PASSES (no over-fire).
 #   T7 BLIND path: settings without a "hooks" key -> exit 2.
 #   T8 SKIP path: no settings file at all -> exit 3 (never PASS).
+#   T9 only the tracked context-hook registration on UserPromptSubmit -> exit 3 (SKIP); T10 plus a capture hook in
+#      settings.local.json -> PASSES; T11 that capture hook missing -> FAILs.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_request_capture_hook_wired_mutation_test.sh
@@ -118,6 +120,18 @@ out="$("$gate" --root "$scratch" 2>&1)"; rc=$?
 rm -f "$scratch/.claude/settings.json"
 out="$("$gate" --root "$scratch" 2>&1)"; rc=$?
 [ "$rc" -eq 3 ] && check 0 "T8 SKIP path (no settings file) exited 3 as required (never PASS)" || { check 1 "T8 SKIP path did not exit 3 (rc=$rc)"; echo "$out"; }
+
+# ---- T9/T10/T11 (PR 166 round 1): the tracked context-hook registration occupies UserPromptSubmit but is not a capture hook ----
+mk_fixture
+printf '%s\n' '{"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "export M=dual; bash \"$CLAUDE_PROJECT_DIR/scripts/context/context_hook.sh\" UserPromptSubmit; rc=$?; exit $rc"}]}]}}' > "$scratch/.claude/settings.json"
+out="$("$gate" --root "$scratch" 2>&1)"; rc=$?
+[ "$rc" -eq 3 ] && check 0 "T9 only the context-hook registration on UserPromptSubmit: SKIP (exit 3), never PASS, never FAIL" || { check 1 "T9 did not SKIP (rc=$rc)"; echo "$out"; }
+printf '%s\n' '{"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/hooks/capture-prompt.sh\""}]}]}}' > "$scratch/.claude/settings.local.json"
+out="$("$gate" --root "$scratch" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && check 0 "T10 context-hook registration tracked + capture hook in settings.local.json: PASS" || { check 1 "T10 did not PASS (rc=$rc)"; echo "$out"; }
+rm -f "$scratch/scripts/hooks/capture-prompt.sh"
+out="$("$gate" --root "$scratch" 2>&1)"; rc=$?
+[ "$rc" -eq 1 ] && check 0 "T11 the capture hook in settings.local.json is missing: FAIL (the context hook does not hide a broken capture hook)" || { check 1 "T11 did not FAIL (rc=$rc)"; echo "$out"; }
 
 echo "======================================================================"
 if [ "$fail_count" -gt 0 ]; then

@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 
 MAX_LEDGER_BYTES = 16 * 1024 * 1024
 LEVELS = ("listed", "card", "full")
@@ -85,8 +86,58 @@ def read_rows(path):
     return rows
 
 
-def append(path, row):
-    """Append one row under an exclusive lock; seq and chain are assigned here. Raises LedgerError on any problem."""
+TAIL_BYTES = 1024 * 1024
+LOCK_WAIT_SECONDS = 3.0
+
+
+def tail_row(path):
+    """The last row of a ledger without reading the whole file: (seq, h), or (0, "") for a new session.
+    Only the last line is checked for shape; the whole chain is verified by read_rows (readers), not here (bounded cost)."""
+    try:
+        size = os.stat(path).st_size
+    except FileNotFoundError:
+        return 0, ""
+    except OSError as exc:
+        raise LedgerError("ledger not readable: %s" % type(exc).__name__)
+    if size == 0:
+        return 0, ""
+    if size > MAX_LEDGER_BYTES:
+        raise LedgerError("ledger too large")
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(max(0, size - TAIL_BYTES))
+            data = fh.read()
+    except OSError as exc:
+        raise LedgerError("ledger not readable: %s" % type(exc).__name__)
+    if not data.endswith(b"\n"):
+        raise LedgerError("ledger last row is not complete")
+    last = data[:-1].rsplit(b"\n", 1)[-1]
+    if size > TAIL_BYTES and b"\n" not in data[:-1]:
+        raise LedgerError("ledger last row is too large")
+    try:
+        r = json.loads(last.decode("utf-8"))
+        return int(r["seq"]), str(r["h"])
+    except (ValueError, KeyError, TypeError, AttributeError, UnicodeDecodeError, RecursionError):
+        raise LedgerError("ledger last row is not valid")
+
+
+def _lock(fh):
+    """Exclusive lock, waited for at most LOCK_WAIT_SECONDS (a hook must never wait unbounded behind other agents)."""
+    end = time.monotonic() + LOCK_WAIT_SECONDS
+    while True:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except OSError:
+            if time.monotonic() >= end:
+                raise LedgerError("ledger lock not obtained in %.0f s" % LOCK_WAIT_SECONDS)
+            time.sleep(0.02)
+
+
+def append(path, row, verify=True):
+    """Append one row under an exclusive lock; seq and chain are assigned here. Raises LedgerError on any problem.
+    verify=True re-reads and checks the whole chain first (exact, O(rows)); verify=False continues from the last row only
+    (O(1): used by the dual-mode shadow rows, where the whole ledger is not otherwise needed)."""
     d = os.path.dirname(path) or "."
     try:
         os.makedirs(d, mode=0o700, exist_ok=True)
@@ -94,11 +145,15 @@ def append(path, row):
     except OSError as exc:
         raise LedgerError("ledger not writable: %s" % type(exc).__name__)
     with os.fdopen(fd, "r+", encoding="utf-8") as fh:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-        rows = read_rows(path)
-        prev = rows[-1]["h"] if rows else ""
+        _lock(fh)
+        if verify:
+            rows = read_rows(path)
+            prev = rows[-1]["h"] if rows else ""
+            n = len(rows)
+        else:
+            n, prev = tail_row(path)
         row = dict(row)
-        row["seq"] = len(rows) + 1
+        row["seq"] = n + 1
         row["h"] = _chain(prev, {k: v for k, v in row.items() if k != "h"})
         fh.seek(0, os.SEEK_END)
         fh.write(json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n")

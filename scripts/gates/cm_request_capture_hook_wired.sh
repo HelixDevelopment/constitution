@@ -108,6 +108,24 @@ for entry in (d.get("hooks") or {}).get("UserPromptSubmit") or []:
             print(c)
 PY
 )"
+    # the personal settings of the same project (ignored by git) may carry the capture hook: the tracked file now holds the
+    # context hooks, and the installer moves an operator's own hooks to settings.local.json (review round 1 of PR 166)
+    if [ -f "${root}/.claude/settings.local.json" ]; then
+        block="${block}
+$(python3 - "${root}/.claude/settings.local.json" <<'PY' 2>/dev/null
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(0)
+for entry in (d.get("hooks") or {}).get("UserPromptSubmit") or []:
+    for h in entry.get("hooks") or []:
+        c = h.get("command")
+        if c:
+            print(c)
+PY
+)"
+    fi
 fi
 if [ -z "$block" ]; then
     block="$(awk '
@@ -115,6 +133,15 @@ if [ -z "$block" ]; then
         inb && /^[[:space:]]{2}"[A-Za-z]+"/ { inb = 0 }
         inb && /"command"[[:space:]]*:/ { print }
     ' "$settings")"
+fi
+# The tracked project registration of the context hooks (WP10) occupies UserPromptSubmit but is NOT a capture hook. When it is
+# the only command there, no capture hook is configured in this project's own settings: an honest SKIP (latent binding), as
+# before that registration existed -- never a PASS, and never a FAIL for a hook this tracked file does not claim to be.
+ctxonly="$(printf '%s\n' "$block" | grep -c 'context_hook\.sh' || true)"
+block="$(printf '%s\n' "$block" | grep -v 'context_hook\.sh' | sed '/^[[:space:]]*$/d')"
+if [ -z "$block" ] && [ "${ctxonly:-0}" -gt 0 ]; then
+    echo "${GATE}: SKIP — the only UserPromptSubmit hook in .claude/settings.json is the tracked context-hook registration (not a capture hook); no capture hook is configured in this project's own settings (§11.4.96 latent binding, never PASS)"
+    exit 3
 fi
 if [ -z "$block" ]; then
     echo "${GATE}: FAIL — the UserPromptSubmit entry declares no \"command\" to run: an event with no command captures nothing (§${ANCHOR})" >&2
