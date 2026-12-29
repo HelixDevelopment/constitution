@@ -79,14 +79,20 @@ mut_py M14-skip-counts-as-red 'return res("stated_counts", "SKIP", "no_stated_co
 # round 3: reviewer mutants RD, RE, RF adopted; M25-M28 are our own (review N1, N3, N5, F9b)
 mut_py M25-renames-not-disabled '"diff", "--name-only", "-z", "--no-renames"' '"diff", "--name-only", "-z"' "N1"
 mut_py M26-exception-any-commit 'if echeck == check and sha.startswith(esha):' 'if echeck == check:' "N2"
-mut_py M27-shell-added-only 'changed_names(repo, mb, head, "AM")' 'changed_names(repo, mb, head, "A")' "N1b"
+mut_py M27-shell-added-only 'changed_names(repo, mb, head, "AMT")' 'changed_names(repo, mb, head, "A")' "N1b"
 mut_py M28-range-fields 'return seal({"schema": SCHEMA, "head": head, "base": base, "merge_base": merge_base,
                  "range_commits": range_commits,' 'return seal({"schema": SCHEMA, "head": head, "base": base, "merge_base": merge_base,
                  "range_commits": 0,' "N1c"
 mut_py M29-size-limit-ignored 'if total <= lim:' 'if True:' "N3"
 mut_py M30-size-exception-any-pr 'if any(r.startswith(sha) for r in rng):' 'if True:' "N3"
-mut_py M31-stated-count-two-dot 'changed_names(repo, git(repo, "merge-base", mb, sha).strip(), sha)' 'changed_names(repo, mb, sha)' "N5"
+mut_py M31-stated-count-two-dot 'changed_names(repo, (git(repo, "merge-base", mb, sha, check=False).strip() or mb), sha)' 'changed_names(repo, mb, sha)' "N5"
 mut_py M32-unwritable-dir-red 'return usage("receipt_dir_unwritable:%s" % (e.strerror or "oserror"))' 'return 1' "F9b"
+
+# round 4 (narrow confirmation of review round 3: R3-1, R3-2, R3-3 with reviewer mutant RG, R3-6)
+mut_py M33-typechange-skipped 'changed_names(repo, mb, head, "AMT")' 'changed_names(repo, mb, head, "AM")' "R3-1"
+mut_py M34-merge-base-crash '(git(repo, "merge-base", mb, sha, check=False).strip() or mb)' 'git(repo, "merge-base", mb, sha).strip()' "R3-2"
+mut_py M35-size-row-from-whole-history 'rng = [c[0] for c in commits(repo, mb, head)]' 'rng = git(repo, "rev-list", head).split()' "R3-3"
+mut_py M36-unicode-digit-accepted 'not re.fullmatch(r"[0-9]+", lim) or' 'not lim.isdigit() or' "R3-6"
 
 # ---- engine seam ------------------------------------------------------------------------------------
 engine_mut() { # engine_mut ID FILE FROM TO LABEL

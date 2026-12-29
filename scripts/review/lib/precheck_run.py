@@ -261,7 +261,7 @@ def check_stated_counts(repo, mb, head, exc):
         if np <= 1:
             seen_commits += 1
         msg = git(repo, "show", "-s", "--format=%B", sha)
-        files = len(changed_names(repo, git(repo, "merge-base", mb, sha).strip(), sha))
+        files = len(changed_names(repo, (git(repo, "merge-base", mb, sha, check=False).strip() or mb), sha))
         for key, real in (("Stated-Files", files), ("Stated-Commits", seen_commits)):
             for m in re.finditer(r"^%s: (\d+)\s*$" % key, msg, re.M):
                 stated += 1
@@ -347,7 +347,7 @@ def load_size_exceptions(repo, head, path, explicit, rng):
     out = []
     for c in rows:
         sha, lim, reason = c[0].strip(), c[1].strip(), c[2].strip()
-        if not re.match(r"^[0-9a-f]{10,40}$", sha) or not lim.isdigit() or int(lim) <= 0:
+        if not re.match(r"^[0-9a-f]{10,40}$", sha) or not re.fullmatch(r"[0-9]+", lim) or int(lim) <= 0:
             raise Blind("size_exceptions_file_malformed:%s:%s" % (sha[:12], lim[:12]))
         if any(r.startswith(sha) for r in rng):
             out.append((sha, int(lim), reason))
@@ -386,7 +386,7 @@ def check_protocol_files(repo, head, protocol, ci, sm, workdir):
 
 
 def shell_changed(repo, mb, head):
-    return [p for p in changed_names(repo, mb, head, "AM") if p.endswith((".sh", ".bash"))]
+    return [p for p in changed_names(repo, mb, head, "AMT") if p.endswith((".sh", ".bash"))]
 
 
 def check_pack(repo, mb, head, mode, builder):

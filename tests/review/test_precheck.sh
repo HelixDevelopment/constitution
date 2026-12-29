@@ -264,6 +264,10 @@ pc --size-target 100; ok "N3 over the limit is RED" "$RC" 1
 printf '%s\t400\tfixture: generated listing\n' "$FIRST" >"$REPO/config/precheck_size_exceptions.tsv"; commit "size exception$TRAIL"
 pc --size-target 100; ok "N3 a recorded size exception makes it GREEN" "$RC" 0; has "N3 exception shown" "$OUT" "excepted: fixture: generated listing"
 has "N3 exception in receipt" "$(cat "$SBX/rc$N/$(git -C "$REPO" rev-parse HEAD).json")" '"check": "size"'
+# R3-3 a row that has LANDED (its commit is now behind the base) excuses nothing in a later PR (reviewer mutant RG)
+SAVEBASE="$BASE"; BASE="$(git -C "$REPO" rev-parse HEAD)"; seq 1 300 >"$REPO/docs/big2.txt"; commit "second big$TRAIL"
+pc --size-target 100; ok "R3-3 a landed size row does not excuse the next oversize change" "$RC" 1; has "R3-3 names the size check" "$OUT" "changed lines"
+BASE="$SAVEBASE"; git -C "$REPO" rm -q -f docs/big2.txt; commit "undo second big$TRAIL"
 printf '%s\t200\tfixture: too small a limit\n' "$FIRST" >"$REPO/config/precheck_size_exceptions.tsv"; commit "size exception too small$TRAIL"
 pc --size-target 100; ok "N3 an exception whose limit is below the real size stays RED" "$RC" 1
 printf '%s\t400\t\n' "$FIRST" >"$REPO/config/precheck_size_exceptions.tsv"; commit "size exception no reason$TRAIL"
@@ -291,6 +295,19 @@ newrepo; printf 'a\n' >>"$REPO/docs/other.md"; sed -i 's/^| Revision | 5 |/| Rev
 printf '%s\ttrailers\tpredates rule; see [note] 12\n' "$B1" >"$REPO/config/precheck_commit_exceptions.tsv"; commit "exception$TRAIL"
 pc; ok "N8 exception with ; and ] is GREEN" "$RC" 0
 has "N8 receipt keeps the whole reason" "$(cat "$SBX/rc$N/$(git -C "$REPO" rev-parse HEAD).json")" '"reason": "predates rule; see [note] 12"'
+# R3-1 a type change (symlink *.sh replaced by a real script) is a changed shell file: pack off is BLIND
+newrepo; ln -s guide.md "$REPO/docs/link.sh"; commit "symlink$TRAIL"; BASE="$(git -C "$REPO" rev-parse HEAD)"
+git -C "$REPO" rm -q -f docs/link.sh; printf '#!/bin/sh\nrm -rf "$x"/*\n' >"$REPO/docs/link.sh"; commit "typechange$TRAIL"
+OUT="$("$PC" run --repo "$REPO" --base "$BASE" --out-dir "$SBX/rc$N" --pack off 2>&1)"; RC=$?
+ok "R3-1 typechange to a real shell script, pack off is BLIND exit 2" "$RC" 2; has "R3-1 names the shell file count" "$OUT" "pack_off_with_1_changed_shell_files"
+# R3-2 a range that merges an unrelated root commit does not crash the stated-count check
+newrepo; clean_change; git -C "$REPO" checkout -q --orphan other; git -C "$REPO" rm -q -rf . ; printf 'x\n' >"$REPO/imported.txt"; commit "import root$TRAIL"
+git -C "$REPO" checkout -q main; git -C "$REPO" merge -q --allow-unrelated-histories --no-edit -m "merge unrelated$TRAIL" other >/dev/null 2>&1
+pc; case "$OUT" in *Traceback*) ok "R3-2 unrelated history: no traceback" t f ;; *) ok "R3-2 unrelated history: no traceback" t t ;; esac
+ok "R3-2 unrelated history is GREEN" "$RC" 0
+# R3-6 an allowed-lines value that is a Unicode digit (4 squared) is BLIND, not a traceback
+newrepo; clean_change; FIRST="$(git -C "$REPO" rev-parse HEAD)"; printf '%s\t4\xc2\xb2\tfixture reason\n' "$FIRST" >"$REPO/config/precheck_size_exceptions.tsv"; commit "size exception unicode$TRAIL"
+pc; ok "R3-6 a non-ASCII digit as allowed size is BLIND exit 2" "$RC" 2; case "$OUT" in *Traceback*) ok "R3-6 no traceback" t f ;; *) ok "R3-6 no traceback" t t ;; esac
 # ---- 22 usage ---------------------------------------------------------------------------------------
 "$PC" >/dev/null 2>&1; ok "U1 no subcommand exit 2" "$?" 2
 newrepo; OUT="$("$PC" run --repo "$REPO" --base deadbeefdead --out-dir "$SBX/rc$N" 2>&1)"; ok "U2 unresolvable base exit 2" "$?" 2
