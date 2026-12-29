@@ -96,6 +96,7 @@ post-update hook uses to stop reporting a failed wiring as success.
 | [cm_storage_floor_and_scratch_budget](cm_storage_floor_and_scratch_budget.md) | Proves that the §12.9 DISK guard — `scripts/lib/storage_budget.sh` — is not only present but actually refuses. |
 | [gate_helix_code_home_resolves](gate_helix_code_home_resolves.md) | Pre-build gate `CM-HELIX-CODE-HOME-RESOLVES`: verifies the HelixCode home resolver exists, is parse-clean, and its companion doc is present. |
 | [run_full_suite](run_full_suite.md) | The §11.4.40 full-suite retest runner: every test entry point of the repository, outside submodule paths, that the manifest `config/full_suite_manifest.tsv` declares. |
+| [verdict_cache_adapter](verdict_cache_adapter.md) | The shadow/verify verdict-cache observer wired into the §11.4.40 full-suite runner (`--cache off\|shadow\|verify`): computes a per-unit input-hash key, records would-hit/would-miss beside the fresh result in a hash-chained store, and never supplies a result. |
 | [zero_findings_sweep](zero_findings_sweep.md) | The §11.4.261 mechanical zero-findings audit sweep, iterating the closed ten-class finding vocabulary over the repository. |
 
 ## CodeGraph — sanctioned entry points and MCP
@@ -198,6 +199,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | Guide | What it does |
 | --- | --- |
 | [track_branch_label](track_branch_label.md) | The reference §11.4.182 work-stream labeler — the single source of truth for the work-stream identity label. |
+| [guard-review-precheck](guard-review-precheck.md) | A PreToolUse guard that refuses a reviewer dispatch unless its prompt cites a receipt that verifies green for the head (shipped, not registered). |
 | [guard-track-branch-label](guard-track-branch-label.md) | PreToolUse guard hook enforcing that every agent-dispatching tool call carries a §11.4.182 work-stream label. |
 | [multitrack_work_binding](multitrack_work_binding.md) | The shared, project-agnostic resolver answering whether a changed-file set or ticket belongs to a logic-group whose canonical branch differs from the current one. |
 | [guard-work-track-binding](guard-work-track-binding.md) | The PREVENTIVE layer of §11.4.191 — a PreToolUse guard hook. |
@@ -334,6 +336,8 @@ inventory and the configuration reference.
 | --- | --- |
 | [pr_deliver](pr_deliver.md) | Deliver one unit of work through a pull request and never leave one stuck: the CLI surface, the state machine, every exit code and the full refusal inventory. |
 | [steps](steps.md) | One closed state machine, S1–S12, in which every step is idempotent, resumable, and READS ITS EFFECT BACK from the provider or from git. |
+| [precheck_run](precheck_run.md) | The implementation behind `precheck.sh`: the checks and the receipt. |
+| [precheck](precheck.md) | Run the mechanical checks a reviewer should never have to find by eye, for one head, and write a receipt bound to that head. |
 | [preflight](preflight.md) | This is the check the operator's absolute constraint depends on: the flow may be used only if a pull request can genuinely be created, reviewed AND merged. |
 | [provider](provider.md) | Decide WHICH forge answers for the configured remote, WHICH credential may be used for it, and route every provider read and write to one adapter. |
 | [provider_github](provider_github.md) | Implement the provider-neutral verb surface of `lib/provider.sh` over the `gh` CLI. |
@@ -1592,6 +1596,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_guard_evidence_store_write](test_guard_evidence_store_write.md)
 - [test_guard_forbidden_commands](test_guard_forbidden_commands.md)
 - [test_guard_nul_regression](test_guard_nul_regression.md)
+- [test_guard_review_precheck](test_guard_review_precheck.md)
 - [test_guard_track_branch_label](test_guard_track_branch_label.md)
 - [test_guard_work_track_binding](test_guard_work_track_binding.md)
 - [test_handoff_i4_regression](test_handoff_i4_regression.md)
