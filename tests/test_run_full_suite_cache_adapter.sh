@@ -257,6 +257,50 @@ if grep -q '^--- non-PASS' "$T/ns.txt"; then
   [ "$(chain_len "$T/nscache")" = 0 ] && ok "P1: the interrupted seal stored nothing" || ko "P1: the interrupted seal stored entries"
 else kill "$NSP" 2>/dev/null; wait "$NSP" 2>/dev/null; ko "P1 fixture: the run never reached the summary"; fi
 kill "$SHOLD" 2>/dev/null; wait "$SHOLD" 2>/dev/null
+# Q1/Q2 (review r4 of PR 135): the REAL engine is stopped (SIGTERM, then SIGKILL) in the seal window of a 3-entry batch with the lock FREE:
+# the chain bytes are written, the head is not. An engine COPY wraps the adapter's fsync so that the chain fsync blocks (marker file
+# = "the batch is in the window"); the unmodified engine then runs --cache verify on the same store: it must NOT read as TAMPERED.
+E5=$T/eng5; mkdir -p "$E5/scripts"
+cp "$ENG/scripts/run_full_suite.sh" "$E5/scripts/"; cp -r "$ENG/scripts/full_suite" "$E5/scripts/full_suite"; cp -r "$ENG/scripts/lib" "$E5/scripts/lib"
+[ -d "$ENG/scripts/fastcycle" ] && cp -r "$ENG/scripts/fastcycle" "$E5/scripts/fastcycle"
+cp "$E5/scripts/full_suite/verdict_cache_adapter.py" "$E5/scripts/full_suite/_real_adapter.py"
+cat > "$E5/scripts/full_suite/verdict_cache_adapter.py" <<'PY'
+import importlib.util, os, time
+_sp = importlib.util.spec_from_file_location("_real_adapter", os.path.join(os.path.dirname(os.path.abspath(__file__)), "_real_adapter.py"))
+_real = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(_real)
+_orig = _real._fsync
+def _slow(fd):
+    if os.readlink("/proc/self/fd/%d" % fd).endswith("chain.jsonl"):
+        with open(os.environ["HX_WINDOW_MARK"], "w") as fh: fh.write(str(os.getpid()))
+        time.sleep(30)
+    return _orig(fd)
+_real._fsync = _slow
+make_adapter = _real.make_adapter
+PY
+RW=$T/rw; mkdir -p "$RW/tests" "$RW/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$RW/config/full_suite_excluded_ratchet_baseline.txt"
+for _n in 1 2 3; do printf '#!/bin/sh\nexit 0\n' > "$RW/tests/test_w$_n.sh"; done
+git init -q "$RW" && gitc "$RW" add -A && gitc "$RW" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$RW" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$RW" add -A && gitc "$RW" commit -q -m manifest
+for _sig in TERM KILL; do
+  CW=$T/wcache$_sig; rm -f "$T/wmark$_sig"
+  env -i PATH=/usr/bin:/bin HOME="$T" HX_WINDOW_MARK="$T/wmark$_sig" nice -n 15 bash "$E5/scripts/run_full_suite.sh" --root "$RW" --out "$T/w$_sig" --allow-topology-gaps --cache shadow --cache-dir "$CW" >"$T/w$_sig.txt" 2>&1 &
+  WP=$!
+  for _i in $(seq 1 300); do [ -s "$T/wmark$_sig" ] && break; sleep 0.1; done
+  if [ -s "$T/wmark$_sig" ]; then
+    kill -"$_sig" "$(cat "$T/wmark$_sig")" 2>/dev/null; wait "$WP" 2>/dev/null
+    [ "$(chain_len "$CW")" -ge 2 ] && [ ! -s "$CW/chain.head" ] && ok "Q1 $_sig: the fixture stopped a batch of >=2 between the chain write and the head write" || ko "Q1 $_sig fixture: chain=$(chain_len "$CW") head=$(cat "$CW/chain.head" 2>/dev/null)"
+    env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$RW" --out "$T/wv$_sig" --allow-topology-gaps --cache verify --cache-dir "$CW" >"$T/wv$_sig.txt" 2>&1; WRC=$?
+    ! grep -q 'store=TAMPERED' "$T/wv$_sig.txt" && grep -q 'store=ok' "$T/wv$_sig.txt" && [ "$WRC" = 0 ] && grep -q '^RESULT: PASS' "$T/wv$_sig.txt" && ok "Q1 $_sig: the next verify run reads the store as ok and passes (exit 0)" || ko "Q1 $_sig: next run rc=$WRC $(grep -o 'store=[A-Za-z]*[^ ]*' "$T/wv$_sig.txt" | head -1)"
+    grep -q 'store=ok' "$T/wv$_sig.txt" && ENGINE_ROOT="$ENG" python3 - "$CW" <<'PY' && ok "Q1 $_sig: the chain verifies after the next writer finished the batch" || ko "Q1 $_sig: chain does not verify"
+import importlib.util, os, sys
+sp = importlib.util.spec_from_file_location("a", os.path.join(os.environ.get("ENGINE_ROOT", os.getcwd()), "scripts/full_suite/verdict_cache_adapter.py"))
+m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+sys.exit(0 if m.verify_chain(sys.argv[1])[0] else 1)
+PY
+  else kill "$WP" 2>/dev/null; wait "$WP" 2>/dev/null; ko "Q1 $_sig fixture: the batch never reached the chain fsync"; fi
+done
 # control: a clean uninterrupted run does store (so "nothing stored" above is not an instrument that cannot see)
 env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$R" --out "$T/nc" --allow-topology-gaps --cache shadow --cache-dir "$T/nccache" >"$T/nc.txt" 2>&1
 [ "$(chain_len "$T/nccache")" -ge 1 ] && ok "N1 control: a clean uninterrupted run does store verdicts" || ko "N1 control: a clean run stored nothing"

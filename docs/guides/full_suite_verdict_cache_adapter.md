@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-25T09:00:00Z (revision 4: seal writes one batch under one lock and stops cleanly on an interrupt, restored-file limit stated; revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
+| Last modified | 2026-12-29T09:50:00Z (revision 5: crash-consistent batch append, a batch of N entries stopped in the window is a recoverable partial append (review r4 Q1-Q5); revision 4: seal writes one batch under one lock and stops cleanly on an interrupt, restored-file limit stated; revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
 | Status | draft; independent review owed (section 11.4.142); Roadmap-Item CON-PENDING-CACHE-ADAPTER |
 | Module | `scripts/full_suite/verdict_cache_adapter.py` |
 | Hook | `scripts/full_suite/run_full_suite.py` (marked `CACHE-ADAPTER hook`) |
@@ -75,10 +75,13 @@ malformed file makes every unit unknown.
 
 ## The store and tamper detection
 
-`<cache dir>/chain.jsonl` is append-only: one JSON entry per line with `seq`, `prev`, `key`, `unit`, `verdict`, `log_sha256`, `run_id` and
+`<cache dir>/chain.jsonl` is append-only: one JSON entry per line with `seq`, `prev`, `key`, `unit`, `verdict`, `log_sha256`, `run_id`, `batch` (`[batch id, index from 1, batch size]`) and
 `hash = sha256(prev + canonical body)`. `chain.head` holds the last `seq hash`. Verification (`verify_chain`) detects a modified entry, a
-deleted or reordered entry, a forged or garbage line, and a truncated tail. A stop between the chain append and the head replace is a *recoverable partial write* (one valid linked entry past the head): readers accept
-it and the next writer repairs the head; unlocked readers re-read a few times so a concurrent append is never reported as tampering. A
+deleted or reordered entry, a forged or garbage line, and a truncated tail. A stop between the chain append and the head replace is a *recoverable partial write*: the entries past the head are a valid, linked
+prefix of ONE batch (same batch id and size, indices 1..k, k at most the size; a batch of N entries is written in one chain write, so a stop can
+leave 1..N of them past the head). Readers accept it and the next writer repairs the head. A stray entry, entries of two batches, a tail that
+starts mid-batch (a rolled-back head) or a tail longer than its batch is still tampering. Unlocked readers re-read a few times, and a reader
+that overlaps a writer in its chain-write window sees a valid partial append, never tampering; unlocked readers re-read a few times so a concurrent append is never reported as tampering. A
 store that fails verification answers **no** lookups, is
 reported (`store=TAMPERED: ...`) and fails a `verify` run; a `shadow` run records it and carries on. A disagreement does not overwrite the
 cached entry (the evidence stays). Appends take an exclusive file lock with a bounded wait (`HELIX_CACHE_LOCK_TIMEOUT_S`, default 10 s); a timeout is a recorded fault
@@ -93,7 +96,10 @@ store in the cases listed here. The batch is written under **one** `chain.lock` 
 the whole batch counts as `discarded` (so `stored + discarded` covers every buffered entry; an entry whose key already holds the same verdict is
 in neither). A SIGTERM or interrupt while the store is being written stops the seal at once: the rest of the batch is `discarded`, a
 `seal: interrupted` line is written, and the run still prints its RESULT line with the status and exit code an interrupted run has without the
-cache (`PARTIAL-NOT-RUN`, exit 4). A stop between the chain write and the head write is the recoverable partial append described above.
+cache (`PARTIAL-NOT-RUN`, exit 4). The entries of that batch are then "not confirmed stored": any already in `chain.jsonl` are completed by the next writer (the head catches up), so the
+`discarded=N` of an interrupted seal means "not confirmed", not "removed". Any write fault (not only a lock timeout) counts the unwritten
+entries as `discarded`, so `stored + discarded` covers every buffered entry. A stop between the chain write and the head write is the
+recoverable partial append described above, for a batch of any size (round 4, Q1).
 **Known limit (round 4, P4): a restored file.** The end-of-run check compares the tree at the start with the tree at the end. If the root was
 dirty at the start, and one unit changes the content of an already modified file, a later unit reads it, and a third unit restores the original
 content, the start and end states are equal and that run is sealed; the verdict of the middle unit is stored under the key of the original content.

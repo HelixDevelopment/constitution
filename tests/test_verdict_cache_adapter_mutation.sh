@@ -87,8 +87,21 @@ unit_mut "R8 key recomputed after the unit ran" 'key, basis = self.compute_key(u
             with self._lock:
                 self._pending[u["id"]] = (key, basis, hit)' 'with self._lock:
                 self._pending[u["id"]] = (None, "late", None)'
-unit_mut "F3a head read after the chain (false tamper)" 'if n == hseq + 1 and hseq >= 0 and' 'if False and'
-unit_mut "F3b a stray extra entry past the head is accepted" 'if n == hseq + 1 and hseq >= 0 and (hseq == 0 or entries[hseq - 1]["hash"] == hh) and hseq <= n:' 'if n > hseq:'
+unit_mut "F3a head read after the chain (false tamper)" 'if n > hseq and (hseq == 0' 'if False and (hseq == 0'
+unit_mut "F3b a stray extra entry past the head is accepted" ' and _is_batch_prefix(entries[hseq:]):' ':'
+unit_mut "Q1a (own) a tail that does not start at its batch's first entry is accepted" 'if e["batch"] != [bid, i, size] or not isinstance(size, int):' 'if e["batch"][0] != bid:'
+unit_mut "Q1b (own) a tail longer than its batch is accepted" 'return len(tail) <= size' 'return True'
+unit_mut "Q1c (own) tails of different batches are accepted" 'if e["batch"] != [bid, i, size] or not isinstance(size, int):' 'if e["batch"][1:] != [i, size]:'
+unit_mut "Q3 (own) only a lock timeout counts the batch as discarded" 'if len(buf) > written and (not self.store.ok or self.store.fault):' 'if len(buf) > written and (not self.store.ok or (self.store.fault and "lock timeout" in self.store.fault)):'
+unit_mut "Q5/O1 (reviewer) head written before the chain" 'data = b"".join(lines)
+                    with open(cp, "ab") as fh:' 'data = b"".join(lines)
+                    self._write_head(new[-1]["seq"], new[-1]["hash"])
+                    with open(cp, "ab") as fh:'
+unit_mut "Q1d/O2 (reviewer) batch entries are not linked to each other" 'prev = body["hash"]
+                        seen[key] = body' 'seen[key] = body'
+unit_mut "Q4 (own) the interrupted-seal record says the entries are dropped" 'entries not "
+                             "confirmed stored (any already in chain.jsonl are completed by the next writer)' 'entries dropped"
+                             "'
 unit_mut "F4a exec bit dropped from the digest" 'return "F%o:" % (st.st_mode & 0o111) + _sha_file(p)' 'return "F0:" + _sha_file(p)'
 unit_mut "F4b a symlink target is not followed" 'if not follow:
             return "L:"' 'if True:
@@ -120,7 +133,7 @@ unit_mut "N1a after_unit appends at once (no buffer)" 'self._buffer.append((key,
 unit_mut "N1b seal(False) still stores" 'if not clean:
                 self.discarded' 'if False:
                 self.discarded'
-unit_mut "N3 lock timeout not latched" 'or (self.store.fault and "lock timeout" in self.store.fault):' 'or False:'
+unit_mut "N3 lock timeout not latched" 'if len(buf) > written and (not self.store.ok or self.store.fault):' 'if len(buf) > written and not self.store.ok:'
 eng_mut "N1c hook: seal always clean" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(True)'
 eng_mut "N1d hook: identity change ignored by seal" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(not interrupted and tree_end == tree)'
 eng_mut "N1e hook: tree change ignored by seal" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(not interrupted and not id_changed)'

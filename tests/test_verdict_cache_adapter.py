@@ -292,6 +292,169 @@ class Seal(Base):  # N1: nothing reaches the cross-run store before seal(True)
             os.close(fd)
 
 
+class BatchCrash(Base):
+    """Round-4 Q1/Q2/Q3/Q4/Q5 (CON-PENDING-CACHE-ADAPTER): a stop anywhere in a batch of 2+ entries must leave a store that is OK
+    (never TAMPERED, never a false PASS), and the next writer finishes it. Oracle: SPECIFIED (the guide: a stop between the chain
+    write and the head write is recoverable)."""
+    K = [c * 64 for c in "abc"]
+
+    def batch(self, ks=None):
+        return [(k, "u" + k[0], "PASS", "s") for k in (ks or self.K)]
+
+    def stop_at(self, name, exc=KeyboardInterrupt):
+        """Make the n-th disk step raise: 'chain-fsync' (after the chain bytes are written) or 'head' (before the head replace)."""
+        if name == "chain-fsync":
+            def f(fd):
+                if os.readlink(f"/proc/self/fd/{fd}").endswith("chain.jsonl"):
+                    raise exc()
+            A._fsync = f
+        else:
+            def w(self_, seq, h):
+                raise exc()
+            self._orig_wh = A.Store._write_head
+            A.Store._write_head = w
+            self.addCleanup(lambda: setattr(A.Store, "_write_head", self._orig_wh))
+
+    def assertRecovers(self, n_in_chain):
+        if hasattr(self, "_orig_wh"):
+            A.Store._write_head = self._orig_wh  # the stop is over: the next run's writer is a healthy one
+        A._fsync = lambda fd: None
+        ok, why = A.verify_chain(self.cache)
+        self.assertTrue(ok, why)                                         # Q1: not TAMPERED
+        self.assertEqual(len(A._read_chain(self.cache)[0]), n_in_chain)
+        st = A.Store(self.cache)
+        self.assertTrue(st.ok, st.why)                                    # a later run's store is usable, so shadow/verify do not fail
+        self.assertTrue(st.append_many(self.batch(["d" * 64]), "r2") == 1)  # the next writer finishes the interrupted batch
+        self.assertTrue(A.verify_chain(self.cache)[0])
+        self.assertEqual(len(A._read_chain(self.cache)[0]), n_in_chain + 1)
+        self.assertEqual(open(os.path.join(self.cache, "chain.head")).read().split()[0], str(n_in_chain + 1))
+
+    def test_stop_after_chain_write_before_head_batch_of_3(self):  # Q1 route 1
+        self.stop_at("chain-fsync")
+        with self.assertRaises(KeyboardInterrupt):
+            A.Store(self.cache).append_many(self.batch(), "r")
+        A._fsync = lambda fd: None
+        self.assertRecovers(3)
+
+    def test_stop_between_the_two_writes_batch_of_3(self):
+        self.stop_at("head")
+        with self.assertRaises(KeyboardInterrupt):
+            A.Store(self.cache).append_many(self.batch(), "r")
+        self.assertRecovers(3)
+
+    def test_stop_after_a_committed_batch_then_another_batch_is_cut(self):
+        st = A.Store(self.cache)
+        self.assertEqual(st.append_many(self.batch(["x" * 64, "y" * 64]), "r0"), 2)
+        self.stop_at("head")
+        with self.assertRaises(KeyboardInterrupt):
+            A.Store(self.cache).append_many(self.batch(), "r")
+        self.assertRecovers(5)
+
+    def test_torn_batch_two_whole_lines_and_a_torn_third_is_recoverable(self):  # a crash mid-write
+        self.stop_at("head")
+        with self.assertRaises(KeyboardInterrupt):
+            A.Store(self.cache).append_many(self.batch(), "r")
+        p = os.path.join(self.cache, "chain.jsonl")
+        raw = open(p, "rb").read().split(b"\n")
+        open(p, "wb").write(raw[0] + b"\n" + raw[1] + b"\n" + raw[2][:20])  # entries 1,2 whole, 3 torn
+        self.assertRecovers(2)
+
+    def test_write_fault_part_way_is_not_tampering(self):  # Q1 route 3 (a disk error after some lines)
+        self.stop_at("head", exc=OSError)
+        self.assertEqual(A.Store(self.cache).append_many(self.batch(), "r"), 0)
+        self.assertRecovers(3)
+
+    def test_unlocked_reader_during_a_slow_batch_sees_no_tampering(self):  # Q1 route 2
+        gate, inside = threading.Event(), threading.Event()
+        def slow(fd):
+            if os.readlink(f"/proc/self/fd/{fd}").endswith("chain.jsonl"):
+                inside.set(); gate.wait(10)
+        A._fsync = slow
+        t = threading.Thread(target=lambda: A.Store(self.cache).append_many(self.batch(), "r")); t.start()
+        try:
+            self.assertTrue(inside.wait(10))
+            t0 = time.time()
+            ok, why = A.verify_chain(self.cache)  # the writer is between its chain write and its head write
+            st = A.Store(self.cache)
+            self.assertTrue(ok, why)
+            self.assertTrue(st.ok, st.why)
+        finally:
+            gate.set(); t.join(20)
+        self.assertTrue(A.verify_chain(self.cache)[0])
+
+    def test_tail_must_be_a_prefix_of_one_batch_starting_at_its_first_entry(self):  # F3b kept: a stray or rolled-back tail is refused
+        A.Store(self.cache).append_many(self.batch(), "r")
+        L = open(os.path.join(self.cache, "chain.jsonl")).read().splitlines()
+        h = lambda i: json.loads(L[i])["hash"]
+        self.wr("chain.head", "1 " + h(0) + "\n")  # head rolled back into the middle of the batch: tail = entries 2,3 (do not start at 1)
+        self.assertFalse(A.verify_chain(self.cache)[0])
+        self.wr("chain.head", "2 " + h(1) + "\n")  # tail = entry 3 only, which is entry 3 of 3: not a first entry
+        self.assertFalse(A.verify_chain(self.cache)[0])
+        self.wr("chain.head", "0 " + A.GENESIS + "\n")  # nothing committed, a whole batch in the chain: the batch itself is a valid tail
+        self.assertTrue(A.verify_chain(self.cache)[0])
+
+    def test_a_forged_entry_beyond_the_batch_size_is_tampering(self):  # the tail may not be longer than its own batch
+        A.Store(self.cache).append_many(self.batch(["a" * 64, "b" * 64]), "r")
+        es = A._read_chain(self.cache)[0]
+        bid = es[-1]["batch"][0]
+        body = {"seq": 3, "prev": es[-1]["hash"], "key": "c" * 64, "unit": "u", "verdict": "PASS", "log_sha256": "s", "run_id": "r",
+                "batch": [bid, 3, 2]}
+        body["hash"] = A._entry_hash(es[-1]["hash"], {k: v for k, v in body.items() if k != "hash"})
+        with open(os.path.join(self.cache, "chain.jsonl"), "a") as fh:
+            fh.write(json.dumps(body, sort_keys=True) + "\n")
+        self.wr("chain.head", "0 " + A.GENESIS + "\n")
+        self.assertFalse(A.verify_chain(self.cache)[0])
+
+    def test_a_tail_mixing_two_batch_ids_is_tampering(self):  # indices and size look right, the ids differ
+        prev, lines = A.GENESIS, []
+        for i, bid in enumerate(("aaaaaaaaaaaa", "bbbbbbbbbbbb"), 1):
+            body = {"seq": i, "prev": prev, "key": str(i) * 64, "unit": "u", "verdict": "PASS", "log_sha256": "s", "run_id": "r",
+                    "batch": [bid, i, 2]}
+            body["hash"] = prev = A._entry_hash(prev, {k: v for k, v in body.items() if k != "hash"})
+            lines.append(json.dumps(body, sort_keys=True) + "\n")
+        os.makedirs(self.cache)
+        with open(os.path.join(self.cache, "chain.jsonl"), "w") as fh:
+            fh.writelines(lines)
+        self.wr("chain.head", "0 " + A.GENESIS + "\n")
+        self.assertFalse(A.verify_chain(self.cache)[0])
+
+    def test_two_batches_past_the_head_are_tampering(self):
+        st = A.Store(self.cache)
+        st.append_many(self.batch(["a" * 64]), "r"); st.append_many(self.batch(["b" * 64]), "r")
+        L = open(os.path.join(self.cache, "chain.jsonl")).read().splitlines()
+        self.wr("chain.head", "0 " + A.GENESIS + "\n")
+        self.assertFalse(A.verify_chain(self.cache)[0])
+
+    def test_chain_is_fsynced_before_the_head_is_written(self):  # Q5: head-before-chain survived the suite
+        order = []
+        A._fsync = lambda fd: order.append(os.path.basename(os.readlink(f"/proc/self/fd/{fd}")))
+        A.Store(self.cache).append_many(self.batch(), "r")
+        self.assertEqual(order, ["chain.jsonl", "chain.head.tmp"])
+
+    def test_every_buffered_entry_is_stored_or_discarded_on_any_write_fault(self):  # Q3
+        self.stop_at("head", exc=OSError)
+        a = self.ad()
+        for i in range(5):
+            u = self.unit("tests/test_a.sh"); u["id"] = f"tests/u{i}.sh"
+            a.before_unit(u); a.after_unit(u, "PASS", "", "s")
+        a.seal(True)
+        self.assertEqual(a.stored + a.discarded, 5)
+
+    def test_interrupted_seal_wording_does_not_claim_the_entries_are_gone(self):  # Q4
+        a = self.ad(); u = self.unit("tests/test_a.sh"); a.before_unit(u); a.after_unit(u, "PASS", "", "s")
+        def boom(batch, run_id):
+            raise KeyboardInterrupt()
+        a.store.append_many = boom
+        a.seal(True)
+        recs = [json.loads(l) for l in open(os.path.join(self.out, "cache_adapter.jsonl")) if '"seal"' in l]
+        self.assertNotIn("dropped", recs[-1]["why"])
+        self.assertIn("next writer", recs[-1]["why"])
+
+    def wr(self, name, text):
+        with open(os.path.join(self.cache, name), "w") as fh:
+            fh.write(text)
+
+
 class Verify(Base):
     def test_agreement_keeps_rc(self):
         self.run_unit(self.ad("verify"), "tests/test_a.sh", "PASS")

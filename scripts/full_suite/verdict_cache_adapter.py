@@ -136,10 +136,25 @@ def _entry_hash(prev, body):
 
 
 # ----------------------------------------------------------------------------------------------------- store
+def _is_batch_prefix(tail):
+    """Q1 (review r4): every entry carries "batch" = [batch id, index from 1, batch size]. The entries past the head are an
+    INTERRUPTED APPEND only when they are the first k entries of ONE batch (same id and size, indices 1..k, k <= size); a stray
+    entry, entries of two batches, a tail that starts mid-batch (a rolled-back head) or a tail longer than its batch is not."""
+    try:
+        bid, _, size = tail[0]["batch"]
+        for i, e in enumerate(tail, 1):
+            if e["batch"] != [bid, i, size] or not isinstance(size, int):
+                return False
+        return len(tail) <= size
+    except Exception:  # noqa: BLE001 -- no/odd batch field = not a recognised partial append
+        return False
+
+
 def _read_chain(cache_dir):
     """-> (entries, ok, why, partial, size).  Read the head FIRST, then the chain: a writer appends the chain before it replaces
     the head, so head <= chain always holds for an untampered store and an unlocked reader never sees a false break.
-    Exactly one valid, correctly linked entry past the head is an INTERRUPTED APPEND (partial): ok, repaired by the next writer.
+    A valid, correctly linked tail past the head that is a prefix of ONE batch (_is_batch_prefix) is an INTERRUPTED APPEND
+    (partial): ok, repaired by the next writer; anything else past the head is tampering.
     A final line without its newline is a write in flight (or torn by a crash): ignored."""
     p = os.path.join(cache_dir, "chain.jsonl")
     hp = os.path.join(cache_dir, "chain.head")
@@ -176,7 +191,7 @@ def _read_chain(cache_dir):
     hseq, hh = head if head is not None else (0, GENESIS)  # no head yet = an empty store (the first append may be in flight)
     if hseq == n and hh == prev:
         return entries, True, "ok", False, size
-    if n == hseq + 1 and hseq >= 0 and (hseq == 0 or entries[hseq - 1]["hash"] == hh) and hseq <= n:
+    if n > hseq and (hseq == 0 or entries[hseq - 1]["hash"] == hh) and _is_batch_prefix(entries[hseq:]):
         return entries, True, "ok (interrupted append, repaired by the next writer)", True, size
     return entries, False, f"head says {hseq} entries, chain holds {n} (tail truncated, head forged or entries removed)", False, size
 
@@ -279,14 +294,18 @@ class Store:
                         if partial:  # finish the interrupted append: the head catches up with the chain
                             self._write_head(*self.tail)
                     seq, prev = self.tail
-                    seen, new, lines = {}, [], []
-                    for key, unit, verdict, log_sha in batch:
+                    seen, new, lines, kept = {}, [], [], []
+                    for key, unit, verdict, log_sha in batch:  # dedup first: the batch marker needs the final size
                         cur = seen.get(key) or self.latest.get(key)
                         if cur is not None and cur["verdict"] == verdict:
                             continue
+                        seen[key] = {"verdict": verdict}
+                        kept.append((key, unit, verdict, log_sha))
+                    seen, bid = {}, os.urandom(6).hex()
+                    for i, (key, unit, verdict, log_sha) in enumerate(kept, 1):
                         seq += 1
                         body = {"seq": seq, "prev": prev, "key": key, "unit": unit, "verdict": verdict,
-                                "log_sha256": log_sha, "run_id": run_id}
+                                "log_sha256": log_sha, "run_id": run_id, "batch": [bid, i, len(kept)]}
                         body["hash"] = _entry_hash(prev, {k: v for k, v in body.items() if k != "hash"})
                         prev = body["hash"]
                         seen[key] = body
@@ -567,16 +586,18 @@ class CacheAdapter:
                 self._write({"seal": "discarded", "entries": len(buf), "why": "run interrupted, identity or tree changed"})
                 return
             try:
-                self.stored += self.store.append_many(buf, self.run_id)  # one lock, one fsync (P1)
+                written = self.store.append_many(buf, self.run_id)  # one lock, one fsync (P1)
+                self.stored += written
             except KeyboardInterrupt:
                 # P1: a SIGTERM/interrupt while the store is written stops the seal here and the run goes on to its RESULT line.
                 # Anything not yet durable is dropped; the chain stays valid (a stop between its two writes is a recoverable partial append).
                 self.discarded += len(buf)
-                self._write({"seal": "interrupted", "entries": len(buf), "why": "interrupt while the store was written; entries dropped"})
+                self._write({"seal": "interrupted", "entries": len(buf), "why": "interrupt while the store was written; entries not "
+                             "confirmed stored (any already in chain.jsonl are completed by the next writer)"})
                 self.seal_interrupted = True
                 return
-            if not self.store.ok or (self.store.fault and "lock timeout" in self.store.fault):
-                self.discarded += len(buf)  # nothing was written (lock timeout / unreadable store); the fault is already recorded
+            if len(buf) > written and (not self.store.ok or self.store.fault):  # Q3: any write fault, not only a lock timeout
+                self.discarded += len(buf) - written  # not confirmed stored; the fault is recorded (entries already in chain.jsonl are completed by the next writer)
         self._guard("seal", go)
         return "interrupted" if self.seal_interrupted else None  # the engine then ends as an interrupted run (PARTIAL-NOT-RUN, exit 4)
 

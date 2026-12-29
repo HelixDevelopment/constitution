@@ -1,5 +1,11 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Verdict-cache adapter v2: crash-consistent batch append (PR 135 round-4 Q1 to Q5) (not a release; Roadmap-Item CON-PENDING-CACHE-ADAPTER; PROVISIONAL, independent review owed)
+
+- **Q1 fixed (structural):** every chain entry carries `batch = [batch id, index, size]`. A tail past the head is an interrupted append only when it is the first k entries of ONE batch, so a SIGTERM or SIGKILL between the chain write and the head write of a batch of 2 or more entries no longer reads as TAMPERED; the next writer completes the head. A stray entry, two batches, a tail starting mid-batch or a tail longer than its batch is still tampering. A reader that overlaps a writer in the window sees a valid partial append. Cache default stays OFF; shadow stays observation-only.
+- **Q2/Q5 tests:** unit tests stop a 3-entry batch at the chain fsync and before the head write, a torn third line, a disk fault, a reader during a slow batch, and the fsync order (chain before head); the engine test stops the real engine (SIGTERM and SIGKILL, lock free) in the window and runs `--cache verify` on the same store. **Q3:** any write fault counts the unwritten entries as discarded. **Q4:** the interrupted-seal wording says "not confirmed stored", not "dropped". Guide revision 5.
+- Merged: `task/v74-cache-adapter` (PR 135) into current main; census and twins regenerated in a throwaway clone.
+
 #### Context efficiency WP4: delivery hook, per-session ledger, per-class blocking table, gate CM-CONTEXT-DELIVERY (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP4; PROVISIONAL, stacked on PR 161 (allow-list router; supersedes PR 152), independent review owed)
 
 - **New (nothing is registered; no settings file is touched, registration is WP10):** `scripts/context/context_hook.py` and its crash-safe wrapper `context_hook.sh` (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart, PostCompact), `delivery_log.py` (append-only hash-chained ledger of ids and hashes only, `report` CLI), `context_declare`, `context_brief`, `settings.fragment.json` (all six events, the first SessionStart entry equal to the WP7 session-init entry, PreToolUse `onFailure: block`), `.mcp.json` entry for the existing `helix-constitution` server, and the tables `config/context/blocking_table.json`, `hook_limits.json`, `agent_types.json`.
