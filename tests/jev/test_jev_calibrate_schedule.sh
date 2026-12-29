@@ -150,7 +150,10 @@ wm_scenario() { # wm_scenario <script dir> -> prints the 4 fired flags
   jq -nc '{ts:5005,question:"q",criteria:{a:"b"},state_text:"s",answer:"a",confidence:0.9}' >> "$SMP"; out="$out $(step 7004)"   # ts == watermark: NOT new
   printf '%s' "$out"
 }
-export JEV_CALIBRATE_ALIAS_CMD="$T/nolabel"
+# the watermark only advances after a run in which at least one label call worked (an all-failed run is labeler-failed and keeps it);
+# this fixture is a gate-logic labeler that always answers, so the watermark contract itself is what is tested
+printf '#!/usr/bin/env bash\ncat >/dev/null\necho '"'"'{"label":"a"}'"'"'\n' > "$T/oklabel"; chmod +x "$T/oklabel"
+export JEV_CALIBRATE_ALIAS_CMD="$T/oklabel"
 assert_eq "1 0 1 0" "$(wm_scenario "$REPO/scripts/jev")" "T7 watermark contract: fire on new rows, not on 0 new, fire on 1 new, not on ts == watermark"
 assert_eq 5005 "$(jq -r '.samples_watermark_ts' "$SCEN_ST")" "T7 the calibrator's watermark is the MAX calibratable sample ts (5005)"
 wm_mut() { # wm_mut <name> <file> <old> <new>

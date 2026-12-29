@@ -41,7 +41,7 @@
 # every non-dry run (also when nothing was calibratable), schema version 1:
 #   { "version": 1,
 #     "last_run_ts": <epoch>,                 # NOW of the last run
-#     "result": "calibrated" | "nothing-calibratable" | "no-decisions",
+#     "result": "calibrated" | "nothing-calibratable" | "no-decisions" | "labeler-failed",
 #     "floor": <num>, "min_sample": <int>,
 #     "rows": {"total": <int>, "calibratable": <int>, "skipped_uncalibratable": <int>},
 #     "per_type": { "<type>": {"n": <labeled>, "agreement": <num>, "promoted": <bool>, "mode": "shadow"|"enforce", "reason": "<str>"} },
@@ -49,9 +49,15 @@
 #     "samples_watermark_ts": <epoch>,        # max ts of calibratable calibration-samples rows seen; the sample-size trigger counts rows newer than this
 #     "next_due_ts": <epoch>,                 # last_run_ts + JEV_CALIBRATE_INTERVAL_S (default 86400); advisory, the timers decide
 #     "trigger_n": <int> }                    # JEV_CALIBRATE_TRIGGER_N (default 200)
+#   labeler-failed (every label call of the run failed: zero labeled, at least one error) additionally carries
+#     "labeler": {"cause": "authentication"|"unavailable", "errors": <int>, "alias": "<name>"}
+#   (a cause CLASS only; labeler output is never stored), every per_type reason reads "labeler-failed (<cause>)", and
+#   samples_watermark_ts is NOT advanced, so the same samples are labeled again once the labeler works. A PARTIAL failure
+#   (at least one label succeeded) is unchanged: result calibrated, reason insufficient-sample, exit 0.
 #
 # Exit codes: 0 report produced (promotion is data, not an exit code);
 #             1 nothing to calibrate (no decisions / no calibratable rows);
+#             3 labeler-failed: every label call failed (the thresholds file is still written as before; the report names the cause);
 #             2 usage error or a required tool is missing (cannot determine).
 #
 # Usage: jev-calibrate.sh [--now] [--sample N] [--question-type T] [--alias A] [--dry-run]
@@ -121,18 +127,19 @@ INPUTS_FP="$(jev_inputs_fingerprint)"
 INTERVAL_S="${JEV_CALIBRATE_INTERVAL_S:-86400}"; TRIGGER_N="${JEV_CALIBRATE_TRIGGER_N:-200}"
 case "$INTERVAL_S$TRIGGER_N" in ''|*[!0-9]*) echo "jev-calibrate: JEV_CALIBRATE_INTERVAL_S / JEV_CALIBRATE_TRIGGER_N must be integers" >&2; exit 2 ;; esac
 
-# write_status <result> <total> <cal> <skipped> <per_type-json> <demoted-text> <watermark> — atomic, 0600, never on --dry-run
+# write_status <result> <total> <cal> <skipped> <per_type-json> <demoted-text> <watermark> [labeler-json] — atomic, 0600, never on --dry-run
 write_status() {
   [ "$DRY_RUN" = "0" ] || return 0
   mkdir -p "$JEV_STATE_DIR"
   jq -cn --argjson now "$NOW" --arg result "$1" --argjson floor "$FLOOR" --argjson min "$MIN_SAMPLE" \
         --argjson total "$2" --argjson cal "$3" --argjson skip "$4" --argjson pt "$5" --arg dem "$6" \
         --argjson wm "$7" --argjson interval "$INTERVAL_S" --argjson trig "$TRIGGER_N" \
-        --arg fp "${INPUTS_FP:-unknown}" \
+        --arg fp "${INPUTS_FP:-unknown}" --argjson lf "${8:-null}" \
     '{version:1, last_run_ts:$now, result:$result, floor:$floor, min_sample:$min,
       rows:{total:$total, calibratable:$cal, skipped_uncalibratable:$skip}, per_type:$pt,
       demoted:($dem | split(" ") | map(select(length>0))), samples_watermark_ts:$wm,
-      next_due_ts:($now+$interval), trigger_n:$trig, inputs_fingerprint:$fp}' | jev_write_atomic "$STATUS"
+      next_due_ts:($now+$interval), trigger_n:$trig, inputs_fingerprint:$fp}
+     + (if $lf == null then {} else {labeler:$lf} end)' | jev_write_atomic "$STATUS"
   chmod 600 "$STATUS" 2>/dev/null || true
 }
 prev_wm() { jq -r '.samples_watermark_ts // 0' "$STATUS" 2>/dev/null || echo 0; }
@@ -213,6 +220,7 @@ fi
 : > "$TMPD/frags.tsv"     # type <TAB> compact-json-entry
 : > "$TMPD/report.tsv"
 DEMOTED=""
+LAB_OK=0; LAB_ERR=0; ERR_AUTH=0   # run-wide label tallies: all-failed (LAB_OK 0, LAB_ERR > 0) is the labeler-failed outcome
 
 while IFS= read -r type; do
   [ -n "$type" ] || continue
@@ -227,11 +235,13 @@ while IFS= read -r type; do
   while IFS=$'\x1f' read -r _ts _qt conf prompt answer epm; do
     # LABEL_CMD is a command template: intentional word splitting via eval of a
     # string the OPERATOR supplied (env/arg), never of decision data.
-    out="$(printf '%s' "$prompt" | timeout "${JEV_CALIBRATE_LABEL_TIMEOUT:-120}" bash -c "$LABEL_CMD" 2>/dev/null || true)"
+    out="$(printf '%s' "$prompt" | timeout "${JEV_CALIBRATE_LABEL_TIMEOUT:-120}" bash -c "$LABEL_CMD" 2>"$TMPD/label.err" || true)"
     # the reply may carry banner lines (decision-layer notice): take the last {...} object; plain JSON output is the same object
     label="$(printf '%s' "$out" | grep -o '{[^{}]*}' | tail -1 | jq -r '.label // empty' 2>/dev/null || true)"
     if [ -z "$label" ]; then
       n_errors=$((n_errors + 1))   # parse failure: counted, never guessed
+      # cause class only (never the text): an authentication-looking reply, else unavailable
+      if printf '%s\n' "$out" | cat - "$TMPD/label.err" 2>/dev/null | grep -qiE 'authenticat|log ?in|unauthori[sz]ed|\b40[13]\b|credential|token (has )?expired|time limit'; then ERR_AUTH=$((ERR_AUTH + 1)); fi
       continue
     fi
     n_labeled=$((n_labeled + 1))
@@ -239,6 +249,7 @@ while IFS= read -r type; do
     printf '%s\t%s\t%s\n' "$conf" "$agree" "${epm:-unknown|unknown}" >> "$TMPD/labeled.tsv"
   done < <(tr '\t' '\037' < "$TMPD/sample.tsv")
 
+  LAB_OK=$((LAB_OK + n_labeled)); LAB_ERR=$((LAB_ERR + n_errors))
   read -r agreement rec_threshold <<<"$(awk -F'\t' -v floor="$FLOOR" '
     { bin = int($1 * 10); if (bin > 9) bin = 9; if (bin < 0) bin = 0;
       n[bin]++; hits[bin] += $2; tot++; hitsum += $2 }
@@ -292,6 +303,20 @@ while IFS= read -r type; do
 done < "$TMPD/types.txt"
 
 touch "$TMPD/epfrags.jsonl"
+
+# labeler-failed: EVERY label call of the run failed. Only the reason text changes (promotion logic is untouched); the cause
+# is a class, never labeler output.
+LABELER_JSON="null"
+if [ "$LAB_OK" -eq 0 ] && [ "$LAB_ERR" -gt 0 ]; then
+  if [ "$ERR_AUTH" -gt 0 ]; then LF_CAUSE=authentication; else LF_CAUSE=unavailable; fi
+  LF_REASON="labeler-failed ($LF_CAUSE)"
+  jq -Rr --arg r "$LF_REASON" 'split("\t") as $a | $a[0] + "\t" + ($a[1] | fromjson | .reason = $r | tojson)' "$TMPD/frags.tsv" > "$TMPD/frags.f"
+  awk -F'\t' -v OFS='\t' -v r="$LF_REASON" '{ $6 = r } 1' "$TMPD/report.tsv" > "$TMPD/report.f"
+  mv "$TMPD/frags.f" "$TMPD/frags.tsv"; mv "$TMPD/report.f" "$TMPD/report.tsv"
+  LABELER_JSON="$(jq -cn --arg c "$LF_CAUSE" --argjson e "$LAB_ERR" --arg a "$ALIAS" '{cause:$c, errors:$e, alias:$a}')"
+  SAMPLES_WM="$(prev_wm)"   # not advanced: these samples were never labeled and must be retried
+  echo "jev-calibrate: labeler-failed ($LF_CAUSE): all $LAB_ERR label call(s) failed; nothing labeled, sample watermark NOT advanced (alias $ALIAS, source $ALIAS_SOURCE)" >&2
+fi
 OUTPUT="$(jq -Rn --argjson now "$NOW" --argjson floor "$FLOOR" --argjson min "$MIN_SAMPLE" --argjson sample "$SAMPLE" \
   '{version:1, calibrated_at:$now, floor:$floor, min_sample:$min, sample_per_type:$sample,
     per_type: ([inputs | split("\t") | {key:.[0], value:(.[1] | fromjson)}] | from_entries)}' < "$TMPD/frags.tsv")"
@@ -316,8 +341,9 @@ if [ "$DRY_RUN" = "0" ]; then
   mkdir -p "$JEV_CONFIG_DIR" "$JEV_EVIDENCE_DIR"
   write_thresholds "$JEV_CONFIG_DIR/jev-thresholds.json"
   write_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json"
-  write_status calibrated "$TOTAL_ROWS" "$CAL_ROWS" "$SKIPPED" \
-    "$(jq -c '.per_type | map_values({n, agreement, promoted, mode, reason})' <<<"$OUTPUT")" "$DEMOTED" "$SAMPLES_WM"
+  _res=calibrated; [ "$LABELER_JSON" = "null" ] || _res=labeler-failed
+  write_status "$_res" "$TOTAL_ROWS" "$CAL_ROWS" "$SKIPPED" \
+    "$(jq -c '.per_type | map_values({n, agreement, promoted, mode, reason})' <<<"$OUTPUT")" "$DEMOTED" "$SAMPLES_WM" "$LABELER_JSON"
 fi
 
 echo "jev-calibrate report (calibrated_at=$NOW floor=$FLOOR min_sample=$MIN_SAMPLE sample=$SAMPLE)"
@@ -329,4 +355,5 @@ while IFS=$'\x1f' read -r t n agr thr prom reason; do
 done < <(tr '\t' '\037' < "$TMPD/report.tsv")
 [ -n "$DEMOTED" ] && echo "  !!! DEMOTED (reverted to shadow): $DEMOTED"
 [ "$DRY_RUN" = "1" ] && echo "  (dry-run: no files written)"
+[ "$LABELER_JSON" = "null" ] || { echo "  !!! labeler-failed: no label call succeeded; fix the labeler alias ($ALIAS) and re-run"; exit 3; }
 exit 0

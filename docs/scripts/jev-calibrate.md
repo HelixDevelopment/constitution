@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T08:27:00Z |
+| Last modified | 2026-12-29T17:50:00Z |
 | Status | active |
 
 ## Table of contents
@@ -68,7 +68,7 @@ nothing was calibratable), schema version 1:
 | Field | Meaning |
 | --- | --- |
 | `last_run_ts` | `NOW` of the last run |
-| `result` | `calibrated` \| `nothing-calibratable` \| `no-decisions` |
+| `result` | `calibrated` \| `nothing-calibratable` \| `no-decisions` \| `labeler-failed` (all label calls failed: exit 3, extra `labeler` = `{cause, errors, alias}` with a cause class `authentication` or `unavailable`, per-type reason `labeler-failed (<cause>)`, `samples_watermark_ts` NOT advanced so the samples are labeled again once the labeler works; a partial failure is unchanged) |
 | `floor`, `min_sample` | the thresholds in force for this run |
 | `rows` | `{total, calibratable, skipped_uncalibratable}` |
 | `per_type` | per type: `{n, agreement, promoted, mode, reason}` |
@@ -83,6 +83,7 @@ nothing was calibratable), schema version 1:
   because a silent demotion looks identical to a type that was never promoted.
 - `--dry-run` writes no status file. A reader that treats "no status file" as "never calibrated" is
   correct after a dry run and wrong after a successful one — check `result`.
+- `labeler-failed` (exit 3) means NO label call worked, for example because the labeler alias login expired; fix the alias (or set `MAIN_LLM_ALIAS`) and re-run. The scheduler passes exit 3 through, so the timer unit shows as failed. The thresholds file is still written as before.
 - `nothing-calibratable` is a real, recorded outcome. It is how you distinguish "the sampler is
   broken" from "the layer logged no decisions".
 - The claude_toolkit calibrator's `decisions.lock.json` is **not** this tool's lock; a lock file

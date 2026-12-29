@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-04T16:22:02Z |
+| Last modified | 2026-12-29T17:50:00Z |
 | Status | active |
 | Owner | `scripts/jev/jev-calibrate.sh` (producer); `scripts/jev/jev-status.sh` (the only reader of the raw file) |
 | Contract test | `tests/jev/test_jev_calibration_contract.sh` (real producer, no hand-written consumer fixture, paired mutations) |
@@ -30,7 +30,7 @@ non-dry run of `jev-calibrate.sh`, also when nothing was calibratable. Schema ve
 | --- | --- | --- |
 | `version` | int | always 1 |
 | `last_run_ts` | number (epoch s) | clock of the last calibrator run |
-| `result` | string | `calibrated`, `nothing-calibratable` or `no-decisions` |
+| `result` | string | `calibrated`, `nothing-calibratable`, `no-decisions` or `labeler-failed` (every label call of the run failed; exit 3; also carries `labeler` = `{cause, errors, alias}` with `cause` `authentication` or `unavailable`, every `per_type` reason reads `labeler-failed (<cause>)`, and `samples_watermark_ts` is not advanced) |
 | `floor`, `min_sample` | number, int | the promotion floor and minimum labelled sample used |
 | `rows` | object | `total`, `calibratable`, `skipped_uncalibratable` |
 | `per_type` | object | `<type>` -> `{n, agreement, promoted, mode, reason}` (`n` labelled rows, `agreement` 0..1, `promoted` bool, `mode` `shadow` or `enforce`) |
