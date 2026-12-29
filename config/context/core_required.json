@@ -11,7 +11,7 @@
   "§11.4.142": ["INDEPENDENT code-review step BEFORE it is accepted"],
   "§11.4.156": ["CI/CD automation DISABLED"],
   "§11.4.287": ["no agent, script, hook, test or subagent may recursively delete", "protected child of it"],
-  "§11.4.284": ["typed decision", "decision model", "ladder rung", "§11.4.279", "§11.4.285"],
+  "§11.4.284": ["typed decision", "decision model", "ladder rung", "§11.4.279", "§11.4.285", "escalates"],
   "§11.4.288": ["is made on `main` and lands on `main`"],
   "§11.4.302": ["through a pull request"],
   "§11.4.292": ["reproduce the reported symptom LIVE"],

@@ -5,7 +5,8 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # Purpose : the decision-layer rules (§11.4.279-286, 291) must reach an agent through the text it LOADS, not only through
 #           the full carrier that the covenant gates read. Two checks on the delivery data of the repository:
 #             (1) the always-loaded L0 core (progressive/core.md) holds a rule line for §11.4.284 that names the decision
-#                 model and points to §11.4.279 and §11.4.285;
+#                 model, points to §11.4.279 and §11.4.285 and keeps the escalation verb; every root carrier that is
+#                 already flipped (holds `HELIX-CTX ACTIVE`) must hold the same line, an unflipped one is not checked;
 #             (2) the shadow router, run on probe prompts and a probe path of a Jev edit, selects the anchors that
 #                 the audit found missing (§11.4.285, §11.4.284, §11.4.291, and §11.4.279 for the path), in `must` or
 #                 `should` (the text a hook would inject; `pending` is not delivered).
@@ -29,9 +30,23 @@ command -v python3 >/dev/null 2>&1 || blind "python3 not found"
 NEEDLE_OK=0
 grep -q '(§11.4.113)' "$CORE" && NEEDLE_OK=1
 [ "$NEEDLE_OK" = 1 ] || blind "control needle (§11.4.113 rule line) not found in the core: the core reader is blind, absence of the Jev rule proves nothing"
+rule_line() { grep -F '(§11.4.284)' "$1" | head -1; }
+rule_ok() { # file -> 0 when its §11.4.284 line names the decision model, both pointers and the escalation verb
+  local ln; ln="$(rule_line "$1")"; [ -n "$ln" ] || return 1
+  printf '%s' "$ln" | grep -qF 'decision model' || return 1
+  printf '%s' "$ln" | grep -qF '§11.4.279' || return 1
+  printf '%s' "$ln" | grep -qF '§11.4.285' || return 1
+  printf '%s' "$ln" | grep -qF 'escalates' || return 1
+  return 0; }
 L0_OK=0
-grep -F '(§11.4.284)' "$CORE" | grep -F 'decision model' | grep -qF '§11.4.279' && grep -F '(§11.4.284)' "$CORE" | grep -qF '§11.4.285' && L0_OK=1
-[ "$L0_OK" = 1 ] || echo "$N: the always-loaded core has no §11.4.284 rule line naming the decision model, §11.4.279 and §11.4.285" >&2
+rule_ok "$CORE" && L0_OK=1
+[ "$L0_OK" = 1 ] || echo "$N: the always-loaded core has no complete §11.4.284 rule line (decision model, §11.4.279, §11.4.285, escalates)" >&2
+# carriers: a flipped root carrier (it holds the core status check) must carry the same line; an unflipped one is not checked
+for c in CLAUDE.md AGENTS.md GEMINI.md QWEN.md; do
+  [ -r "$ROOT/$c" ] || continue
+  grep -qF 'HELIX-CTX ACTIVE' "$ROOT/$c" || continue
+  rule_ok "$ROOT/$c" || { echo "$N: flipped carrier $c has no complete §11.4.284 rule line" >&2; L0_OK=0; }
+done
 T="$(mktemp -d)"; : "${T:?}"; trap 'rm -rf -- "${T:?}"' EXIT
 ROUTED_BAD=0
 probe() { # label expected-id payload-json

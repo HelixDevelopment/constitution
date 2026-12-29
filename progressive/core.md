@@ -38,7 +38,7 @@ CAUSES of test failures, system behaviour, or fix effectiveness. […] **Prove t
 - **Changes land via pull request** (§11.4.302): Every change, a fix or any other, lands on `main` of its own repository through a pull request (§11.4.297 where the project declares pull-request delivery; §11.4.288 otherwise lands it on `main`)
 - **Reproduce first** (§11.4.292): **(A) THE RULE — reproduce first, live.** For every issue being fixed (Type `Bug`, and any `Task` or `Feature` whose closure claims that a defect was removed), the FIRST work act is to reproduce the reported symptom LIVE and to record the reproduction (clause (C)).
 - **Live evidence only** (§11.4.289): Doubles are forbidden as the source of any PASS, verification or validation claim outside unit tests.
-- **Decision layer** (§11.4.284): in full in §11.4.279 […] A judgment expressible as a typed decision (bool/choice/score) MUST be answered by a decision model, not by any ladder rung. […] its §11.4.285 threshold
+- **Decision layer** (§11.4.284): typed decision (bool/choice/score) MUST be answered by a decision model, not by any ladder rung. […] falls below its §11.4.285 threshold, the decision […] escalates […] §11.4.279
 - **Host safety** (§12): Host-session safety — directly OR indirectly signing the user out is FORBIDDEN […] Every script, test, helper, and AI agent governed by this
 Constitution MUST respect host-session safety.
 - **Forbidden host operations** (§12.1): Forbidden operations — directly OR indirectly […] **Suspending the host** […] **Hibernating / hybrid-sleeping** […] **Logging out the user**: `loginctl terminate-session`,

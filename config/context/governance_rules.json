@@ -556,19 +556,13 @@
    "id": "decision-layer",
    "any": [
     "jev",
-    "typesafe",
     "decision model",
     "decision models",
     "decision layer",
     "decision instance",
     "typed decision",
     "llmctl",
-    "calibrate",
-    "recalibrate",
-    "calibration",
-    "decision threshold",
-    "shadow mode",
-    "enforce mode"
+    "decision threshold"
    ],
    "should": [
     "11.4.284",

@@ -125,9 +125,10 @@
    "label": "Decision layer",
    "reviewed_sha": "27bce0a10b2f84ea",
    "spans": [
-    "in full in §11.4.279",
-    "A judgment expressible as a typed decision (bool/choice/score) MUST be answered by a decision model, not by any ladder rung.",
-    "its §11.4.285 threshold"
+    "typed decision (bool/choice/score) MUST be answered by a decision model, not by any ladder rung.",
+    "falls below its §11.4.285 threshold, the decision",
+    "escalates",
+    "§11.4.279"
    ]
   },
   {
