@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-29T09:50:00Z (revision 5: crash-consistent batch append, a batch of N entries stopped in the window is a recoverable partial append (review r4 Q1-Q5); revision 4: seal writes one batch under one lock and stops cleanly on an interrupt, restored-file limit stated; revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
+| Last modified | 2026-12-29T12:00:00Z (revision 6: review r1 follow-up, forged-batch limit stated, lock timeout bounded, head hash always compared; revision 5: crash-consistent batch append, a batch of N entries stopped in the window is a recoverable partial append (review r4 Q1-Q5); revision 4: seal writes one batch under one lock and stops cleanly on an interrupt, restored-file limit stated; revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
 | Status | draft; independent review owed (section 11.4.142); Roadmap-Item CON-PENDING-CACHE-ADAPTER |
 | Module | `scripts/full_suite/verdict_cache_adapter.py` |
 | Hook | `scripts/full_suite/run_full_suite.py` (marked `CACHE-ADAPTER hook`) |
@@ -80,11 +80,11 @@ malformed file makes every unit unknown.
 deleted or reordered entry, a forged or garbage line, and a truncated tail. A stop between the chain append and the head replace is a *recoverable partial write*: the entries past the head are a valid, linked
 prefix of ONE batch (same batch id and size, indices 1..k, k at most the size; a batch of N entries is written in one chain write, so a stop can
 leave 1..N of them past the head). Readers accept it and the next writer repairs the head. A stray entry, entries of two batches, a tail that
-starts mid-batch (a rolled-back head) or a tail longer than its batch is still tampering. Unlocked readers re-read a few times, and a reader
-that overlaps a writer in its chain-write window sees a valid partial append, never tampering; unlocked readers re-read a few times so a concurrent append is never reported as tampering. A
+starts mid-batch (a rolled-back head) or a tail longer than its batch is still tampering. Unlocked readers re-read a few times, so a reader
+that overlaps a writer in its chain-write window sees a valid partial append and a concurrent append is never reported as tampering. A
 store that fails verification answers **no** lookups, is
 reported (`store=TAMPERED: ...`) and fails a `verify` run; a `shadow` run records it and carries on. A disagreement does not overwrite the
-cached entry (the evidence stays). Appends take an exclusive file lock with a bounded wait (`HELIX_CACHE_LOCK_TIMEOUT_S`, default 10 s); a timeout is a recorded fault
+cached entry (the evidence stays). Appends take an exclusive file lock with a bounded wait (`HELIX_CACHE_LOCK_TIMEOUT_S`, default 10 s; a value that is not a finite number of at least 0, such as `nan`, `inf` or a negative one, is replaced by the default); a timeout is a recorded fault
 (`store-write-fault=...`), never a hang. A key whose latest entry already holds the same verdict is not appended again, so agreeing
 re-runs do not grow the store, and an append is O(1). Deleting BOTH `chain.jsonl` and `chain.head` reads as an empty, valid store.
 **When entries are written (round 2, N1; round 4, P1).** The adapter does not append while the run is in progress: each fresh PASS or FAIL waits in memory and
@@ -93,13 +93,21 @@ did not change and the tree did not change. An unclean run discards the batch (`
 `cache_adapter.jsonl`), so a verdict from a tree that moved, or from a unit whose finish was committed by the interrupt path, never reaches the
 store in the cases listed here. The batch is written under **one** `chain.lock` acquisition with **one** fsync of the chain and one of the head
 (300 new entries cost two fsyncs, not 600). A held `chain.lock` costs one timeout per run, not one per unit: after a timeout, or an unreadable store,
-the whole batch counts as `discarded` (so `stored + discarded` covers every buffered entry; an entry whose key already holds the same verdict is
+the whole batch counts as `discarded` (so `stored + discarded` covers every buffered entry, except an entry whose key already holds the same verdict, which is
 in neither). A SIGTERM or interrupt while the store is being written stops the seal at once: the rest of the batch is `discarded`, a
 `seal: interrupted` line is written, and the run still prints its RESULT line with the status and exit code an interrupted run has without the
 cache (`PARTIAL-NOT-RUN`, exit 4). The entries of that batch are then "not confirmed stored": any already in `chain.jsonl` are completed by the next writer (the head catches up), so the
 `discarded=N` of an interrupted seal means "not confirmed", not "removed". Any write fault (not only a lock timeout) counts the unwritten
-entries as `discarded`, so `stored + discarded` covers every buffered entry. A stop between the chain write and the head write is the
+entries as `discarded` (the same deduplication exception applies). A stop between the chain write and the head write is the
 recoverable partial append described above, for a batch of any size (round 4, Q1).
+**Known limit (review r1, R4): a forged but well-formed batch.** The hash chain has no secret. Anyone who can append to `chain.jsonl` can write
+a correctly linked batch (a whole batch, or a prefix of one) without touching `chain.head`; the store reads it as a recoverable partial append and
+serves its entries as would-hits, including a PASS written over a committed FAIL. This holds for any length of such a batch. It is not detected by
+this layer; it needs write access to `chain.jsonl` (the cache directory is outside the root and the engine refuses one inside it). The limit
+stated earlier, an actor who rewrites both files, is a different and larger one. Impact today: `shadow` and `verify` never use a cached verdict
+as a result (the engine only compares it with the fresh one and fails a `verify` run on a difference), so the cost is a wrong measurement, never a
+wrong result. A `use` mode stays refused, and this limit is a precondition of any future `use` mode next to the restored-file limit below: it needs
+a keyed or separately anchored head (section 11.4.268) first.
 **Known limit (round 4, P4): a restored file.** The end-of-run check compares the tree at the start with the tree at the end. If the root was
 dirty at the start, and one unit changes the content of an already modified file, a later unit reads it, and a third unit restores the original
 content, the start and end states are equal and that run is sealed; the verdict of the middle unit is stored under the key of the original content.

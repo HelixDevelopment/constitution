@@ -87,7 +87,7 @@ unit_mut "R8 key recomputed after the unit ran" 'key, basis = self.compute_key(u
             with self._lock:
                 self._pending[u["id"]] = (key, basis, hit)' 'with self._lock:
                 self._pending[u["id"]] = (None, "late", None)'
-unit_mut "F3a head read after the chain (false tamper)" 'if n > hseq and (hseq == 0' 'if False and (hseq == 0'
+unit_mut "F3a head read after the chain (false tamper)" 'if n > hseq and (entries[hseq - 1]["hash"] if hseq else GENESIS) == hh' 'if False and (entries[hseq - 1]["hash"] if hseq else GENESIS) == hh'
 unit_mut "F3b a stray extra entry past the head is accepted" ' and _is_batch_prefix(entries[hseq:]):' ':'
 unit_mut "Q1a (own) a tail that does not start at its batch's first entry is accepted" 'if e["batch"] != [bid, i, size] or not isinstance(size, int):' 'if e["batch"][0] != bid:'
 unit_mut "Q1b (own) a tail longer than its batch is accepted" 'return len(tail) <= size' 'return True'
@@ -119,6 +119,16 @@ unit_mut "F2b a store fault raises out of append" 'self.fault = f"{type(ex).__na
 unit_mut "F1 verify_failure never reports a tampered store" 'if not self.store.ok:
             why.append("store tampered' 'if False:
             why.append("store tampered'
+unit_mut "RD (reviewer) the interrupted batch is not finished before the next append" 'if partial:  # finish the interrupted append' 'if False:  # finish the interrupted append'
+unit_mut "RI (reviewer) the head hash is not compared when a tail exists" '(entries[hseq - 1]["hash"] if hseq else GENESIS) == hh and _is_batch_prefix' 'True and _is_batch_prefix'
+unit_mut "RI2 (own) head 0 accepts any hash" '(entries[hseq - 1]["hash"] if hseq else GENESIS) == hh and' '(entries[hseq - 1]["hash"] if hseq else hh) == hh and'
+unit_mut "RK (reviewer) a store found tampered under the lock is not latched" 'self.ok, self.why = False, why
+                            return 0' 'return 0'
+unit_mut "R3 _size moves before the head write (a failed head write corrupts the next append)" '                    self._write_head(new[-1]["seq"], new[-1]["hash"])  # a stop between the chain write and this is a recoverable partial append
+                    self._size += len(data)' '                    self._size += len(data)
+                    self._write_head(new[-1]["seq"], new[-1]["hash"])  # a stop between the chain write and this is a recoverable partial append'
+unit_mut "R5 nan/inf lock timeout accepted" 'return f if math.isfinite(f) and f >= 0 else default' 'return f'
+unit_mut "R5b (own) a negative lock timeout accepted" 'return f if math.isfinite(f) and f >= 0 else default' 'return f if math.isfinite(f) else default'
 eng_mut "M13 hook: the verify failure is not decided before the RESULT line" 'if cache_fail:  # CACHE-ADAPTER hook: the RESULT line and the exit status must agree' 'if False:  # CACHE-ADAPTER hook: the RESULT line and the exit status must agree'
 eng_mut "M14 hook: after_unit never called" '            CACHE_AD.after_unit(u, verdict, reason, logsha)' '            pass'
 eng_mut "M15 hook: --cache use accepted" 'if cache_mode not in ("off", "shadow", "verify"):' 'if cache_mode not in ("off", "shadow", "verify", "use"):'
@@ -151,7 +161,7 @@ eng_mut "P5 pool seam: before_unit moved to just after pool.start (key races wit
 unit_mut "P1a seal does not stop on an interrupt" 'except KeyboardInterrupt:
                 # P1' 'except ZeroDivisionError:
                 # P1'
-unit_mut "P1b seal writes one entry per lock and fsync pair" 'self.stored += self.store.append_many(buf, self.run_id)  # one lock, one fsync (P1)' 'self.stored += sum(self.store.append_many([b], self.run_id) for b in buf)'
+unit_mut "P1b seal writes one entry per lock and fsync pair" 'written = self.store.append_many(buf, self.run_id)  # one lock, one fsync (P1)' 'written = sum(self.store.append_many([b], self.run_id) for b in buf)'
 unit_mut "P1c batch appends are not deduplicated within the batch" 'cur = seen.get(key) or self.latest.get(key)' 'cur = self.latest.get(key)'
 eng_mut "P1e hook: an interrupted seal is not reported as an interrupted run (RESULT PASS, exit 0)" 'if CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree) == "interrupted":' 'if False and CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree) == "interrupted":'
 # P1d: both the adapter catch and the engine backstop removed -> the interrupt reaches the engine uncaught: no RESULT line

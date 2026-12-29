@@ -553,6 +553,74 @@ class Chain(Base):
         self.assert_tampered(p, L[:-1] + [json.dumps(d)])
 
 
+class Round1Review(Base):
+    """PR 165 review round 1 (R2, R3, R5). Oracle: SPECIFIED (the guide): a stop is recoverable, a forged head or a store found
+    tampered is never trusted, a failed head write leaves the Store usable, a timeout from the environment is always bounded."""
+
+    K = BatchCrash.K
+    batch = BatchCrash.batch
+    stop_at = BatchCrash.stop_at
+    assertRecovers = BatchCrash.assertRecovers
+
+    def test_two_stops_in_a_row_leave_a_recoverable_store(self):  # RD: the interrupted batch is finished before the next append
+        self.stop_at("head")
+        with self.assertRaises(KeyboardInterrupt):
+            A.Store(self.cache).append_many(self.batch(), "r1")
+        with self.assertRaises(KeyboardInterrupt):  # the next run is stopped in the same window (finishing the head, or its own)
+            A.Store(self.cache).append_many(self.batch(["d" * 64, "e" * 64]), "r2")
+        self.assertRecovers(3)
+
+    def test_forged_head_hash_with_a_valid_batch_tail_is_tampering(self):  # RI
+        st = A.Store(self.cache)
+        self.assertEqual(st.append_many(self.batch(["a" * 64, "b" * 64]), "r1"), 2)
+        self.assertEqual(st.append_many(self.batch(["c" * 64, "d" * 64]), "r2"), 2)
+        with open(os.path.join(self.cache, "chain.head"), "w") as fh:
+            fh.write("2 " + "f" * 64 + "\n")  # right count, forged hash, a whole valid batch after it
+        self.assertFalse(A.verify_chain(self.cache)[0])
+
+    def test_head_zero_with_a_forged_hash_is_tampering(self):  # RI at the start of the chain
+        st = A.Store(self.cache)
+        self.assertEqual(st.append_many(self.batch(["a" * 64, "b" * 64]), "r1"), 2)
+        with open(os.path.join(self.cache, "chain.head"), "w") as fh:
+            fh.write("0 " + "f" * 64 + "\n")
+        self.assertFalse(A.verify_chain(self.cache)[0])
+
+    def test_store_found_tampered_under_the_lock_is_latched_and_verify_fails(self):  # RK
+        a0 = self.ad("verify"); self.run_unit(a0, "tests/test_a.sh"); a0.seal(True)
+        a = self.ad("verify"); u = self.unit("tests/test_a.sh")
+        a.before_unit(u)
+        self.assertTrue(a.store.ok)
+        open(os.path.join(self.cache, "chain.jsonl"), "wb").close()  # the chain is truncated while this run is going
+        a.after_unit(u, "PASS", "", "s"); a.seal(True)
+        self.assertFalse(a.store.ok)
+        self.assertIsNotNone(a.verify_failure())
+        self.assertEqual(a.fail_rc(0), 1)
+
+    def test_a_failed_head_write_leaves_the_same_store_usable(self):  # R3
+        st = A.Store(self.cache)
+        self.assertEqual(st.append_many(self.batch(["z" * 64]), "r0"), 1)  # a head exists, so the next append may take the fast path
+        self.stop_at("head", exc=OSError)
+        self.assertEqual(st.append_many(self.batch(["a" * 64, "b" * 64]), "r1"), 0)
+        A.Store._write_head = self._orig_wh
+        self.assertEqual(st.append_many(self.batch(["c" * 64]), "r2"), 1)  # the SAME Store object, no duplicate sequence number
+        ok, why = A.verify_chain(self.cache)
+        self.assertTrue(ok, why)
+        seqs = [e["seq"] for e in A._read_chain(self.cache)[0]]
+        self.assertEqual(seqs, list(range(1, len(seqs) + 1)))
+
+    def test_bad_lock_timeouts_from_the_environment_are_bounded(self):  # R5
+        try:
+            for bad in ("nan", "NaN", "inf", "-inf", "-5", "abc", ""):
+                os.environ["HELIX_CACHE_LOCK_TIMEOUT_S"] = bad
+                self.assertEqual(self.ad().store.lock_timeout_s, 10.0, bad)
+            os.environ["HELIX_CACHE_LOCK_TIMEOUT_S"] = "2.5"
+            self.assertEqual(self.ad().store.lock_timeout_s, 2.5)
+        finally:
+            os.environ.pop("HELIX_CACHE_LOCK_TIMEOUT_S", None)
+        for bad in (float("nan"), float("inf"), -1.0):
+            self.assertEqual(A.Store(self.cache, bad).lock_timeout_s, 10.0)
+
+
 class KeyCompleteness(Base):
     """Review F4: every change of an input the unit can see must move the key, or the key must be UNKNOWN."""
     def mk(self, ins, **extra):

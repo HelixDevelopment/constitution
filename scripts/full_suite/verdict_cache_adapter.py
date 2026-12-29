@@ -4,9 +4,9 @@ verdict-cache key formula (scripts/fastcycle/gates/verdict_cache.py, VC-001).  C
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T15:01:35Z |
+| Last modified | 2026-12-29T12:00:00Z |
 | Status | draft; independent review owed (section 11.4.142) |
 | Guide | docs/guides/full_suite_verdict_cache_adapter.md |
 | Tests | tests/test_verdict_cache_adapter.py, tests/test_verdict_cache_adapter_mutation.sh, tests/test_run_full_suite_cache_adapter.sh |
@@ -30,9 +30,11 @@ come from, in order:
      unresolvable tool version or a missing unit script: UNKNOWN -- always a miss (fail-safe).  A guess is never a key.
 
 STORE: <cache dir>/chain.jsonl, one JSON entry per line, entry.hash = sha256(prev_hash + canonical body); <cache dir>/chain.head
-holds the last "<seq> <hash>".  Deletion, reordering, modification, a forged line and tail truncation are all detected
-(verify_chain); a stop between the chain append and the head replace is a recoverable partial write (one valid linked entry past
-the head), not tampering.  Only PASS and FAIL are stored (VC-003).  Honest limit: the head file sits beside the chain, so an actor who
+holds the last "<seq> <hash>".  Deletion, reordering, modification, a malformed or edited line and tail truncation are all detected
+(verify_chain); a stop between the chain append and the head replace is a recoverable partial write (a valid linked prefix of ONE batch past
+the head), not tampering.  Only PASS and FAIL are stored (VC-003).  Honest limits: (1) the hash has no secret, so anyone who can append to chain.jsonl can write a well-formed batch (or a prefix of one) without touching
+chain.head and it is accepted and served as a would-hit, a PASS over a committed FAIL included (review r1 R4; today it is a wrong measurement, never a
+result, and it is a precondition of any future `use` mode); (2) the head file sits beside the chain, so an actor who
 rewrites BOTH consistently (or deletes both files: an empty store) is not caught by this layer (section 11.4.268 anchors that to a separate append-only location; owed).
 
 HOOK: the engine loads this module by path (it runs with `python3 -I`, so no sys.path import) and calls make_adapter(),
@@ -42,6 +44,7 @@ never propagates.
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import subprocess
 import sys
@@ -191,7 +194,7 @@ def _read_chain(cache_dir):
     hseq, hh = head if head is not None else (0, GENESIS)  # no head yet = an empty store (the first append may be in flight)
     if hseq == n and hh == prev:
         return entries, True, "ok", False, size
-    if n > hseq and (hseq == 0 or entries[hseq - 1]["hash"] == hh) and _is_batch_prefix(entries[hseq:]):
+    if n > hseq and (entries[hseq - 1]["hash"] if hseq else GENESIS) == hh and _is_batch_prefix(entries[hseq:]):
         return entries, True, "ok (interrupted append, repaired by the next writer)", True, size
     return entries, False, f"head says {hseq} entries, chain holds {n} (tail truncated, head forged or entries removed)", False, size
 
@@ -215,13 +218,22 @@ def verify_chain(cache_dir):
     return ok, why
 
 
+def sane_timeout(v, default=10.0):
+    """R5: a lock timeout is a finite number >= 0; nan, inf, negative or non-numeric values give the default (never an unbounded wait)."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return default
+    return f if math.isfinite(f) and f >= 0 else default
+
+
 _fsync = os.fsync  # indirection so the unit test can count calls and skip the disk wait (P2); production always uses os.fsync
 
 
 class Store:
     def __init__(self, cache_dir, lock_timeout_s=10.0):
         self.dir = cache_dir
-        self.lock_timeout_s = lock_timeout_s
+        self.lock_timeout_s = sane_timeout(lock_timeout_s)
         self.lock = threading.Lock()
         self.fault = None  # a write-side fault (lock timeout, disk): recorded, never raised
         try:
@@ -318,8 +330,10 @@ class Store:
                         fh.write(data)
                         fh.flush()
                         _fsync(fh.fileno())
+                    # R3: _size and tail move together and only AFTER the head is durable. If the head write fails or is stopped,
+                    # both stay old, the file is longer than _size, so the next append on this Store takes the slow path and finishes the batch.
+                    self._write_head(new[-1]["seq"], new[-1]["hash"])  # a stop between the chain write and this is a recoverable partial append
                     self._size += len(data)
-                    self._write_head(new[-1]["seq"], new[-1]["hash"])  # a stop between these two writes is a recoverable partial append
                     self.tail = (new[-1]["seq"], new[-1]["hash"])
                     self.latest.update(seen)
                     return len(new)
@@ -408,10 +422,7 @@ class CacheAdapter:
         self.imap = imap  # None = unreadable map
         self.tvfn = tool_version_fn or default_tool_version
         if lock_timeout_s is None:
-            try:
-                lock_timeout_s = float(os.environ.get("HELIX_CACHE_LOCK_TIMEOUT_S", "10"))
-            except ValueError:
-                lock_timeout_s = 10.0
+            lock_timeout_s = sane_timeout(os.environ.get("HELIX_CACHE_LOCK_TIMEOUT_S", "10"))
         self.store = Store(cache_dir, lock_timeout_s)
         self.run_id = run_id or str(os.getpid())
         self.vc = _load_verdict_cache()

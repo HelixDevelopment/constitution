@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T15:00:07Z |
+| Last modified | 2026-12-29T14:00:00Z |
 | Status | draft; independent review owed (section 11.4.142) |
 
 ## Table of contents
@@ -42,6 +42,8 @@ never changes the engine's exit status; `--cache use` or an unknown mode exits 2
 
 ## Edge cases
 
+A forged but well-formed batch appended to `chain.jsonl` is accepted (the hash has no secret); today that is a wrong measurement, never a result, and it blocks any `use` mode (see the guide). `HELIX_CACHE_LOCK_TIMEOUT_S` that is `nan`, `inf`, negative or not a number gives the 10 s default.
+
 Unknown inputs, an unresolvable tool, an unreadable map or a tampered store are always a miss. A fault inside the adapter is recorded
 (`adapter_error`) and never raised in shadow mode.
 
@@ -51,4 +53,4 @@ Unknown inputs, an unresolvable tool, an unreadable map or a tampered store are 
 
 ## Last verified
 
-2026-12-24: `tests/test_verdict_cache_adapter.py` 35 tests OK; `tests/test_run_full_suite_cache_adapter.sh` 13 checks OK; `tests/test_verdict_cache_adapter_mutation.sh` 16 mutants killed (see the PR body).
+2026-12-29: `tests/test_verdict_cache_adapter.py` 90 tests OK; `tests/test_run_full_suite_cache_adapter.sh` 48 checks OK; `tests/test_verdict_cache_adapter_mutation.sh` 66 mutants killed, 0 survived (the whole suite, run to the end).
