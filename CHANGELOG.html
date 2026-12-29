@@ -469,6 +469,20 @@ discarded. <strong>Q4:</strong> the interrupted-seal wording says "not
 confirmed stored", not "dropped". Guide revision 5.</li>
 <li>Merged: <code>task/v74-cache-adapter</code> (PR 135) into current
 main; census and twins regenerated in a throwaway clone.</li>
+<li><strong>Review round 1 follow-up (PR 165):</strong> the head hash is
+now always compared when a tail exists (a head
+<code>0 &lt;hash&gt;</code> or a forged hash no longer passes);
+<code>append_many</code> moves its size and tail only after the head
+write succeeds, so a failed head write leaves the same Store usable;
+<code>HELIX_CACHE_LOCK_TIMEOUT_S</code> of <code>nan</code>,
+<code>inf</code>, a negative or a non-number gives the 10 s default.
+Tests: 90 unit tests, 48 engine checks, 66 mutants killed with 0
+survivors (the whole mutation suite, run to the end; P1b repointed at
+the rewritten line; reviewer mutants RD, RI, RK adopted, plus three of
+our own). Stated limit, not closed: a well-formed forged batch appended
+to <code>chain.jsonl</code> is accepted (the hash has no secret); today
+that is a wrong measurement, never a result, and it blocks any
+<code>use</code> mode.</li>
 </ul>
 <h4
 id="context-efficiency-wp4-delivery-hook-per-session-ledger-per-class-blocking-table-gate-cm-context-delivery-not-a-release-roadmap-item-con-pending-ctxopt-wp4-provisional-stacked-on-pr-161-allow-list-router-supersedes-pr-152-independent-review-owed">Context
