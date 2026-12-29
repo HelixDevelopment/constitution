@@ -130,6 +130,7 @@ go_record_location=pr-comment
 review_fanout_min=2
 approval_mode=review-comment
 review_substrate=opus-xhigh
+precheck_required=off
 EOF
 }
 

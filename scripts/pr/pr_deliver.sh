@@ -205,7 +205,7 @@ pr_cmd_config() {
     for k in mode base pr_remote pr_repository branch_prefix landing_form merger pr_reviewers \
              pr_assignees review_fanout_min review_substrate approval_mode \
              merge_window_hours go_record_location author_only_reviewer_policy direct_push_guard \
-             parity_before_retire required_checks_assume_run; do
+             parity_before_retire required_checks_assume_run precheck_required precheck_receipt_dir; do
       pr_out "$k=$(pr_cfg_get "$k")"
     done
     pr_out "config_file=$(pr_cfg_file)"

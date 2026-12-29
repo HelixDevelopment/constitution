@@ -1,0 +1,2 @@
+# commit-of-the-PR	allowed-changed-lines	reason  (WP-S3 precheck, PR 164: the precheck, its tests and docs are one reviewed unit)
+418d7c5d86fb70a760dada16b2665f3bf7995b1a	1800	PR 164 adds the precheck engine, its receipt, tests, mutations and docs as one unit; N3 operator decision 2026-12-29

@@ -394,6 +394,75 @@ pr_author_identity() {
   printf '%s' "$a"
 }
 
+# pr_precheck_gate HEAD: the mechanical pre-review check seam (WP-S3). The ENGINE runs scripts/review/precheck.sh
+# itself, for the pull request's own base and this head, and records a review only when that run is GREEN and its
+# own receipt verifies. It does not ask for a receipt somebody else made, so a commit the engine made itself can
+# be GREEN, and a wrong --base flag cannot widen or empty the range (the base is the configured base branch).
+# precheck_required=off (config/delivery.conf) is the rollback: the skip is journalled as an EVENT on the current
+# state (never as a state of its own, so `recover` still resumes) and not journalled at all in a dry run.
+# A receipt is not a review and not a signature (see scripts/review/precheck.sh). Prints RESULT/REASON on
+# refusal and returns 3.
+pr_precheck_gate() {
+  local head="$1" dir out runout rc gc remote base bref top tmpd="" cur
+  if [ "$(pr_cfg_get precheck_required)" != "on" ]; then
+    if [ "$PR_DRY_RUN" -eq 1 ]; then
+      pr_out "PRECHECK: skipped (precheck_required=off); nothing journalled in a dry run"
+    else
+      cur="$(pr_journal_state 2>/dev/null || true)"
+      [ -z "$cur" ] || pr_journal_append "$cur" "event=precheck_skipped" "precheck=precheck_required_off" "head=$head"
+      pr_out "PRECHECK: skipped (precheck_required=off), journalled as an event"
+    fi
+    return 0
+  fi
+  remote="$(pr_cfg_get pr_remote)"; base="$(pr_cfg_get base)"
+  if ! pr_fetch_remote "$remote"; then  # a base ref that could not be refreshed may be stale or moved: BLIND, not trusted (review N4)
+    pr_out "RESULT: REFUSED"; pr_out "REASON: precheck_blind:fetch_failed:$remote"
+    pr_journal_append refused "reason=precheck_blind" "head=$head"; return 3
+  fi
+  if pr_git rev-parse --verify --quiet "refs/remotes/$remote/$base^{commit}" >/dev/null 2>&1; then
+    bref="refs/remotes/$remote/$base"
+  elif pr_git rev-parse --verify --quiet "refs/heads/$base^{commit}" >/dev/null 2>&1; then
+    bref="refs/heads/$base"
+  else
+    pr_out "RESULT: REFUSED"; pr_out "REASON: precheck_blind:base_unresolvable:$remote/$base"
+    pr_journal_append refused "reason=precheck_blind" "head=$head"; return 3
+  fi
+  top="$(pr_git_out rev-parse --show-toplevel)"
+  if [ "$PR_DRY_RUN" -eq 1 ]; then
+    tmpd="$(mktemp -d "${TMPDIR:-/tmp}/prprecheck.XXXXXX")" || { pr_out "RESULT: FAIL"; pr_out "REASON: precheck_blind:no_temp"; return 1; }
+    dir="$tmpd"
+  else
+    dir="$(pr_cfg_get precheck_receipt_dir)"
+    if [ -z "$dir" ]; then
+      gc="$(pr_git_out rev-parse --git-common-dir)"
+      case "$gc" in /*) : ;; *) gc="$top/$gc" ;; esac
+      dir="$gc/precheck-receipts"
+    fi
+  fi
+  out="$(bash "$PR_ROOT/scripts/review/precheck.sh" run --repo "$top" --base "$bref" --head "$head" --out-dir "$dir" --size-target "$(pr_cfg_get precheck_size_target)" 2>&1)"; rc=$?
+  runout="$out"
+  if [ "$rc" -eq 0 ]; then
+    out="$(bash "$PR_ROOT/scripts/review/precheck.sh" verify --receipt "$dir/$head.json" --head "$head" --repo "$top" --base "$bref" 2>&1)"; rc=$?
+  fi
+  case "$tmpd" in */prprecheck.??????) rm -rf -- "${tmpd:?}" ;; esac
+  if [ "$rc" -ne 0 ]; then
+    pr_out "RESULT: REFUSED"
+    case "$rc" in
+      1) case "$out" in
+           *REASON:*) pr_out "$(printf '%s' "$out" | sed -n 's/^\(REASON: [^ ]*\).*/\1/p' | head -1)" ;;
+           *) pr_out "REASON: precheck_red:RED" ;;
+         esac ;;
+      *) pr_out "REASON: precheck_blind:$(printf '%s' "$out" | sed -n 's/^REASON: //p' | head -1 | cut -c1-120)" ;;
+    esac
+    printf '%s\n' "$out" | sed -n 's/^\(FAIL\|BLIND\) .*/DETAIL: &/p' | head -8 | while IFS= read -r l; do pr_out "$(pr_redact "$l")"; done
+    pr_out "DETAIL: the engine ran scripts/review/precheck.sh for this head against $bref. Fix what it names with a new commit. Exceptions: trailers and stated counts of an old commit in config/precheck_commit_exceptions.tsv; size for this PR in config/precheck_size_exceptions.tsv (or raise precheck_size_target in config/delivery.conf); see docs/guides/precheck_receipt_guide.md."
+    pr_journal_append refused "reason=precheck_gate" "head=$head" "precheck_exit=$rc"; return 3
+  fi
+  pr_out "PRECHECK: green for ${head:0:12} against $bref (run by the engine)"
+  case "$runout" in *excepted:*) pr_out "PRECHECK: exceptions applied (read them in the receipt): $(pr_redact "$(printf '%s' "$runout" | grep -o '[0-9a-f]\{10\} excepted: [^];]*' | tr '\n' ' ')")" ;; esac
+  return 0
+}
+
 pr_cmd_review() {
   if [ "$(pr_cfg_get mode)" != "pr" ]; then
     pr_out "RESULT: NO-OP"; pr_out "REASON: nothing_to_do:mode_direct"; return 0
@@ -417,6 +486,7 @@ pr_cmd_review() {
   view="$(prv_pr_view "$n")"
   head="$(printf '%s' "$view" | sed -n 's/.*head=\([0-9a-f]*\).*/\1/p')"
   [ -n "$head" ] || { pr_out "RESULT: CANNOT-DETERMINE"; pr_out "REASON: state_unreadable:no_head"; return 5; }
+  pr_precheck_gate "$head" || return $?
 
   pr_parse_verdict_file "$PR_VERDICT_FILE" || {
     pr_out "RESULT: REFUSED"; pr_out "REASON: review_incomplete:verdict_file"; return 3; }
