@@ -1,22 +1,24 @@
 # Unfiled follow-up register (CON-PENDING placeholders, 2026-12-29)
 
-**Revision:** 1
-**Last modified:** 2026-12-29T16:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-29T17:45:00Z
 
 Register of every `CON-PENDING-*` follow-up placeholder that the Markdown documents under `docs/` (excluding `docs/qa/`,
-the tracker exports and the changelogs) name on `main` 6fcf8888. Each row gives the placeholder and the documents that
-cite it. This file is generated from the documents themselves; it invents nothing (§11.4.6).
+the tracker exports and the changelogs) name, read on `github/main` ab7f7d49 (merged into this branch). Each row gives the
+placeholder and the documents that cite it. This file is generated from the documents themselves; it invents nothing (§11.4.6).
 
 **Boundary, stated plainly.** A placeholder is a name for work that was reported in a review or a hand-back and had no
-tracker id at the time. This register does NOT say whether a real id was later minted for a placeholder: a heading
-lookup in `docs/Issues.md` and `docs/Fixed.md` matched none of the 201 names, but the tracker may hold the item
-under a `CON-NNN` id without the placeholder text, so "unfiled" is **UNCONFIRMED** per row. No `CON-NNN` id is minted or
-proposed here, and no next-id candidate is written: ids come only from the engine allocator (§11.4.54). Test fixtures,
-scripts and `config/` rows also use placeholder spellings; they are not listed (the register reads documents only).
-Example spellings used in documents to show the grammar (`CON-PENDING-x2`, `CON-PENDING-X`) and one truncated token
-(`CON-PENDING-TERMINATOR-DEPE`, a prefix of `CON-PENDING-TERMINATOR-DEPENDABOT`) are left out.
+tracker id at the time. This register does NOT say whether a real id was later minted for a placeholder. Measured against
+`docs/Issues.md` and `docs/Fixed.md`: 1 heading (`CON-PENDING-TERMINATOR-DEPENDABOT`, in the heading of CON-324) and 3 names in total
+appear there (`CON-PENDING-CON446-CHECK-ROBUSTNESS`, `CON-PENDING-SCANNER-TRIAGE`, `CON-PENDING-TERMINATOR-DEPENDABOT`; the others appear in body text). So for those names a tracker item exists and "unfiled" is false; for
+every other row "unfiled" is **UNCONFIRMED**, because the tracker may hold the item under a `CON-NNN` id without the
+placeholder text. Citing an existing id is not minting. No new `CON-NNN` id is minted or proposed here, and no next-id
+candidate is written: ids come only from the engine allocator (§11.4.54). Test fixtures, scripts and `config/` rows also
+use placeholder spellings; they are not listed (the register reads documents only). Example spellings used in documents
+to show the grammar (`CON-PENDING-x2`, `CON-PENDING-X`) and one truncated token (`CON-PENDING-TERMINATOR-DEPE`, a prefix
+of `CON-PENDING-TERMINATOR-DEPENDABOT`) are left out.
 
-**Count: 201 placeholders.**
+**Count: 206 placeholders.**
 
 | Placeholder | Cited by |
 | --- | --- |
@@ -53,6 +55,8 @@ Example spellings used in documents to show the grammar (`CON-PENDING-x2`, `CON-
 | `CON-PENDING-AUDIT-V75-MATERIALS` | `audit/prompt_history_gaps_2026_12_27.md` |
 | `CON-PENDING-AUDIT-WHY-MISTAKES-ANALYSIS` | `audit/prompt_history_gaps_2026_12_27.md` |
 | `CON-PENDING-B11` | `mission/v74/triage_b11_unguarded_done_claims.md` |
+| `CON-PENDING-CACHE-ADAPTER` | `guides/full_suite_verdict_cache_adapter.md` |
+| `CON-PENDING-CACHE-SEAL-RESTORED-FILE` | `guides/full_suite_verdict_cache_adapter.md` |
 | `CON-PENDING-CLEANUP-2026-12-16` | `audit/prompt_history_gaps_2026_12_27.md`, `findings/git_env_class_review_followups_2026-12-21.md` |
 | `CON-PENDING-CON446-CHECK-ROBUSTNESS` | `findings/con446_516_517_structural_2026-12-21.md`, `operator_decisions/2026-12-21_decisions.md` |
 | `CON-PENDING-CON446-FIX2` | `scripts/ldc_judge.md` |
@@ -203,6 +207,9 @@ Example spellings used in documents to show the grammar (`CON-PENDING-x2`, `CON-
 | `CON-PENDING-SPEED-J12-GATES` | `guides/review_speed_process.md` |
 | `CON-PENDING-SPEED-PRECHECK-SEAM` | `guides/review_speed_process.md` |
 | `CON-PENDING-SPEED-QUOTA-DISPATCH` | `guides/review_speed_process.md` |
+| `CON-PENDING-SPEED-S3-FU-JOURNAL` | `scripts/precheck.md` |
+| `CON-PENDING-SPEED-S3-FU-RULES` | `scripts/precheck.md` |
+| `CON-PENDING-SPEED-S3-FU-SHEBANG` | `scripts/precheck.md` |
 | `CON-PENDING-SPEED-VERDICT-CACHE` | `guides/review_speed_process.md` |
 | `CON-PENDING-T119-T116-IMPL` | `scripts/test_skip_t119_t116_mutation.md`, `scripts/test_token_stability_red.md`, `scripts/test_tool_deferral_red.md` |
 | `CON-PENDING-TAGQA-R3-3` | `superpowers/plans/2026-12-20-release-tag-before-qa.md` |

@@ -1,7 +1,7 @@
 # Findings — index
 
 **Revision:** 28
-**Last modified:** 2026-12-29T16:00:00Z
+**Last modified:** 2026-12-29T17:45:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**46 documents.** (2026-12-29, `task/v74-docs-sync2`: +1 for the unfiled follow-up register; the 46 below is the older stated count, a `ls` on this branch shows 51 `.md` files including this index.) (2026-12-21, `task/con537-s1`: +2 CON-537 documents on the merge of `main` 497dc7bd.) (2026-12-21, `task/v74-scanner-cluster`: +1 for the scanner structural owed-items note.) (2026-12-21, `task/v74-cycle-time`: +1 for the parked base-sweep cache note.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
+**50 documents.** (Counted 2026-12-29 on `task/v74-docs-sync2`: 51 `.md` files under `docs/findings/` minus this index, including the unfiled follow-up register; the older per-branch counts quoted after this one are history, not the current figure.) (2026-12-21, `task/con537-s1`: +2 CON-537 documents on the merge of `main` 497dc7bd.) (2026-12-21, `task/v74-scanner-cluster`: +1 for the scanner structural owed-items note.) (2026-12-21, `task/v74-cycle-time`: +1 for the parked base-sweep cache note.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
 
 | Document | What it holds |
 | --- | --- |
