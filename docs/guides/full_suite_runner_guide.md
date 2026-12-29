@@ -290,6 +290,7 @@ bash scripts/run_full_suite.sh --include-heavy --jobs auto   # same retest, unit
 bash scripts/run_full_suite.sh --allow-topology-gaps   # run on a checkout with submodule gaps (PARTIAL-TOPOLOGY)
 bash scripts/run_full_suite.sh --only REGEX --timeout 300 --log-cap-mb 64
 bash scripts/run_full_suite.sh --rerun-nonpass
+bash scripts/run_full_suite.sh --cache shadow        # observe-only verdict-cache keys (no verdict is reused); see full_suite_verdict_cache_adapter.md
 bash scripts/run_full_suite.sh --snapshot            # retest a FROZEN copy of the tracked tree
 bash scripts/run_full_suite.sh --snapshot --snapshot-refresh   # rebuild a freeze left by a killed run
 bash scripts/run_full_suite.sh --snapshot --snapshot-keep      # leave the freeze for a post-mortem

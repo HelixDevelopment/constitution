@@ -96,6 +96,7 @@ post-update hook uses to stop reporting a failed wiring as success.
 | [cm_storage_floor_and_scratch_budget](cm_storage_floor_and_scratch_budget.md) | Proves that the §12.9 DISK guard — `scripts/lib/storage_budget.sh` — is not only present but actually refuses. |
 | [gate_helix_code_home_resolves](gate_helix_code_home_resolves.md) | Pre-build gate `CM-HELIX-CODE-HOME-RESOLVES`: verifies the HelixCode home resolver exists, is parse-clean, and its companion doc is present. |
 | [run_full_suite](run_full_suite.md) | The §11.4.40 full-suite retest runner: every test entry point of the repository, outside submodule paths, that the manifest `config/full_suite_manifest.tsv` declares. |
+| [verdict_cache_adapter](verdict_cache_adapter.md) | The shadow/verify verdict-cache observer wired into the §11.4.40 full-suite runner (`--cache off\|shadow\|verify`): computes a per-unit input-hash key, records would-hit/would-miss beside the fresh result in a hash-chained store, and never supplies a result. |
 | [zero_findings_sweep](zero_findings_sweep.md) | The §11.4.261 mechanical zero-findings audit sweep, iterating the closed ten-class finding vocabulary over the repository. |
 
 ## CodeGraph — sanctioned entry points and MCP
