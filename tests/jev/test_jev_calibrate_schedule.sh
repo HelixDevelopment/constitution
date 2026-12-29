@@ -150,7 +150,10 @@ wm_scenario() { # wm_scenario <script dir> -> prints the 4 fired flags
   jq -nc '{ts:5005,question:"q",criteria:{a:"b"},state_text:"s",answer:"a",confidence:0.9}' >> "$SMP"; out="$out $(step 7004)"   # ts == watermark: NOT new
   printf '%s' "$out"
 }
-export JEV_CALIBRATE_ALIAS_CMD="$T/nolabel"
+# the watermark only advances after a run in which at least one label call worked (an all-failed run is labeler-failed and keeps it);
+# this fixture is a gate-logic labeler that always answers, so the watermark contract itself is what is tested
+printf '#!/usr/bin/env bash\ncat >/dev/null\necho '"'"'{"label":"a"}'"'"'\n' > "$T/oklabel"; chmod +x "$T/oklabel"
+export JEV_CALIBRATE_ALIAS_CMD="$T/oklabel"
 assert_eq "1 0 1 0" "$(wm_scenario "$REPO/scripts/jev")" "T7 watermark contract: fire on new rows, not on 0 new, fire on 1 new, not on ts == watermark"
 assert_eq 5005 "$(jq -r '.samples_watermark_ts' "$SCEN_ST")" "T7 the calibrator's watermark is the MAX calibratable sample ts (5005)"
 wm_mut() { # wm_mut <name> <file> <old> <new>
@@ -170,5 +173,56 @@ wm_mut sched-wrong-key     jev-calibrate-schedule.sh '.samples_watermark_ts // 0
 wm_mut cal-watermark-min   jev-calibrate.sh 'cut -f1 | sort -n | tail -1' 'cut -f1 | sort -n | head -1'
 wm_mut cal-watermark-unset jev-calibrate.sh '[ -z "$_wm" ] || SAMPLES_WM="$_wm"' ': # mutant: watermark never advanced'
 wm_mut sched-ignores-wm    jev-calibrate-schedule.sh 'jev_cal_new_count "$f" "${wm:-0}"' 'jev_cal_new_count "$f" 0'
+
+# T8 (PR 168 review F1): an ALL-FAILED labeler keeps the watermark, so without a back-off the trigger and stale timers would re-run the
+# whole failing calibration on EVERY tick. Gate-logic fixture labeler that fails and counts its calls.
+printf '#!/usr/bin/env bash\ncat >/dev/null\necho x >> "%s"\nexit 1\n' "$T/failcalls" > "$T/faillabel"; chmod +x "$T/faillabel"
+t8_calls() { wc -l < "$T/failcalls" 2>/dev/null || echo 0; }
+rm -f "$SCEN_ST" "$T/failcalls"; : > "$T/failcalls"; : > "$SMP"
+for i in 1 2 3 4; do jq -nc --argjson ts $((6000+i)) '{ts:$ts,question:"q",criteria:{a:"b"},state_text:"s",answer:"a",confidence:0.9}' >> "$SMP"; done
+export JEV_CALIBRATE_ALIAS_CMD="$T/faillabel" JEV_CALIBRATE_TRIGGER_N=1
+tick() { JEV_NOW_EPOCH=$2 bash "$SCH" --run "$1" >"$T/t8.o" 2>&1; echo $?; }   # tick <kind> <epoch> -> rc
+assert_eq 3 "$(tick trigger 8000)" "T8 first trigger run fails (rc 3, labeler-failed)"
+c1="$(t8_calls)"; assert_ne 0 "$c1" "T8 the first run did call the labeler"
+assert_eq labeler-failed "$(jq -r .result "$SCEN_ST")" "T8 status records labeler-failed"
+assert_eq 0 "$(tick trigger 8900)" "T8 next trigger tick (15 min later) is skipped, rc 0"
+assert_eq 0 "$(tick stale 9800)" "T8 a stale tick inside the back-off is skipped, rc 0"
+assert_eq "$c1" "$(t8_calls)" "T8 no new label calls inside the back-off window (no retry storm)"
+assert_contains "$JEV_STATE_DIR/calibration-schedule.log" "labeler-failed-backoff" "T8 the skip is logged with its reason"
+assert_eq 3 "$(tick daily 10000)" "T8 the daily run still retries inside the window"
+c2="$(t8_calls)"; assert_ne "$c1" "$c2" "T8 the daily retry did call the labeler"
+assert_eq 3 "$(tick trigger $((10000 + 21600)))" "T8 after the back-off the trigger retries"
+assert_ne "$c2" "$(t8_calls)" "T8 and calls the labeler again"
+JEV_CALIBRATE_FAILED_BACKOFF_S=0 bash "$SCH" --run trigger >/dev/null 2>&1; rc=$?
+assert_rc 3 "$rc" "T8 back-off 0 disables the wait (documented key)"
+unset JEV_CALIBRATE_TRIGGER_N
+# T8 paired mutations: the back-off is load-bearing. Scenario: trigger tick, +15 min trigger tick, stale tick; a correct scheduler
+# makes ONE labeler attempt (4 rows = 4 calls).
+t8_scenario() { # t8_scenario <script dir> -> number of labeler calls
+  local d="$1"; rm -f "$SCEN_ST" "$T/failcalls"; : > "$T/failcalls"
+  JEV_CALIBRATE_TRIGGER_N=1 JEV_NOW_EPOCH=8000 bash "$d/jev-calibrate-schedule.sh" --run trigger >/dev/null 2>&1
+  JEV_CALIBRATE_TRIGGER_N=1 JEV_NOW_EPOCH=8900 bash "$d/jev-calibrate-schedule.sh" --run trigger >/dev/null 2>&1
+  JEV_CALIBRATE_TRIGGER_N=1 JEV_NOW_EPOCH=9800 bash "$d/jev-calibrate-schedule.sh" --run stale >/dev/null 2>&1
+  t8_calls
+}
+assert_eq 4 "$(t8_scenario "$REPO/scripts/jev")" "T8 scenario: one labeler attempt (4 calls) across trigger, trigger, stale"
+t8_mut() { # t8_mut <name> <old> <new>
+  local d="$T/t8_$1"; mkdir -p "$d"; cp "$REPO/scripts/jev/"*.sh "$d/"; cp -r "$REPO/scripts/jev/systemd" "$d/" 2>/dev/null || true
+  python3 - "$d/jev-calibrate-schedule.sh" "$2" "$3" <<'PY' || { fail "T8 mutant $1: target text not found (no-op mutant)"; return 0; }
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p).read()
+if old not in s: sys.exit(1)
+open(p, "w").write(s.replace(old, new, 1))
+PY
+  local got; got="$(t8_scenario "$d")"
+  assert_ne 4 "$got" "T8 mutant $1 is KILLED (scenario made $got calls)"
+}
+t8_mut no-backoff       '[ "$lr" = labeler-failed ] &&' '[ "$lr" = never-matches ] &&'
+t8_mut wrong-direction  '-lt "$bo" ]; then' '-gt "$bo" ]; then'
+t8_mut stale-not-covered '[ "$kind" = trigger ] || [ "$kind" = stale ]; then
+    local bo' '[ "$kind" = trigger ]; then
+    local bo'
+t8_mut wrong-key        "jq -r '.result // \"\"'" "jq -r '.resultx // \"\"'"
 bash "$SCH" --run bogus >/dev/null 2>&1; assert_rc 2 "$?" "T6 unknown run kind rc 2"
 finish
