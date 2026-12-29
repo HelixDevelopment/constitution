@@ -553,6 +553,32 @@
    ]
   },
   {
+   "id": "decision-layer",
+   "any": [
+    "jev",
+    "typesafe",
+    "decision model",
+    "decision models",
+    "decision layer",
+    "decision instance",
+    "typed decision",
+    "llmctl",
+    "calibrate",
+    "recalibrate",
+    "calibration",
+    "decision threshold",
+    "shadow mode",
+    "enforce mode"
+   ],
+   "should": [
+    "11.4.284",
+    "11.4.285",
+    "11.4.279",
+    "11.4.291",
+    "11.4.286"
+   ]
+  },
+  {
    "id": "flash-targets",
    "any": [
     "flash",

@@ -6,6 +6,7 @@
   {"name": "tests", "globs": ["*/tests/*", "tests/*", "*/test_*.sh", "test_*.sh"], "should": ["11.4.224"]},
   {"name": "styles-and-ui", "globs": ["*.css", "*.scss", "*.html", "*.svg"], "should": ["11.4.162", "11.4.216"]},
   {"name": "tracker", "globs": ["*/docs/workable_items*", "*/Issues*.md", "*/Fixed*.md"], "should": ["11.4.15"]},
+  {"name": "decision-layer", "globs": ["*/scripts/jev/*", "scripts/jev/*", "*/llmctl/*", "*llmctl*", "*/jev-*", "jev-*", "*jev_*"], "should": ["11.4.279", "11.4.284", "11.4.285", "11.4.291", "11.4.286"]},
   {"name": "containers", "globs": ["*/Containerfile*", "*/Dockerfile*", "*/compose*.y*ml"], "should": ["11.4.76", "11.4.161"]}
  ]
 }
