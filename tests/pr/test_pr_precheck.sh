@@ -21,7 +21,7 @@ RECDIR="$RECDIR/precheck-receipts"
 review() { verdict_file "$(head_of)" "$PT_SBX/v.txt"; pt_run review --task PC1 --verdict-file "$PT_SBX/v.txt" --reviewer reviewer-one; }
 commit_as() { git -C "$PT_WORK" add -A; git -C "$PT_WORK" commit -q -m "$1"; }
 
-printf 'review me\n' >"$PT_WORK/rev.txt"
+printf 'review me\n1\n2\n3\n4\n' >"$PT_WORK/rev.txt"
 pt_run create --task PC1 --roadmap-item PC1 --message "PC1: review"
 pt_ok "P0 create made the engine commit" "$PT_RC" 0
 # P1 (review F1) the documented path create -> review works: the ENGINE's own commit (Roadmap-Item, no
@@ -30,6 +30,23 @@ review
 pt_ok "P1 engine commit passes its own precheck (exit 4 = only the 2-review quorum is unmet)" "$PT_RC" 4
 pt_has "P1 precheck line" "$PT_OUT" "PRECHECK: green for"
 pt_has "P1 the review landed" "$PT_OUT" "REVIEW: reviewer-one PASS on"
+
+# P14 (review N3) the size limit is a config key the engine passes on: a limit of 1 line refuses this head, naming size
+printf 'precheck_size_target=1\n' >>"$PT_CFG"
+: >"$PT_SBX/requests.log"
+review
+pt_ok "P14 a configured size target of 1 refuses (exit refused)" "$PT_RC" 3
+pt_has "P14 names the size check" "$PT_OUT" "size"
+pt_lacks "P14 the hint no longer sends a size failure to the commit exceptions" "$PT_OUT" "record an exception for an old commit"
+sed -i '/^precheck_size_target=/d' "$PT_CFG"
+printf 'precheck_size_target=lots\n' >>"$PT_CFG"; pt_run config; pt_ok "P14b a non-numeric size target is refused by the config reader" "$PT_RC" 6
+sed -i '/^precheck_size_target=/d' "$PT_CFG"
+# P15 (review N4) a failed fetch is BLIND: the engine will not trust a local tracking ref it could not refresh
+mv "$PT_SBX/remote.git" "$PT_SBX/remote.git.away"
+review
+pt_ok "P15 failed fetch refuses" "$PT_RC" 3
+pt_has "P15 reason is blind:fetch_failed" "$PT_OUT" "REASON: precheck_blind:fetch_failed"
+mv "$PT_SBX/remote.git.away" "$PT_SBX/remote.git"
 
 # P2 a later commit without the trailer -> RED, refused, nothing posted
 : >"$PT_SBX/requests.log"

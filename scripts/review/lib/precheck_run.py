@@ -50,6 +50,8 @@ DEFAULT_SIZE_TARGET = 1500
 DEFAULT_ROWS = "config/precheck_shared_rows.tsv"
 DEFAULT_EXEMPT = "config/doc_entrypoint_exempt.tsv"
 DEFAULT_EXCEPTIONS = "config/precheck_commit_exceptions.tsv"
+DEFAULT_SIZE_EXCEPTIONS = "config/precheck_size_exceptions.tsv"
+APPLIED = []  # every exception actually applied in this run: {check, commit, reason}; the receipt lists these (raw reasons)
 EXCEPTABLE = ("trailers", "stated_counts")  # only checks about immutable history can be excepted
 TOOL_PATH = os.path.abspath(__file__)
 
@@ -84,7 +86,7 @@ def name_status(repo, a, b):
 
 
 def changed_names(repo, a, b, filt=None):
-    args = ["diff", "--name-only", "-z"] + (["--diff-filter=" + filt] if filt else []) + [a, b]
+    args = ["diff", "--name-only", "-z", "--no-renames"] + (["--diff-filter=" + filt] if filt else []) + [a, b]
     return gitz(repo, *args)
 
 
@@ -177,7 +179,8 @@ def commits(repo, mb, head):
 def excepted(exc, sha, check):
     for esha, echeck, reason in exc:
         if echeck == check and sha.startswith(esha):
-            return reason
+            APPLIED.append({"check": check, "commit": sha[:10], "reason": reason})
+            return re.sub(r"[;\]]", ",", reason)  # the shown copy; the receipt keeps the raw reason
     return None
 
 
@@ -258,7 +261,7 @@ def check_stated_counts(repo, mb, head, exc):
         if np <= 1:
             seen_commits += 1
         msg = git(repo, "show", "-s", "--format=%B", sha)
-        files = len(changed_names(repo, mb, sha))
+        files = len(changed_names(repo, git(repo, "merge-base", mb, sha).strip(), sha))
         for key, real in (("Stated-Files", files), ("Stated-Commits", seen_commits)):
             for m in re.finditer(r"^%s: (\d+)\s*$" % key, msg, re.M):
                 stated += 1
@@ -336,14 +339,36 @@ def check_shared_rows(repo, mb, head, rows_path, explicit):
     return res("shared_rows", "FAIL" if bad else "PASS", "; ".join(bad) if bad else "%d added paths have rows" % hit)
 
 
-def check_size(repo, mb, head, target):
+def load_size_exceptions(repo, head, path, explicit, rng):
+    """Rows: <commit in this PR's range> TAB <allowed changed lines> TAB <reason>.  A row names the PR by one of its
+    own commits, so it stays true when commits are added.  Malformed -> BLIND.  A row for a commit outside the range
+    excuses nothing."""
+    rows = tsv_rows(repo, head, path, explicit, "size_exceptions", 3) or []
+    out = []
+    for c in rows:
+        sha, lim, reason = c[0].strip(), c[1].strip(), c[2].strip()
+        if not re.match(r"^[0-9a-f]{10,40}$", sha) or not lim.isdigit() or int(lim) <= 0:
+            raise Blind("size_exceptions_file_malformed:%s:%s" % (sha[:12], lim[:12]))
+        if any(r.startswith(sha) for r in rng):
+            out.append((sha, int(lim), reason))
+    return out
+
+
+def check_size(repo, mb, head, target, sexc=()):
     total = 0
     for row in gitz(repo, "diff", "--numstat", "-z", "--no-renames", mb, head):
         a, d, path = row.split("\t", 2)
         if path.lower().endswith(TWIN_EXT) or a == "-":
             continue
         total += int(a) + int(d)
-    return res("size", "FAIL" if total > target else "PASS", "%d changed lines (target %d, twins and binaries excluded)" % (total, target))
+    d = "%d changed lines (target %d, twins and binaries excluded)" % (total, target)
+    if total > target:
+        for sha, lim, reason in sexc:
+            if total <= lim:
+                APPLIED.append({"check": "size", "commit": sha[:10], "reason": reason})
+                return res("size", "PASS", d + " [%s excepted: %s (allowed up to %d)]" % (sha[:10], re.sub(r"[;\]]", ",", reason), lim))
+        return res("size", "FAIL", d)
+    return res("size", "PASS", d)
 
 
 def check_protocol_files(repo, head, protocol, ci, sm, workdir):
@@ -439,28 +464,35 @@ def cmd_run(a):
     builder = os.path.join(root, "scripts", "fastcycle", "review", "precheck_pack_build.sh")
     try:
         exc = load_exceptions(repo, head, conf.get("exceptions_file", DEFAULT_EXCEPTIONS), "exceptions_file" in conf)
+        rng = [c[0] for c in commits(repo, mb, head)]
+        sexc = load_size_exceptions(repo, head, conf.get("size_exceptions_file", DEFAULT_SIZE_EXCEPTIONS), "size_exceptions_file" in conf, rng)
         checks = [check_trailers(repo, mb, head, exc), check_revision_headers(repo, mb, head),
                   check_stated_counts(repo, mb, head, exc),
                   check_reachability(repo, mb, head, conf.get("exempt_file", DEFAULT_EXEMPT), "exempt_file" in conf),
                   check_shared_rows(repo, mb, head, conf.get("shared_rows_file", DEFAULT_ROWS), "shared_rows_file" in conf),
-                  check_size(repo, mb, head, target)]
+                  check_size(repo, mb, head, target, sexc)]
     except Blind as e:
         return usage("blind_%s" % e)
     checks += check_protocol_files(repo, head, a.protocol, a.class_inventory, a.scope_manifest, repo)
     checks.append(check_pack(repo, mb, head, a.pack, builder))
-    applied = []
-    for c in checks:
-        for m in re.finditer(r"([0-9a-f]{10}) excepted: ([^;\]]*)", c["detail"]):
-            applied.append({"check": c["name"], "commit": m.group(1), "reason": m.group(2).strip()})
+    seen, applied = set(), []
+    for x in APPLIED:
+        k = (x["check"], x["commit"], x["reason"])
+        if k not in seen:
+            seen.add(k)
+            applied.append(x)
     rec = new_receipt(head, base, mb, ncommits, a.protocol, checks, applied)
-    out_dir = a.out_dir or default_out_dir(repo)
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, head + ".json")
-    tmp = path + ".partial"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(rec, fh, indent=1, sort_keys=True)
-        fh.write("\n")
-    os.replace(tmp, path)
+    try:
+        out_dir = a.out_dir or default_out_dir(repo)
+        os.makedirs(out_dir, exist_ok=True)
+        path = os.path.join(out_dir, head + ".json")
+        tmp = path + ".partial"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(rec, fh, indent=1, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp, path)
+    except OSError as e:
+        return usage("receipt_dir_unwritable:%s" % (e.strerror or "oserror"))
     print("RANGE: %s..%s (%d commits)" % (mb[:12], head[:12], ncommits))
     for c in checks:
         print("%-5s %-20s %s" % (c["result"], c["name"], c["detail"]))

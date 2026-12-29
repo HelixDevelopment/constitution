@@ -415,7 +415,10 @@ pr_precheck_gate() {
     return 0
   fi
   remote="$(pr_cfg_get pr_remote)"; base="$(pr_cfg_get base)"
-  pr_fetch_remote "$remote" || true
+  if ! pr_fetch_remote "$remote"; then  # a base ref that could not be refreshed may be stale or moved: BLIND, not trusted (review N4)
+    pr_out "RESULT: REFUSED"; pr_out "REASON: precheck_blind:fetch_failed:$remote"
+    pr_journal_append refused "reason=precheck_blind" "head=$head"; return 3
+  fi
   if pr_git rev-parse --verify --quiet "refs/remotes/$remote/$base^{commit}" >/dev/null 2>&1; then
     bref="refs/remotes/$remote/$base"
   elif pr_git rev-parse --verify --quiet "refs/heads/$base^{commit}" >/dev/null 2>&1; then
@@ -436,7 +439,7 @@ pr_precheck_gate() {
       dir="$gc/precheck-receipts"
     fi
   fi
-  out="$(bash "$PR_ROOT/scripts/review/precheck.sh" run --repo "$top" --base "$bref" --head "$head" --out-dir "$dir" 2>&1)"; rc=$?
+  out="$(bash "$PR_ROOT/scripts/review/precheck.sh" run --repo "$top" --base "$bref" --head "$head" --out-dir "$dir" --size-target "$(pr_cfg_get precheck_size_target)" 2>&1)"; rc=$?
   runout="$out"
   if [ "$rc" -eq 0 ]; then
     out="$(bash "$PR_ROOT/scripts/review/precheck.sh" verify --receipt "$dir/$head.json" --head "$head" --repo "$top" --base "$bref" 2>&1)"; rc=$?
@@ -452,11 +455,11 @@ pr_precheck_gate() {
       *) pr_out "REASON: precheck_blind:$(printf '%s' "$out" | sed -n 's/^REASON: //p' | head -1 | cut -c1-120)" ;;
     esac
     printf '%s\n' "$out" | sed -n 's/^\(FAIL\|BLIND\) .*/DETAIL: &/p' | head -8 | while IFS= read -r l; do pr_out "$(pr_redact "$l")"; done
-    pr_out "DETAIL: the engine ran scripts/review/precheck.sh for this head against $bref. Fix what it names with a new commit, or record an exception for an old commit in config/precheck_commit_exceptions.tsv (see docs/guides/precheck_receipt_guide.md)."
+    pr_out "DETAIL: the engine ran scripts/review/precheck.sh for this head against $bref. Fix what it names with a new commit. Exceptions: trailers and stated counts of an old commit in config/precheck_commit_exceptions.tsv; size for this PR in config/precheck_size_exceptions.tsv (or raise precheck_size_target in config/delivery.conf); see docs/guides/precheck_receipt_guide.md."
     pr_journal_append refused "reason=precheck_gate" "head=$head" "precheck_exit=$rc"; return 3
   fi
   pr_out "PRECHECK: green for ${head:0:12} against $bref (run by the engine)"
-  case "$runout" in *excepted:*) pr_out "PRECHECK: exceptions applied (read them in the receipt): $(printf '%s' "$runout" | grep -o '[0-9a-f]\{10\} excepted: [^];]*' | tr '\n' ' ')" ;; esac
+  case "$runout" in *excepted:*) pr_out "PRECHECK: exceptions applied (read them in the receipt): $(pr_redact "$(printf '%s' "$runout" | grep -o '[0-9a-f]\{10\} excepted: [^];]*' | tr '\n' ' ')")" ;; esac
   return 0
 }
 

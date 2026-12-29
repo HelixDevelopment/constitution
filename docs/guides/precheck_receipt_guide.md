@@ -29,7 +29,7 @@ scripts/review/precheck.sh run --base origin/main --protocol v3 \
     --class-inventory <path> --scope-manifest <path>          # protocol v3 also needs both files
 ```
 
-Fix what it names with a new commit and run again: a new head needs a new receipt. The check judges only the pull request's own commits (`merge-base(base, head)..head`); history behind the base is never judged. If one of your OWN old commits is wrong in a way no new commit can fix (a missing trailer, a wrong stated count), record it in `config/precheck_commit_exceptions.tsv` with a reason, in a new commit; see [precheck.sh](../scripts/precheck.md). When you do not run it by hand, the engine does it for you at review time.
+Fix what it names with a new commit and run again: a new head needs a new receipt. The check judges only the pull request's own commits (`merge-base(base, head)..head`); history behind the base is never judged. If one of your OWN old commits is wrong in a way no new commit can fix (a missing trailer, a wrong stated count), record it in `config/precheck_commit_exceptions.tsv` with a reason, in a new commit. A pull request that is legitimately over the size target either raises `precheck_size_target` in `config/delivery.conf` or records one row in `config/precheck_size_exceptions.tsv` (a commit of the PR, the allowed changed lines, a reason); see [precheck.sh](../scripts/precheck.md). When you do not run it by hand, the engine does it for you at review time.
 
 ## Read the result
 

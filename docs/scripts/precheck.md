@@ -33,11 +33,11 @@ Range: the check judges `merge-base(BASE, HEAD)..HEAD`, the pull request's own c
 | `stated_counts` | `Stated-Files:` or `Stated-Commits:` in a commit message differs from the real count of the range up to and including that commit (so it stays true when later commits are added); an excepted commit is excused | `no_stated_counts_in_range` |
 | `readme_reachability` | a new in-scope `docs/` file is not reachable by links from `README.md` (prefixes in the repository's own `config/doc_entrypoint_exempt.tsv` are out of scope; the file is optional) | `no_new_in_scope_doc` |
 | `shared_rows` | an added path matching a rule of the repository's own `config/precheck_shared_rows.tsv` (glob, row file, reason; TAB separated) has no first-column row in the named row file | `no_added_path_needs_a_shared_row`, `no_shared_rows_file_declared` (a consumer with no rows file is not RED) |
-| `size` | changed lines (twins and binaries excluded) exceed the target (default 1500, `size_target` in `--config`) | — |
+| `size` | changed lines (twins and binaries excluded) exceed the target (default 1500; `size_target` in `--config`; the engine passes `precheck_size_target` from `config/delivery.conf`); a PR-level exception in `config/precheck_size_exceptions.tsv` excuses it up to a stated limit | — |
 | `class_inventory`, `scope_manifest` | protocol `v3` and the file is not given or absent at the head | `protocol_old` |
 | `shellcheck_pack` | `scripts/fastcycle/review/precheck_pack_build.sh` reports a failing check | `pack_off` (only when no shell file changed), `no_shell_script_touched`; BLIND when `shellcheck` is missing, when the pack says BLIND (for example no hard memory cap, which needs a user systemd scope), or when the pack is off over changed shell files |
 
-The consumer data files are read from the head tree of the repository under review, never from the tool's own tree: `config/precheck_shared_rows.tsv`, `config/doc_entrypoint_exempt.tsv`, `config/precheck_commit_exceptions.tsv`. A `--config` file may rename them (`shared_rows_file`, `exempt_file`, `exceptions_file`) and set `size_target`; a file that is named but absent, or malformed, is BLIND.
+The consumer data files are read from the head tree of the repository under review, never from the tool's own tree: `config/precheck_shared_rows.tsv`, `config/doc_entrypoint_exempt.tsv`, `config/precheck_commit_exceptions.tsv`, `config/precheck_size_exceptions.tsv`. A `--config` file may rename them (`shared_rows_file`, `exempt_file`, `exceptions_file`, `size_exceptions_file`) and set `size_target`; a file that is named but absent, or malformed, is BLIND.
 
 A SKIP carries a reason and is never counted as a PASS. Overall: any BLIND gives BLIND, else any FAIL gives RED, else GREEN.
 
@@ -47,17 +47,22 @@ JSON file `<git common dir>/precheck-receipts/<head>.json` (or `--out-dir`): `sc
 
 ## Exceptions for old commits
 
-A commit is immutable (§11.4.113), so a bad trailer or a wrong stated count in it can never be fixed by a new commit. `config/precheck_commit_exceptions.tsv` (TAB separated: commit sha of 10 to 40 hex digits, check, reason) excuses one commit from one check, and only the checks `trailers` and `stated_counts`: a current-state check (size, revision headers, reachability, rows, shellcheck) cannot be excused. A row with an empty reason, a bad sha or another check name makes the run BLIND. The file is part of the head tree, so it is reviewed with the diff; every applied exception is printed, written into the receipt and announced by the engine.
+A commit is immutable (§11.4.113), so a bad trailer or a wrong stated count in it can never be fixed by a new commit. `config/precheck_commit_exceptions.tsv` (TAB separated: commit sha of 10 to 40 hex digits, check, reason) excuses one commit from one check, and only the checks `trailers` and `stated_counts`: a current-state check (size, revision headers, reachability, rows, shellcheck) cannot be excused by that file. A row with an empty reason, a bad sha or another check name makes the run BLIND. The file is part of the head tree, so it is reviewed with the diff; every applied exception is printed, written into the receipt and announced by the engine.
+
+## Size exception for one pull request
+
+`config/precheck_size_exceptions.tsv` (TAB separated: one commit sha of the PR's own range, allowed changed lines, reason) lets a PR exceed the size target up to the stated limit. The row names the PR by one of its commits, so it stays true when commits are added; a row for a commit outside the range excuses nothing; an empty reason, a bad sha or a non-numeric limit is BLIND; a real size above the limit stays RED. Applied rows are printed, written into the receipt and announced by the engine. The reason is shown with `;` and `]` replaced by `,` (the receipt keeps it raw).
 
 ## Configuration
 
-`config/delivery.conf`: `precheck_required` (`on` default, `off` is the rollback; a skip is journalled as an event on the current state, and not at all in a dry run) and `precheck_receipt_dir`.
+`config/delivery.conf`: `precheck_size_target` (default 1500, the engine passes it as `--size-target`), `precheck_required` (`on` default, `off` is the rollback; a skip is journalled as an event on the current state, and not at all in a dry run) and `precheck_receipt_dir`.
 
 ## Honest boundary (section 11.4.6)
 
 - A receipt is not a review (§11.4.240) and is not a signature: it is a hash, and a producer able to recompute it can forge one. It proves only that these checks were green for this head when it was written. The engine does not trust a receipt it did not write in the same call: it overwrites the file by running the check.
 - Without the dispatch hook registered (operator decision D7 is open), a review can still be started without a receipt; it cannot be recorded by the engine.
 - The engine passes the configured base branch itself, so a wrong `--base` cannot widen or empty the range there; a manual `run` with a deliberately wrong `--base` still records a receipt for that range (its `merge_base` is on the receipt, and `verify --repo --base` checks it).
+- Known limits, owned by follow-up placeholders (no id minted): CON-PENDING-SPEED-S3-FU-RULES (the PR's own head tree supplies the rule files, so a PR that deletes `config/precheck_shared_rows.tsv` or marks files `binary` changes what is judged; visible in the diff, but not yet read from the merge base); CON-PENDING-SPEED-S3-FU-SHEBANG (a shell script without a `.sh` or `.bash` name is not sent to shellcheck); CON-PENDING-SPEED-S3-FU-JOURNAL (a RED `review --dry-run` appends state `refused` to the journal, so `recover` reports the task as parked; the skip line says "journalled" even with no journal state).
 - The checks are mechanical. They find no defect of design and replace no part of §11.4.142 review.
 
 ## Evidence

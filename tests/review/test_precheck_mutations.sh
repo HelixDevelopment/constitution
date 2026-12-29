@@ -76,6 +76,18 @@ mut_py M23-paths-not-nul-separated 't = gitz(repo, "diff", "--name-status", "-z"
 mut_py M24-merge-base-not-checked 'if mbp.returncode != 0 or mbp.stdout.strip() != rec["merge_base"]:' 'if False:' "R11"
 mut_py M14-skip-counts-as-red 'return res("stated_counts", "SKIP", "no_stated_counts_in_range")' 'return res("stated_counts", "FAIL", "x")' "clean twin"
 
+# round 3: reviewer mutants RD, RE, RF adopted; M25-M28 are our own (review N1, N3, N5, F9b)
+mut_py M25-renames-not-disabled '"diff", "--name-only", "-z", "--no-renames"' '"diff", "--name-only", "-z"' "N1"
+mut_py M26-exception-any-commit 'if echeck == check and sha.startswith(esha):' 'if echeck == check:' "N2"
+mut_py M27-shell-added-only 'changed_names(repo, mb, head, "AM")' 'changed_names(repo, mb, head, "A")' "N1b"
+mut_py M28-range-fields 'return seal({"schema": SCHEMA, "head": head, "base": base, "merge_base": merge_base,
+                 "range_commits": range_commits,' 'return seal({"schema": SCHEMA, "head": head, "base": base, "merge_base": merge_base,
+                 "range_commits": 0,' "N1c"
+mut_py M29-size-limit-ignored 'if total <= lim:' 'if True:' "N3"
+mut_py M30-size-exception-any-pr 'if any(r.startswith(sha) for r in rng):' 'if True:' "N3"
+mut_py M31-stated-count-two-dot 'changed_names(repo, git(repo, "merge-base", mb, sha).strip(), sha)' 'changed_names(repo, mb, sha)' "N5"
+mut_py M32-unwritable-dir-red 'return usage("receipt_dir_unwritable:%s" % (e.strerror or "oserror"))' 'return 1' "F9b"
+
 # ---- engine seam ------------------------------------------------------------------------------------
 engine_mut() { # engine_mut ID FILE FROM TO LABEL
   local r out rc
@@ -91,6 +103,8 @@ engine_mut E03-verify-result-ignored scripts/pr/lib/steps.sh '  if [ "$rc" -ne 0
     pr_out "RESULT: REFUSED"
     case' "P2"
 engine_mut E04-default-off scripts/pr/lib/config.sh '_pr_cfg_set precheck_required "on"' '_pr_cfg_set precheck_required "off"' "P9"
+engine_mut E09-fetch-failure-ignored scripts/pr/lib/steps.sh '  if ! pr_fetch_remote "$remote"; then  # a base ref' '  if false; then  # a base ref' "P15"
+engine_mut E10-size-target-not-passed scripts/pr/lib/steps.sh ' --size-target "$(pr_cfg_get precheck_size_target)"' '' "P14"
 # E05 (verify of the engine's own receipt skipped) is a KNOWN EQUIVALENT mutant: the engine overwrites the receipt by running the
 # check in the same call, so the verify step is a defensive second look (tool hash, merge base) that no engine-level test can
 # separate; the module-level mutants M10, M22 and M24 kill the same checks where they can be driven.

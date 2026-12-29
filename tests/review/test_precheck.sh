@@ -235,6 +235,62 @@ expect_red "E8 non-ASCII orphan is named" "docs/šta.md"
 newrepo; clean_change; printf 'size_target=lots\n' >"$SBX/c.conf"; pc --config "$SBX/c.conf"
 ok "E9 non-numeric size_target is exit 2" "$RC" 2; case "$OUT" in *Traceback*) ok "E9 no traceback" t f ;; *) ok "E9 no traceback" t t ;; esac
 pc --config "$SBX/missing.conf"; ok "E9b a named config that does not exist is exit 2" "$RC" 2
+# ---- 21c round 3 (review N1..N8) ---------------------------------------------------------------------
+# N1 a renamed AND edited shell file is a changed shell file: --pack off is BLIND and the pack is run (never SKIP)
+newrepo; clean_change; printf '#!/bin/sh\necho hi\n' >"$REPO/docs/old.sh"; commit "add shell$TRAIL"; BASE="$(git -C "$REPO" rev-parse HEAD)"
+git -C "$REPO" mv docs/old.sh docs/new.sh; printf 'echo more\n' >>"$REPO/docs/new.sh"; commit "rename and edit$TRAIL"
+OUT="$("$PC" run --repo "$REPO" --base "$BASE" --out-dir "$SBX/rc$N" --pack off 2>&1)"; RC=$?
+ok "N1 renamed+edited shell, pack off is BLIND exit 2" "$RC" 2; has "N1 names the shell file count" "$OUT" "pack_off_with_1_changed_shell_files"
+printf '#!/bin/sh\nexit 0\n' >"$FR/scripts/fastcycle/review/precheck_pack_build.sh"
+OUT="$(PATH="$FR/bin:$PATH" "$FR/scripts/review/precheck.sh" run --repo "$REPO" --base "$BASE" --out-dir "$SBX/rc$N" --pack auto 2>&1)"; RC=$?
+has "N1 the pack really ran over the renamed file" "$OUT" "PASS  shellcheck_pack"
+# an EDITED shell file (status M) is checked too (reviewer mutant RD: AM -> A)
+newrepo; clean_change; printf '#!/bin/sh\necho hi\n' >"$REPO/docs/e.sh"; commit "add shell$TRAIL"; BASE="$(git -C "$REPO" rev-parse HEAD)"
+printf 'echo more\n' >>"$REPO/docs/e.sh"; commit "edit shell$TRAIL"
+OUT="$("$PC" run --repo "$REPO" --base "$BASE" --out-dir "$SBX/rc$N" --pack off 2>&1)"; RC=$?
+ok "N1b edited shell, pack off is BLIND exit 2" "$RC" 2
+# receipt range fields are the real range (reviewer mutant RF)
+newrepo; clean_change; pc; REC="$(cat "$SBX/rc$N/$(git -C "$REPO" rev-parse HEAD).json")"
+has "N1c receipt range_commits" "$REC" '"range_commits": 1'; has "N1c receipt merge_base" "$REC" "\"merge_base\": \"$BASE\""
+# N2 an exception excuses ONLY its own commit (reviewer mutant RE: startswith -> True)
+newrepo; printf 'a\n' >>"$REPO/docs/other.md"; sed -i 's/^| Revision | 5 |/| Revision | 6 |/' "$REPO/docs/other.md"; commit "bad one"; B1="$(git -C "$REPO" rev-parse HEAD)"
+printf 'b\n' >>"$REPO/docs/other.md"; sed -i 's/^| Revision | 6 |/| Revision | 7 |/' "$REPO/docs/other.md"; commit "bad two"; B2="$(git -C "$REPO" rev-parse HEAD)"
+printf '%s\ttrailers\tfixture reason\n' "$B1" >"$REPO/config/precheck_commit_exceptions.tsv"; commit "exception for one$TRAIL"
+pc; ok "N2 one exception, two bad commits: still RED" "$RC" 1; has "N2 names the other bad commit" "$OUT" "${B2:0:10}: no Roadmap-Item"
+case "$OUT" in *"${B1:0:10}: no Roadmap-Item"*) ok "N2 the excused commit is not named as bad" t f ;; *) ok "N2 the excused commit is not named as bad" t t ;; esac
+# N3 size: a per-PR recorded exception (commit in the range, allowed lines, reason); the key size_target is a config key
+newrepo; clean_change; FIRST="$(git -C "$REPO" rev-parse HEAD)"; seq 1 300 >"$REPO/docs/big.txt"; commit "big$TRAIL"
+pc --size-target 100; ok "N3 over the limit is RED" "$RC" 1
+printf '%s\t400\tfixture: generated listing\n' "$FIRST" >"$REPO/config/precheck_size_exceptions.tsv"; commit "size exception$TRAIL"
+pc --size-target 100; ok "N3 a recorded size exception makes it GREEN" "$RC" 0; has "N3 exception shown" "$OUT" "excepted: fixture: generated listing"
+has "N3 exception in receipt" "$(cat "$SBX/rc$N/$(git -C "$REPO" rev-parse HEAD).json")" '"check": "size"'
+printf '%s\t200\tfixture: too small a limit\n' "$FIRST" >"$REPO/config/precheck_size_exceptions.tsv"; commit "size exception too small$TRAIL"
+pc --size-target 100; ok "N3 an exception whose limit is below the real size stays RED" "$RC" 1
+printf '%s\t400\t\n' "$FIRST" >"$REPO/config/precheck_size_exceptions.tsv"; commit "size exception no reason$TRAIL"
+pc --size-target 100; ok "N3 a size exception without a reason is BLIND exit 2" "$RC" 2
+printf '%s\tmany\tfixture reason\n' "$FIRST" >"$REPO/config/precheck_size_exceptions.tsv"; commit "size exception bad number$TRAIL"
+pc --size-target 100; ok "N3 a non-numeric allowed size is BLIND exit 2" "$RC" 2
+printf 'cafe0123456789\t400\tfixture reason\n' >"$REPO/config/precheck_size_exceptions.tsv"; commit "size exception other pr$TRAIL"
+pc --size-target 100; ok "N3 a row for a commit outside this PR excuses nothing" "$RC" 1
+printf 'size_target=250\n' >"$SBX/c.conf"; git -C "$REPO" rm -q -f config/precheck_size_exceptions.tsv; commit "drop$TRAIL"
+pc --config "$SBX/c.conf"; ok "N3 size_target from the config file is honoured (RED at 250)" "$RC" 1
+printf 'size_target=2000\n' >"$SBX/c.conf"; pc --config "$SBX/c.conf"; ok "N3 a higher configured target is GREEN" "$RC" 0
+# N5 a correct Stated-Files stays true after main is merged into the branch (diff against merge-base(mb, commit))
+newrepo; git -C "$REPO" checkout -q -b pr; printf 'x\n' >>"$REPO/docs/guide.md"; sed -i 's/^| Revision | 1 |/| Revision | 2 |/' "$REPO/docs/guide.md"
+commit $'counts\n\nStated-Files: 1'"$TRAIL"
+git -C "$REPO" checkout -q main; printf 'm\n' >"$REPO/docs/main_new.txt"; commit "main moves"; BASE="$(git -C "$REPO" rev-parse main)"
+git -C "$REPO" checkout -q pr; git -C "$REPO" merge -q --no-edit main >/dev/null 2>&1
+pc; ok "N5 stated count stays GREEN after merging main" "$RC" 0
+# F9 leftover: an unwritable receipt directory is a usage/BLIND error (exit 2), not a traceback shown as RED
+newrepo; clean_change; : >"$SBX/notadir"
+OUT="$("$PC" run --repo "$REPO" --base "$BASE" --out-dir "$SBX/notadir/x" --pack off 2>&1)"; RC=$?
+ok "F9b unwritable receipt dir is exit 2" "$RC" 2; has "F9b reason" "$OUT" "receipt_dir_unwritable"
+case "$OUT" in *Traceback*) ok "F9b no traceback" t f ;; *) ok "F9b no traceback" t t ;; esac
+# N8 an exception reason with ; or ] is kept whole in the receipt
+newrepo; printf 'a\n' >>"$REPO/docs/other.md"; sed -i 's/^| Revision | 5 |/| Revision | 6 |/' "$REPO/docs/other.md"; commit "bad"; B1="$(git -C "$REPO" rev-parse HEAD)"
+printf '%s\ttrailers\tpredates rule; see [note] 12\n' "$B1" >"$REPO/config/precheck_commit_exceptions.tsv"; commit "exception$TRAIL"
+pc; ok "N8 exception with ; and ] is GREEN" "$RC" 0
+has "N8 receipt keeps the whole reason" "$(cat "$SBX/rc$N/$(git -C "$REPO" rev-parse HEAD).json")" '"reason": "predates rule; see [note] 12"'
 # ---- 22 usage ---------------------------------------------------------------------------------------
 "$PC" >/dev/null 2>&1; ok "U1 no subcommand exit 2" "$?" 2
 newrepo; OUT="$("$PC" run --repo "$REPO" --base deadbeefdead --out-dir "$SBX/rc$N" 2>&1)"; ok "U2 unresolvable base exit 2" "$?" 2
