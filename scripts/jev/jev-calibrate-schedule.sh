@@ -23,6 +23,7 @@
 # load average > JEV_CALIBRATE_MAX_LOAD_PER_CPU (default 0.7) x nproc. An unreadable signal does not block (a missing PSI
 # file means no PSI on this kernel); the gate reports what it read.
 # Env (names only): JEV_STATE_DIR, JEV_SYSTEMD_USER_DIR (default ${XDG_CONFIG_HOME:-~/.config}/systemd/user),
+#   JEV_CALIBRATE_FAILED_BACKOFF_S (default 21600: trigger and stale runs wait this long after a labeler-failed run),
 #   JEV_SYSTEMCTL (default systemctl), JEV_PSI_CPU_FILE / JEV_PSI_MEM_FILE / JEV_LOADAVG_FILE (default /proc/...), JEV_NPROC.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -73,6 +74,21 @@ do_run() {
   local kind="$1" reason n cur rec trig="${JEV_CALIBRATE_TRIGGER_N:-200}" args=(--now)
   case "$kind" in daily|weekly|trigger|stale) ;; *) echo "jev-calibrate-schedule: unknown run kind: $kind" >&2; exit 2 ;; esac
   if reason="$(host_busy)"; then log "skip kind=$kind reason=host-busy($reason)"; echo "jev-calibrate-schedule: skipped ($reason)"; exit 0; fi
+  # Back-off after labeler-failed (PR 168 review F1): the failed run keeps the sample watermark and the inputs fingerprint, so the
+  # sample-size and stale triggers would otherwise fire on EVERY tick while the labeler is down. Trigger and stale runs wait
+  # JEV_CALIBRATE_FAILED_BACKOFF_S (default 21600 = 6 h) after the failed run; the daily and weekly runs still retry.
+  if [ "$kind" = trigger ] || [ "$kind" = stale ]; then
+    local bo="${JEV_CALIBRATE_FAILED_BACKOFF_S:-21600}" lr lts now_s="${JEV_NOW_EPOCH:-$(date +%s)}"
+    case "$bo" in ''|*[!0-9]*) bo=21600 ;; esac
+    lr="$(jq -r '.result // ""' "$STATE/jev-calibration-status.json" 2>/dev/null || true)"
+    lts="$(jq -r '.last_run_ts // 0' "$STATE/jev-calibration-status.json" 2>/dev/null || echo 0)"
+    case "$lts" in ''|*[!0-9]*) lts=0 ;; esac
+    if [ "$lr" = labeler-failed ] && [ $((now_s - lts)) -lt "$bo" ]; then
+      log "skip kind=$kind reason=labeler-failed-backoff(last_run_ts=$lts<${bo}s)"
+      echo "jev-calibrate-schedule: last run was labeler-failed; $kind runs wait ${bo}s (daily and weekly runs still retry)"
+      exit 0
+    fi
+  fi
   if [ "$kind" = trigger ]; then
     n="$(new_samples)"
     if [ "${n:-0}" -lt "$trig" ]; then log "skip kind=trigger reason=below-threshold(new=$n<$trig)"; echo "jev-calibrate-schedule: $n new samples < $trig"; exit 0; fi

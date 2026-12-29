@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-29T17:50:00Z |
+| Last modified | 2026-12-29T19:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -56,6 +56,7 @@ which turns a threshold into a coin flip.
 | `0` | report produced — **promotion is data, not an exit code** |
 | `1` | nothing to calibrate (no decisions / no calibratable rows) |
 | `2` | usage error, or a required tool missing (cannot determine) |
+| `3` | `labeler-failed`: every label call of the run failed (zero labeled, at least one error). Nothing is promoted or demoted by such a run |
 
 The `0`-on-nothing-promoted rule matters: a run that labelled 30 rows and promoted nothing is a
 successful run. Signalling it as a failure would pressure the next operator into lowering the floor.
@@ -68,7 +69,7 @@ nothing was calibratable), schema version 1:
 | Field | Meaning |
 | --- | --- |
 | `last_run_ts` | `NOW` of the last run |
-| `result` | `calibrated` \| `nothing-calibratable` \| `no-decisions` \| `labeler-failed` (all label calls failed: exit 3, extra `labeler` = `{cause, errors, alias}` with a cause class `authentication` or `unavailable`, per-type reason `labeler-failed (<cause>)`, `samples_watermark_ts` NOT advanced so the samples are labeled again once the labeler works; a partial failure is unchanged) |
+| `result` | `calibrated` \| `nothing-calibratable` \| `no-decisions` \| `labeler-failed` (all label calls failed: exit 3, extra `labeler` = `{cause, errors, alias}` with a cause class `authentication` or `unavailable`, per-type reason `labeler-failed (<cause>)`, `samples_watermark_ts` and `inputs_fingerprint` NOT advanced so the samples are labeled again once the labeler works; a partial failure is unchanged) |
 | `floor`, `min_sample` | the thresholds in force for this run |
 | `rows` | `{total, calibratable, skipped_uncalibratable}` |
 | `per_type` | per type: `{n, agreement, promoted, mode, reason}` |
@@ -83,7 +84,7 @@ nothing was calibratable), schema version 1:
   because a silent demotion looks identical to a type that was never promoted.
 - `--dry-run` writes no status file. A reader that treats "no status file" as "never calibrated" is
   correct after a dry run and wrong after a successful one — check `result`.
-- `labeler-failed` (exit 3) means NO label call worked, for example because the labeler alias login expired; fix the alias (or set `MAIN_LLM_ALIAS`) and re-run. The scheduler passes exit 3 through, so the timer unit shows as failed. The thresholds file is still written as before.
+- `labeler-failed` (exit 3) means NO label call worked, for example because the labeler alias login expired; fix the alias (or set `MAIN_LLM_ALIAS`) and re-run. The scheduler passes exit 3 through, so the timer unit shows as failed; after it the `trigger` and `stale` runs wait `JEV_CALIBRATE_FAILED_BACKOFF_S` (default 21600 = 6 h; `0` disables the wait) while the daily and weekly runs still retry. A failed run keeps `samples_watermark_ts` and `inputs_fingerprint`, and it does not rewrite thresholds when the inputs (constitution revision, decision model) are unchanged since they were earned: promotion stays as it was and the status reports it. When the inputs changed, a promoted type is demoted to shadow as before (a stale enforce threshold must not run under changed rules); a repeated failed run then rewrites nothing. The banner and the daily report print `labeler-failed` and the cause class.
 - `nothing-calibratable` is a real, recorded outcome. It is how you distinguish "the sampler is
   broken" from "the layer logged no decisions".
 - The claude_toolkit calibrator's `decisions.lock.json` is **not** this tool's lock; a lock file

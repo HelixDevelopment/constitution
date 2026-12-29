@@ -68,10 +68,10 @@ case "$(jq -r .per_type.gate.reason "$ST")" in *labeler-failed*authentication*) 
 assert_contains "$T/e" "labeler-failed" "F1 stderr says labeler-failed"
 assert_contains "$T/o" "labeler-failed" "F1 report says labeler-failed"
 assert_not_contains "$ST" "TOKEN-SECRET-123" "F1 no labeler output in status"
-assert_not_contains "$THR" "TOKEN-SECRET-123" "F1 no labeler output in thresholds"
 assert_not_contains "$T/o" "TOKEN-SECRET-123" "F1 no labeler output in report"
 assert_not_contains "$T/e" "TOKEN-SECRET-123" "F1 no labeler output on stderr"
-assert_eq false "$(jq -r .per_type.gate.promoted "$THR")" "F1 nothing promoted"
+assert_file_absent "$THR" "F1 nothing was promoted before: a failed run writes no thresholds file"
+assert_eq x "$(jq -r .inputs_fingerprint "$ST")" "F3 a failed run keeps the PREVIOUS inputs fingerprint (the stale trigger is not used up)"
 
 # F2 unavailable
 run_cal "$DOWNF"
@@ -104,4 +104,84 @@ run_cal "$AUTHF" --dry-run
 assert_rc 3 "$rc" "F5 dry-run + failing labeler: rc 3"
 assert_file_absent "$ST" "F5 dry-run writes no status"
 assert_eq "$(cat "$T/thr.before")" "$(cat "$THR")" "F5 dry-run leaves thresholds untouched"
+
+# ---- review round 1 (PR 168) ---------------------------------------------------------------------------------------
+fp_status() { jq -r .inputs_fingerprint "$ST"; }
+good_run() { : > "$SMP"; sample 40 100 yes yes; JEV_MODEL="$1" JEV_CALIBRATE_ALIAS_CMD="$GOODF" bash "$CAL" --now --sample 100 >"$T/o" 2>"$T/e"; rc=$?; }
+fail_run() { # fail_run <model> <labeler>
+  JEV_MODEL="$1" JEV_CALIBRATE_ALIAS_CMD="$2" bash "$CAL" --now --sample 100 >"$T/o" 2>"$T/e"; rc=$?; }
+rm -f "$ST" "$THR"; rm -f "$JEV_CONFIG_DIR"/jev-thresholds.[0-9]*.json "$JEV_EVIDENCE_DIR"/jev-thresholds.[0-9]*.json
+# G1 promoted type + failed run, SAME inputs: thresholds untouched (bytes), no backup, no demotion record, status shows the retained state
+good_run modelA
+assert_eq enforce "$(jq -r .per_type.gate.mode "$THR")" "G1 precondition: gate promoted"
+cp "$THR" "$T/thr.g1"; nb="$(ls "$JEV_CONFIG_DIR"/jev-thresholds.[0-9]*.json 2>/dev/null | wc -l)"
+JEV_NOW_EPOCH=1700000100 fail_run modelA "$AUTHF"
+assert_rc 3 "$rc" "G1 failed run rc 3"
+assert_eq "$(cat "$T/thr.g1")" "$(cat "$THR")" "G1 thresholds file byte-identical after a failed run (same inputs)"
+assert_eq "$nb" "$(ls "$JEV_CONFIG_DIR"/jev-thresholds.[0-9]*.json 2>/dev/null | wc -l)" "G1 no backup churn"
+assert_eq "[]" "$(jq -c .demoted "$ST")" "G1 no demotion recorded"
+assert_not_contains "$T/e" "DEMOTED" "G1 no DEMOTED line on stderr"
+assert_eq "true enforce" "$(jq -r '"\(.per_type.gate.promoted) \(.per_type.gate.mode)"' "$ST")" "G1 status reports the RETAINED promotion"
+fp_good="$(fp_status)"
+# G3 the fingerprint recorded by the good run survives a failed run on another model; a retry on a working labeler is then not 'unchanged'
+JEV_NOW_EPOCH=1700000200 fail_run modelB "$AUTHF"
+assert_eq "$fp_good" "$(fp_status)" "G3 failed run on a CHANGED model keeps the earlier fingerprint"
+# G2 inputs CHANGED + failed run: the existing demotion applies (a stale enforce threshold must not run under changed rules)
+assert_eq false "$(jq -r .per_type.gate.promoted "$THR")" "G2 changed inputs + failed labeler: demoted to shadow"
+assert_eq '["gate"]' "$(jq -c .demoted "$ST")" "G2 demotion recorded"
+assert_contains "$T/e" "DEMOTED type 'gate'" "G2 demotion is loud"
+# G7 a second failed run when nothing is promoted any more: no rewrite of thresholds, no backup churn
+cp "$THR" "$T/thr.g7"; nb="$(ls "$JEV_CONFIG_DIR"/jev-thresholds.[0-9]*.json 2>/dev/null | wc -l)"
+JEV_NOW_EPOCH=1700000300 fail_run modelB "$AUTHF"
+assert_eq "$(cat "$T/thr.g7")" "$(cat "$THR")" "G7 repeated failed run leaves the (already demoted) thresholds untouched"
+assert_eq "$nb" "$(ls "$JEV_CONFIG_DIR"/jev-thresholds.[0-9]*.json 2>/dev/null | wc -l)" "G7 no backup churn on repeat"
+
+# G4 classification from the labeler's own error text only
+cls() { # cls <fixture-body> -> cause
+  local f="$T/cls-labeler"; printf '#!/usr/bin/env bash\ncat >/dev/null\n%s\nexit 1\n' "$1" > "$f"; chmod +x "$f"
+  : > "$SMP"; sample 3 7000 yes yes; rm -f "$ST"
+  JEV_CALIBRATE_ALIAS_CMD="$f" bash "$CAL" --now --sample 3 >"$T/o" 2>"$T/e"; jq -r .labeler.cause "$ST"; }
+assert_eq unavailable "$(cls 'echo "the credential file at the usual path is described in the docs"')" "G4 prose about a credential file is NOT authentication"
+assert_eq unavailable "$(cls 'echo "request exceeded the time limit"')" "G4 a request time limit is unavailable"
+assert_eq unavailable "$(cls 'echo "no such model in catalog in region"')" "G4 'in region' prose is not a login"
+assert_eq authentication "$(cls 'echo "Failed to authenticate: this login reached its time limit and cannot be renewed. Run auth login"')" "G4 the real expired-login text is authentication"
+assert_eq authentication "$(cls 'echo "Failed to authenticate"; head -c 300000 /dev/zero | tr "\\0" "x"')" "G4 an auth error followed by 300 KB of output is still authentication"
+assert_eq authentication "$(cls 'head -c 300000 /dev/zero | tr "\\0" "x"; echo; echo "Failed to authenticate"')" "G4 large output followed by an auth error at the tail is authentication"
+assert_eq authentication "$(cls 'echo "HTTP 401 Unauthorized" >&2')" "G4 an error on stderr counts"
+assert_not_contains "$ST" "Unauthorized" "G4 no labeler text stored"
+
+# G4b the cause is decided by the majority of the failed calls, not by one row
+printf '#!/usr/bin/env bash\ncat >/dev/null\nn=$(cat "%s/cnt" 2>/dev/null || echo 0); echo $((n+1)) > "%s/cnt"\n[ "$n" -eq 0 ] && echo "Failed to authenticate"\nexit 1\n' "$T" "$T" > "$T/mixed"; chmod +x "$T/mixed"
+: > "$SMP"; sample 6 7500 yes yes; rm -f "$ST" "$T/cnt"
+JEV_CALIBRATE_ALIAS_CMD="$T/mixed" bash "$CAL" --now --sample 6 >"$T/o" 2>"$T/e"
+assert_eq unavailable "$(jq -r .labeler.cause "$ST")" "G4b one auth-looking call among six unavailable ones: unavailable"
+
+# G5 two types: one fails entirely, the other labels -> NOT labeler-failed (a run that only tallies the last type is wrong)
+: > "$SMP"; sample 5 8000 bad yes; for i in 1 2 3; do jq -nc --argjson ts $((8100+i)) '{ts:$ts,question:"q",question_type:"zzz",criteria:{yes:"y",no:"n"},state_text:"s GT:yes",answer:"yes",confidence:0.95}' >> "$SMP"; done
+rm -f "$ST"; JEV_CALIBRATE_ALIAS_CMD="$HALFF" bash "$CAL" --now --sample 100 >"$T/o" 2>"$T/e"; rc=$?
+assert_rc 0 "$rc" "G5 one type labeled, another fully failed: rc 0"
+assert_eq calibrated "$(jq -r .result "$ST")" "G5 result calibrated"
+# and the reverse order of the types (the failing type last)
+: > "$SMP"; for i in 1 2 3; do jq -nc --argjson ts $((8100+i)) '{ts:$ts,question:"q",question_type:"aaa",criteria:{yes:"y",no:"n"},state_text:"s GT:yes",answer:"yes",confidence:0.95}' >> "$SMP"; done; sample 5 8000 bad yes
+rm -f "$ST"; JEV_CALIBRATE_ALIAS_CMD="$HALFF" bash "$CAL" --now --sample 100 >"$T/o" 2>"$T/e"; rc=$?
+assert_eq calibrated "$(jq -r .result "$ST")" "G5 same with the failing type sorted last"
+
+# G6 the alias recorded is the alias used
+: > "$SMP"; sample 3 9000 yes yes; rm -f "$ST"
+JEV_CALIBRATE_ALIAS_CMD="$AUTHF" bash "$CAL" --now --sample 3 --alias myalias >"$T/o" 2>"$T/e"
+assert_eq myalias "$(jq -r .labeler.alias "$ST")" "G6 status names the alias that failed"
+
+# H1 (F5) the failure is visible in the banner and the daily report; a normal result prints as before
+SD="$(dirname "$CAL")"; BN="$SD/jev-banner.sh"; RP="$SD/jev-report.sh"
+: > "$SMP"; sample 3 9500 yes yes; rm -f "$ST"
+JEV_CALIBRATE_ALIAS_CMD="$AUTHF" bash "$CAL" --now --sample 3 >/dev/null 2>&1
+bash "$BN" >"$T/b.out" 2>"$T/b.err"
+assert_contains "$T/b.out" "labeler-failed" "H1 banner names labeler-failed"
+assert_contains "$T/b.out" "authentication" "H1 banner names the cause class"
+export JEV_REPORT_DIR="$T/reports" JEV_PROJECT_DIR="$T/proj"; mkdir -p "$T/proj"
+( cd "$T/proj" && bash "$RP" --no-live-credits >"$T/r.out" 2>"$T/r.err" )
+assert_contains "$(ls "$JEV_REPORT_DIR"/jev-report-*.md | head -1)" "labeler-failed" "H1 daily report names labeler-failed"
+JEV_CALIBRATE_ALIAS_CMD="$GOODF" bash "$CAL" --now --sample 3 >/dev/null 2>&1
+bash "$BN" >"$T/b2.out" 2>/dev/null
+assert_not_contains "$T/b2.out" "labeler-failed" "H1 a healthy run prints no labeler-failed text"
 finish

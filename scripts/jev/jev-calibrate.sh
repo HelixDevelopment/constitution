@@ -219,7 +219,7 @@ fi
 
 : > "$TMPD/frags.tsv"     # type <TAB> compact-json-entry
 : > "$TMPD/report.tsv"
-DEMOTED=""
+DEMOTED=""; : > "$TMPD/demote.msgs"
 LAB_OK=0; LAB_ERR=0; ERR_AUTH=0   # run-wide label tallies: all-failed (LAB_OK 0, LAB_ERR > 0) is the labeler-failed outcome
 
 while IFS= read -r type; do
@@ -240,8 +240,12 @@ while IFS= read -r type; do
     label="$(printf '%s' "$out" | grep -o '{[^{}]*}' | tail -1 | jq -r '.label // empty' 2>/dev/null || true)"
     if [ -z "$label" ]; then
       n_errors=$((n_errors + 1))   # parse failure: counted, never guessed
-      # cause class only (never the text): an authentication-looking reply, else unavailable
-      if printf '%s\n' "$out" | cat - "$TMPD/label.err" 2>/dev/null | grep -qiE 'authenticat|log ?in|unauthori[sz]ed|\b40[13]\b|credential|token (has )?expired|time limit'; then ERR_AUTH=$((ERR_AUTH + 1)); fi
+      # cause class only (never the text), from the labeler's own error text: bounded head and tail of its stdout and stderr,
+      # read from a FILE (a closed pipe must not turn a match into a miss). Narrow phrases only: prose that merely mentions a
+      # credential file, a request time limit or "in region" is NOT an authentication failure.
+      { printf '%s\n' "$out"; cat "$TMPD/label.err" 2>/dev/null; } > "$TMPD/label.all"
+      { head -c 2000 "$TMPD/label.all"; printf '\n'; tail -c 2000 "$TMPD/label.all"; } > "$TMPD/label.ht"
+      if grep -qiE 'failed to authenticate|authentication (failed|error|required)|not logged in|auth login|login (has )?(expired|reached its time limit)|unauthori[sz]ed|invalid (x-)?api[ -]?key|(http|status)[ :=]*40[13]\b|\b40[13] (unauthorized|forbidden)|credentials? (are |is )?(expired|invalid|rejected)' "$TMPD/label.ht"; then ERR_AUTH=$((ERR_AUTH + 1)); fi
       continue
     fi
     n_labeled=$((n_labeled + 1))
@@ -275,7 +279,7 @@ while IFS= read -r type; do
   was="$(prev_promoted "$type")"
   if [ "$was" = "true" ] && [ "$promoted" = "false" ]; then
     DEMOTED="$DEMOTED$type "
-    echo "jev-calibrate: DEMOTED type '$type' — reverts to shadow ($reason)" >&2
+    printf "jev-calibrate: DEMOTED type '%s' — reverts to shadow (%s)\n" "$type" "$reason" >> "$TMPD/demote.msgs"   # printed after the labeler-failed decision
   fi
 
   frag="$(jq -cn --argjson thr "$rec_threshold" --argjson n "$n_labeled" --argjson le "$n_errors" \
@@ -302,21 +306,36 @@ while IFS= read -r type; do
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$type" "$n_labeled" "$agreement" "$rec_threshold" "$promoted" "$reason" >> "$TMPD/report.tsv"
 done < "$TMPD/types.txt"
 
-touch "$TMPD/epfrags.jsonl"
 
-# labeler-failed: EVERY label call of the run failed. Only the reason text changes (promotion logic is untouched); the cause
-# is a class, never labeler output.
-LABELER_JSON="null"
+# labeler-failed: EVERY label call of the run failed. Promotion logic is untouched; a run with zero labels is no evidence about
+# agreement, so (a) the cause is a CLASS only, never labeler output, (b) the sample watermark AND the recorded inputs
+# fingerprint stay as they were (the samples and the stale trigger are not used up), (c) thresholds already earned are kept
+# while the inputs they were earned against are unchanged (nothing is written, nothing is demoted), and (d) when the inputs
+# changed (constitution revision or decision model, §11.4.285) a stale enforce threshold must not keep running, so the existing
+# demotion applies - but only when something is promoted, so a repeated failed run rewrites nothing.
+LABELER_JSON="null"; SKIP_THRESHOLDS_WRITE=0; RETAINED=""
 if [ "$LAB_OK" -eq 0 ] && [ "$LAB_ERR" -gt 0 ]; then
-  if [ "$ERR_AUTH" -gt 0 ]; then LF_CAUSE=authentication; else LF_CAUSE=unavailable; fi
+  if [ $((ERR_AUTH * 2)) -ge "$LAB_ERR" ]; then LF_CAUSE=authentication; else LF_CAUSE=unavailable; fi
   LF_REASON="labeler-failed ($LF_CAUSE)"
+  PREV_FP="$(jq -r '.inputs_fingerprint // ""' "$STATUS" 2>/dev/null || true)"
+  if [ -n "$PREV_FP" ] && [ "$PREV_FP" != "unknown" ] && [ "$PREV_FP" = "${INPUTS_FP:-}" ]; then
+    : > "$TMPD/demote.msgs"; DEMOTED=""; SKIP_THRESHOLDS_WRITE=1
+    RETAINED="$JEV_CONFIG_DIR/jev-thresholds.json"; [ -f "$RETAINED" ] || RETAINED="$JEV_EVIDENCE_DIR/jev-thresholds.json"
+    [ -f "$RETAINED" ] || RETAINED=""
+  elif [ -z "$DEMOTED" ]; then
+    SKIP_THRESHOLDS_WRITE=1   # nothing promoted: nothing to demote, nothing to rewrite
+  fi
   jq -Rr --arg r "$LF_REASON" 'split("\t") as $a | $a[0] + "\t" + ($a[1] | fromjson | .reason = $r | tojson)' "$TMPD/frags.tsv" > "$TMPD/frags.f"
   awk -F'\t' -v OFS='\t' -v r="$LF_REASON" '{ $6 = r } 1' "$TMPD/report.tsv" > "$TMPD/report.f"
   mv "$TMPD/frags.f" "$TMPD/frags.tsv"; mv "$TMPD/report.f" "$TMPD/report.tsv"
   LABELER_JSON="$(jq -cn --arg c "$LF_CAUSE" --argjson e "$LAB_ERR" --arg a "$ALIAS" '{cause:$c, errors:$e, alias:$a}')"
-  SAMPLES_WM="$(prev_wm)"   # not advanced: these samples were never labeled and must be retried
-  echo "jev-calibrate: labeler-failed ($LF_CAUSE): all $LAB_ERR label call(s) failed; nothing labeled, sample watermark NOT advanced (alias $ALIAS, source $ALIAS_SOURCE)" >&2
+  SAMPLES_WM="$(prev_wm)"; INPUTS_FP="$PREV_FP"
+  echo "jev-calibrate: labeler-failed ($LF_CAUSE): all $LAB_ERR label call(s) failed; nothing labeled, sample watermark and inputs fingerprint NOT advanced (alias $ALIAS, source $ALIAS_SOURCE)" >&2
+  [ -z "$RETAINED" ] || echo "jev-calibrate: thresholds earned against the same inputs are kept unchanged ($RETAINED)" >&2
 fi
+cat "$TMPD/demote.msgs" >&2
+
+touch "$TMPD/epfrags.jsonl"
 OUTPUT="$(jq -Rn --argjson now "$NOW" --argjson floor "$FLOOR" --argjson min "$MIN_SAMPLE" --argjson sample "$SAMPLE" \
   '{version:1, calibrated_at:$now, floor:$floor, min_sample:$min, sample_per_type:$sample,
     per_type: ([inputs | split("\t") | {key:.[0], value:(.[1] | fromjson)}] | from_entries)}' < "$TMPD/frags.tsv")"
@@ -339,11 +358,16 @@ write_thresholds() { # atomic write (through a symlink); the previous file is ke
 
 if [ "$DRY_RUN" = "0" ]; then
   mkdir -p "$JEV_CONFIG_DIR" "$JEV_EVIDENCE_DIR"
-  write_thresholds "$JEV_CONFIG_DIR/jev-thresholds.json"
-  write_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json"
+  if [ "$SKIP_THRESHOLDS_WRITE" = "0" ]; then
+    write_thresholds "$JEV_CONFIG_DIR/jev-thresholds.json"
+    write_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json"
+  fi
   _res=calibrated; [ "$LABELER_JSON" = "null" ] || _res=labeler-failed
-  write_status "$_res" "$TOTAL_ROWS" "$CAL_ROWS" "$SKIPPED" \
-    "$(jq -c '.per_type | map_values({n, agreement, promoted, mode, reason})' <<<"$OUTPUT")" "$DEMOTED" "$SAMPLES_WM" "$LABELER_JSON"
+  _pt="$(jq -c '.per_type | map_values({n, agreement, promoted, mode, reason})' <<<"$OUTPUT")"
+  if [ -n "$RETAINED" ]; then   # retained thresholds: the status reports what is really in force
+    _pt="$(jq -c --slurpfile r "$RETAINED" 'with_entries(.value += (($r[0].per_type[.key] // {}) | {n, agreement, promoted, mode} | with_entries(select(.value != null))))' <<<"$_pt")"
+  fi
+  write_status "$_res" "$TOTAL_ROWS" "$CAL_ROWS" "$SKIPPED" "$_pt" "$DEMOTED" "$SAMPLES_WM" "$LABELER_JSON"
 fi
 
 echo "jev-calibrate report (calibrated_at=$NOW floor=$FLOOR min_sample=$MIN_SAMPLE sample=$SAMPLE)"

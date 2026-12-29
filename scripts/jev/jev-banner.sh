@@ -50,7 +50,7 @@ summary_lines() { # prints up to 8 lines
          + (if .credits.typesafe.tokens_logged then ", \(.credits.typesafe.tokens_logged.total_tokens) tokens logged" else "" end)) end)),
     ("Calibration: " + (if .calibration_summary then
          (if .calibration_summary.schema_ok then
-            "last run \(.calibration_summary.last_run // "?"), promoted \((.calibration_summary.promoted // []) | join(",") | if . == "" then "none" else . end), demoted \((.calibration_summary.demoted // []) | join(",") | if . == "" then "none" else . end), agreement \(.calibration_summary.agreement // "n/a")"
+            "last run \(.calibration_summary.last_run // "?"), promoted \((.calibration_summary.promoted // []) | join(",") | if . == "" then "none" else . end), demoted \((.calibration_summary.demoted // []) | join(",") | if . == "" then "none" else . end), agreement \(.calibration_summary.agreement // "n/a")" + (if .calibration_summary.result == "labeler-failed" then " - result labeler-failed (cause \(.calibration_summary.labeler_cause // "unknown")): no labels this run, nothing re-calibrated" else "" end)
           else "UNREADABLE SCHEMA (jev-calibration-status.json lacks last_run_ts/per_type; see docs/jev/calibration-state-schema.md)" end)
        elif .calibration_age_s != null then "thresholds age \(.calibration_age_s)s (no calibration status file)"
        else "UNKNOWN (no calibration status; shadow only)" end)),
