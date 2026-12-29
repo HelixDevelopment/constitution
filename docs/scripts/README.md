@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
 **Revision:** 46
-**Last modified:** 2026-12-28T00:00:00Z
+**Last modified:** 2026-12-28T12:30:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -955,6 +955,9 @@ the carriers (with a stated token estimate), the frozen probe corpus and the BEF
 | [cm_live_ab_harness_mutation_test](cm_live_ab_harness_mutation_test.md) | Paired §1.1 test of the gate. |
 | [operator_trims](operator_trims.md) | WP11 operator-configuration trims: `plan` (read-only measurement), `apply` (verified timestamped backup, then guarded write) and `undo` for the user-scope `CLAUDE.md` anchor list and plugin enablement; hook texts are reported only. |
 | [operator_trims_py](operator_trims_py.md) | The engine behind `operator_trims.sh`. |
+| [pr_metrics](pr_metrics.md) | WP-S0: records PR measurement events to an append-only journal outside the tree, reports merged-PR metrics, compares with the frozen speed baseline; `UNKNOWN` for missing data. |
+| [test_pr_metrics](test_pr_metrics.md) | The golden, negative-control and real-history suite for `pr_metrics.py`. |
+| [test_pr_metrics_mutation](test_pr_metrics_mutation.md) | Ten paired mutants of `pr_metrics.py`; each must fail the suite. |
 | [test_operator_trims](test_operator_trims.md) | The suite for `operator_trims.sh`, written before the tool; fixture HOMEs only. |
 | [test_operator_trims_mutation](test_operator_trims_mutation.md) | Paired mutants of `operator_trims.py`; each must make the suite fail. |
 
@@ -994,6 +997,22 @@ Deterministic task-aware router, shadow mode only, with an allow-list command an
 | [test_governance_subset_bounded](test_governance_subset_bounded.md) | Suite for the bounded fallback of `governance_subset.py`. |
 | [cm_context_router](cm_context_router.md) | Gate `CM-CONTEXT-ROUTER-SHADOW`. |
 | [cm_context_router_mutation_test](cm_context_router_mutation_test.md) | Paired §1.1 test of the router gate. |
+
+### Context delivery hook (WP4)
+
+Delivery hook, ledger and blocking table of the context-efficiency plan; registered nowhere (WP10).
+
+| Script | Purpose |
+| --- | --- |
+| [context_hook](context_hook.md) | Delivery hook (`.py`) and its crash-safe wrapper (`.sh`): rule cards once per agent key, fail-closed blocking of high-risk action classes. |
+| [delivery_log](delivery_log.md) | Hash-chained per-session delivery ledger and the `report` CLI. |
+| [context_declare](context_declare.md) | Declares a phase, class or rule ids for the next hook event. |
+| [context_brief](context_brief.md) | Prints the rule-card block for a subagent brief. |
+| [hook_cases](hook_cases.md) | Behaviour cases of the hook. |
+| [test_context_hook](test_context_hook.md) | Shell entry of the hook suite. |
+| [test_context_hook_mutation](test_context_hook_mutation.md) | 55 paired mutants of the hook, ledger, wrapper and tables. |
+| [cm_context_delivery](cm_context_delivery.md) | Gate `CM-CONTEXT-DELIVERY`. |
+| [cm_context_delivery_mutation_test](cm_context_delivery_mutation_test.md) | Paired §1.1 test of the gate. |
 
 ## Link hygiene
 

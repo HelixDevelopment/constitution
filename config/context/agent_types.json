@@ -1,0 +1,11 @@
+{
+ "_note": "Subagent types and what SubagentStart delivers (plan section 2.4). The input has agent_id and agent_type but no task prompt. 'l0' true: the type starts without project instructions, so the whole of L0 (progressive/core.md) is delivered with the status line, outside the per-context budget and within 9,000 characters. 'skip' true: project hooks do not run for the type or it only fetches pages, so nothing is delivered. 'anchors' are delivered as cards. An unlisted type takes 'default'.",
+ "default": {"l0": false, "skip": false, "anchors": []},
+ "types": {
+  "Explore": {"l0": true, "skip": false, "anchors": []},
+  "Plan": {"l0": true, "skip": false, "anchors": []},
+  "web-fetch": {"l0": false, "skip": true, "anchors": []},
+  "pr-review-toolkit:code-reviewer": {"l0": false, "skip": false, "anchors": ["11.4.142", "11.4.209"]},
+  "claude-code-guide": {"l0": true, "skip": false, "anchors": []}
+ }
+}

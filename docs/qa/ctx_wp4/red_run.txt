@@ -1,0 +1,45 @@
+FAIL seams_replay_every_event: AssertionError:  (line 175)
+FAIL card_once_per_agent_key_and_again_after_compaction: AssertionError: second prompt re-sent a card: [] (line 196)
+FAIL card_never_satisfies_a_high_risk_check: AssertionError:  (line 211)
+FAIL golden_block_then_clear_for_every_class: AssertionError: recursive-delete not blocked (line 219)
+ok   read_only_commands_are_never_blocked
+FAIL partial_read_is_not_full_and_two_reads_cover: AssertionError: a partial read counted as full (line 245)
+FAIL read_whose_last_line_did_not_arrive_is_not_credited: AssertionError:  (line 255)
+FAIL read_of_a_file_that_is_not_a_rule_file_is_ignored: AssertionError: a copy of a rule outside the rule directory counted (line 274)
+FAIL load_rule_credits_full_only_with_the_whole_text: AssertionError: a truncated load_rule result counted (line 285)
+FAIL changed_rule_text_voids_the_credit: AssertionError: a changed rule file kept its credit (line 298)
+FAIL parent_full_read_does_not_unblock_a_child: AssertionError:  (line 309)
+FAIL child_with_proven_state_can_act_and_is_blocked_after_compaction: AssertionError:  (line 320)
+FAIL child_post_compact_event_resets_its_ledger: AssertionError: PostCompact did not reset the child (line 331)
+FAIL child_with_unreadable_transcript_is_blocked_even_with_full: AssertionError:  (line 342)
+FAIL child_whose_read_had_unknown_state_never_becomes_proven_later: AssertionError:  (line 355)
+FAIL parallel_children_and_sessions_keep_separate_ledgers: AssertionError: child 2 used child 1's reads (line 364)
+FAIL subagent_start_without_prompt_gives_status_and_l0_for_bare_types: AssertionError: Explore did not get the whole of L0 (line 376)
+ok   l0_at_subagent_start_is_not_charged_to_the_context_budget
+FAIL agent_tool_brief_adds_cards_and_keeps_every_field: JSONDecodeError: Expecting value: line 1 column 1 (char 0) (line 363)
+FAIL unreadable_catalog_blocks_delete_and_allows_status: AssertionError:  (line 422)
+FAIL unreadable_or_edited_ledger_blocks_a_risky_class_only: FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/hookcases.y02bx8ll/state21/ledger-8295c04956775b6dcf09f68d.jsonl' (line 434)
+FAIL truncated_ledger_chain_is_detected: FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/hookcases.y02bx8ll/state22/ledger-28adc54646d0380b17472717.jsonl' (line 450)
+FAIL unknown_class_in_the_table_blocks: AssertionError: a class with no table row did not block (line 468)
+ok   check_data_passes_on_the_repository
+FAIL stale_catalog_blocks_high_risk_even_after_reads: AssertionError:  (line 487)
+FAIL missing_session_id_blocks_risky_and_allows_the_rest: AssertionError:  (line 498)
+FAIL malformed_inputs_fail_closed_with_exit_codes: AssertionError:  (line 506)
+FAIL recovery_paths_are_never_blocked: AssertionError: recovery exemption leaked: 'context_mode.sh status; rm -rf x' (line 527)
+FAIL dual_mode_logs_only_status_and_never_blocks_or_injects: AssertionError:  (line 537)
+FAIL monolith_mode_is_silent_and_unknown_mode_is_stated: AssertionError:  (line 553)
+ok   output_never_exceeds_9000_characters
+FAIL pending_cards_arrive_at_the_next_event: IndexError: list index out of range (line 578)
+ok   per_context_budget_defers_cards
+FAIL source_compact_redelivers_dropped_cards_and_resets_full_credit: AssertionError: dropped cards were not delivered again (line 602)
+FAIL ledger_holds_hashes_and_ids_only: FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/hookcases.y02bx8ll/state37/ledger-d91a9fee1bc69500a80ccb82.jsonl' (line 615)
+ok   output_is_byte_identical_over_repeated_runs
+ok   pathological_input_stays_inside_the_time_bound
+FAIL large_ledger_and_transcript_are_bounded: AssertionError:  (line 658)
+FAIL declaration_only_adds_and_is_consumed: AssertionError: a declared class must apply (line 672)
+ok   context_declare_validates_and_writes
+FAIL context_brief_prints_the_card_block: AssertionError:  (line 696)
+FAIL report_lists_missing_anchors_per_agent_key: AssertionError:  (line 711)
+FAIL wrapper_exit_codes_and_python_outage: AssertionError:  (line 723)
+FAIL settings_fragment_is_valid_and_registers_nothing: FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.7GkEQ3ht9U/scripts/skill_activation/settings.session-init.fragment.json' (line 746)
+8 passed, 36 failed

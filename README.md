@@ -1,6 +1,6 @@
 # Helix Constitution
 
-![Version](https://img.shields.io/badge/version-v74--pre--2-amber?color=ffbf00) ![Anchors](https://img.shields.io/badge/anchors-317-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-364%2F364_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-379-green) ![Progressive](https://img.shields.io/badge/progressive-332_rules-green) ![Submodules](https://img.shields.io/badge/submodules-29%2F29_linked-green) ![Twins](https://img.shields.io/badge/twins-7%2F7_current-green) ![Readiness](https://img.shields.io/badge/readiness-attention-amber?color=ffbf00) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/HelixDevelopment/constitution)
+![Version](https://img.shields.io/badge/version-v74--pre--2-amber?color=ffbf00) ![Anchors](https://img.shields.io/badge/anchors-317-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-365%2F365_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-380-green) ![Progressive](https://img.shields.io/badge/progressive-332_rules-green) ![Submodules](https://img.shields.io/badge/submodules-29%2F29_linked-green) ![Twins](https://img.shields.io/badge/twins-7%2F7_current-green) ![Readiness](https://img.shields.io/badge/readiness-attention-amber?color=ffbf00) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/HelixDevelopment/constitution)
 
 <p align="center">
   <img src="assets/helix-seal-512.png" alt="Helix Constitution seal" width="200">
@@ -811,6 +811,7 @@ when it does not behave as documented.
 | SonarQube registry authentication | [manual](docs/manuals/sonarqube_registry_auth_manual.md) | [guide](docs/guides/sonarqube_registry_auth_guide.md) | [FAQ](docs/faq/sonarqube_registry_auth_faq.md) |
 | Destructive-path safeguard (§11.4.287) | [manual](docs/manuals/destructive_path_safeguard_manual.md) | [guide](docs/guides/destructive_path_safeguard.md) | [FAQ](docs/faq/destructive_path_safeguard_faq.md) |
 | Review speed rules (§11.4.276(J)) | — | [guide](docs/guides/review_speed_process.md) | — |
+| PR delivery metrics and speed baseline (WP-S0) | — | [guide](docs/guides/pr_metrics_guide.md) | — |
 | Dependency manifests (§11.4.31) | [manual](docs/manuals/dependency_manifest_manual.md) | [guide](docs/guides/dependency_manifest_user_guide.md) | [FAQ](docs/faq/dependency_manifest_faq.md) |
 | Upstream sync and parity | [manual](docs/manuals/sync_upstreams_manual.md) | [guide](docs/guides/sync_upstreams_user_guide.md) | [FAQ](docs/faq/sync_upstreams_faq.md) |
 | Extensions: skills, MCP, per-platform wiring (§11.4.228) | [manual](docs/manuals/extensions_manual.md) | [guide](docs/guides/extensions_guide.md) | [FAQ](docs/faq/extensions_faq.md) |
