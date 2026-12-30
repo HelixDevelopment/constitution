@@ -960,7 +960,7 @@ MUTS = [
                         "                if False:\n                    raise UnsafeFile(f\"{where}: a symlink owned by uid {int(st.st_uid)} -- not followed\"")],
      T_SUP, {}, "NOT ok [R12WALK-flink]"),                      # rule 2: another uid's symlink followed
     ("V4R12-M5", SUP, [("    fd, real = _walk(head or \".\")\n", "    fd, real = os.open(head or \".\", os.O_PATH | os.O_CLOEXEC), os.path.realpath(head or \".\")\n")],
-     T_SUP, {}, "NOT ok [R12INTR-parent]"),                     # rule 2: path mode resolved by the kernel in one go
+     T_SUP, {}, "NOT ok [R12INTR-parent-own777]"),                     # rule 2: path mode resolved by the kernel in one go
     ("V4R12-M6", SUP, [("            if (now.st_dev, now.st_ino) == (ds.st_dev, ds.st_ino):\n                os.rmdir(name, dir_fd=pfd)\n        except OSError:\n            pass\n",
                         "            if True:\n                os.rmdir(name, dir_fd=pfd)\n        except OSError:\n            pass\n")],
      T_SUP, {}, "NOT ok [R12RM-swap]"),                         # rule 4: rmdir without the identity check
@@ -969,7 +969,7 @@ MUTS = [
      T_SUP, {}, "NOT ok [R12RM-race]"),                         # rule 4: rmtree descends into a swapped-in directory
     ("V4R12-M8", SUP, [("        pfd, _real = _walk(parent)\n    except OSError:\n        return 0\n",
                         "        pfd, _real = os.open(parent, os.O_PATH | os.O_CLOEXEC), parent\n    except OSError:\n        return 0\n")],
-     T_SUP, {}, "NOT ok [R12PARENT-foreign777]"),              # gc collects under a parent another uid controls
+     T_SUP, {}, "NOT ok [R12PARENT-own777]"),              # gc collects under a parent another uid controls
     ("V4R12-M9", SUP, [("        if exclusive and not _owned_ok(os.fstat(fd), _st.S_ISDIR, DIR_FORBID, fd):\n", "        if False:\n")],  # re-expressed r14
      T_SUP, {}, "NOT ok [R12CREATE-excl]"),                     # a namespace directory that is not ours alone accepted
     ("V4R12-M10", SUP, [("                    os.mkdir(comp, mode if not todo else 0o755, dir_fd=cur)", "                    os.mkdir(comp, mode if not todo else 0o777, dir_fd=cur)")],

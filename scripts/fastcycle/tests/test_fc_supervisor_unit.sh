@@ -943,11 +943,25 @@ try:
             "[R11LEASE-uid] the lease is owned by another uid (real subordinate uid, mode 0644: this user could open "
             "and lock it) -> not provably this replay's -> kept (%s)" % lures)
     else:
-        lu2, _ = gc_alone(lu)
+        lu2 = lu    # CON-262: NOT gc_alone(lu) -- gc runs unshifted here and REMOVES a free lease of ours, so the row below saw a missing directory (vacuous)
+        def lease_open():
+            # CON-262: the lease's OWN uid rule in isolation -- the directory is opened BEFORE the shift, so the only
+            # check left to refuse is open_owned_file's owner test (_lease_free alone is also refused by the directory
+            # rule, which left the lease rule unobserved: mutant V4R11-M6 survived this row)
+            dfd = os.open(lu2, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.close(m.open_owned_file(m.LEASE_NAME, os.O_RDONLY, dir_fd=dfd))
+                return "opened"
+            except m.UnsafeFile:
+                return "refused"
+            finally:
+                os.close(dfd)
         with _GeteuidShift():
             lures = in_child(lambda: m._lease_free(lu2)[0], 10)
-        (ok if lures == "False" else bad)("[R11LEASE-uid] SIMULATED (no subordinate uid: os.geteuid shifted) -> "
-                                          "_lease_free %s" % lures)
+            lopen = in_child(lease_open, 10)
+        (ok if lures == "False" and lopen == "'refused'" else bad)(
+            "[R11LEASE-uid] SIMULATED (no subordinate uid: os.geteuid shifted) -> _lease_free %s, the lease file alone "
+            "(directory opened before the shift): %s" % (lures, lopen))
     for kind in ("dir", "sock"):
         kd, kres = gc_alone(sdir("l" + kind, kind))
         (ok if kres == "0" and os.path.isdir(kd) else bad)(
@@ -1279,7 +1293,7 @@ finally:
 #                  [R12RM-link] a symlink inside a tree is removed, its target untouched.
 # [R12MASK-*]      the EXACT mask bits: a 0770 state directory (group-write is in DIR_FORBID, RV5-06a), a 0602 lease
 #                  (other-write is FILE_FORBID, RV5-06b) and a 0620 lease (group-write is NOT FILE_FORBID: accepted).
-# [R12INTR-dirmode / -parent]  process_ledger's INTERRUPTED: a run-log directory of ours mode 0777 (RV5-04) / a 0700 one
+# [R12INTR-dirmode / -parent / -parent-own777]  process_ledger's INTERRUPTED: a run-log directory of ours mode 0777 (RV5-04) / a 0700 one
 #                  whose PARENT another uid owns -> nothing written.
 # [R12PREP-onefd]  report_prepare proves the state directory ONCE and makes the temp file, the rename and the fsync
 #                  THROUGH that fd (RV5-13); [R12PREP-outparent] a --out whose directory another uid controls -> refused.
@@ -1604,6 +1618,12 @@ try:
         "(%s, written=%s)" % (r, written))
     lpar = mkd("logpar", mode=0o755); lin = mkd("logpar", "run", mode=0o700)
     os.chmod(lpar, 0o777)
+    # CON-262: the same parent, 0777 and OURS (no uid needed: the trusted-parent rule refuses a parent writable by group/other
+    # without the sticky bit whoever owns it) -- observable on every host, so the walk's parent proof is never unobserved
+    r, written = intr_row(lin)
+    (ok if r == "None" and not written else bad)(
+        "[R12INTR-parent-own777] a 0700 run-log directory of ours whose PARENT is ours but writable by others (0777, no "
+        "sticky) -> nothing written (%s, written=%s)" % (r, written))
     if subuid_own(lpar):
         r, written = intr_row(lin)
         (ok if r == "None" and not written else bad)(
