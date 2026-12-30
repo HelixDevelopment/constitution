@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 2 |
 | Created | 2026-12-30 |
-| Last modified | 2026-12-30T12:00:00Z |
+| Last modified | 2026-12-30T18:43:11Z |
 | Status | decided: listed as owed in the V74 changelog; no tracker change |
 | Roadmap-Item | CON-PENDING-V74-DONE-CLAIMS |
 
@@ -18,19 +18,19 @@ stays FAIL at the tag. This change alters no tracker row, no ratchet file and no
 `scripts/gates/cm_status_custody_sweep.sh` on main prints `done=131 complete=50 incomplete=81 ratchet=45 new=36` and `VERDICT: FAIL`.
 The 36 ids below are its `RATCHET-GROWTH` findings: done/ready status, no `guard_registry` row, not in `config/custody_ratchet.tsv`
 (§11.4.146(D3)(6), §11.4.135(5)). The per-item evidence, candidate guards and classes A/A?/B/C are in
-[triage_b11_unguarded_done_claims.md](v74/triage_b11_unguarded_done_claims.md) (rev 2); this document does not repeat them.
+[triage_b11_unguarded_done_claims.md](triage_b11_unguarded_done_claims.md) (rev 2); this document does not repeat them.
 
 ## Engine routes (read from source)
 
 - `update --status` refuses a non-terminal status on a Fixed-located item (mutate.go).
 - `reopen` demotes but needs a §11.4.34 reason and an evidence path; none was identified (not searched exhaustively), so it is not proposed.
 - `move --id X --db <db> --to Issues --status <non-terminal> --why <text>` (mutate.go after line 257) is a second route: a non-demotion
-  relocation that does not inflate `reopens_count`. It applies to Fixed-located items (the 18 Bugs/Feature and the Tasks) and is NOT used here
+  relocation that does not inflate `reopens_count`. It applies to Fixed-located items (the 18 Bugs/Feature and the Tasks); for the 9 items already in Issues, `update --status` is the more direct route. Neither is used here
   because the operator chose to list the items as owed.
 - `Ready for testing` and `In testing` are in `done_ready_statuses` (`config/custody.conf`), so a PROVISIONAL-DONE relabel does not leave the sweep set.
 - An evidence-only closure is admissible only for a `Task` with no guard whose fix commit changed non-executable paths only. The triage
-  candidates are CON-008, CON-271, CON-399, CON-496, CON-624; none was verified here. CON-009, CON-423 (14/19) and CON-436 (2/9) have
-  recorded blockers in the triage doc and `P4_custody_evidence_floor.md`.
+  candidates are CON-008, CON-271, CON-399, CON-496, CON-624; none was verified here. CON-009 has a recorded blocker in `P4_custody_evidence_floor.md` and in the triage doc; CON-423 (14/19) and CON-436 (2/9)
+  appear only in the triage doc.
 
 ## Post-tag options per item (nothing applied)
 
