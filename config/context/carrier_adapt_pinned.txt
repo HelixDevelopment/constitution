@@ -47,3 +47,5 @@ tests/layout/test_round7_ambient.sh
 tests/layout/test_round8_git_env.sh
 tests/layout/test_templates_layout.sh
 tests/sync/test_full_automation.sh
+scripts/context/footprint.py
+scripts/gates/cm_decision_layer_rule_delivered.sh
