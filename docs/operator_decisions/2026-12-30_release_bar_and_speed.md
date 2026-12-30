@@ -12,6 +12,7 @@
 - [Release-bar answers A3 to A10](#release-bar-answers-a3-to-a10)
 - [Known reds, done-claims, TMPDIR, Jev](#known-reds-done-claims-tmpdir-jev)
 - [Speed versus stop-after-V74](#speed-versus-stop-after-v74)
+- [What still stands and what was dropped](#what-still-stands-and-what-was-dropped)
 - [Operator-only items still open](#operator-only-items-still-open)
 
 Binding force is the operator's original answer, not this file. No credential value, host login or account name is recorded here
@@ -29,19 +30,25 @@ Binding force is the operator's original answer, not this file. No credential va
 
 ## Known reds, done-claims, TMPDIR, Jev
 
-- Known reds on `main` (the `footprint.py` class pin in `cm_carrier_script_classes`, and the script-docs ratchet) are FIXED before the tag, in PR branch `task/v74-known-reds`.
-- The 36 unguarded done-claims: the engine proposal PR comes first, branch `task/v74-done-claims`.
+- Known reds on `main` (the `footprint.py` class pin in `cm_carrier_script_classes`, and the script-docs ratchet) are FIXED before the tag, in a PR on branch `task/v74-known-reds` (planned; no such PR was open when this was written, 2026-12-30).
+- The 36 unguarded done-claims, two answers in order. First answer: "engine proposal PR first" (PR #172, branch `task/v74-done-claims`, a proposal document only). FINAL answer, which replaced it: LIST THEM AS OWED IN THE V74 CHANGELOG (17 Fixed Bugs + 1 Feature, 9 Ready-for-testing Bugs, 9 Completed Tasks). No ratchet widening and no guard pairs before the tag; an honest engine transition cannot fix them.
 - TMPDIR for the final retest: wait for the repaired data disk (not the NVMe).
-- Jev: the decision "retained thresholds only if the inputs fingerprint is unchanged" is confirmed. An agent may fast-forward the stale live checkout only (no other Jev state). The operator still runs `claude auth login` or sets `MAIN_LLM_ALIAS` themself.
+- Jev: the decision "retained thresholds only if the inputs fingerprint is unchanged" is confirmed. An agent may fast-forward the stale live checkout only (no other Jev state). The operator answered "Confirm decision, agent updates checkout", BUT auto mode DENIED the agent's fast-forward attempt: it was NOT executed and is still PENDING, needing a fresh operator approval or the operator doing it. The operator still runs `claude auth login` or sets `MAIN_LLM_ALIAS` themself.
 
 ## Speed versus stop-after-V74
 
 The operator ruled that speed, performance and efficiency are ABSOLUTELY CRITICAL. After the V74 tag the remaining speed waves (S1a to S14) CONTINUE instead of stopping. This supersedes the 2026-12-22 stop-after-V74 order for speed work only; V75 materials are still pending from the operator.
 
+## What still stands and what was dropped
+
+- The operator chose "Start V74 now", skipping WP8/WP9/WP11: carriers stay big, deferred past V74.
+- The ALL-CAPS stop notice was already sent.
+
 ## Operator-only items still open
 
 - Platform tokens in `~/api_keys.sh`, by variable name only: `GITHUB_TOKEN_PR_WRITE` or `GITHUB_TOKEN` or `GH_TOKEN`, `GITLAB_TOKEN`, `M3W_GITEA_TOKEN`, `GITFLIC_TOKEN`.
-- `docs/qa/release-evidence/huge_blockers.tsv`: header line `id<TAB>status<TAB>summary`, added via a PR, never zero-byte; an agent must not seed it.
+- `docs/qa/release-evidence/huge_blockers.tsv` is ALREADY on `main` (PR #116: header `id<TAB>status<TAB>summary`, no open rows; operator 2026-12-23: no blocker open). The operator updates it only if a huge blocker appears; an agent must not seed rows.
+- The Jev live-checkout fast-forward (pending, see above) and `docs/qa/release-evidence/engine-written-qa-approval.txt` (absent; operator-only).
 - CON-574 rotation.
 - Repair of the failing data disk (I/O errors, journal aborted, emergency read-only at 13:21 CET; fsck and remount are root-only), then a host reboot.
 - The production cut authorisation, and the post-tag manual QA confirmation.

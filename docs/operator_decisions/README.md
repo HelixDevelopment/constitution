@@ -1,7 +1,7 @@
 # Operator decisions — index
 
-**Revision:** 5
-**Last modified:** 2026-12-27T00:00:00Z
+**Revision:** 6
+**Last modified:** 2026-12-30T00:00:00Z
 
 Index of every Markdown document under `docs/operator_decisions/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`

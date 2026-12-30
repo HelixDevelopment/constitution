@@ -60,19 +60,20 @@ Written on vehicle `task/v74-decisions-continuation` (Roadmap-Item `CON-PENDING-
 36 done-claims to be fixed before the tag (PRs `task/v74-known-reds`, `task/v74-done-claims`), and speed work (S1a to S14) CONTINUES after the V74 tag
 (supersedes the 2026-12-22 stop-after-V74 order for speed work only; V75 materials still pending).
 
-**State at writing:** `main` was `49f577a13631` (PR #170 merge), parity on all 8 upstreams. V74 phase 1 (recent-work validation and retest) was
-interrupted by the data-disk failure. The first validation `rw_f2` gave 22 pass / 0 fail PARTIAL-COVERED but its artefact `tree_state` is unknown, so it does
-not qualify. The NVMe rerun at `/home/milosvasic/.cache/helix-release/const-v74-final2` was stopped. It must be redone AFTER the known-red and done-claim PRs
-land, because any tree change voids a validation.
+**Decisions that changed (2026-12-30):** the 36 done-claims were first "engine proposal PR first" (PR #172, proposal only), then the FINAL answer replaced it: LIST THEM AS OWED IN THE V74 CHANGELOG (no ratchet widening, no guards before the tag). The Jev live-checkout fast-forward was approved but auto mode DENIED the attempt: PENDING, needs a fresh operator approval or the operator doing it. `docs/qa/release-evidence/huge_blockers.tsv` is already on `main` (PR #116, no open rows); the operator edits it only if a huge blocker appears. The operator chose "Start V74 now", skipping WP8/WP9/WP11 (carriers stay big, deferred past V74); the ALL-CAPS notice was already sent; `engine-written-qa-approval.txt` is operator-only (absent).
 
-**Resume recipe (after the operator repairs the data disk and reboots):**
+**State at writing:** `main` was `49f577a13631` (PR #170 merge), parity on all 8 upstreams. V74 phase 1 (recent-work validation and retest) was interrupted by the data-disk failure. The first validation `rw_f2` gave 22 pass / 0 fail PARTIAL-COVERED but its artefact `tree_state` is unknown, so it does not qualify. The NVMe rerun at `/home/milosvasic/.cache/helix-release/const-v74-final2` was stopped. It must be redone after the last tree-changing PR lands: the known-reds PR (planned, branch `task/v74-known-reds`, not open at writing), this decisions PR and the other docs PRs. The done-claims are NOT fixed before the tag, so that PR does not change the tree; any tree change voids a validation.
 
-1. Fresh clone with all 34 submodules.
-2. `scripts/testing/recent_work_validate.sh --write --timeout 900 --root <clone>`, started through `setsid bash -c 'trap - HUP; ...'` (never `nohup`).
-3. Preflight, `scripts/release/lib/require_independent_digests.sh`, throwaway-clone `--verify-manifest`, `compute_badges.sh --check`.
-4. Guarded retest: `scripts/full_suite/run_full_suite_guarded.sh` with `HEAVY_SUITE_ENTRY='bash scripts/run_full_suite.sh'`, `HEAVY_SUITE_SLOTS=2`, args `--include-heavy --jobs auto`.
-5. Operator tokens and `huge_blockers.tsv` (operator-only, see the decisions record).
-6. `release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"`; message the operator when tagged.
+**Resume recipe (after the operator repairs the data disk and reboots; launch long steps from an operator shell, not an agent session, via `setsid bash -c 'trap - HUP; ...'`, never `nohup`):**
+
+0. Land the known-reds PR, then the decisions and docs PRs, on `main` first.
+1. Fresh clone on the REPAIRED data disk (name the location), `git submodule update --init --recursive` (29 top-level + 5 nested = 34); set `TMPDIR` and `FULL_SUITE_TMPDIR` on the repaired data disk too.
+2. `scripts/testing/recent_work_validate.sh --write --timeout 900 --root <clone>`. After `--write`, confirm the artefact `tree_state` is a 16-hex hash (not `unknown`) and its head equals the clone HEAD.
+3. `scripts/run_full_suite.sh --preflight`; `scripts/release/lib/require_independent_digests.sh`; `scripts/run_full_suite.sh --verify-manifest` in a throwaway clone (not combinable with other flags); `scripts/badges/compute_badges.sh --check`.
+4. Guarded retest: `scripts/full_suite/run_full_suite_guarded.sh` with `HEAVY_SUITE_ENTRY='bash scripts/run_full_suite.sh'`, `HEAVY_SUITE_SLOTS=2`, args `--include-heavy --jobs auto`, one run per log, keep the full log.
+5. `bash scripts/release/release_all.sh --record-retest-evidence <log>`; commit the evidence (`docs/qa/release-evidence/retest-latest.json`). If the suite exits 13, the changelog lists every topology gap.
+6. The V74 changelog lists the 36 done-claims as owed (17 Fixed Bugs + 1 Feature, 9 Ready-for-testing Bugs, 9 Completed Tasks).
+7. Operator tokens (by variable name, in `~/api_keys.sh`); then `bash scripts/release/release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"`; message the operator when tagged.
 
 ## REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)
 
