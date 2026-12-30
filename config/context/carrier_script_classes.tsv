@@ -378,3 +378,8 @@ tests/context/test_carrier_generate_mutation.sh	test-fixture	fixture	none	50	mut
 tests/context/test_carrier_generate_interrupt.sh	reads-carrier-text	canonical-root	adapted-wp5a	33	builds its own scratch trees from the full text of the carriers (the root files, or carriers/full/*.full.md on a thin checkout) and signals the generator at every file operation; CLONES nothing
 tests/context/carrier_fuzz_runner.py	only-names-path	none	none	4	Python driver of the interrupt fuzz: wraps the file operations of the generator module and signals itself; names no carrier file
 tests/context/carrier_generate_round2_probe.py	test-fixture	fixture	none	93	works only on scratch trees handed to it by tests/context/test_carrier_generate.sh (copies of the carrier files made there); reads no real carrier and clones nothing
+scripts/context/router.py	only-names-path	none	none	331	constant list PATH_NAMES of protected path names the router refuses (carriers among them); opens no carrier
+scripts/gates/cm_decision_layer_rule_delivered.sh	reads-carrier-text	canonical-root	adapt	45	greps each flipped root carrier (HELIX-CTX ACTIVE) for the §11.4.284 rule line; unflipped carriers are skipped
+scripts/gates/cm_decision_layer_rule_delivered_mutation_test.sh	test-fixture	fixture	none	59	writes its own CLAUDE.md fixtures in a temp tree; independent of the real root carriers
+tests/context/hook_cases.py	only-names-path	none	none	882	test data: carrier paths as hook payload strings; no carrier is read
+tests/context/shell_allow_cases.py	test-fixture	fixture	none	116	holds only never-executed command strings naming carriers as redirect targets (like hook_cases.py); the truthful class only-names-path trips the lexical floor on line 116, hence test-fixture; no carrier is read
