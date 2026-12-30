@@ -1293,7 +1293,7 @@ finally:
 #                  [R12RM-link] a symlink inside a tree is removed, its target untouched.
 # [R12MASK-*]      the EXACT mask bits: a 0770 state directory (group-write is in DIR_FORBID, RV5-06a), a 0602 lease
 #                  (other-write is FILE_FORBID, RV5-06b) and a 0620 lease (group-write is NOT FILE_FORBID: accepted).
-# [R12INTR-dirmode / -parent]  process_ledger's INTERRUPTED: a run-log directory of ours mode 0777 (RV5-04) / a 0700 one
+# [R12INTR-dirmode / -parent / -parent-own777]  process_ledger's INTERRUPTED: a run-log directory of ours mode 0777 (RV5-04) / a 0700 one
 #                  whose PARENT another uid owns -> nothing written.
 # [R12PREP-onefd]  report_prepare proves the state directory ONCE and makes the temp file, the rename and the fsync
 #                  THROUGH that fd (RV5-13); [R12PREP-outparent] a --out whose directory another uid controls -> refused.
