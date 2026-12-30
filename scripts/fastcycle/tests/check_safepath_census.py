@@ -3412,6 +3412,9 @@ SELF_SH = [
     'mv "$u/a1" "$u/a2"',
     'touch "$u/tt"',
     'pr="$(_fc_safe mkdir /tmp)"; printf x >"$pr/fixed"',
+    # CON-262: the SAME shape with the ${V:?} guard, so the ONLY reason left to refuse it is that a plain `_fc_safe mkdir`
+    # result is not a namespace (the unguarded needle above is refused by the round-15 emptiness rule whatever `roots` says)
+    'pr="$(_fc_safe mkdir /tmp)"; printf x >"${pr:?}/fixed"',
     'pd="$_FC_TMPDIR/../../.."; printf x >"$pd/escaped"',
     'git -C "$u" worktree remove "$u"',
     'env rm -rf "$u"',
@@ -3575,6 +3578,7 @@ SELF_SH_OK = [
     "read -r _wr",
     "read -ra _wr",
     'rm -rf "${_wr:?}/x/${_wr:?}"',
+    'pr="$(_fc_safe mkdir --exclusive "$u")"; printf x >"${pr:?}/fixed"',  # CON-262 control of the needle above
     'echo "${a[1]}"',
     'echo "${HOME:0:2}"',
     'case "$x" in a) ;; esac',
