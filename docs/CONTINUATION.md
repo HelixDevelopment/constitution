@@ -56,17 +56,20 @@
 ## REV 27 note — 2026-12-30 (decisions and resume point, wins over older text)
 
 Written on vehicle `task/v74-decisions-continuation` (Roadmap-Item `CON-PENDING-V74-DECISIONS`). Decisions of 2026-12-30 are recorded in
-[`operator_decisions/2026-12-30_release_bar_and_speed.md`](operator_decisions/2026-12-30_release_bar_and_speed.md): A3 to A10 answered, known reds and the
-36 done-claims to be fixed before the tag (PRs `task/v74-known-reds`, `task/v74-done-claims`), and speed work (S1a to S14) CONTINUES after the V74 tag
+[`operator_decisions/2026-12-30_release_bar_and_speed.md`](operator_decisions/2026-12-30_release_bar_and_speed.md): A3 to A10 answered, known reds to be fixed before the tag (planned PR `task/v74-known-reds`; PR #174 was open for it at 2026-12-30), the 36 done-claims listed as owed in the V74 changelog (not fixed before the tag), and speed work (S1a to S14) CONTINUES after the V74 tag
 (supersedes the 2026-12-22 stop-after-V74 order for speed work only; V75 materials still pending).
 
 **Decisions that changed (2026-12-30):** the 36 done-claims were first "engine proposal PR first" (PR #172, proposal only), then the FINAL answer replaced it: LIST THEM AS OWED IN THE V74 CHANGELOG (no ratchet widening, no guards before the tag). The Jev live-checkout fast-forward was approved but auto mode DENIED the attempt: PENDING, needs a fresh operator approval or the operator doing it. `docs/qa/release-evidence/huge_blockers.tsv` is already on `main` (PR #116, no open rows); the operator edits it only if a huge blocker appears. The operator chose "Start V74 now", skipping WP8/WP9/WP11 (carriers stay big, deferred past V74); the ALL-CAPS notice was already sent; `engine-written-qa-approval.txt` is operator-only (absent).
 
-**State at writing:** `main` was `49f577a13631` (PR #170 merge), parity on all 8 upstreams. V74 phase 1 (recent-work validation and retest) was interrupted by the data-disk failure. The first validation `rw_f2` gave 22 pass / 0 fail PARTIAL-COVERED but its artefact `tree_state` is unknown, so it does not qualify. The NVMe rerun at `/home/milosvasic/.cache/helix-release/const-v74-final2` was stopped. It must be redone after the last tree-changing PR lands: the known-reds PR (planned, branch `task/v74-known-reds`, not open at writing), this decisions PR and the other docs PRs. The done-claims are NOT fixed before the tag, so that PR does not change the tree; any tree change voids a validation.
+**State at writing:** `main` was `49f577a13631` (PR #170 merge), parity on all 8 upstreams. V74 phase 1 (recent-work validation and retest) was interrupted by the data-disk failure. The first validation `rw_f2` gave 22 pass / 0 fail PARTIAL-COVERED but its artefact `tree_state` is unknown, so it does not qualify. The NVMe rerun at `/home/milosvasic/.cache/helix-release/const-v74-final2` was stopped. It must be redone after the last tree-changing PR lands: the known-reds PR (planned, branch `task/v74-known-reds`, not open at writing), this decisions PR and the docs-only PRs #172 (done-claims proposal) and #173 (speed-waves plan). The done-claims are NOT fixed before the tag, but #172 and #173 DO change the tree when merged; any tree change voids a validation, so they are landed before the fresh clone (chosen).
+
+**Also recorded 2026-12-30:** the script-docs ratchet ceiling is raised ONCE from 19 to the measured 142 (+123; shrink-only afterwards; PR #174, tracked as CON-2014). Pre-existing red docs gates on `main`, listed as known reds in the V74 changelog unless fixed: `cm_doc_reachability` (2 orphans), `cm_dir_index_lists_every_doc`, `cm_doc_revision_header_present` (`docs/scripts/shell_allow_realprog.md`).
+
+ any tree change voids a validation.
 
 **Resume recipe (after the operator repairs the data disk and reboots; launch long steps from an operator shell, not an agent session, via `setsid bash -c 'trap - HUP; ...'`, never `nohup`):**
 
-0. Land the known-reds PR, then the decisions and docs PRs, on `main` first.
+0. Land the known-reds PR, then the decisions PR and the docs-only PRs #172 and #173, on `main` first (all before the fresh clone).
 1. Fresh clone on the REPAIRED data disk (name the location), `git submodule update --init --recursive` (29 top-level + 5 nested = 34); set `TMPDIR` and `FULL_SUITE_TMPDIR` on the repaired data disk too.
 2. `scripts/testing/recent_work_validate.sh --write --timeout 900 --root <clone>`. After `--write`, confirm the artefact `tree_state` is a 16-hex hash (not `unknown`) and its head equals the clone HEAD.
 3. `scripts/run_full_suite.sh --preflight`; `scripts/release/lib/require_independent_digests.sh`; `scripts/run_full_suite.sh --verify-manifest` in a throwaway clone (not combinable with other flags); `scripts/badges/compute_badges.sh --check`.

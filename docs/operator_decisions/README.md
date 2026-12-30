@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Recorded operator decisions (§11.4.66) and their reasoning.
 
-**15 documents.** (Counted 2026-12-27: every `.md` under `docs/operator_decisions/` except this index.)
+**15 documents.** (Counted 2026-12-30: every `.md` under `docs/operator_decisions/` except this index.)
 
 - [Relayed operator decisions, 2026-12-30: release-bar answers, known reds, speed versus stop](2026-12-30_release_bar_and_speed.md)
 - [Relayed operator decisions, 2026-12-24: topology-gap verdict, review speed rules, 10x order, context efficiency](2026-12-24_speedup_and_context_efficiency.md)
