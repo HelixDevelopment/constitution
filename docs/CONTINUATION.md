@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 28 |
+| Revision | 29 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-30T12:00:00Z |
+| Last modified | 2026-12-30T18:56:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -56,7 +56,7 @@
 
 ## REV 28 note — 2026-12-30 (final resume point, wins over the REV 27 text and older)
 
-**REV 28 corrections (read first):** (a) PRs #171 (`7fe7f92ad`, decisions), #174 (`d9de7ebaa`, known reds and the ratchet raise 19 -> 142, CON-2014), #172 (`b9e232029`, done-claims proposal) and #173 (`5cc2d1a14`, speed-waves plan) are MERGED on `main` (merge commits). PR #175 (the three red docs gates) was still OPEN when this was written: merge status, check `git log github/main`. Upstream parity of that `main` was reported by the conductor, not re-read here: re-verify with `scripts/sync/verify_upstream_parity.sh`. (b) The three red docs gates are DECIDED by the operator: "Fix by PR before the tag" (PR #175); the "PROPOSED, not decided" wording below is superseded. (c) The ratchet raise 19 -> 142 is ACCEPTED as one recorded raise and landed in #174; the V74 CHANGELOG MUST list the 142 undocumented scripts as owed (follow-up `CON-PENDING-V74-KNOWN-REDS-N1`): an explicit pre-tag step. (d) The 36 unguarded done-claims: final operator answer "List as owed in changelog"; no tracker change; the custody sweep stays FAIL at the tag; the proposal doc landed in #172; the changelog lists them as owed. (e) Pending operator-only items: see the list in the decisions file, "Operator-only items still open".
+**REV 28 corrections (read first):** (a) PRs #171 (`7fe7f92ad`, decisions), #174 (`d9de7ebaa`, known reds and the ratchet raise 19 -> 142, CON-2014), #172 (`b9e232029`, done-claims proposal) and #173 (`5cc2d1a14`, speed-waves plan) are MERGED on `main` (merge commits). PR #175 (the three red docs gates) is MERGED as `a4042bad9`, parity exit 0 on all 8 upstreams (re-verify with `scripts/sync/verify_upstream_parity.sh`). (b) The three red docs gates are DECIDED by the operator: "Fix by PR before the tag" (PR #175); the "PROPOSED, not decided" wording below is superseded. (c) The ratchet raise 19 -> 142 is ACCEPTED as one recorded raise and landed in #174; the V74 CHANGELOG MUST list the 142 undocumented scripts as owed (follow-up `CON-PENDING-V74-KNOWN-REDS-N1`): an explicit pre-tag step. (d) The 36 unguarded done-claims: final operator answer "List as owed in changelog"; no tracker change; the custody sweep stays FAIL at the tag; the proposal doc landed in #172; the changelog lists them as owed. (e) Pending operator-only items: see the list in the decisions file, "Operator-only items still open".
 
 ## REV 27 note — 2026-12-30 (decisions and resume point, wins over older text)
 
@@ -68,19 +68,20 @@ Written on vehicle `task/v74-decisions-continuation` (Roadmap-Item `CON-PENDING-
 
 **State at writing:** `main` was `49f577a13631` (PR #170 merge), parity on all 8 upstreams. V74 phase 1 (recent-work validation and retest) was interrupted by the data-disk failure. The first validation `rw_f2` gave 22 pass / 0 fail PARTIAL-COVERED but its artefact `tree_state` is unknown, so it does not qualify. The NVMe rerun at `/home/milosvasic/.cache/helix-release/const-v74-final2` was stopped. It must be redone after the last tree-changing PR lands: the known-reds PR #174, the decisions PR #171, the docs-only PRs #172 and #173 (all merged since this was written, see REV 28 corrections) and the docs-reds PR #175. The done-claims are NOT fixed before the tag, but #172 and #173 DO change the tree when merged; any tree change voids a validation, so they are landed before the fresh clone (chosen).
 
-**Also recorded 2026-12-30:** the script-docs ratchet ceiling is raised ONCE from 19 to the measured 142 (+123; shrink-only afterwards; PR #174, merged, tracked as CON-2014). DECIDED by the operator ("Fix by PR before the tag", PR #175; merge status: check `git log`): three pre-existing red docs gates on `main`: `cm_doc_reachability` (2 orphans), `cm_dir_index_lists_every_doc`, `cm_doc_revision_header_present` (`docs/scripts/shell_allow_realprog.md`).
+**Also recorded 2026-12-30:** the script-docs ratchet ceiling is raised ONCE from 19 to the measured 142 (+123; shrink-only afterwards; PR #174, merged, tracked as CON-2014). DECIDED by the operator ("Fix by PR before the tag", PR #175, merged as `a4042bad9`): three pre-existing red docs gates on `main`: `cm_doc_reachability` (2 orphans), `cm_dir_index_lists_every_doc`, `cm_doc_revision_header_present` (`docs/scripts/shell_allow_realprog.md`).
 
 
 **Resume recipe (after the operator repairs the data disk and reboots; launch long steps from an operator shell, not an agent session, via `setsid bash -c 'trap - HUP; ...'`, never `nohup`):**
 
-0. Land PR #175 (docs reds) and this resume PR on `main` first, after #171 to #174 (already merged); all before the fresh clone.
+0. FIRST, operator only (root): fsck and remount the failing data disk, then reboot the host. Nothing below can run before this.
+0a. PR #175 is MERGED (`a4042bad9`, parity exit 0 on all 8 upstreams). Land this resume PR on `main` before the fresh clone, then re-fetch.
 1. Fresh clone on the REPAIRED data disk (name the location), `git submodule update --init --recursive` (29 top-level + 5 nested = 34); set `TMPDIR` and `FULL_SUITE_TMPDIR` on the repaired data disk too.
 2. `scripts/testing/recent_work_validate.sh --write --timeout 900 --root <clone>`. After `--write`, confirm the artefact `tree_state` is a 16-hex hash (not `unknown`) and its head equals the clone HEAD.
-3. Operator fixes/fscks/remounts the data disk and reboots first (root-only). Then `scripts/run_full_suite.sh --preflight`; `scripts/release/lib/require_independent_digests.sh`; `scripts/run_full_suite.sh --verify-manifest` in a throwaway clone (not combinable with other flags); `scripts/badges/compute_badges.sh --check`.
+3. `scripts/run_full_suite.sh --preflight`; `scripts/release/lib/require_independent_digests.sh`; `scripts/run_full_suite.sh --verify-manifest` in a throwaway clone (not combinable with other flags); `scripts/badges/compute_badges.sh --check`.
 4. Guarded retest: `scripts/full_suite/run_full_suite_guarded.sh` with `HEAVY_SUITE_ENTRY='bash scripts/run_full_suite.sh'`, `HEAVY_SUITE_SLOTS=2`, args `--include-heavy --jobs auto`, one run per log, keep the full log.
-5. `bash scripts/release/release_all.sh --record-retest-evidence <log>`; commit the evidence (`docs/qa/release-evidence/retest-latest.json`). If the suite exits 13, the changelog lists every topology gap.
-6. The V74 changelog lists the 36 done-claims as owed (17 Fixed Bugs + 1 Feature, 9 Ready-for-testing Bugs, 9 Completed Tasks), the 142 undocumented scripts (script-docs ratchet ceiling raised 19 -> 142), as explicit pre-tag steps (the 142 follow-up is `CON-PENDING-V74-KNOWN-REDS-N1`). The three red docs gates are fixed by PR #175, not listed.
-7. Operator tokens (by variable name, in `~/api_keys.sh`) and the cut authorisation; then `bash scripts/release/release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"`; message the user at tag time; after the tag, `confirm-manual-qa` (operator); then speed waves S1a to S14 (plan `docs/superpowers/plans/2026-12-30-speed-waves-post-v74.md`; nothing else until V75 materials).
+5. `bash scripts/release/release_all.sh --record-retest-evidence <log>`; commit the evidence (`docs/qa/release-evidence/retest-latest.json`). `--record-retest-evidence` needs a clean tree with HEAD equal to the log's head, so nothing may be committed between the retest and this record step. If the suite exits 13, the engine writes `docs/qa/release-evidence/retest-topology-gaps.txt`; the tag gate reads it, and the changelog lists every topology gap.
+6. The V74 changelog lists the 36 done-claims as owed (17 Fixed Bugs + 1 Feature, 9 Ready-for-testing Bugs, 9 Completed Tasks), the 142 undocumented scripts (script-docs ratchet ceiling raised 19 -> 142), as explicit pre-tag steps (the 142 follow-up is `CON-PENDING-V74-KNOWN-REDS-N1`). The three red docs gates are fixed by PR #175 (merged), not listed. OWED before the fresh validation: the CONTINUATION HTML/PDF twins and the Issues/Fixed twins are stale (`cm_docs_composite_sync` FAILs with 4 pre-existing violations on `main`: Issues.html, Fixed.html, CONTINUATION.html, CONTINUATION.pdf). Regenerate them with `scripts/render/render-governance-twins.sh` in a throwaway clone first, or list them as owed in the changelog (follow-up `CON-PENDING-RESUME-FINAL-N1`).
+7. Operator tokens (by variable name, in `~/api_keys.sh`) and the cut authorisation; then `bash scripts/release/release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"`; message the operator at tag time; after the tag the operator runs, from a terminal, `bash scripts/release/release_all.sh --confirm-manual-qa helixconstitution-v74 --reviewer <id> --what <text>`; the release gates need the resulting `docs/qa/release-evidence/engine-written-qa-approval.txt` with real `approved-by:` and `decision:` lines, which only that operator command writes; then speed waves S1a to S14 (plan `docs/superpowers/plans/2026-12-30-speed-waves-post-v74.md`; nothing else until V75 materials).
 
 ## REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)
 
