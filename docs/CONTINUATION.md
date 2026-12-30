@@ -2,15 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 26 |
+| Revision | 27 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-27T21:00:00Z |
+| Last modified | 2026-12-30T00:00:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
 ## Table of contents
 
+- [REV 27 note — 2026-12-30 (decisions and resume point, wins over older text)](#rev-27-note--2026-12-30-decisions-and-resume-point-wins-over-older-text)
 - [REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)](#rev-26-note--2026-12-27-current-truth-wins-over-the-rev-24-text-below-where-they-differ)
 - [REV 24 — 2026-12-27 state refresh (READ FIRST)](#rev-24--2026-12-27-state-refresh-read-first)
 - [REV 22 — 2026-12-09 night wrap-up (superseded in parts by REV 24)](#rev-22--2026-12-09-night-wrap-up-superseded-in-parts-by-rev-24)
@@ -51,6 +52,27 @@
   - [Still owed to the operator at rev 9](#still-owed-to-the-operator-at-rev-9)
 - [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history--2026-12-04-2200-utc-con-583-fc_timer-selftest--two-root-causes-both-fixed)
 
+
+## REV 27 note — 2026-12-30 (decisions and resume point, wins over older text)
+
+Written on vehicle `task/v74-decisions-continuation` (Roadmap-Item `CON-PENDING-V74-DECISIONS`). Decisions of 2026-12-30 are recorded in
+[`operator_decisions/2026-12-30_release_bar_and_speed.md`](operator_decisions/2026-12-30_release_bar_and_speed.md): A3 to A10 answered, known reds and the
+36 done-claims to be fixed before the tag (PRs `task/v74-known-reds`, `task/v74-done-claims`), and speed work (S1a to S14) CONTINUES after the V74 tag
+(supersedes the 2026-12-22 stop-after-V74 order for speed work only; V75 materials still pending).
+
+**State at writing:** `main` was `49f577a13631` (PR #170 merge), parity on all 8 upstreams. V74 phase 1 (recent-work validation and retest) was
+interrupted by the data-disk failure. The first validation `rw_f2` gave 22 pass / 0 fail PARTIAL-COVERED but its artefact `tree_state` is unknown, so it does
+not qualify. The NVMe rerun at `/home/milosvasic/.cache/helix-release/const-v74-final2` was stopped. It must be redone AFTER the known-red and done-claim PRs
+land, because any tree change voids a validation.
+
+**Resume recipe (after the operator repairs the data disk and reboots):**
+
+1. Fresh clone with all 34 submodules.
+2. `scripts/testing/recent_work_validate.sh --write --timeout 900 --root <clone>`, started through `setsid bash -c 'trap - HUP; ...'` (never `nohup`).
+3. Preflight, `scripts/release/lib/require_independent_digests.sh`, throwaway-clone `--verify-manifest`, `compute_badges.sh --check`.
+4. Guarded retest: `scripts/full_suite/run_full_suite_guarded.sh` with `HEAVY_SUITE_ENTRY='bash scripts/run_full_suite.sh'`, `HEAVY_SUITE_SLOTS=2`, args `--include-heavy --jobs auto`.
+5. Operator tokens and `huge_blockers.tsv` (operator-only, see the decisions record).
+6. `release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"`; message the operator when tagged.
 
 ## REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)
 
