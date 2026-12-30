@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 28
-**Last modified:** 2026-12-20T14:00:16Z
+**Revision:** 29
+**Last modified:** 2026-12-30T12:00:00Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -18,6 +18,7 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P4_danger_zones_remediation.md](v74/P4_danger_zones_remediation.md) | v74 mission artefact |
 | [P4_doc_obligations.md](v74/P4_doc_obligations.md) | v74 mission artefact |
 | [P4_guard_custody.md](v74/P4_guard_custody.md) | v74 mission artefact |
+| [P4_done_claims_proposal.md](v74/P4_done_claims_proposal.md) | decision record: the 36 unguarded done-claims are listed as owed in the V74 changelog; post-tag options |
 | [P4_jev_calibration.md](v74/P4_jev_calibration.md) | v74 mission artefact |
 | [P4_silent_debt_anchors.md](v74/P4_silent_debt_anchors.md) | v74 mission artefact |
 | [P5_doc_materials_audit.md](v74/P5_doc_materials_audit.md) | v74 mission artefact |
