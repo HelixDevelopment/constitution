@@ -1,5 +1,8 @@
 # shell_allow_realprog.py
 
+**Revision:** 1
+**Last modified:** 2026-12-30T00:00:00Z
+
 ## Table of contents
 - [Overview](#overview)
 - [Prerequisites](#prerequisites)

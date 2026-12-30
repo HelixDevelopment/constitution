@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 46
-**Last modified:** 2026-12-28T12:30:00Z
+**Revision:** 47
+**Last modified:** 2026-12-30T00:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -992,6 +992,7 @@ Deterministic task-aware router, shadow mode only, with an allow-list command an
 | [shell_allow_cases](shell_allow_cases.md) | Safe and unknown cases of the allow-list module and the router-level silence checks. |
 | [shell_allow_fuzz](shell_allow_fuzz.md) | Fuzz of the allow-list module against real bash: a safe verdict must run only listed words and write nothing. |
 | [shell_allow_realprog](shell_allow_realprog.md) | Runs the real programs over the allow-list option tables in a throw-away repository and compares directory, network and clock effects. |
+| [carrier_generate_round2_probe](carrier_generate_round2_probe.md) | WP5b structural fix, round 2: probe of the carrier generator (tests/context/carrier_generate_round2_probe.py). |
 | [router_fuzz](router_fuzz.md) | Fuzz of the router against real bash: no executed risky case may be silent. |
 | [router_golden](router_golden.md) | Golden runner and recall measurement for the router. |
 | [router_unseen](router_unseen.md) | Non-gating measured recall on the 56 unseen reviewer prompts. |

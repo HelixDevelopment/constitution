@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 35
-**Last modified:** 2026-12-27T16:30:00Z
+**Revision:** 36
+**Last modified:** 2026-12-30T00:00:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -38,6 +38,7 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 - [Context efficiency WP2: generated L0 core and footprint gate — evidence (CON-PENDING-CTXOPT-WP2)](ctx_wp2/README.md)
 - [Context efficiency WP3: allow-list router — evidence (CON-PENDING-CTXOPT-WP3-ALLOWLIST)](ctx_wp3_allowlist/README.md)
 - [Context efficiency WP4: context delivery hook, per-class blocking, ledger — evidence (CON-PENDING-CTXOPT-WP4)](ctx_wp4/README.md)
+- [Context efficiency WP5b: evidence](ctx_wp5b/README.md)
 - [Context efficiency WP7: skill surface gate — evidence (CON-PENDING-CTXOPT-WP7)](ctx_wp7/README.md)
 - [Secret-scanner false-PASS cluster (v74): reproduction, class inventory, results](scanner_cluster_2026_12_20/README.md)
 - [Class inventory: work-tree compare of a failed write (CON-537 forward fix)](sync_upstreams_2026_12_18_con537/class_inventory.md)
