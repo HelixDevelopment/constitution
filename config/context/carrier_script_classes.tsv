@@ -382,4 +382,4 @@ scripts/context/router.py	only-names-path	none	none	331	constant list PATH_NAMES
 scripts/gates/cm_decision_layer_rule_delivered.sh	reads-carrier-text	canonical-root	adapt	45	greps each flipped root carrier (HELIX-CTX ACTIVE) for the §11.4.284 rule line; unflipped carriers are skipped
 scripts/gates/cm_decision_layer_rule_delivered_mutation_test.sh	test-fixture	fixture	none	59	writes its own CLAUDE.md fixtures in a temp tree; independent of the real root carriers
 tests/context/hook_cases.py	only-names-path	none	none	882	test data: carrier paths as hook payload strings; no carrier is read
-tests/context/shell_allow_cases.py	test-fixture	fixture	none	116	test data: shell command strings naming carriers as redirect targets; no carrier is read
+tests/context/shell_allow_cases.py	test-fixture	fixture	none	116	holds only never-executed command strings naming carriers as redirect targets (like hook_cases.py); the truthful class only-names-path trips the lexical floor on line 116, hence test-fixture; no carrier is read

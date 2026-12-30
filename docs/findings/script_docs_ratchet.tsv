@@ -20,19 +20,17 @@
 #   population     : 1820 in-scope scripts (excluded: fixtures/golden 136, third_party 0, generated 0, symlink-shim 2, dot-prefixed-residue 0; instrument-silent(zero-byte) 1)
 #   guide set      : 1731 docs/scripts/*.md files on disk (README.md excluded as the index)
 #
-# Day-one GREEN by construction (§11.4.135 / §11.4.224(E) brownfield adoption):
-# every ceiling below is the count this gate printed on the day it landed, so the
-# ratchet blocks GROWTH from the outset and every future payment of the debt lowers
-# it. Raising any value requires an explicit, reviewable commit that states why the
-# §11.4.18 backlog legitimately grew; lowering it (debt paid) is the intended direction.
 #
 # Consumer data (§11.4.35): this repository's own measured inventory. A consuming
 # project regenerates the file from ITS OWN census — it is never copied from here.
 #
-# RECORDED BASELINE RAISE (2026-12-30, operator decision 2026-12-30, roadmap item CON-PENDING-V74-KNOWN-REDS):
-# the previous ceiling (TOTAL 19, measured 2026-12-05) was overtaken by new scripts landed after that date without
-# guides (live 142 on github/main 49f577a13, 123 above the ceiling). One single raise to the measured values below;
-# paying the debt down and lowering these ceilings stays the intended direction (a later commit, tracked separately).
+# RECORDED BASELINE RAISE 19 -> 142 (+123), 2026-12-30. Tracked by CON-2014 (Queued); no other tracker is claimed.
+# Operator authority (answer of 2026-12-30 ~19:00 CET, asked with the true figures): "Accept one recorded raise"
+# of the ceiling from 19 to the measured 142 (129 scripts lack a guide, 24 lack a header; shrink-only afterwards).
+# Why growth is legitimate: the 19 was measured 2026-12-05; 133 of the 142 were added after that date, largest groups
+# scripts/gates 66, scripts/testing 25, scripts/custody 11. Raising a value needs an explicit, reviewable commit that
+# states this; lowering it (debt paid) is the intended direction. The V74 changelog lists the 142 as owed.
+# Brownfield ratchet: it blocks growth beyond these ceilings; every payment lowers them.
 
 TOTAL	142
 missing_insource	24
