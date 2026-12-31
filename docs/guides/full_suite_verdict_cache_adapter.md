@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-29T12:00:00Z (revision 6: review r1 follow-up, forged-batch limit stated, lock timeout bounded, head hash always compared; revision 5: crash-consistent batch append, a batch of N entries stopped in the window is a recoverable partial append (review r4 Q1-Q5); revision 4: seal writes one batch under one lock and stops cleanly on an interrupt, restored-file limit stated; revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
+| Last modified | 2026-12-31T12:00:00Z (revision 7: S12 `--affected-base` affected-set shadow, release path refuses cache and affected-base; revision 6: review r1 follow-up, forged-batch limit stated, lock timeout bounded, head hash always compared; revision 5: crash-consistent batch append, a batch of N entries stopped in the window is a recoverable partial append (review r4 Q1-Q5); revision 4: seal writes one batch under one lock and stops cleanly on an interrupt, restored-file limit stated; revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
 | Status | draft; independent review owed (section 11.4.142); Roadmap-Item CON-PENDING-CACHE-ADAPTER |
 | Module | `scripts/full_suite/verdict_cache_adapter.py` |
 | Hook | `scripts/full_suite/run_full_suite.py` (marked `CACHE-ADAPTER hook`) |
@@ -163,6 +163,33 @@ cache record and nothing is appended to the store. A forked worker never touches
 Tests: `tests/test_run_full_suite_cache_adapter.sh` (shadow and verify under `--jobs 2` and serial on synthetic roots with a lane table,
 and a tainted window). Reuse of a verdict stays unbuilt and needs an operator decision.
 
+## Affected-set shadow (`--affected-base REF`, S12)
+
+Needs `--cache shadow` or `--cache verify` (alone it is refused, exit 2); an unresolvable REF is refused, exit 2. The engine reads the changed
+paths (`git diff --name-only REF` plus untracked files) and, per unit, records `affected` = `would-run` or `would-skip` with `affected_basis`
+in `cache_adapter.jsonl`, and one extra summary line `affected[mode]: units=N would-run=A would-skip=B affected-disagreements=D -- nothing was skipped`.
+
+| Basis | Prediction |
+| --- | --- |
+| no base, unreadable map | would-run |
+| the unit's own script is among the changed paths (`self-change`) | would-run |
+| no map entry, `uncacheable`, or no `inputs` list (`inputs-unknown`) | would-run |
+| a changed path equals or lies under a declared input or mutant path (`input-changed`) | would-run |
+| otherwise (`declared-inputs-unchanged`) | would-skip |
+
+Anything unknown therefore runs: with the shipped empty map every unit is `would-run`, so the observation is only informative once the map is
+populated. The traced input map does not exist and is not invented here; it is owed as `CON-PENDING-SPEED-S12-INPUTMAP`.
+A would-skip unit is presumed PASS: a fresh PASS is `affected_agree: true`, a fresh FAIL is `false` and counts as a disagreement (the finding that
+a real selector would have hidden a failure); SKIP, ERROR and the like are incomparable (`null`). In `verify` mode a disagreement fails the run
+(exit 1, RESULT line FAIL); in `shadow` it never changes the result.
+
+**The release path refuses it.** `--include-heavy` (the section 11.4.40 retest that `release_all.sh` launches) together with `--cache` or
+`--affected-base` is refused with exit 2 before any unit runs. A poisoned store entry (a cached FAIL rewritten to PASS) breaks the hash chain: the
+store answers no lookups, is reported `store=TAMPERED`, and fails a `verify` run.
+
+Tests: `tests/test_verdict_cache_adapter.py` (class `Affected`), `tests/test_run_full_suite_cache_adapter.sh` (S12 block), mutants in
+`tests/test_verdict_cache_adapter_mutation.sh`.
+
 ## What is not verified
 
 - No run of the real full suite was made: all evidence is on synthetic units under a temporary root.
@@ -170,7 +197,7 @@ and a tainted window). Reuse of a verdict stays unbuilt and needs an operator de
 - Undeclared inputs of real units are not yet traced; `verify` against the real suite is the way to find them.
 - The head file sits beside the chain: an actor who rewrites both consistently is not caught here (anchoring in a separate append-only
   location is the section 11.4.268 pattern, owed).
-- Not a `CACHED` verdict class, not a `use` mode, not affected-set selection, not mutation reuse, not per-anchor-block inputs.
+- Not a `CACHED` verdict class, not a `use` mode, not affected-set SELECTION (only its shadow observation), not mutation reuse, not per-anchor-block inputs.
 
 ## Related
 

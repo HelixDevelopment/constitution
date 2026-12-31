@@ -73,6 +73,15 @@ unit_mut "M10 a renamed file in a declared directory is invisible" 'h.update(n.e
 unit_mut "M11 unknown tool version is keyed" 'if not ver:
             return None, "unknown:tool-version-unresolved"' 'ver = ver or "none"'
 unit_mut "M12 a disagreement overwrites the cached entry" 'not (hit and rec["agree"] is False)' 'True'
+unit_mut "S12a an input change does not make a unit would-run" 'if any(self._covers(i, c) for i in paths for c in self.changed):' 'if False:'
+unit_mut "S12b a unit's own script change is ignored" 'if os.path.normpath(u["path"]) in self.changed:' 'if False:'
+unit_mut "S12c a unit with no map entry is would-skip" 'if ent is None or ent.get("uncacheable") or not isinstance(ent.get("inputs"), list):' 'if False:
+            ent = ent or {}'
+unit_mut "S12d verify ignores an affected-set disagreement" 'if self.affected_disagree:
+            why.append' 'if False:
+            why.append'
+unit_mut "S12e a prefix-lookalike directory counts as inside" 'return changed == n or changed.startswith(n + os.sep)' 'return changed == n or changed.startswith(n)'
+unit_mut "S12f a fresh FAIL on a would-skip unit is agreed" 'rec["affected_agree"] = verdict == "PASS"' 'rec["affected_agree"] = True'
 unit_mut "R1 symlink escape check off" 'if not _inside_root(real, root):' 'if False:'
 unit_mut "R2 untracked files dropped from the git fallback" '"--cached", "--others", "--exclude-standard"' '"--cached"'
 unit_mut "R3 args not in the key" '"\x1e".join(u.get("args") or [])' '""'
@@ -130,6 +139,9 @@ unit_mut "R3 _size moves before the head write (a failed head write corrupts the
 unit_mut "R5 nan/inf lock timeout accepted" 'return f if math.isfinite(f) and f >= 0 else default' 'return f'
 unit_mut "R5b (own) a negative lock timeout accepted" 'return f if math.isfinite(f) and f >= 0 else default' 'return f if math.isfinite(f) else default'
 eng_mut "M13 hook: the verify failure is not decided before the RESULT line" 'if cache_fail:  # CACHE-ADAPTER hook: the RESULT line and the exit status must agree' 'if False:  # CACHE-ADAPTER hook: the RESULT line and the exit status must agree'
+eng_mut "S12g release path accepts --cache / --affected-base" 'if heavy and (cache_mode != "off" or affected_base):' 'if False:'
+eng_mut "S12h --affected-base alone is accepted" 'if affected_base and cache_mode == "off":' 'if False:'
+eng_mut "S12i untracked files are not part of the changed set" '+ git(root, "ls-files", "-o", "--exclude-standard", "-z").split("\0")' '+ []'
 eng_mut "M14 hook: after_unit never called" '            CACHE_AD.after_unit(u, verdict, reason, logsha)' '            pass'
 eng_mut "M15 hook: --cache use accepted" 'if cache_mode not in ("off", "shadow", "verify"):' 'if cache_mode not in ("off", "shadow", "verify", "use"):'
 eng_mut "M16 hook: off still writes (adapter loaded as shadow)" 'if mode == "off":

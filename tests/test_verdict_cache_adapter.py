@@ -914,5 +914,96 @@ class Robustness(Base):
         self.assertIn("unavailable", vf.verify_failure())
 
 
+class Affected(Base):  # S12: affected-set prediction, observation only (CON-PENDING-SPEED-S12)
+    def predict(self, changed, rel="tests/test_a.sh", verdict="PASS", mode="shadow"):
+        a = self.ad(mode)
+        if changed is not None:
+            a.set_changed(changed)
+        self.run_unit(a, rel, verdict)
+        return a, self.report(a)[0]
+
+    def test_no_base_means_would_run(self):
+        a, r = self.predict(None)
+        self.assertNotIn("affected", r)  # feature not engaged without a base
+        self.assertEqual(a.affected_prediction(self.unit("tests/test_a.sh")), ("would-run", "no-base"))
+
+    def test_unrelated_change_is_would_skip(self):
+        a, r = self.predict(["other.txt"])
+        self.assertEqual(r["affected"], "would-skip")
+        self.assertIs(r["affected_agree"], True)
+
+    def test_change_inside_declared_dir_is_would_run(self):
+        self.assertEqual(self.predict(["data/in1.txt"])[1]["affected"], "would-run")
+
+    def test_prefix_lookalike_dir_is_not_inside(self):
+        self.assertEqual(self.predict(["data2/x.txt"])[1]["affected"], "would-skip")
+
+    def test_unit_script_change_is_would_run(self):
+        r = self.predict(["tests/test_a.sh"])[1]
+        self.assertEqual((r["affected"], r["affected_basis"]), ("would-run", "self-change"))
+
+    def test_unit_without_map_entry_is_would_run(self):
+        r = self.predict(["other.txt"], rel="tests/test_b.sh")[1]
+        self.assertEqual((r["affected"], r["affected_basis"]), ("would-run", "inputs-unknown"))
+
+    def test_undeclared_inputs_is_would_run(self):
+        self.assertEqual(self.predict(["other.txt"], rel="tests/test_unk.sh")[1]["affected"], "would-run")
+
+    def test_unreadable_map_is_would_run(self):
+        a = self.ad("shadow", imap={"schema": 1, "units": {}})
+        a.imap = None
+        a.set_changed(["other.txt"])
+        self.run_unit(a, "tests/test_a.sh")
+        self.assertEqual(self.report(a)[0]["affected"], "would-run")
+
+    def test_would_skip_with_fresh_fail_is_a_disagreement_shadow_keeps_rc(self):
+        a, r = self.predict(["other.txt"], verdict="FAIL")
+        self.assertIs(r["affected_agree"], False)
+        self.assertEqual(a.affected_disagree, 1)
+        self.assertIsNone(a.verify_failure())
+        self.assertEqual(a.fail_rc(0), 0)
+
+    def test_would_skip_with_fresh_fail_fails_verify(self):
+        a, r = self.predict(["other.txt"], verdict="FAIL", mode="verify")
+        self.assertIn("affected-set", a.verify_failure())
+        self.assertEqual(a.fail_rc(0), 1)
+
+    def test_would_run_with_fresh_fail_is_no_disagreement(self):
+        a, r = self.predict(["data/in1.txt"], verdict="FAIL", mode="verify")
+        self.assertEqual(a.affected_disagree, 0)
+        self.assertIsNone(a.verify_failure())
+
+    def test_skip_verdict_on_would_skip_is_incomparable(self):
+        a, r = self.predict(["other.txt"], verdict="SKIP", mode="verify")
+        self.assertIsNone(r["affected_agree"])
+        self.assertEqual(a.fail_rc(0), 0)
+
+    def test_summary_has_its_own_affected_line_only_with_a_base(self):
+        a = self.ad(); a.set_changed(["other.txt"]); self.run_unit(a, "tests/test_a.sh")
+        out = []; a.finish(out.append)
+        self.assertEqual(len(out), 2)
+        self.assertIn("affected[shadow]: units=1 would-run=0 would-skip=1 affected-disagreements=0", out[1])
+        self.assertIn("nothing was skipped", out[1])
+        b = self.ad(); self.run_unit(b, "tests/test_a.sh")
+        out = []; b.finish(out.append)
+        self.assertEqual(len(out), 1)
+
+    def test_poisoned_cache_entry_is_rejected_and_reported(self):
+        self.run_unit(self.ad(), "tests/test_a.sh", "FAIL")
+        cp = os.path.join(self.cache, "chain.jsonl")
+        with open(cp) as fh:
+            txt = fh.read()
+        self.assertIn('"verdict": "FAIL"', txt)
+        with open(cp, "w") as fh:
+            fh.write(txt.replace('"verdict": "FAIL"', '"verdict": "PASS"'))  # a cached false PASS
+        a = self.ad("verify"); self.run_unit(a, "tests/test_a.sh", "FAIL")
+        r = self.report(a)[0]
+        self.assertEqual(r["prediction"], "would-miss")
+        self.assertIsNone(r["cached_verdict"])
+        out = []; a.finish(out.append)
+        self.assertIn("store=TAMPERED", out[0])
+        self.assertEqual(a.fail_rc(0), 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -5846,6 +5846,7 @@ def load_cache_adapter(here, mode, cache_dir, root, outdir):
         def after_unit(self, u, v, r, s): pass
         def abandon(self, u): pass
         def seal(self, clean): pass
+        def set_changed(self, paths): pass
 
         def finish(self, o):
             if self.why:
@@ -5898,6 +5899,7 @@ def main(argv):
     # Seeded from the module default so the --rotate-heavy branch only OVERRIDES it; without this the name is
     # local to main() and unset on every run that does not pass the flag (the UnboundLocalError above).
     rotate_heavy = DEFAULT_ROTATE_HEAVY
+    affected_base = ""  # CACHE-ADAPTER hook (S12): --affected-base REF, shadow/verify observation only
     cache_mode, cache_dir = "off", ""  # CACHE-ADAPTER hook (CON-PENDING-CACHE-ADAPTER): shadow/verify only, no `use`
     a = list(argv)
     while a:
@@ -5940,6 +5942,8 @@ def main(argv):
                 raise Fatal(2, f"bad --cache {cache_mode!r} (off, shadow or verify; reusing a verdict is not available)")
         elif x == "--cache-dir":  # CACHE-ADAPTER hook
             cache_dir = val()
+        elif x == "--affected-base":  # CACHE-ADAPTER hook (S12)
+            affected_base = val()
         elif x == "--jobs":
             jobs_arg = val()
             if jobs_arg != "auto" and not re.match(r"^[1-9][0-9]{0,2}$", jobs_arg):
@@ -6305,7 +6309,22 @@ def main(argv):
 
     signal.signal(signal.SIGTERM, handler)
     global CACHE_AD
+    # CACHE-ADAPTER hook (S12): the release path (a --include-heavy retest, section 11.4.40) never takes part in a cache or
+    # affected-set observation: it is the full, fresh retest and nothing may even look like it was shortened.
+    if heavy and (cache_mode != "off" or affected_base):
+        raise Fatal(2, "the release path (--include-heavy) refuses --cache and --affected-base: a release retest is complete and fresh (section 11.4.40)")
+    if affected_base and cache_mode == "off":
+        raise Fatal(2, "--affected-base needs --cache shadow or --cache verify (it only adds an observation to the cache adapter)")
+    changed_paths = None
+    if affected_base:
+        # tracked changes against the ref plus untracked files; an unresolvable ref is a usage error, never a silent no-base run
+        if git(root, "rev-parse", "--verify", "-q", affected_base + "^{commit}", check=False).strip() == "":
+            raise Fatal(2, f"--affected-base {affected_base!r} does not resolve to a commit")
+        changed_paths = [x for x in (
+            git(root, "diff", "--name-only", "-z", affected_base, "--").split("\0")
+            + git(root, "ls-files", "-o", "--exclude-standard", "-z").split("\0")) if x]
     CACHE_AD = load_cache_adapter(here, cache_mode, cache_dir, root, outdir)  # CACHE-ADAPTER hook
+    CACHE_AD.set_changed(changed_paths)  # CACHE-ADAPTER hook (S12): None = no base, nothing recorded
 
     # ---- the unit loop: a pool of forked workers (CON-PENDING-PARALLEL-RETEST). With no --jobs, or --jobs 1, one unit
     # runs at a time, exactly as before. Results are committed (results.jsonl, console) in MANIFEST ORDER.

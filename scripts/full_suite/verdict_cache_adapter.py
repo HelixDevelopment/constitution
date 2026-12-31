@@ -436,6 +436,8 @@ class CacheAdapter:
         self.records = []
         self.errors = 0
         self.disagree = 0
+        self.changed = None  # S12: root-relative changed paths (frozenset) or None = no base, every unit would run
+        self.affected_disagree = 0
         self.write_faults = 0
         self._report = os.path.join(out_dir, "cache_adapter.jsonl")
         try:
@@ -527,6 +529,36 @@ class CacheAdapter:
         }
         return self.vc.compute_key(env, script_digest), basis
 
+    # -- S12 affected-set prediction (observation only: no unit is ever skipped)
+    def set_changed(self, paths):
+        """paths: root-relative changed paths (git diff --name-only BASE plus untracked), or None for 'no base'."""
+        self.changed = None if paths is None else frozenset(os.path.normpath(p) for p in paths if p)
+
+    @staticmethod
+    def _covers(inp, changed):
+        n = os.path.normpath(inp)
+        return changed == n or changed.startswith(n + os.sep)
+
+    def affected_prediction(self, u):
+        """-> (prediction, basis). Sound by construction: would-skip ONLY for a unit with a declared input list, whose own script
+        and declared inputs/mutants are all untouched. Anything unknown is would-run (the traced input map is owed:
+        CON-PENDING-SPEED-S12-INPUTMAP, so with the shipped empty map every unit would run)."""
+        if self.changed is None:
+            return "would-run", "no-base"
+        if self.imap is None:
+            return "would-run", "map-unreadable"
+        if os.path.normpath(u["path"]) in self.changed:
+            return "would-run", "self-change"
+        ent = self.imap.get("units", {}).get(u["path"])
+        if ent is None or ent.get("uncacheable") or not isinstance(ent.get("inputs"), list):
+            return "would-run", "inputs-unknown"
+        paths = list(ent["inputs"]) + (ent.get("mutants") or [])
+        if not all(isinstance(x, str) and x for x in paths):
+            return "would-run", "inputs-unknown"
+        if any(self._covers(i, c) for i in paths for c in self.changed):
+            return "would-run", "input-changed"
+        return "would-skip", "declared-inputs-unchanged"
+
     # -- hooks (all guarded: a fault is counted and recorded, never raised)
     def _guard(self, what, fn):
         try:
@@ -569,6 +601,14 @@ class CacheAdapter:
                 if not rec["agree"]:
                     with self._lock:
                         self.disagree += 1
+            if self.changed is not None:
+                pred, why = self.affected_prediction(u)
+                rec["affected"], rec["affected_basis"], rec["affected_agree"] = pred, why, None
+                if pred == "would-skip" and verdict in STORED:
+                    rec["affected_agree"] = verdict == "PASS"  # a skipped unit is presumed PASS; a fresh FAIL is the finding
+                    if not rec["affected_agree"]:
+                        with self._lock:
+                            self.affected_disagree += 1
             if key and verdict in STORED and not (hit and rec["agree"] is False):
                 with self._lock:
                     self._buffer.append((key, u["id"], verdict, log_sha))  # N1: appended by seal(True), never here
@@ -624,6 +664,13 @@ class CacheAdapter:
                     + " -- no verdict was reused; the results above are all fresh (section 11.4.40)")
             self._write({"summary": line})
             out(line)
+            if self.changed is not None:
+                run = sum(1 for r in self.records if r.get("affected") == "would-run")
+                skp = sum(1 for r in self.records if r.get("affected") == "would-skip")
+                aline = (f"affected[{self.mode}]: units={n} would-run={run} would-skip={skp} "
+                         f"affected-disagreements={self.affected_disagree} -- nothing was skipped; every unit above ran and its result is fresh")
+                self._write({"summary": aline})
+                out(aline)
         except Exception as ex:  # noqa: BLE001
             self.errors += 1
             try:
@@ -638,6 +685,8 @@ class CacheAdapter:
         why = []
         if self.disagree:
             why.append(f"{self.disagree} cached result(s) differ from the fresh result")
+        if self.affected_disagree:
+            why.append(f"{self.affected_disagree} unit(s) the affected-set would have skipped FAILED fresh")
         if not self.store.ok:
             why.append("store tampered or unreadable: " + self.store.why)
         if self.errors or self.write_faults or self.store.fault:
@@ -654,6 +703,9 @@ class NullAdapter:
 
     def __init__(self, why=None, strict=False):
         self.why, self.strict = why, strict
+
+    def set_changed(self, paths):
+        pass
 
     def before_unit(self, u):
         pass

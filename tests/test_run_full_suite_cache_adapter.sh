@@ -350,5 +350,40 @@ go sh5 sh5 --cache shadow --cache-dir "$CD"
 go v2 v2 --cache verify --cache-dir "$CD"
 [ "$RC" = 1 ] && grep -q 'store=TAMPERED' "$T/v2.txt" && case "$RESULT" in "RESULT: FAIL (verdict-cache verify:"*) true;; *) false;; esac && ok "verify: a tampered store fails the run, RESULT says FAIL" || ko "verify with a tampered store (rc $RC; $RESULT)"
 
+# ---- S12: --affected-base (affected-set prediction, observation only) and the release path refusing the cache
+for rel in "--cache shadow" "--cache verify" "--affected-base HEAD --cache shadow"; do
+  # shellcheck disable=SC2086
+  runner --out "$T/rel" --include-heavy $rel --allow-topology-gaps >"$T/rel.txt" 2>&1; XRC=$?
+  [ "$XRC" = 2 ] && [ ! -s "$T/rel/results.jsonl" ] && grep -q 'release' "$T/rel.txt" && ok "release path (--include-heavy $rel): refused, exit 2, no unit ran" || ko "release path accepted $rel (rc $XRC)"
+done
+runner --out "$T/ab0" --affected-base HEAD >"$T/ab0.txt" 2>&1; [ $? = 2 ] && ok "--affected-base without --cache is refused (exit 2)" || ko "--affected-base alone must be refused"
+runner --out "$T/ab1" --cache shadow --cache-dir "$T/abc" --affected-base no-such-ref-zz >"$T/ab1.txt" 2>&1; [ $? = 2 ] && ok "--affected-base with an unresolvable ref is refused (exit 2)" || ko "bad --affected-base ref must be refused"
+R4=$T/r4; mkdir -p "$R4/tests" "$R4/config" "$R4/data"
+printf 'ceiling=0\nadopted_rows=0\n' > "$R4/config/full_suite_excluded_ratchet_baseline.txt"
+printf '#!/bin/sh\nexit 0\n' > "$R4/tests/test_x.sh"
+printf '#!/bin/sh\ntest -e %s\n' "$T/flag4" > "$R4/tests/test_z.sh"
+printf 'a\n' > "$R4/data/a.txt"; printf 'o\n' > "$R4/other.txt"
+printf '{"schema": 1, "units": {"tests/test_x.sh": {"inputs": ["data/"]}, "tests/test_z.sh": {"inputs": ["data/"]}}}\n' > "$R4/config/gate_inputs_map.json"
+git init -q "$R4" && gitc "$R4" add -A && gitc "$R4" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$R4" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$R4" add -A && gitc "$R4" commit -q -m manifest
+printf 'o2\n' > "$R4/other.txt"   # a change no declared input covers
+rr4(){ local o=$1; shift; env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$R4" --out "$T/$o" --allow-topology-gaps "$@" >"$T/$o.txt" 2>&1; RC=$?; RESULT=$(grep '^RESULT:' "$T/$o.txt" | sed 's/head=.*//'); }
+rr4 a_off; A_RC=$RC; A_RES=$RESULT; A_V=$(verdicts a_off)
+rr4 a_sh --cache shadow --cache-dir "$T/a_cache" --affected-base HEAD
+[ "$RC" = "$A_RC" ] && [ "$RESULT" = "$A_RES" ] && [ "$(verdicts a_sh)" = "$A_V" ] && ok "affected shadow: same exit status, RESULT line and verdicts as without it" || ko "affected shadow changed the result (rc $RC vs $A_RC)"
+grep -q 'affected\[shadow\]: units=2 would-run=0 would-skip=2 affected-disagreements=1' "$T/a_sh.txt" && ok "affected shadow: both units would be skipped; the failing one is the recorded disagreement" || ko "affected shadow summary: $(grep 'affected\[' "$T/a_sh.txt")"
+rr4 a_ve --cache verify --cache-dir "$T/a_cache2" --affected-base HEAD
+[ "$RC" = 1 ] && case "$RESULT" in "RESULT: FAIL (verdict-cache verify:"*affected-set*) true;; *) false;; esac && ok "affected verify: a would-skip unit that FAILs fresh fails the run" || ko "affected verify (rc $RC; $RESULT)"
+: > "$T/flag4"
+rr4 a_ok --cache shadow --cache-dir "$T/a_cache3" --affected-base HEAD
+grep -q 'would-skip=2 affected-disagreements=0' "$T/a_ok.txt" && ok "affected shadow: zero disagreements when the skipped units pass fresh" || ko "affected shadow zero-disagreement case"
+printf 'a2\n' > "$R4/data/a.txt"   # now a declared input changed
+rr4 a_in --cache shadow --cache-dir "$T/a_cache3" --affected-base HEAD
+grep -q 'would-run=2 would-skip=0' "$T/a_in.txt" && ok "affected shadow: a change inside a declared input makes both units would-run" || ko "affected shadow input change: $(grep 'affected\[' "$T/a_in.txt")"
+gitc "$R4" checkout -q -- data/a.txt; printf 'n\n' > "$R4/data/new.txt"   # only an UNTRACKED file inside a declared input dir
+rr4 a_un --cache shadow --cache-dir "$T/a_cache3" --affected-base HEAD
+grep -q 'would-run=2 would-skip=0' "$T/a_un.txt" && ok "affected shadow: an untracked file inside a declared input makes both units would-run" || ko "affected shadow untracked file: $(grep 'affected\[' "$T/a_un.txt")"
+
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ]
