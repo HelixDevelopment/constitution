@@ -130,5 +130,19 @@ python3 "$TOOL" promote "$C7" helixconstitution-v74 release helixconstitution-v7
 check "promote still owns '## <tag> (…)' style" "$(grep -c '^## helixconstitution-v74' "$C7")" "1"
 check "promote does not own '## Unreleasedish'" "$(grep -c '^## Unreleasedish' "$C7")" "1"
 
+# --- 8. review F1/F2: separator + handover exactness ---
+C8="$W/c8"; printf '# C\n\n## v1 — r\n\n- a\n\n## Unreleasedish thing\n\n- keep\n' >"$C8"
+python3 "$TOOL" handover "$C8" v2 2026-12-31 >/dev/null 2>&1
+check "handover keeps '## Unreleasedish thing'" "$(grep -c '^## Unreleasedish thing' "$C8")" "1"
+C9="$W/c9"; printf '# C\n\n## v74 is great\n\n- keep\n' >"$C9"
+python3 "$TOOL" promote "$C9" v74 rel v75 2026-12-31 >/dev/null 2>&1
+check "promote keeps '## v74 is great' (word, not separator)" "$(grep -c '^## v74 is great' "$C9")" "1"
+for sep in '-' '–' '—' '('; do
+    CS="$W/cs"; printf '# C\n\n## v74 %s rel\n\n- own\n' "$sep" >"$CS"
+    python3 "$TOOL" promote "$CS" v74 rel v75 2026-12-31 >/dev/null 2>&1
+    check "promote owns '## v74 $sep rel' (one v74 heading)" "$(grep -c '^## v74' "$CS")" "1"
+    check "promote on '## v74 $sep rel' regenerated the heading" "$(grep -c '^## v74 — 2026-12-31 — rel' "$CS")" "1"
+done
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
