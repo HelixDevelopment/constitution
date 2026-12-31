@@ -22,7 +22,9 @@ Side effects  run executes the selected units with bash in the repository root; 
            non-integer --unit-timeout) happens before the tool runs and KEEPS the old record (check of that
            old record is still correct for the run that wrote it). Every unit's process group (the group the
            runner started the unit in) is killed when the unit ends (PASS, FAIL or timeout) and on TERM/INT/HUP
-           (record stays "running" -> check exit 4). A descendant that leaves that group (setsid, or timeout(1)
+           (record stays "running" -> check exit 4). A HUP that was inherited as IGNORED (the run was started under nohup
+           or with trap '' HUP) is left ignored: the run then survives a closing terminal and completes; TERM and INT
+           are always handled. A descendant that leaves that group (setsid, or timeout(1)
            started in the background, which makes its own group) can survive: this is NOT a whole-tree kill.
            All git calls run with every GIT_* variable removed.
 Dependencies  python3 (stdlib only), git (plan --base only), bash.
@@ -69,6 +71,10 @@ Exit codes  plan: 0 ok, 2 BLIND (unreadable or malformed input, git failure).
                   malformed, edited, inconsistent, unknown verdict, recorded BLIND), 3 recorded EMPTY
                   (nothing ran), 4 INCOMPLETE (runner never finished: overdue, never a pass).
             Any unexpected internal error is exit 2 BLIND, never a traceback with exit 1.
+Known limit    A signal that arrives while the final record is being computed and written (after the last unit) is
+            raised outside the interrupt handler: the run ends exit 2 (internal error) instead of 129/130/143, and the
+            record is whatever the last atomic write left (either "running" or the finished record, never a torn
+            file). Fail closed, not tested (the window is a few milliseconds). The first save() IS inside the handler.
 """
 import argparse, hashlib, json, os, re, signal, subprocess, sys, time
 
@@ -433,9 +439,11 @@ def cmd_run(a):
         print("EMPTY: no unit selected (never a pass)")
         return 3
     for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        if sg == signal.SIGHUP and signal.getsignal(sg) == signal.SIG_IGN:
+            continue  # HUP inherited as ignored (nohup): respect it, the run must survive a closing terminal
         signal.signal(sg, on_signal)
-    save()
     try:
+        save()
         for i, u in enumerate(sel, 1):
             if not os.path.isfile(os.path.join(repo, u)):
                 rec["status"], rec["verdict"] = "complete", "BLIND"

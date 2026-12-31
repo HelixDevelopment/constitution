@@ -2,7 +2,7 @@
 # tests/review/test_mutation_plan_mutation.sh -- paired mutations for WP-S9 (tooling part): every mutant of
 # scripts/review/mutation_plan.py must make tests/review/test_mutation_plan.sh FAIL; the unmutated copy must
 # PASS (control). Mutants are applied to a scratch copy; the repository file is never touched.
-# Revision 3 | Created 2026-12-31 | Last modified 2026-12-31T18:33:34Z
+# Revision 4 | Created 2026-12-31 | Last modified 2026-12-31T20:00:00Z
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -47,8 +47,8 @@ mut "empty selection passes"         '    if not sel:' '    if False:'
 mut "failure exit dropped"           'return 1 if bad else 0' 'return 0'
 mut "unit timeout not enforced"      'rc = p.wait(timeout=timeout)' 'rc = p.wait()'
 mut "--unit-timeout ignored"         'timer = max(a.unit_timeout, timers.get(u, 0))' 'timer = 900'
-mut "running record not written first" '    save()
-    try:
+mut "running record not written first" '    try:
+        save()
         for i, u in enumerate(sel, 1):' '    try:
         for i, u in enumerate(sel, 1):'
 mut "running status read as done"    'if rec["status"] != "complete":' 'if False:'
@@ -135,5 +135,17 @@ mut "F5 check ignores the schema"    '    if rec["schema"] != 1 or isinstance(re
 mut "F5 check ignores plan_sha256 shape" '    if not re.fullmatch(r"[0-9a-f]{64}", rec["plan_sha256"]):' '    if False:'
 mut "F5 check does not print head"   'rec["coverage"], len(rec["unmapped"]), len(rec["not_run"]), rec["landing_claim"], rec["code"]["head"])' 'rec["coverage"], len(rec["unmapped"]), len(rec["not_run"]), rec["landing_claim"], "-")'
 mut "F7 HUP not handled"             'for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):' 'for sg in (signal.SIGTERM, signal.SIGINT):'
+# ---- round-4 mutants (bounded fix round: reviewer mutants X01-X03, X07, X08 adopted; R3-1 inherited-ignored HUP)
+mut "X01 re-check skipped when the unit failed" '                prob = identity_problem(repo, code)
+            except SystemExit:' "                prob = identity_problem(repo, code) if r['verdict'] == 'PASS' else None
+            except SystemExit:"
+mut "X02 git error in the re-check ignored" '                prob = "identity re-check failed (git error)"' '                prob = None'
+mut "X03 re-check skipped after the last unit" '                prob = identity_problem(repo, code)
+            except SystemExit:' '                prob = identity_problem(repo, code) if i < len(sel) else None
+            except SystemExit:'
+mut "X07 plan head_tree shape unchecked" '            and isinstance(code.get("head_tree"), str) and bool(SHA_RE.fullmatch(code["head_tree"]))
+' ''
+mut "X08 plan base shape unchecked" '            and (code.get("base") is None or (isinstance(code["base"], str) and bool(SHA_RE.fullmatch(code["base"])))))' '            )'
+mut "R3-1 inherited-ignored HUP overridden" 'if sg == signal.SIGHUP and signal.getsignal(sg) == signal.SIG_IGN:' 'if False:'
 echo "RESULT: mutation failures=$fails"
 [ "$fails" -eq 0 ]

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/review/test_mutation_plan.sh -- WP-S9 (tooling part) acceptance for scripts/review/mutation_plan.py.
-# Revision 3 | Created 2026-12-31 | Last modified 2026-12-31T18:32:36Z
+# Revision 4 | Created 2026-12-31 | Last modified 2026-12-31T20:00:00Z
 # Fixture repo with known mutation units (pass, fail, hang, long, unregistered), golden plan/run/check
 # results, negative controls (docs-only change is EMPTY, never a pass), BLIND exits on unreadable or
 # malformed inputs, a tampered plan and record, a killed runner (INCOMPLETE, exit 4), determinism over
@@ -8,6 +8,9 @@
 # Round 2 (review NO-GO): code identity (stale head, dirty tree), fail-closed check (hash scope, verdict whitelist,
 # re-derivation), refused rerun invalidates the old record, GIT_* scrubbed (victim-repository test), reviewer
 # mutants R1-R15 killed, TERM/INT, process-group kill on every exit path, malformed input is exit 2.
+# Round 4 (bounded fix round): R3-1 inherited-ignored HUP respected (nohup-style run completes), X01 (failed unit that
+# dirties the tree is BLIND), X02 (git error in the re-check is BLIND), X03 (single-unit plan is re-checked), X07/X08
+# (plan code.head_tree and code.base shape).
 # Override the program under test with MUTATION_PLAN=<path> (used by the mutation test).
 set -u
 # Section 11.4.287 hygiene and the repository-locating variables: no GIT_* variable of the caller may reach any
@@ -87,6 +90,10 @@ unit scripts/gates/cm_mv.sh 'exit 0'
 unit scripts/gates/cm_mv_mutation_test.sh 'git commit -q --allow-empty -m moved-during-run; exit 0'
 unit scripts/gates/cm_ed.sh 'exit 0'
 unit scripts/gates/cm_ed_mutation_test.sh 'echo "# dirt" >> scripts/gates/cm_ok.sh; exit 0'
+unit scripts/gates/cm_edf.sh 'exit 0'
+unit scripts/gates/cm_edf_mutation_test.sh 'echo "# dirt" >> scripts/gates/cm_ok.sh; exit 1'
+unit scripts/gates/cm_gone.sh 'exit 0'
+unit scripts/gates/cm_gone_mutation_test.sh 'mv .git .git.gone; exit 0'
 unit scripts/gates/cm_env.sh 'exit 0'
 unit scripts/gates/cm_env_mutation_test.sh '[ -z "${GIT_DIR:-}" ] || exit 1'
 echo 'x = 1' > scripts/foo/tool.py
@@ -102,7 +109,8 @@ printf '# manifest\n' > config/full_suite_manifest.tsv
 for u in scripts/gates/cm_ok_mutation_test.sh scripts/gates/cm_bad_mutation_test.sh scripts/gates/cm_slow_mutation_test.sh \
          scripts/gates/cm_lng_mutation_test.sh scripts/gates/cm_hang_mutation_test.sh scripts/gates/cm_hang2_mutation_test.sh \
          scripts/gates/cm_bg_mutation_test.sh scripts/gates/cm_mv_mutation_test.sh scripts/gates/cm_ed_mutation_test.sh tests/foo/test_nap_mutation.sh tests/foo/test_tool_mutation.sh \
-         tests/foo/test_x_mutation.sh scripts/lib/test_h_mutation.sh scripts/gates/cm_env_mutation_test.sh; do
+         tests/foo/test_x_mutation.sh scripts/lib/test_h_mutation.sh scripts/gates/cm_env_mutation_test.sh \
+         scripts/gates/cm_edf_mutation_test.sh scripts/gates/cm_gone_mutation_test.sh; do
   printf '%s\tsh\tentry\theavy\tbash\t-\tauto\n' "$u" >> config/full_suite_manifest.tsv
 done
 printf 'scripts/gates/cm_mem_mutation_test.sh\tsh\tmember\theavy\t-\t-\tauto\n' >> config/full_suite_manifest.tsv
@@ -481,6 +489,35 @@ eq "F7: HUP: runner exit 129" "$r" 129
 eq "F7: HUP: record left INCOMPLETE (check exit 4)" "$(rc python3 -I "$MP" check "$W/o28/record.json")" 4
 hp="$(cat "$HANG_PID" 2>/dev/null)"
 if [ -n "$hp" ] && gone "$hp"; then ok "F7: HUP: the unit process is gone"; else bad "F7: HUP: unit still running (pid '$hp')"; [ -n "$hp" ] && kill "$hp" 2>/dev/null; fi
+
+# ---- round 4 (bounded fix round)
+# X01: a unit that FAILS and also dirties the tree is BLIND (exit 2), not a plain FAIL (exit 1)
+printf 'scripts/gates/cm_edf.sh\n' > "$W/c31.txt"; py plan --repo "$R" --changed-file "$W/c31.txt" > "$W/p31.json"
+bl "X01: failing unit that dirtied the tree: exit 2 (BLIND)" python3 -I "$MP" run --plan "$W/p31.json" --repo "$R" --out-dir "$W/o31"
+eq "X01: record BLIND, not FAIL" "$(jq1 "(d['verdict'], d['results'][0]['verdict'])" < "$W/o31/record.json")" "('BLIND', 'FAIL')"
+git -C "$R" checkout -q -- .
+# X03: a single-unit plan is re-checked after its only unit (the last unit counts)
+printf 'scripts/gates/cm_ed.sh\n' > "$W/c32.txt"; py plan --repo "$R" --changed-file "$W/c32.txt" > "$W/p32.json"
+bl "X03: single dirtying unit (last unit re-checked): exit 2" python3 -I "$MP" run --plan "$W/p32.json" --repo "$R" --out-dir "$W/o32"
+eq "X03: record BLIND" "$(jq1 "d['verdict']" < "$W/o32/record.json")" BLIND
+git -C "$R" checkout -q -- .
+# X02: a git error in the re-check (the unit removed .git) is BLIND, never a pass
+printf 'scripts/gates/cm_gone.sh\n' > "$W/c33.txt"; py plan --repo "$R" --changed-file "$W/c33.txt" > "$W/p33.json"
+bl "X02: git unusable after the unit: exit 2 (BLIND)" python3 -I "$MP" run --plan "$W/p33.json" --repo "$R" --out-dir "$W/o33"
+[ -d "$R/.git.gone" ] && [ ! -e "$R/.git" ] && mv "$R/.git.gone" "$R/.git"
+eq "X02: record BLIND" "$(jq1 "d['verdict']" < "$W/o33/record.json")" BLIND
+git -C "$R" reset -q --hard "$H1"
+# X07/X08: plan code.head_tree and code.base are shape-checked (valid hash, bad shape)
+edit_rec "$W/p1.json" "$W/p34.json" "d['code']['head_tree'] = 'nope'" rehash
+python3 -I "$MP" run --plan "$W/p34.json" --repo "$R" --out-dir "$W/o34" 2>&1 | grep -q 'no valid code identity' && ok "X07: bad code head_tree named" || bad "X07: bad code head_tree not named"
+edit_rec "$W/p1.json" "$W/p35.json" "d['code']['base'] = 'nope'" rehash
+python3 -I "$MP" run --plan "$W/p35.json" --repo "$R" --out-dir "$W/o34" 2>&1 | grep -q 'no valid code identity' && ok "X08: bad code base named" || bad "X08: bad code base not named"
+# R3-1: HUP inherited as ignored (nohup) is respected: the run completes and records SMOKE-PASS
+printf 'scripts/gates/cm_lng.sh\n' > "$W/c36.txt"; py plan --repo "$R" --changed-file "$W/c36.txt" > "$W/p36.json"
+( trap '' HUP; exec python3 -I "$MP" run --plan "$W/p36.json" --repo "$R" --out-dir "$W/o36" --set long >/dev/null 2>&1 ) & rp=$!
+sleep 1; kill -HUP "$rp" 2>/dev/null; wait "$rp"; r=$?
+eq "R3-1: nohup-style (HUP ignored): runner exit 0" "$r" 0
+eq "R3-1: nohup-style: record PASS (long set), check exit 0" "$(jq1 "d['verdict']" < "$W/o36/record.json" 2>/dev/null):$(rc python3 -I "$MP" check "$W/o36/record.json")" "PASS:0"
 
 # ---- unwired: nothing but the tool, its tests and the manifest refers to it in an executable or wiring surface
 # (docs, evidence and CONTINUATION may mention it; scripts, tests, config, actions, skills, plugins, mcp may not)
