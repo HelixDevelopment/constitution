@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-31 |
-| Last modified | 2026-12-31T20:35:37Z |
+| Last modified | 2026-12-31T21:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -15,6 +15,7 @@
 - [Exit codes / failure contract](#exit-codes-failure-contract)
 - [Release integration](#release-integration)
 - [Evidence and limits](#evidence-and-limits)
+- [Known limits: duplicates](#known-limits-duplicates-follow-up-f2)
 - [Related scripts](#related-scripts)
 
 Fragments directory: [`changelog.d/`](../../changelog.d/README.md). Source: `scripts/release/changelog_assemble.py`. Tests: `tests/release/test_changelog_assemble.sh` (tool, 8+ paired mutations) and `tests/release/test_changelog_fragments_engine.sh` (the hook in `release_all.sh` on fixture repositories, with paired engine mutations).
@@ -46,7 +47,7 @@ two marker comments inside the Unreleased section and never touches hand-written
 
 | Status | Meaning |
 | --- | --- |
-| `0` | ok (apply is idempotent; a fragment whose bullet is already inside a promoted marker block of a release section (or in hand text of Unreleased) is skipped, so a plain retry does not duplicate (but see Evidence and limits: duplicates are possible in two documented cases); older hand-written release bullets never match, so a new fragment equal to an old bullet is still released) |
+| `0` | ok (apply is idempotent; a fragment whose bullet is already inside a promoted marker block of a release section (or in hand text of Unreleased) is skipped, so a plain retry does not duplicate (but see Known limits: duplicates are possible in two documented cases); older hand-written release bullets never match, so a new fragment equal to an old bullet is still released) |
 | `1` | invalid or duplicate fragment, stale block, damaged markers, or not exactly one Unreleased section |
 | `2` | usage error |
 | `3` | BLIND: no fragments (an empty set is never read as an empty changelog); a caller may accept it as "nothing to do" |
@@ -86,8 +87,8 @@ The tool does NOT promise "never duplicates"; it promises no silent loss. Two ca
 and, once that hand bullet has moved on, the fragment text can be published again by a later release; (2) when `consume`
 rewrote the changelog (markers stripped) but crashed before deleting the fragments, a retry of `apply` no longer sees the
 promoted bullet inside a marker block and adds it to Unreleased again, so the next release lists it twice. Tests
-`F2a`/`F2b` in `test_changelog_assemble.sh` pin both. A bullet that continues after a blank line (`- a`, blank, `  more`)
-is matched as a whole: a one-line fragment equal to its first paragraph is not taken for it (follow-up F1).
+`F2a` (the full cycle: apply, promote, consume, handover, apply gives two bullets) and `F2b` in `test_changelog_assemble.sh` pin both. A bullet that continues after a blank line (`- a`, blank, `  more`)
+(also when the gap holds several blank or whitespace-only lines) is matched as a whole: a one-line fragment equal to its first paragraph is not taken for it (follow-up F1).
 
 ## Related scripts
 

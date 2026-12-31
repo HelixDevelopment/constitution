@@ -222,7 +222,7 @@ def present(lines, ok, seq):
         if lines[i:i + n] != seq or not all(k in ok for k in range(i, i + n)):
             continue
         j = i + n
-        while j < len(lines) and lines[j] == "":      # a bullet may continue after blank lines (F1)
+        while j < len(lines) and lines[j].strip() == "":      # a bullet may continue after blank lines (F1)
             j += 1
         nxt = lines[j] if j < len(lines) else ""
         if nxt.startswith("  "):
