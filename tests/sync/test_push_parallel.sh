@@ -2,7 +2,7 @@
 # tests/sync/test_push_parallel.sh -- S10: parallel, time-limited, resumable, never-forced push_all_upstreams.sh.
 # Local bare remotes only (temp dir); no network; no real remote is ever touched. Cases P1..P6 + paired mutations X1/X2.
 # Eight upstreams: u3 slow (hook sleeps past the limit), u5 refusing, u7 diverged, the rest fast-forwardable (1 s hook).
-# Cases P7 (F1/N2 signals TERM/INT/HUP), P11/P12 (N1 alias retry, real refusal), X5-X8 mutants; P7, P8 (F2 git-env), P9 (F4-F6 option values), P10 (F9 landed-then-timeout, peak concurrency).
+# Cases P13-P15 (R3-1 retry-phase signals, R3-4 retry bound, R3-2 --help), X9-X11 mutants; P7 (F1/N2 signals TERM/INT/HUP), P11/P12 (N1 alias retry, real refusal), X5-X8 mutants; P7, P8 (F2 git-env), P9 (F4-F6 option values), P10 (F9 landed-then-timeout, peak concurrency).
 # Exit 0 all expectations met · 1 a case differed · 2 environment fault.
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
@@ -104,6 +104,24 @@ expect "P12a real refusal stays rc 1 after the retry" 1 "$rc"
 printf '%s' "$o" | grep -q "^BLOCKED .*u5.git.*REFUSED-BY-HOOK" && r=1 || r=0; expect "P12b refusing upstream still BLOCKED" 1 "$r"
 expect "P12c the refusing hook saw exactly the first push and ONE retry" 2 "$(wc -l < "$T/rej.log")"
 [ "$(tip 5)" = "$C1" ] && r=1 || r=0; expect "P12d refused upstream unchanged (never forced)" 1 "$r"
+# P13 (R3-1) signals during the RETRY phase: u5 refuses the wave push (1st hook call), then its retry runs slowly (2nd call sleeps 6 s and would ACCEPT)
+retrysig() { # retrysig TOOL SIG [TIMEOUT] -> "rc=N landed5=K alive=A leftover=L"
+  local tool="$1" sig="$2" td tp rc l5 alive leftover
+  td=$(mktemp -d "${T:?}/rsigtmp.XXXXXX"); setup 'true' 'true'; rm -f "$T/cnt5"
+  recreate 5 "$C1" "n=\$(cat '$T/cnt5' 2>/dev/null || echo 0); echo \$((n+1)) > '$T/cnt5'; if [ \$n = 0 ]; then echo REF >&2; exit 1; fi; sleep 6; exit 0"; recreate 7 "$C1" ''  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+  TMPDIR="$td" python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT,signal.SIG_DFL); os.execvp("bash",["bash"]+sys.argv[1:])' "$tool" --repo "$W" --sha "$C2" --apply --jobs 8 --push-timeout "${3:-60}" >/dev/null 2>&1 & tp=$!  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+  sleep 3; kill -"$sig" "$tp" 2>/dev/null; wait "$tp" 2>/dev/null; rc=$?  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+  alive=$(pgrep -fc "git -C $W push $T/u5.git" || true); sleep 9; [ "$(tip 5)" = "$C2" ] && l5=1 || l5=0  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+  leftover=$(ls -A "$td" | wc -l); echo "rc=$rc landed5=$l5 alive=$alive leftover=$leftover"; }
+for sg in TERM INT HUP; do expect "P13 retry-phase $sg: rc 130, push stopped, sha not landing after exit, no push process alive, empty TMPDIR" "rc=130 landed5=0 alive=0 leftover=0" "$(retrysig "$P" $sg)"; done
+# P14 (R3-4/R3-3) a hanging RETRY is bounded by the push timeout: TIMEOUT line, rc 1, well under the hook's 30 s
+setup 'true' 'true'; rm -f "$T/cnt5"; recreate 5 "$C1" "n=\$(cat '$T/cnt5' 2>/dev/null || echo 0); echo \$((n+1)) > '$T/cnt5'; if [ \$n = 0 ]; then echo REF >&2; exit 1; fi; sleep 30; exit 0"; recreate 7 "$C1" ''  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+retryhang() { local a b o rc; a=$(now); o=$(bash "$1" --repo "$W" --sha "$C2" --apply --push-timeout 2 2>&1); rc=$?; b=$(now); local el; el=$(echo "$b - $a" | bc); printf '%s' "$o" | grep -q "^TIMEOUT .*u5.git" && t=1 || t=0; [ "$(echo "$el < 15" | bc)" = 1 ] && q=1 || q=0; echo "rc=$rc timeout=$t quick=$q"; }  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+expect "P14 hanging retry: TIMEOUT line, rc 1, finished in <15 s" "rc=1 timeout=1 quick=1" "$(retryhang "$P")"
+# P15 (R3-2) --help prints the whole header (line 2 up to and including the Classification line) and exits 0
+exp=$(sed -n '2,/^# Classification/p' "$P"); got=$(bash "$P" --help); rc=$?
+expect "P15a --help rc 0" 0 "$rc"; [ "$got" = "$exp" ] && [ "$(printf '%s\n' "$got" | tail -1 | cut -c1-16)" = "# Classification" ] && r=1 || r=0; expect "P15b --help prints the whole header incl. the last (Classification) line" 1 "$r"
+printf '%s' "$got" | grep -q "SAFETY" && printf '%s' "$got" | grep -q "^# Classification" && r=1 || r=0; expect "P15c --help contains the SAFETY block and the classification" 1 "$r"
 # X paired mutations: a mutant of the tool must make the test's own expectations fail
 mkmut() { sed -E "$2" "$P" > "$T/$1.sh"; sed -i 's#^HERE=.*#HERE='"$(dirname "$P")"'#' "$T/$1.sh"; cmp -s "$P" "$T/$1.sh" && return 1; return 0; }
 mkmut x1 's#push "\$url" "\$SHA:#push -f "$url" "+$SHA:#'; expect "X1 mutant differs from the tool" 0 $?
@@ -130,4 +148,14 @@ mkmut x7 "s#exit 130' INT TERM HUP#exit 130' TERM HUP#"; expect "X7 INT-dropped 
 r=$(sigrun "$T/x7.sh" INT); [ "$r" != "rc=130 landed=0 leftover=0" ] && r=1 || r=0; expect "X7 INT-dropped mutant killed by P7" 1 "$r"
 mkmut x8 's#\[ "\$p" -gt 1 \] \&\& ##'; expect "X8 pid-guard-dropped mutant differs" 0 $?
 grep -q '\[ "\$p" -gt 1 \]' "$P" && ! grep -q '\[ "\$p" -gt 1 \]' "$T/x8.sh" && r=1 || r=0; expect "X8 pid>1 guard present in the tool, absent in the mutant (static check: a pid <= 1 cannot be injected safely)" 1 "$r"
+# X9 (R3-1) trap reset before the retry phase (the round-3 defect): must be killed by P13
+mkmut x9 's#^  PIDS=\(\)  \#.*#  PIDS=(); trap - INT TERM HUP#'; expect "X9 trap-reset mutant differs" 0 $?
+r=$(retrysig "$T/x9.sh" TERM); [ "$r" != "rc=130 landed5=0 alive=0 leftover=0" ] && r=1 || r=0; expect "X9 trap-reset mutant killed by P13 (TERM)" 1 "$r"
+# X10 (R3-3, round-3 mutant R5) retry/push without the time limit: must be killed by P14
+mkmut x10 's#timeout -k 5 "\$PTO" ##'; expect "X10 no-timeout mutant differs" 0 $?
+setup 'true' 'true'; rm -f "$T/cnt5"; recreate 5 "$C1" "n=\$(cat '$T/cnt5' 2>/dev/null || echo 0); echo \$((n+1)) > '$T/cnt5'; if [ \$n = 0 ]; then echo REF >&2; exit 1; fi; sleep 30; exit 0"; recreate 7 "$C1" ''  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+r=$(retryhang "$T/x10.sh"); [ "$r" != "rc=1 timeout=1 quick=1" ] && r=1 || r=0; expect "X10 no-timeout mutant killed by P14" 1 "$r"
+# X11 (R3-2) a hard-coded --help range that misses the header tail: must be killed by P15
+mkmut x11 "s#sed -n '2,/\^\# Classification/p'#sed -n '2,18p'#"; expect "X11 help-range mutant differs" 0 $?
+got=$(bash "$T/x11.sh" --help); [ "$got" != "$exp" ] && r=1 || r=0; expect "X11 help-range mutant killed by P15" 1 "$r"
 echo "RESULT pass=$PASS fail=$FAIL"; [ "$FAIL" = 0 ]

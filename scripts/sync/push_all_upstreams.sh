@@ -10,8 +10,9 @@
 #   counts as a refusal (exit 1) and is RESUMABLE: re-running the same command only pushes what is still BEHIND.
 #   Closure (exit 0) needs the per-upstream read-back (git ls-remote) to show every upstream carrying the sha. A TIMEOUT line
 #   keeps exit 1 even when the read-back shows the sha landed (conservative: the push never confirmed; re-run to settle).
-#   ALIAS RETRY  a BLOCKED upstream is retried ONCE, sequentially, after the wave with the same unforced refspec (two declared
-#   URLs may name one repository: the concurrent loser is rejected although the sha landed); a real refusal stays BLOCKED (exit 1).
+#   ALIAS RETRY  a BLOCKED upstream is retried ONCE, sequentially, after the wave with the same unforced refspec (a transient
+#   refusal, or two declared URLs naming one repository: the concurrent loser is rejected although the sha landed); a real refusal
+#   stays BLOCKED (exit 1). Total retry time is bounded by (rejected upstreams) x (push timeout + 5 s kill grace).
 #   INTERRUPT (INT/TERM/HUP) terminates the recorded push jobs (by recorded pid), removes the result dir, exits non-zero.
 # SAFETY  never force: the refspec is `SHA:refs/heads/BRANCH` (never `+`), no --force/--force-with-lease/--no-verify; git itself
 #   refuses a non-fast-forward and the refusal is reported as BLOCKED, never bypassed. SHA must be a commit of DIR and an
@@ -29,7 +30,7 @@ while [ $# -gt 0 ]; do case "$1" in
   --exempt) EXEMPT="${2:-}"; [ $# -ge 2 ] || { echo "push_all_upstreams: option needs a value" >&2; exit 2; }; shift 2;; --apply) APPLY=1; shift;;
   --jobs) JOBS="${2:-}"; [ $# -ge 2 ] || { echo "push_all_upstreams: option needs a value" >&2; exit 2; }; case "$JOBS" in ''|*[!0-9]*|0*) echo "push_all_upstreams: --jobs must be a positive integer without leading zero" >&2; exit 2;; esac; shift 2;;
   --push-timeout) PTO="${2:-}"; [ $# -ge 2 ] || { echo "push_all_upstreams: option needs a value" >&2; exit 2; }; case "$PTO" in ''|*[!0-9]*|0*) echo "push_all_upstreams: --push-timeout must be a positive integer without leading zero" >&2; exit 2;; esac; shift 2;;
-  -h|--help) sed -n '2,18p' "$0"; exit 0;;
+  -h|--help) sed -n '2,/^# Classification/p' "$0"; exit 0;;
   *) echo "push_all_upstreams: unknown argument: $1" >&2; exit 2;; esac; done
 case "$PTO" in ''|*[!0-9]*|0*) echo "push_all_upstreams: push timeout (HELIX_PUSH_TIMEOUT / --push-timeout) must be a positive integer without leading zero" >&2; exit 2;; esac
 [ -n "$REPO" ] && [ -n "$SHA" ] || { echo "push_all_upstreams: --repo and --sha are required" >&2; exit 2; }
@@ -67,13 +68,13 @@ if [ "$APPLY" = 1 ] && [ "${#URLS[@]}" -gt 0 ]; then
     one "$i" "$url" & PIDS+=("$!"); i=$((i + 1))
   done
   wait
-  trap - INT TERM HUP; PIDS=()  # the wave is over: a late signal must not hit a recycled pid or print the jobs-terminated notice
+  PIDS=()  # the wave is over; the INT/TERM/HUP trap stays armed for the retry phase (a retry runs as a background job, so stop_jobs reaches it)
   i=0
   for url in "${URLS[@]}"; do
     prc=$(cat "$RES/$i.rc" 2>/dev/null || echo 125); shown=$(printf '%s' "$url" | strip)
     case "$prc" in 0|124|137) ;; *) # ALIAS RETRY: once, sequential, same unforced refspec; a real refusal fails again and stays BLOCKED
-      GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes" timeout -k 5 "$PTO" git -C "$REPO" push "$url" "$SHA:refs/heads/$BRANCH" >/dev/null 2>"$RES/$i.err"; prc=$?
-      [ "$prc" = 0 ] && echo "RETRY    $shown  (first push was rejected, sequential retry accepted: same repository under another spelling)";; esac
+      one "$i" "$url" & wait "$!"; prc=$(cat "$RES/$i.rc" 2>/dev/null || echo 125)  # background + wait: the armed trap runs at once on a signal and stop_jobs terminates the retry push
+      [ "$prc" = 0 ] && echo "RETRY    $shown  (first push was refused, sequential retry accepted: the refusal was transient or two declared URLs name one repository)";; esac
     case "$prc" in
       0) echo "PUSHED   $shown";;
       124|137) echo "TIMEOUT  $shown  (pending: no answer within ${PTO}s; re-run to resume, never forced)"; BLOCK=1;;

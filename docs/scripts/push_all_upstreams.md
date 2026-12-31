@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-31T15:00:00Z |
+| Last modified | 2026-12-31T17:50:00Z |
 | Status | active |
 
 ## Table of contents
@@ -91,7 +91,7 @@ applied run agree.
 | --- | --- |
 | `WOULD-PUSH <url>` | dry run: this upstream is `BEHIND` and would have been pushed |
 | `PUSHED <url>` | the push exited 0 |
-| `RETRY <url> (first push was rejected, sequential retry accepted ...)` | the concurrent push was rejected, but the single sequential retry (same unforced refspec) was accepted. Happens when two declared URLs name one repository under different spellings (the concurrent loser is rejected although the sha landed). Counts as pushed (exit 0 if the read-back is clean) |
+| `RETRY <url> (first push was refused, sequential retry accepted ...)` | the concurrent push was refused, but the single sequential retry (same unforced refspec) was accepted. Happens after a transient refusal, or when two declared URLs name one repository (the concurrent loser is rejected although the sha landed). Counts as pushed (exit 0 if the read-back is clean) |
 | `TIMEOUT <url> (pending: no answer within Ns; ...)` | the push hit the per-upstream limit; counts as a refusal (exit 1) and is resumable by re-running. The sha may already have landed (a slow post-receive hook): the read-back shows it, but the exit stays 1 on purpose, because the push never confirmed (re-run: nothing is BEHIND any more, so the second run closes with 0) |
 | `BLOCKED <url> (push refused; never forced): <git stderr, truncated to 300 chars>` | the push was refused — reported, never retried with force |
 | `BLOCKED  refused URL beginning with -` | the upstream URL looked like a git option and was refused outright |
@@ -104,8 +104,8 @@ applied run agree.
   `--push-timeout` get the default (120 s, or `HELIX_PUSH_TIMEOUT` when exported); raise it for slow upstreams.
 - Every push that is not accepted and did not time out is retried ONCE, sequentially, after the wave with the same unforced
   refspec; a real refusal (pre-receive hook, non-fast-forward) fails again and stays `BLOCKED` (exit 1). A `TIMEOUT` points at
-  `HELIX_PUSH_TIMEOUT` (release_all.sh's push step names it in its failure message).
-- Interrupting the tool (INT, TERM, HUP) terminates the recorded push jobs (by their recorded pids), removes the result
+  `HELIX_PUSH_TIMEOUT` (release_all.sh's push step names it in its failure message). Total retry time is bounded by (rejected upstreams) x (push timeout + 5 s kill grace), because retries run one after another.
+- Interrupting the tool (INT, TERM, HUP), during the wave AND during the retry phase (the retry runs as a background job under the same armed trap), terminates the running push jobs (by their recorded pids), removes the result
   directory and exits 130; nothing is claimed delivered, re-run to resume.
 - `-k 5` (kill grace), the defaults 8 and 120 are network-bound constants, annotated `host-limit: constant`.
 
@@ -151,7 +151,7 @@ applied run agree.
 ## Last verified
 
 2026-12-04 — `bash -n scripts/sync/push_all_upstreams.sh` → exit 0;
-`bash scripts/sync/push_all_upstreams.sh --help` → exit 0 (prints lines 2–18 of the script).
+`bash scripts/sync/push_all_upstreams.sh --help` → exit 0 (prints the whole header, line 2 up to the `# Classification` line).
 
 Dry-run behaviour a reader can repeat (writes nothing):
 
