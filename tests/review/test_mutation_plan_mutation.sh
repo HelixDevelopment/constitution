@@ -2,7 +2,7 @@
 # tests/review/test_mutation_plan_mutation.sh -- paired mutations for WP-S9 (tooling part): every mutant of
 # scripts/review/mutation_plan.py must make tests/review/test_mutation_plan.sh FAIL; the unmutated copy must
 # PASS (control). Mutants are applied to a scratch copy; the repository file is never touched.
-# Revision 5 | Created 2026-12-31 | Last modified 2026-12-31T23:00:00Z
+# Revision 6 | Created 2026-12-31 | Last modified 2026-12-31T23:30:00Z
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -161,5 +161,7 @@ mut "Y4 first save outside the try" '    try:
         for i, u in enumerate(sel, 1):'
 mut "R4-1 inherited-ignored HUP left ignored (units inherit it)" '            signal.signal(sg, lambda *_: None)
             continue' '            continue'
+# ---- round-6 mutant (R5-1: the tool's git calls run in their own session)
+mut "R5-1 git re-check runs in the runner's process group" 'capture_output=True, env=git_env(), start_new_session=True)' 'capture_output=True, env=git_env())'
 echo "RESULT: mutation failures=$fails"
 [ "$fails" -eq 0 ]

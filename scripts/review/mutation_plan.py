@@ -73,9 +73,11 @@ Exit codes  plan: 0 ok, 2 BLIND (unreadable or malformed input, git failure).
                   (nothing ran), 4 INCOMPLETE (runner never finished: overdue, never a pass).
             Any unexpected internal error is exit 2 BLIND, never a traceback with exit 1.
 Known limit    A signal that arrives while the final record is being computed and written (after the last unit) is
-            raised outside the interrupt handler: the run ends exit 2 (internal error) instead of 129/130/143, and the
-            record is whatever the last atomic write left (either "running" or the finished record, never a torn
-            file). Fail closed, not tested (the window is a few milliseconds). The first save() IS inside the handler.
+            raised outside the interrupt handler: the run ends exit 2 (internal error) instead of 129/130/143. The
+            record is never torn (atomic write): it is either the previous "running" record (check says INCOMPLETE) or
+            the finished record, which check reads as written (a finished SMOKE-PASS record is a truthful record of a
+            run that completed; only the runner's exit code differs). Fail closed, not tested (the window is a few
+            milliseconds). The first save() IS inside the handler.
 """
 import argparse, hashlib, json, os, re, signal, subprocess, sys, time
 
@@ -109,7 +111,7 @@ def git_env():
 
 def git(repo, *args):
     try:
-        r = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, env=git_env())
+        r = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, env=git_env(), start_new_session=True)
     except OSError as e:
         die("cannot run git: %s" % e)
     if r.returncode != 0:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/review/test_mutation_plan.sh -- WP-S9 (tooling part) acceptance for scripts/review/mutation_plan.py.
-# Revision 5 | Created 2026-12-31 | Last modified 2026-12-31T23:00:00Z
+# Revision 6 | Created 2026-12-31 | Last modified 2026-12-31T23:30:00Z
 # Fixture repo with known mutation units (pass, fail, hang, long, unregistered), golden plan/run/check
 # results, negative controls (docs-only change is EMPTY, never a pass), BLIND exits on unreadable or
 # malformed inputs, a tampered plan and record, a killed runner (INCOMPLETE, exit 4), determinism over
@@ -79,7 +79,7 @@ unit scripts/gates/cm_bad_mutation_test.sh 'echo "mutant survived"; exit 1'
 unit scripts/gates/cm_slow.sh 'exit 0'
 unit scripts/gates/cm_slow_mutation_test.sh 'exit 0'
 unit scripts/gates/cm_lng.sh 'exit 0'
-unit scripts/gates/cm_lng_mutation_test.sh 'grep "^SigIgn" /proc/$$/status > "${SIG_OUT:-/dev/null}"; sleep 3; exit 0'
+unit scripts/gates/cm_lng_mutation_test.sh 'grep "^SigIgn" /proc/$$/status > "${SIG_OUT:-/dev/null}"; [ -z "${ARM_SHIM:-}" ] || : > "$ARM_SHIM"; sleep 3; exit 0'
 unit scripts/gates/cm_hang.sh 'exit 0'
 unit scripts/gates/cm_hang_mutation_test.sh 'echo $$ > "${HANG_PID:?}"; exec sleep 100'
 unit scripts/gates/cm_hang2.sh 'exit 0'
@@ -531,6 +531,18 @@ eq "R4-1: nohup-style: runner survives HUP, exit 0" "$r" 0
 sigmask="$(awk '{print $2}' "$W/sig36.txt" 2>/dev/null)"
 if printf '%s' "$sigmask" | grep -Eq '^[0-9a-f]{16}$'; then ok "R4-1: unit reported its SigIgn mask"; else bad "R4-1: no SigIgn mask captured ('$sigmask')"; sigmask=ffffffffffffffff; fi
 eq "R4-1: unit sees default HUP (SigIgn bit 0 clear)" "$(( 0x$sigmask & 1 ))" 0
+# R5-1: a HUP to the runner's process group while the tool's own git re-check is running must not kill that git (git runs
+# in its own session). A PATH shim makes the first git call slow; the group is HUPed during it; expect exit 0 and a PASS record
+mkdir -p "$W/shim"; rm -f "$W/shim/slept" "$W/shim/armed"
+printf '#!/bin/sh\nif [ -e "%s/shim/armed" ] && [ ! -e "%s/shim/slept" ]; then : > "%s/shim/slept"; sleep 2; fi\nexec /usr/bin/git "$@"\n' "$W" "$W" "$W" > "$W/shim/git"; chmod +x "$W/shim/git"
+export ARM_SHIM="$W/shim/armed"
+setsid bash -c 'trap "" HUP; exec env PATH="$1:$PATH" python3 -I "$2" run --plan "$3" --repo "$4" --out-dir "$5" --set long >/dev/null 2>&1' _ "$W/shim" "$MP" "$W/p36.json" "$R" "$W/o51" & rp=$!
+for _i in $(seq 1 100); do [ -e "$W/shim/slept" ] && break; sleep 0.2; done
+sleep 0.5; kill -HUP -- "-$rp" 2>/dev/null; wait "$rp"; r=$?
+unset ARM_SHIM
+eq "R5-1: slow git shim was used (marker created)" "$([ -e "$W/shim/slept" ] && echo y || echo n)" y
+eq "R5-1: HUP to the group during the git re-check: runner exit 0" "$r" 0
+eq "R5-1: record PASS, check exit 0" "$(jq1 "d['verdict']" < "$W/o51/record.json" 2>/dev/null):$(rc python3 -I "$MP" check "$W/o51/record.json")" "PASS:0"
 # R4-3: TERM and INT in a nohup-style run still interrupt it (record INCOMPLETE, exit 143/130, unit child gone)
 printf 'scripts/foo/nap.py\n' > "$W/c39.txt"; py plan --repo "$R" --changed-file "$W/c39.txt" > "$W/p39.json"
 for sg in TERM INT; do
