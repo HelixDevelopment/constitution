@@ -1,0 +1,16 @@
+# T3 rows of config/review_risk_tiers.tsv that have NO path (tracked or synthetic) which only that row rates T3: every path they match is also matched
+# (case-insensitively) by another T3 row, so lowering the row alone changes nothing observable. They are redundant by design (a named, readable
+# row for a critical surface, backed by a broader row) and are listed here instead of being silently untested. The test fails if a row listed here
+# gains a representative (stale entry) or a row without a representative is missing here (new undocumented row).
+scripts/jev/**
+tests/jev/**
+docs/jev/**
+scripts/review/risk_tier.py
+docs/custody.db
+docs/workable_items.db
+docs/findings/*_ratchet.tsv
+scripts/context/context_hook.*
+scripts/context/install_context_hooks.*
+config/context/governance_rules.json
+config/context/core_anchors.json
+config/context/core_required.json
