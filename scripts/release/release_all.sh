@@ -445,7 +445,7 @@ head_commit() { git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknow
 # non_generated_changes SINCE_COMMIT -> prints the changed paths that are NOT generated docs
 non_generated_changes() {
     local since="$1"
-    git -C "$PROJECT_ROOT" diff --name-only "$since"..HEAD 2>/dev/null \
+    git -C "$PROJECT_ROOT" diff --name-only --no-renames "$since"..HEAD 2>/dev/null \
         | grep -vE "$GENERATED_PATH_RE" || true
 }
 

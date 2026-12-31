@@ -26,9 +26,11 @@ file order. `apply` replaces only the text between the two marker comments in th
 Exit: 0 ok, 1 invalid fragment / stale block, 2 usage error, 3 BLIND (no fragments), 4 IO error (unreadable or
 unwritable directory / changelog). A caller must tell 3 from 4: BLIND may be accepted as "nothing to do", IO never.
 
-Already-released fragments: a fragment whose bullet lines already appear (whole lines) in the changelog outside the
-Unreleased marker block is skipped by `apply`, so a retry after the release promotion never re-adds it. `consume`
-deletes such fragments and strips the marker comments left in released sections by the promotion.
+Already-released fragments: a fragment whose bullet (whole lines, ending at a bullet boundary) already appears inside a
+generated marker block that a promotion moved into a release section, or in hand text of Unreleased outside its own
+block, is skipped by `apply`, so a retry after the promotion never re-adds it. Older hand-written release bullets never
+match, so a new fragment equal to an old bullet is still released. `consume` rewrites the changelog (stripping the
+promotion's markers) first and only then deletes such fragments.
 """
 import hashlib
 import os
@@ -183,26 +185,53 @@ def unreleased_blocks(lines):
     return hid
 
 
-def present(lines, hid, seq):
-    """True when seq occurs as consecutive WHOLE lines outside the Unreleased marker block."""
+def searchable(lines, hid):
+    """Index set where "already released" is decided: the generated marker blocks that a promotion moved into a release
+    section (so an old, hand-written release bullet never matches), plus hand text in Unreleased outside its own block."""
+    heads = [i for i, ln in enumerate(lines) if HEADING.match(ln)]
+    ok = set()
+    for i in heads:
+        e = next((h for h in heads if h > i), len(lines))
+        if re.match(r"^## Unreleased(\s|$)", lines[i]):
+            ok.update(k for k in range(i + 1, e) if k not in hid)
+            continue
+        k = i + 1
+        while k < e:
+            if lines[k] == BEGIN:
+                z = next((j for j in range(k + 1, e) if lines[j] == END), None)
+                if z is None:
+                    break
+                ok.update(range(k, z + 1))
+                k = z
+            k += 1
+    return ok
+
+
+def present(lines, ok, seq):
+    """True when seq occurs as consecutive WHOLE lines inside `ok` and the bullet ends there (the next line is not an
+    indented continuation of a longer bullet)."""
     n = len(seq)
     for i in range(len(lines) - n + 1):
-        if lines[i:i + n] == seq and not any(k in hid for k in range(i, i + n)):
-            return True
+        if lines[i:i + n] != seq or not all(k in ok for k in range(i, i + n)):
+            continue
+        nxt = lines[i + n] if i + n < len(lines) else ""
+        if nxt.startswith("  "):
+            continue
+        return True
     return False
 
 
 def not_yet_released(text, frags):
     lines = text.split("\n")
-    hid = unreleased_blocks(lines)
-    return [f for f in frags if not present(lines, hid, bullet(f[1], f[2]))]
+    ok = searchable(lines, unreleased_blocks(lines))
+    return [f for f in frags if not present(lines, ok, bullet(f[1], f[2]))]
 
 
 def strip_markers(text):
     """Remove marker comments (and the blank line each carried) from every section except Unreleased."""
     lines = text.split("\n")
     hid = unreleased_blocks(lines)
-    out, i = [], 0
+    out, i, fix = [], 0, False
     while i < len(lines):
         ln = lines[i]
         if i not in hid and ln == BEGIN:
@@ -213,8 +242,13 @@ def strip_markers(text):
         if i not in hid and ln == END:
             if out and out[-1] == "":
                 out.pop()
+            fix = True
             i += 1
             continue
+        if fix and HEADING.match(ln) and out and out[-1] != "":
+            out.append("")
+        if ln != "":
+            fix = False
         out.append(ln)
         i += 1
     return "\n".join(out)
@@ -256,16 +290,14 @@ def main(argv):
             print(f"changelog_assemble: applied {len(todo)} fragments ({len(frags) - len(todo)} already released)")
             return 0
         lines = cur.split("\n")
-        hid = unreleased_blocks(lines)
-        gone = 0
-        for sec, item, body, n in frags:          # delete only what is provably already in the changelog (whole lines)
-            if present(lines, hid, bullet(item, body)):
-                os.unlink(os.path.join(d, n))
-                gone += 1
+        ok = searchable(lines, unreleased_blocks(lines))
+        done = [n for sec, item, body, n in frags if present(lines, ok, bullet(item, body))]   # only what is provably released
         new = strip_markers(cur)
         if new != cur:
-            write_atomic(argv[3], new)
-        print(f"changelog_assemble: consumed {gone} of {len(frags)} fragments (the rest are not in the changelog and are kept)")
+            write_atomic(argv[3], new)                 # rewrite first: a failure leaves every fragment in place
+        for n in done:
+            os.unlink(os.path.join(d, n))
+        print(f"changelog_assemble: consumed {len(done)} of {len(frags)} fragments (the rest are not in the changelog and are kept)")
         return 0
     except Bad as exc:
         print(f"changelog_assemble: INVALID: {exc}", file=sys.stderr)
