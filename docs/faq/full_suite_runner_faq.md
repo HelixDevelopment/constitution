@@ -252,7 +252,8 @@ marker.
 
 No, and you should not. It is generated; `--sync-guide` rewrites only the lines between the markers
 and copies every other byte unchanged. A stale line is detected and refused by `--verify-manifest`,
-which is why a hand edit is a trap: it passes until the census changes.
+The block holds a fixed line and no numbers, so a manifest change never makes it stale; a hand edit of it is
+refused at once by `--verify-manifest`. The census numbers are computed and printed by `--verify-manifest`.
 
 ### Who may accept an excluded-set change, and can I emulate them?
 

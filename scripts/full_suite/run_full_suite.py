@@ -2544,7 +2544,9 @@ def guide_block(rows):
     """SPEED WAVE S6 (CON-PENDING-SPEED-S6): the block holds a FIXED line, never the numbers. A per-class count in a
     tracked file made two branches that each add a suite conflict on that one line (base merges 48 over 33 PRs,
     MEASURED, speed plan). The census is still computed (census_line) and printed by --verify-manifest; the manifest
-    row check, the marker rules and the stale-block refusal are unchanged (a hand-edited block is still stale)."""
+    row check, the marker rules and the stale-block refusal are unchanged (a hand-edited block is still stale).
+    HONEST NOTE: the block no longer depends on rows, so a manifest change can never make the guide stale; only a
+    hand edit of the block (anything other than the fixed line) is refused."""
     return GUIDE_BLOCK_LINE
 
 

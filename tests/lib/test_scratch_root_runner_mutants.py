@@ -8,7 +8,7 @@ never touched) and runs the runner's own selftests on it. A mutant is KILLED whe
 full-run mutants: they change which copy is tested and are killed only by a real (single-mutant) run ending in BLIND exit 3. One mutant changes the
 suite's tagged_pids() and is killed when tests/lib/test_scratch_root_py.py fails against the real library.
 Usage: test_scratch_root_runner_mutants.py [--only ID,ID] [--list] [--skip-full] [--check-census]      Exit: 0 all killed | 1 a mutant survived | 2 a control is blind | 3 invalid mutant
-(--check-census: the guide census equals the manifest, exit 0 or 1; a MANUAL check, no automatic caller: run it after every manifest row change.)
+(--check-census: the guide census block is the fixed line and the manifest verifies, exit 0 or 1; a MANUAL check, no automatic caller. The block holds no numbers, so a manifest row change no longer needs a sync.)
 Judged equivalent or not pinned, stated and never hidden (see docs/scripts/scratch_root.md): G5, G6, G17 (equivalent for a non-root runner),
 G19 (the adoption check of selftest_subreaper cannot be made to differ without a kernel that does not adopt), G10 (shows only in a real run as a
 storage-budget survivor).
@@ -202,9 +202,8 @@ def run_one(m, base, mid, f, old, new, kind):
 
 
 def check_census():
-    """Class (b) of the structural replacement round: the generated census block of the full-suite guide must equal the manifest. Every change of a
-    manifest row of this item (a new test file, a changed row) must be followed by `run_full_suite.sh --sync-guide`; this check makes a stale census
-    fail when someone RUNS it. It has no automatic caller (review hdr_v2_r1 F5): a stale census is caught automatically by CM-FULL-SUITE-MANIFEST-COMPLETE and by
+    """Class (b) of the structural replacement round: the generated census block of the full-suite guide must be the fixed generated line and the manifest
+    must verify (the block holds no numbers since speed wave S6, so a manifest row change needs no sync); this check fails when someone RUNS it on a hand-edited block. It has no automatic caller (review hdr_v2_r1 F5): a stale census is caught automatically by CM-FULL-SUITE-MANIFEST-COMPLETE and by
     `run_full_suite.sh --verify-manifest`; this is the manual check for the item's own run (review hdr_r5 N1: the round added a file and a row and skipped the sync)."""
     h = pathlib.Path(tempfile.mkdtemp(prefix="g_"))
     try:

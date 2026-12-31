@@ -51,8 +51,11 @@ branch(){ # $1 name, $2 file to add
   g "$F" add -A; g "$F" commit -q -m "$1"; }
 branch ba tests/test_a1.sh
 branch bz tests/zz/fixtures/test_z1.sh
-g "$F" checkout -q ba
-g "$F" merge -q --no-edit bz >"$T/merge.log" 2>&1
+g "$F" checkout -q ba; RCC=$?
+chk "checkout ba rc 0" "$RCC" "0"
+g "$F" merge -q --no-edit bz >"$T/merge.log" 2>&1; RCM=$?
+chk "merge rc 0" "$RCM" "0"
+[ -f "$F/tests/test_a1.sh" ] && [ -f "$F/tests/zz/fixtures/test_z1.sh" ]; chk "both added suites exist after merge" "$?" "0"
 CONF=$(g "$F" diff --name-only --diff-filter=U | wc -l)
 chk "two suite-adding branches merge with 0 conflicted files" "$CONF" "0"
 g "$F" diff --name-only --diff-filter=U | sed 's/^/  conflicted: /'

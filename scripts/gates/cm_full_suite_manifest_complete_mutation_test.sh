@@ -267,7 +267,7 @@ gate "$F" "$T/w4.log"; expect "W4: a test deleted only on disk is not judged (P0
 F="$(clone w5)"; gitc "$F" mv tests/a/test_two.sh tests/a/test_deux.sh; wt_changed "$F"
 gate "$F" "$T/w5.log"; expect "W5: a staged, uncommitted rename is not judged (P14)" 0 "$T/w5.log" "PASS" "staged: yes, unstaged: no, untracked: no"
 
-F="$(clone w6)"; sed -i 's/ total=2$/ total=9/' "$F/docs/guides/full_suite_runner_guide.md"; wt_changed "$F"
+F="$(clone w6)"; sed -i 's/^census (generated.*$/census: hand edited/' "$F/docs/guides/full_suite_runner_guide.md"; wt_changed "$F"
 gate "$F" "$T/w6.log"; expect "W6: a guide edited only on disk is not judged (P26)" 0 "$T/w6.log" "PASS" "staged: no, unstaged: yes, untracked: no"
 
 # ---- RED mutations (committed) -----------------------------------------------------------------
@@ -281,7 +281,7 @@ gate "$F" "$T/m2.log"; expect "M2: a deleted row FAILs" 1 "$T/m2.log" "census fi
 F="$(clone m3)"; gitc "$F" rm -q tests/a/test_two.sh; commit "$F" m3; committed_changed "$F"
 gate "$F" "$T/m3.log"; expect "M3: a stale row FAILs" 1 "$T/m3.log" "stale manifest row (no such test file / module): tests/a/test_two.sh"
 
-F="$(clone m4)"; sed -i 's/ total=2$/ total=7/' "$F/docs/guides/full_suite_runner_guide.md"; commit "$F" m4; committed_changed "$F"
+F="$(clone m4)"; sed -i 's/^census (generated.*$/census: hand edited/' "$F/docs/guides/full_suite_runner_guide.md"; commit "$F" m4; committed_changed "$F"
 gate "$F" "$T/m4.log"; expect "M4: a stale guide census block FAILs" 1 "$T/m4.log" "census block is stale"
 
 F="$(clone m5)"
