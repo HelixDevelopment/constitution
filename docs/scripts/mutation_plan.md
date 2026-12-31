@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-31 |
-| Last modified | 2026-12-31T20:00:00Z |
+| Last modified | 2026-12-31T23:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@ Enumerates the paired mutation units that cover a change (rules M1 to M5 in the 
 
 ## Usage
 - `plan --repo R (--base REF [--head REF] | --changed-file F) [--manifest M] [--timeouts T]` prints the plan as canonical JSON (`code` with the resolved base and head commit ids, head tree and dirty flag; `smoke`, `long`, `unmapped`, `unclassified`, `plan_sha256`).
-- `run --plan FILE --repo R --out-dir D [--set smoke|long|all] [--unit-timeout S]` runs the selected units one at a time and writes `D/record.json` (atomically, after every unit) and `D/NN.log`. It refuses a dirty plan, a stale head or a dirty tree, re-checks the identity after every unit (BLIND when a unit changed it), removes an old record before every refusal the tool raises itself (an argparse option error keeps it) and kills each unit's process group on every exit path (descendants in their own group, for example via setsid, can survive); TERM/INT/HUP leave the record INCOMPLETE; a HUP inherited as ignored (nohup) is left ignored, so such a run survives a closing terminal and completes. Known limit: a signal during the final record write ends exit 2 (internal error), not 129/130/143.
+- `run --plan FILE --repo R --out-dir D [--set smoke|long|all] [--unit-timeout S]` runs the selected units one at a time and writes `D/record.json` (atomically, after every unit) and `D/NN.log`. It refuses a dirty plan, a stale head or a dirty tree, re-checks the identity after every unit (BLIND when a unit changed it), removes an old record before every refusal the tool raises itself (an argparse option error keeps it) and kills each unit's process group on every exit path (descendants in their own group, for example via setsid, can survive); TERM/INT/HUP leave the record INCOMPLETE; a HUP inherited as ignored (nohup) is caught by a no-op handler, so such a run survives a closing terminal and completes while its units still see the default HUP (exec resets a caught signal). Known limit: a signal during the final record write ends exit 2 (internal error), not 129/130/143.
 - `check RECORD` re-validates a record (hash, `landing_claim` none, coverage re-derived, verdict whitelist and consistency with the results) and validates the code identity and schema, and prints the recorded verdict, coverage, unmapped and not_run counts, landing_claim and head. `seconds` and `out_sha256` are outside the hash by design.
 
 ## Exit codes

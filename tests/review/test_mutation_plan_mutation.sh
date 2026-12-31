@@ -2,7 +2,7 @@
 # tests/review/test_mutation_plan_mutation.sh -- paired mutations for WP-S9 (tooling part): every mutant of
 # scripts/review/mutation_plan.py must make tests/review/test_mutation_plan.sh FAIL; the unmutated copy must
 # PASS (control). Mutants are applied to a scratch copy; the repository file is never touched.
-# Revision 4 | Created 2026-12-31 | Last modified 2026-12-31T20:00:00Z
+# Revision 5 | Created 2026-12-31 | Last modified 2026-12-31T23:00:00Z
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -147,5 +147,19 @@ mut "X07 plan head_tree shape unchecked" '            and isinstance(code.get("h
 ' ''
 mut "X08 plan base shape unchecked" '            and (code.get("base") is None or (isinstance(code["base"], str) and bool(SHA_RE.fullmatch(code["base"])))))' '            )'
 mut "R3-1 inherited-ignored HUP overridden" 'if sg == signal.SIGHUP and signal.getsignal(sg) == signal.SIG_IGN:' 'if False:'
+# ---- round-5 mutants (reviewer mutants Y2 to Y4 adopted; R4-1 units must see the default HUP)
+mut "Y2 nohup-style run installs no handlers at all" '    for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        if sg == signal.SIGHUP and signal.getsignal(sg) == signal.SIG_IGN:' '    for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        if signal.getsignal(signal.SIGHUP) == signal.SIG_IGN:'
+mut "Y3 inherited-ignored HUP reset to default in the runner" '            signal.signal(sg, lambda *_: None)
+            continue' '            signal.signal(sg, signal.SIG_DFL)
+            continue'
+mut "Y4 first save outside the try" '    try:
+        save()
+        for i, u in enumerate(sel, 1):' '    save()
+    try:
+        for i, u in enumerate(sel, 1):'
+mut "R4-1 inherited-ignored HUP left ignored (units inherit it)" '            signal.signal(sg, lambda *_: None)
+            continue' '            continue'
 echo "RESULT: mutation failures=$fails"
 [ "$fails" -eq 0 ]

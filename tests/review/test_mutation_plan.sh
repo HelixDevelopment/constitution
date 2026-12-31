@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/review/test_mutation_plan.sh -- WP-S9 (tooling part) acceptance for scripts/review/mutation_plan.py.
-# Revision 4 | Created 2026-12-31 | Last modified 2026-12-31T20:00:00Z
+# Revision 5 | Created 2026-12-31 | Last modified 2026-12-31T23:00:00Z
 # Fixture repo with known mutation units (pass, fail, hang, long, unregistered), golden plan/run/check
 # results, negative controls (docs-only change is EMPTY, never a pass), BLIND exits on unreadable or
 # malformed inputs, a tampered plan and record, a killed runner (INCOMPLETE, exit 4), determinism over
@@ -11,6 +11,8 @@
 # Round 4 (bounded fix round): R3-1 inherited-ignored HUP respected (nohup-style run completes), X01 (failed unit that
 # dirties the tree is BLIND), X02 (git error in the re-check is BLIND), X03 (single-unit plan is re-checked), X07/X08
 # (plan code.head_tree and code.base shape).
+# Round 5 (bounded fix round): R4-1 a unit run by a nohup-style runner (HUP inherited as ignored) sees the DEFAULT HUP,
+# R4-3 TERM and INT in a nohup-style run, R4-4 a signal during the first record write (in-process), R4-5 comment fix.
 # Override the program under test with MUTATION_PLAN=<path> (used by the mutation test).
 set -u
 # Section 11.4.287 hygiene and the repository-locating variables: no GIT_* variable of the caller may reach any
@@ -77,7 +79,7 @@ unit scripts/gates/cm_bad_mutation_test.sh 'echo "mutant survived"; exit 1'
 unit scripts/gates/cm_slow.sh 'exit 0'
 unit scripts/gates/cm_slow_mutation_test.sh 'exit 0'
 unit scripts/gates/cm_lng.sh 'exit 0'
-unit scripts/gates/cm_lng_mutation_test.sh 'sleep 3; exit 0'
+unit scripts/gates/cm_lng_mutation_test.sh 'grep "^SigIgn" /proc/$$/status > "${SIG_OUT:-/dev/null}"; sleep 3; exit 0'
 unit scripts/gates/cm_hang.sh 'exit 0'
 unit scripts/gates/cm_hang_mutation_test.sh 'echo $$ > "${HANG_PID:?}"; exec sleep 100'
 unit scripts/gates/cm_hang2.sh 'exit 0'
@@ -512,12 +514,57 @@ edit_rec "$W/p1.json" "$W/p34.json" "d['code']['head_tree'] = 'nope'" rehash
 python3 -I "$MP" run --plan "$W/p34.json" --repo "$R" --out-dir "$W/o34" 2>&1 | grep -q 'no valid code identity' && ok "X07: bad code head_tree named" || bad "X07: bad code head_tree not named"
 edit_rec "$W/p1.json" "$W/p35.json" "d['code']['base'] = 'nope'" rehash
 python3 -I "$MP" run --plan "$W/p35.json" --repo "$R" --out-dir "$W/o34" 2>&1 | grep -q 'no valid code identity' && ok "X08: bad code base named" || bad "X08: bad code base not named"
-# R3-1: HUP inherited as ignored (nohup) is respected: the run completes and records SMOKE-PASS
+# R3-1: HUP inherited as ignored (nohup) is respected: the run survives a HUP and completes (uses --set long, so the
+# verdict asserted is PASS, not SMOKE-PASS)
 printf 'scripts/gates/cm_lng.sh\n' > "$W/c36.txt"; py plan --repo "$R" --changed-file "$W/c36.txt" > "$W/p36.json"
 ( trap '' HUP; exec python3 -I "$MP" run --plan "$W/p36.json" --repo "$R" --out-dir "$W/o36" --set long >/dev/null 2>&1 ) & rp=$!
 sleep 1; kill -HUP "$rp" 2>/dev/null; wait "$rp"; r=$?
 eq "R3-1: nohup-style (HUP ignored): runner exit 0" "$r" 0
 eq "R3-1: nohup-style: record PASS (long set), check exit 0" "$(jq1 "d['verdict']" < "$W/o36/record.json" 2>/dev/null):$(rc python3 -I "$MP" check "$W/o36/record.json")" "PASS:0"
+# R4-1: the unit run by a nohup-style runner (HUP inherited as ignored) sees the DEFAULT HUP, not an ignored one
+# (exec keeps SIG_IGN, so the runner must install a no-op handler instead of leaving HUP ignored)
+export SIG_OUT="$W/sig36.txt"; rm -f "$SIG_OUT"
+( trap '' HUP; exec python3 -I "$MP" run --plan "$W/p36.json" --repo "$R" --out-dir "$W/o37" --set long >/dev/null 2>&1 ) & rp=$!
+sleep 1; kill -HUP "$rp" 2>/dev/null; wait "$rp"; r=$?
+unset SIG_OUT
+eq "R4-1: nohup-style: runner survives HUP, exit 0" "$r" 0
+sigmask="$(awk '{print $2}' "$W/sig36.txt" 2>/dev/null)"
+if printf '%s' "$sigmask" | grep -Eq '^[0-9a-f]{16}$'; then ok "R4-1: unit reported its SigIgn mask"; else bad "R4-1: no SigIgn mask captured ('$sigmask')"; sigmask=ffffffffffffffff; fi
+eq "R4-1: unit sees default HUP (SigIgn bit 0 clear)" "$(( 0x$sigmask & 1 ))" 0
+# R4-3: TERM and INT in a nohup-style run still interrupt it (record INCOMPLETE, exit 143/130, unit child gone)
+printf 'scripts/foo/nap.py\n' > "$W/c39.txt"; py plan --repo "$R" --changed-file "$W/c39.txt" > "$W/p39.json"
+for sg in TERM INT; do
+  export NAP_PID="$W/napn_$sg.pid"
+  ( trap '' HUP; exec python3 -I "$MP" run --plan "$W/p39.json" --repo "$R" --out-dir "$W/o10n$sg" >/dev/null 2>&1 ) & rp=$!
+  sleep 1.5; kill -"$sg" "$rp" 2>/dev/null; wait "$rp" 2>/dev/null; r=$?
+  case "$sg" in TERM) want=143;; INT) want=130;; esac
+  eq "R4-3: nohup-style: $sg: runner exit $want" "$r" "$want"
+  eq "R4-3: nohup-style: $sg: record left INCOMPLETE (check exit 4)" "$(rc python3 -I "$MP" check "$W/o10n$sg/record.json")" 4
+  np="$(cat "$NAP_PID" 2>/dev/null)"
+  if [ -n "$np" ] && gone "$np"; then ok "R4-3: nohup-style: $sg: the unit's child is gone"; else bad "R4-3: nohup-style: $sg: child still running (pid '$np')"; [ -n "$np" ] && kill "$np" 2>/dev/null; fi
+done
+unset NAP_PID
+# R4-4: a signal during the FIRST record write is handled like any other (returns 143, record stays running). In-process:
+# the real cmd_run runs with write_atomic wrapped to send TERM to itself on its first call (helper file, no nesting)
+cat > "$W/first_save.py" <<'PYEOF'
+import importlib.util, json, os, signal, sys, types
+spec = importlib.util.spec_from_file_location("mp", sys.argv[1]); mp = importlib.util.module_from_spec(spec); spec.loader.exec_module(mp)
+real, calls = mp.write_atomic, []
+def wa(path, text):
+    calls.append(path)
+    if len(calls) == 1:
+        os.kill(os.getpid(), signal.SIGTERM)
+    real(path, text)
+mp.write_atomic = wa
+a = types.SimpleNamespace(plan=sys.argv[2], repo=sys.argv[3], out_dir=sys.argv[4], set="long", unit_timeout=60)
+try:
+    rc = mp.cmd_run(a)
+except BaseException as e:
+    print("RAISED %s" % type(e).__name__); sys.exit(0)
+print("RC %s STATUS %s" % (rc, json.load(open(os.path.join(sys.argv[4], "record.json")))["status"]))
+PYEOF
+r4out="$(python3 -I "$W/first_save.py" "$MP" "$W/p36.json" "$R" "$W/o38" 2>&1 | tail -1)"
+eq "R4-4: signal during the first record write: returns 143, record running" "$r4out" "RC 143 STATUS running"
 
 # ---- unwired: nothing but the tool, its tests and the manifest refers to it in an executable or wiring surface
 # (docs, evidence and CONTINUATION may mention it; scripts, tests, config, actions, skills, plugins, mcp may not)

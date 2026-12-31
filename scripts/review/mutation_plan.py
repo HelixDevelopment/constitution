@@ -23,7 +23,8 @@ Side effects  run executes the selected units with bash in the repository root; 
            old record is still correct for the run that wrote it). Every unit's process group (the group the
            runner started the unit in) is killed when the unit ends (PASS, FAIL or timeout) and on TERM/INT/HUP
            (record stays "running" -> check exit 4). A HUP that was inherited as IGNORED (the run was started under nohup
-           or with trap '' HUP) is left ignored: the run then survives a closing terminal and completes; TERM and INT
+           or with trap '' HUP) is caught by a no-op handler: the run then survives a closing terminal and completes,
+           and the units still see the default HUP (exec resets a caught signal; an ignored one would be inherited); TERM and INT
            are always handled. A descendant that leaves that group (setsid, or timeout(1)
            started in the background, which makes its own group) can survive: this is NOT a whole-tree kill.
            All git calls run with every GIT_* variable removed.
@@ -440,7 +441,11 @@ def cmd_run(a):
         return 3
     for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         if sg == signal.SIGHUP and signal.getsignal(sg) == signal.SIG_IGN:
-            continue  # HUP inherited as ignored (nohup): respect it, the run must survive a closing terminal
+            # HUP inherited as ignored (nohup): the run must survive a closing terminal. A no-op handler (not SIG_IGN)
+            # does that for the runner, and exec resets a caught signal to default, so the units see the default HUP
+            # (an ignored disposition would be inherited by every unit through exec).
+            signal.signal(sg, lambda *_: None)
+            continue
         signal.signal(sg, on_signal)
     try:
         save()
