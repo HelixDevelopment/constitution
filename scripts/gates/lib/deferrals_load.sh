@@ -10,11 +10,12 @@
 #                                              (comment lines starting with '#' and blank lines are dropped)
 # Why: concurrent pull requests that add a deferral row no longer edit one shared file; each adds a fragment
 # file (convention: <seq>-<OWED-GATE-id>.tsv, the id coming from the allocator, never typed here).
-# Exit: 0 stream printed; 2 BLIND (no baseline and no fragment data row, an unreadable gates dir, or a
-# deferrals.d directory that yields no data row — an empty fragment directory is never a clean registry).
+# Exit: 0 stream printed; 2 BLIND (an unreadable gates dir, an unreadable baseline, an unreadable or symlinked
+# fragment, or no baseline file and no fragment data row). A header-only baseline is a legal registry (exit 0);
+# an empty deferrals.d next to a baseline adds nothing and changes nothing.
 # No rule is relaxed: the stream is the same registry the readers always saw.
 deferrals_load() {
-    local gdir="${1:-}" base frag_dir f nrows=0 sep="" tmp
+    local gdir="${1:-}" base frag_dir f nrows=0 ftotal=0 sep="" tmp
     [ -n "$gdir" ] && [ -d "$gdir" ] || { echo "deferrals_load: BLIND — gates dir not found: ${gdir:-<empty>}" >&2; return 2; }
     base="$gdir/gate_ledger_deferrals.tsv"
     frag_dir="$gdir/deferrals.d"
@@ -26,23 +27,21 @@ deferrals_load() {
         if [ -s "$base" ] && [ "$(tail -c1 "$base" | od -An -c | tr -d ' ')" != '\n' ]; then sep=yes; fi
     fi
     if [ -d "$frag_dir" ]; then
-        local ftotal=0 fnrows
+        local fnrows
         while IFS= read -r -d '' f; do
+            if [ -L "$f" ]; then rm -f -- "$tmp"; echo "deferrals_load: BLIND — fragment is a symlink (refused): $f" >&2; return 2; fi
+            if [ ! -r "$f" ]; then rm -f -- "$tmp"; echo "deferrals_load: BLIND — fragment unreadable: $f" >&2; return 2; fi
             fnrows="$(awk 'NF && $0 !~ /^#/ {n++} END {print n+0}' "$f")"
             [ "$fnrows" -gt 0 ] || continue
             [ -n "$sep" ] && printf '\n' >> "$tmp" #MUT-NL
             sep=""
             awk 'NF && $0 !~ /^#/' "$f" >> "$tmp"
             ftotal=$((ftotal + fnrows))
-        done < <(find "$frag_dir" -maxdepth 1 -type f -name '*.tsv' -print0 | LC_ALL=C sort -z) #MUT-ORDER
+        done < <(find "$frag_dir" -maxdepth 1 \( -type f -o -type l \) -name '*.tsv' -print0 | LC_ALL=C sort -z) #MUT-ORDER
         nrows=$((nrows + ftotal))
-        # A deferrals.d that exists but contributes no data row is BLIND, whatever the baseline holds.
-        if [ "$ftotal" -eq 0 ]; then
-            rm -f -- "$tmp"; echo "deferrals_load: BLIND — $frag_dir holds no fragment data row (an empty fragment directory is not a clean registry)" >&2; return 2 #MUT-BLIND
-        fi
     fi
-    if [ "$nrows" -eq 0 ]; then
-        rm -f -- "$tmp"; echo "deferrals_load: BLIND — no baseline and no fragment data row under $gdir" >&2; return 2
+    if [ ! -f "$base" ] && [ "$ftotal" -eq 0 ]; then
+        rm -f -- "$tmp"; echo "deferrals_load: BLIND — no baseline file and no fragment data row under $gdir" >&2; return 2 #MUT-BLIND
     fi
     cat -- "$tmp"; rm -f -- "$tmp"
 }

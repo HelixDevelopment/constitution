@@ -195,10 +195,13 @@ TAB=$(printf '\t')
 TMP=$(mktemp -d 2>/dev/null) || { echo "REFUSE: store_UNREADABLE — mktemp failed"; exit 2; }
 trap 'rm -rf "$TMP"' EXIT INT TERM HUP
 # S8: the DEFAULT deferral registry is read through the loader (baseline file + deferrals.d fragments); a loader
-# failure leaves the path untouched so validate_inputs refuses as before. A --deferrals path is read as given.
-if [ "$_defl_default" = 1 ] && [ -x "$SELF_DIR/lib/deferrals_load.sh" ] \
-   && "$SELF_DIR/lib/deferrals_load.sh" "$GATES_DIR" > "$TMP/gate_ledger_deferrals.tsv" 2>/dev/null; then
-    DEFERRALS="$TMP/gate_ledger_deferrals.tsv"
+# failure refuses (exit 2) with the loader's message. A --deferrals path is read as given.
+if [ "$_defl_default" = 1 ] && [ -x "$SELF_DIR/lib/deferrals_load.sh" ]; then
+    if "$SELF_DIR/lib/deferrals_load.sh" "$GATES_DIR" > "$TMP/gate_ledger_deferrals.tsv"; then
+        DEFERRALS="$TMP/gate_ledger_deferrals.tsv"
+    else
+        printf 'REFUSE: store_UNREADABLE — deferral registry not loadable via deferrals_load.sh (see message above)\n'; exit 2
+    fi
 fi
 
 refuse() { printf 'REFUSE: %s — %s\n' "$1" "$2"; exit 2; }
@@ -342,7 +345,12 @@ fingerprint() {
     {
         printf 'gates\n'; while IFS= read -r p; do printf '%s ' "$p"; hash_of < "$p"; done < "$TMP/gates.txt"
         printf 'seams\n'; sort -u "$TMP/seamfiles.txt" 2>/dev/null | while IFS= read -r p; do printf '%s ' "$p"; hash_of < "$p"; done
-        printf 'packs\n'; for p in "$SEAMS" "$DISPATCH" "$DEFERRALS" "$REMOVALS"; do printf '%s ' "$p"; hash_of < "$p"; done
+        # The DEFAULT deferral registry is a per-run temp copy: hash it under its LOGICAL path so the fingerprint is
+        # stable across runs (content still covered); a caller-named path is hashed as given.
+        printf 'packs\n'; for p in "$SEAMS" "$DISPATCH" "$DEFERRALS" "$REMOVALS"; do
+            if [ "$_defl_default" = 1 ] && [ "$p" = "$DEFERRALS" ]; then printf '%s ' "$GATES_DIR/gate_ledger_deferrals.tsv"; else printf '%s ' "$p"; fi
+            hash_of < "$p"
+        done
     } | hash_of
 }
 

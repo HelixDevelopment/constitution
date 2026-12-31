@@ -85,7 +85,8 @@ fi
 root="$(cd "$root" && pwd)"
 
 catalogue="${root}/config/antimess_invariants.tsv"
-# S8: deferral rows are read through the loader (baseline file + deferrals.d fragments), see lib/deferrals_load.sh
+# S8: deferral rows are read through the loader (baseline file + deferrals.d fragments), see lib/deferrals_load.sh;
+# loaded once below; a loader failure is BLIND (exit 2), never an owner-unresolved FAIL.
 
 if [ ! -f "$catalogue" ]; then
     echo "${GATE}: SKIP — no anti-mess catalogue at config/antimess_invariants.tsv; this project declares no control-plane invariants (§${ANCHOR}, latent binding, never PASS)"
@@ -108,6 +109,9 @@ if grep -qF -e "$neg_needle" "$catalogue" 2>/dev/null; then
     echo "${GATE}: FAIL — the negative control '${neg_needle}' matched a row; a fabricated id in the catalogue is a row no reconciler owns" >&2
     exit 1
 fi
+
+_defl_rows="$("${here}/lib/deferrals_load.sh" "${root}/scripts/gates")" \
+    || { echo "${GATE}: BLIND — deferral registry not loadable via ${here}/lib/deferrals_load.sh (see message above)" >&2; exit 2; }
 
 rows=0
 fails=0
@@ -148,7 +152,7 @@ while IFS=$'\t' read -r id plane condition detector paired_test reconcile eviden
             owner_slug="$(printf '%s' "$owner" | tr 'A-Z' 'a-z' | tr '-' '_')"
             resolved=""
             [ -f "${root}/scripts/gates/${owner_slug}.sh" ] && resolved="gate-script"
-            if [ -z "$resolved" ] && "${here}/lib/deferrals_load.sh" "${root}/scripts/gates" 2>/dev/null | grep -qE "^${owner}[[:space:]]"; then
+            if [ -z "$resolved" ] && printf '%s\n' "$_defl_rows" | grep -qE "^${owner}[[:space:]]"; then
                 resolved="deferral-row"
             fi
             [ -n "$resolved" ] || bad="${bad} owned-by-owner-unresolved(${owner});"

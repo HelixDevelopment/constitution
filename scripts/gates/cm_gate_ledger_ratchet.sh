@@ -120,7 +120,7 @@ impl="${root}/scripts"
 _defl_dir="$(mktemp -d)" || { echo "${GATE}: BLIND — cannot create a scratch directory" >&2; exit 2; }
 trap 'rm -rf "${_defl_dir:?}"' EXIT
 deferrals="${_defl_dir}/gate_ledger_deferrals.tsv"
-if ! "${here}/lib/deferrals_load.sh" "${root}/scripts/gates" > "$deferrals" 2>/dev/null; then
+if ! "${here}/lib/deferrals_load.sh" "${root}/scripts/gates" > "$deferrals"; then
     echo "${GATE}: BLIND — deferral registry not loadable (baseline file and deferrals.d fragments; see deferrals_load.sh)" >&2; exit 2
 fi
 [ ! -f "${root}/scripts/gates/gate_ledger_aliases.tsv" ] || cp -- "${root}/scripts/gates/gate_ledger_aliases.tsv" "${_defl_dir}/gate_ledger_aliases.tsv"
