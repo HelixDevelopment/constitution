@@ -1745,3 +1745,5 @@ tests/context/carrier_generate_round2_probe.py	py	member	heavy	-	tests/context/t
 tests/context/carrier_fuzz_runner.py	py	member	heavy	-	tests/context/test_carrier_generate_interrupt.sh	auto: run by tests/context/test_carrier_generate_interrupt.sh
 scripts/gates/cm_context_hooks_registered_mutation_test.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_install_context_hooks.sh	sh	entry	heavy	bash	-	auto
+tests/review/test_next_action.sh	sh	entry	default	bash	-	auto
+tests/review/test_next_action_mutation.sh	sh	entry	heavy	bash	-	auto
