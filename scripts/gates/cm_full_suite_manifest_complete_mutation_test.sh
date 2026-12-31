@@ -128,7 +128,7 @@ mkfix() {
     printf '#!/usr/bin/env bash\necho "passed=1 failed=0"\n' >"$d/tests/a/test_one.sh"
     printf '#!/usr/bin/env bash\necho "passed=1 failed=0"\n' >"$d/tests/a/test_two.sh"
     printf '# guide\n\n<!-- census:begin -->\nx\n<!-- census:end -->\n' >"$d/docs/guides/full_suite_runner_guide.md"
-    # the runner's excluded-set ratchet (R-05) refuses a manifest without a baseline, and --accept-excluded-change
+    # the runner's excluded-set ratchet (R-05) reads the baseline only when a row is excluded, and --accept-excluded-change
     # refuses a set above its ceiling: the fixture carries at most one excluded row (RM4), so 2/2 leaves headroom.
     printf 'ceiling=2\nadopted_rows=2\n' >"$d/config/full_suite_excluded_ratchet_baseline.txt" || setup_bug "write ratchet baseline"
     ginit "$d" || setup_bug "git init $d"
@@ -333,7 +333,7 @@ gate "$F" "$T/d5.log"; expect "D5: a committed excluded lock with a vertical tab
 # rm_fixture <name> <roster ids...>: a clone whose second row is an excluded row, accepted by the first roster id, committed.
 rm_fixture() {
     local name="${1:?}" f ids r
-    f="$(clone "$name")"; shift
+    f="$(clone "$name")" || exit 2; shift
     { echo '# id<TAB>who'; for ids in "$@"; do printf '%s\toperator %s\n' "$ids" "$ids"; done; } >"$f/config/full_suite_operators.roster"
     edit_manifest "$f" replace "$ROW_TWO" $'tests/a/test_two.sh\tsh\texcluded\t-\t-\t-\toverride: reason: tool: rm4 fixture\n'
     commit "$f" "rm4 roster + excluded row" || setup_bug "commit $name roster"
@@ -415,13 +415,13 @@ xdg() {
     printf '%s\n' "$3" >"$d/git/$2" || setup_bug "write xdg $1"
     printf '%s' "$d"
 }
-F="$(clone a1)" || exit 2; XA="$(xdg a1 attributes '* text eol=crlf')"
+F="$(clone a1)" || exit 2; XA="$(xdg a1 attributes '* text eol=crlf')" || exit 2
 genv "$F" "$T/a1.log" XDG_CONFIG_HOME="$XA"; expect "A1: a caller's default attributes file with eol=crlf does not change the verdict" 0 "$T/a1.log" "PASS"
-F="$(clone a2)" || exit 2; XA="$(xdg a2 attributes '*.tsv text working-tree-encoding=UTF-16LE')"
+F="$(clone a2)" || exit 2; XA="$(xdg a2 attributes '*.tsv text working-tree-encoding=UTF-16LE')" || exit 2
 genv "$F" "$T/a2.log" XDG_CONFIG_HOME="$XA"; expect "A2: a caller's default attributes file with working-tree-encoding does not make a correct HEAD FAIL" 0 "$T/a2.log" "PASS"
-F="$(clone a3)" || exit 2; XA="$(xdg a3 ignore 'tests/')"
+F="$(clone a3)" || exit 2; XA="$(xdg a3 ignore 'tests/')" || exit 2
 genv "$F" "$T/a3.log" XDG_CONFIG_HOME="$XA"; expect "A3: a caller's default ignore file does not blind the needle" 0 "$T/a3.log" "PASS" "control needle seen"
-F="$(clone a4)" || exit 2; XA="$(xdg a4 attributes '* text eol=crlf')"; edit_manifest "$F" append "$(printf 'tests/a/test_gone.sh\tsh\tentry\tdefault\tbash\t-\tauto')"$'\n'; commit "$F" a4 || setup_bug "commit a4"; committed_changed "$F"
+F="$(clone a4)" || exit 2; XA="$(xdg a4 attributes '* text eol=crlf')" || exit 2; edit_manifest "$F" append "$(printf 'tests/a/test_gone.sh\tsh\tentry\tdefault\tbash\t-\tauto')"$'\n'; commit "$F" a4 || setup_bug "commit a4"; committed_changed "$F"
 genv "$F" "$T/a4.log" XDG_CONFIG_HOME="$XA"; expect "A4: with that attributes file a stale committed row still FAILs" 1 "$T/a4.log" "stale manifest row" "test_gone.sh"
 
 F="$(clone l1)" || exit 2; gitc "$F" rm -q --cached config/full_suite_manifest.tsv || setup_bug "rm l1"
