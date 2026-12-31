@@ -13,6 +13,7 @@ must be outside any git work tree. The printer never modifies the journal.
 Exit codes: 0 ok (possibly nothing open), 2 BLIND / usage / unreadable input (never a pass).
 """
 import argparse, hashlib, json, os, subprocess, sys
+from typing import NoReturn
 from datetime import datetime, timezone
 
 # event -> (action, text). Keys are the closed S0 event set; parity_done is handled as closed.
@@ -35,7 +36,7 @@ ACTIONS = {
 CLOSED = "parity_done"
 
 
-def die(msg):
+def die(msg: str) -> NoReturn:
     print("next_action: BLIND: " + msg, file=sys.stderr)
     sys.exit(2)
 
@@ -69,6 +70,10 @@ def load(path):
         for k, ty in (("pr", int), ("round", int), ("t", str), ("event", str)):
             if not isinstance(r.get(k), ty) or isinstance(r.get(k), bool):
                 die("journal line %d: %s missing or wrong type" % (n, k))
+        if r["round"] < 0:
+            die("journal line %d: negative round" % n)
+        if r["event"] not in ACTIONS and r["event"] != CLOSED:
+            die("journal line %d: event %r has no defined action" % (n, r["event"]))
         try:
             json.dumps(r, ensure_ascii=False).encode("utf-8")
         except UnicodeEncodeError:
@@ -94,17 +99,42 @@ def states(rows):
     return best
 
 
+def has_git_entry(path):
+    d = path
+    while True:
+        if os.path.lexists(os.path.join(d, ".git")):
+            return True
+        up = os.path.dirname(d)
+        if up == d:
+            return False
+        d = up
+
+
 def toplevel(path):
+    """Return the work-tree root holding path, or None only when git says 'not a git repository'
+    and no ancestor has a .git entry. Any other git failure is BLIND (never read as 'no tree')."""
     anc = path
     while anc and not os.path.isdir(anc) and os.path.dirname(anc) != anc:
         anc = os.path.dirname(anc)
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["LC_ALL"] = "C"
     try:
         r = subprocess.run(["git", "-C", anc, "rev-parse", "--show-toplevel"],
-                           capture_output=True, text=True, env=env)
+                           capture_output=True, env=env)
     except OSError as e:
         die("cannot run git to check the claims dir: %s" % e)
-    return os.path.realpath(r.stdout.strip()) if r.returncode == 0 else None
+    if r.returncode == 0:
+        return os.path.realpath(os.fsdecode(r.stdout).rstrip("\n"))
+    err = r.stderr.decode("utf-8", "replace").strip()
+    if r.returncode == 128 and "not a git repository" in err and not has_git_entry(anc):
+        return None
+    die("git cannot tell whether the claims dir is in a work tree (rc %d): %s" % (r.returncode, err[:200]))
+
+
+def field(v):
+    """One output token: whitespace runs become '_', None or blank becomes UNKNOWN."""
+    t = "_".join(str(v).split()) if v is not None else ""
+    return t or "UNKNOWN"
 
 
 def claim(cdir, r, owner):
@@ -151,7 +181,7 @@ def main():
     ap.add_argument("--claims-dir")
     ap.add_argument("--owner")
     a = ap.parse_args()
-    if a.claim and not (a.claims_dir and a.owner):
+    if a.claim and not (a.claims_dir and a.owner and a.owner.strip()):
         die("--claim needs --claims-dir and --owner")
     best = states(load(a.journal))
     if a.pr is not None and a.pr not in best:
@@ -164,18 +194,16 @@ def main():
         r = best[pr]
         if r["event"] == CLOSED:
             continue
-        if r["event"] not in ACTIONS:
-            die("PR %d: event %r has no defined action" % (pr, r["event"]))
         todo.append(r)
     # every selected PR is validated above; only now claim, printing each line as its claim succeeds
     for r in todo:
         act, text = ACTIONS[r["event"]]
-        item = " ".join(str(r.get("item", "UNKNOWN")).split())
+        item = field(r.get("item"))
         line = "pr=%d item=%s round=%d event=%s action=%s %s" % (
             r["pr"], item, r["round"], r["event"], act, text)
         if a.claim:
             won, holder, cpath = claim(a.claims_dir, r, a.owner)
-            line += " claimed=%s owner=%s" % ("yes" if won else "no", " ".join(holder.split()))
+            line += " claimed=%s owner=%s" % ("yes" if won else "no", field(holder))
         try:
             print(line, flush=True)
         except (OSError, UnicodeError) as e:

@@ -45,9 +45,11 @@ Latest event of the highest round decides: first_commit, fix_end, base_merge →
 The printer takes the highest round of a PR. Record `merged` and `parity_done` at the PR's current highest round (the round of its last review or fix event); a lower round loses to the older higher-round event and the PR would keep showing a stale action.
 
 ## Honest limits
-- A lone surrogate in the journal is BLIND (exit 2). If the action line cannot be written (full or closed stdout) or the claim file cannot be written, the claim just made is removed and the exit is 2, so no claim exists that the caller did not see.
+- A lone surrogate in the journal is BLIND (exit 2). If the action line cannot be written (full or closed stdout) or the claim file cannot be written, the claim just made is removed and the exit is 2, so a write or print error leaves no claim the caller did not see. A process killed between the exclusive create and the print is NOT covered: it leaves a claim the caller never saw, and (see Claims) that claim has no expiry. A caller that loses never removes the holder's claim, even when its own print fails.
 - Wait states are claimable and `--claim` without `--pr` claims all open PRs; this is intended and matches the Claims section above.
-- Unknown event, malformed, empty or unreadable journal → BLIND (exit 2), no action printed.
+- An unknown event on ANY journal line (not only the deciding one; the same closed set as `pr_metrics.py`), a negative round, a malformed, empty or unreadable journal → BLIND (exit 2), no action printed.
+- The claims-dir check accepts only git's plain "not a git repository" answer with no `.git` entry in any ancestor; any other git failure (damaged `.git`, dubious ownership, unreadable repository) is BLIND, so no claim is made. Non-UTF-8 paths are handled as bytes.
+- `--owner` must not be blank. Item and owner text is printed as one token (whitespace becomes `_`, a null or blank item prints `UNKNOWN`), so it cannot imitate an output field.
 - `precheck_end` does not carry the receipt colour either; the action text says "if receipt GREEN dispatch review, else fix" and leaves the decision to the reader.
 - Unreadable inputs (non-UTF-8 or unreadable journal, claims dir that cannot be created, missing git) are BLIND exit 2.
 - `review_end` does not carry the verdict in the journal, so the action is "read the report"; it does not decide GO or NO-GO.

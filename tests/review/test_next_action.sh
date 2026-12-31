@@ -98,8 +98,8 @@ python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/f4c" --owner first >/de
 out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/f4c" --owner second)"
 printf '%s' "$out" | grep -q "claimed=no owner=first" && ok "F4 loser sees holder" || bad "F4 holder (out=$out)"
 # F5: claims dir under .git refused; GIT_* env scrubbed for the tree check
-mkdir -p "$W/fake/.git"; python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/fake/.git/c" --owner o >/dev/null 2>&1; rc=$?
-[ $rc -eq 2 ] && [ ! -e "$W/fake/.git/c" ] && ok "F5 claims dir under .git refused" || bad "F5 .git (rc=$rc)"
+mkdir -p "$W/fake/.git"; out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/fake/.git/c" --owner o 2>&1)"; rc=$?
+[ $rc -eq 2 ] && [ ! -e "$W/fake/.git/c" ] && printf '%s' "$out" | grep -q "under a .git directory" && ok "F5 claims dir under .git refused" || bad "F5 .git (rc=$rc)"
 GIT_DIR="$ROOT/.git" GIT_WORK_TREE="$W" python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/f5c" --owner o 2>&1 | grep -q "claimed=yes" && ok "F5 GIT_DIR/GIT_WORK_TREE scrubbed" || bad "F5 git env"
 # F6: ordering discriminators
 j="$W/o1.jsonl"; : >"$j"; mk "$j" fix_start 3 2 2026-12-30T09:00:00Z; mk "$j" review_end 3 1 2026-12-30T12:00:00Z
@@ -156,6 +156,63 @@ fi
 # N3: __doc__ guard: python3 -OO strips docstrings; the printer must still run
 out="$(python3 -OO -I "$NA" --journal "$j" 2>&1)"; rc=$?
 [ $rc -eq 0 ] && printf '%s' "$out" | grep -q "action=dispatch-review " && ok "N3 works under python3 -OO" || bad "N3 -OO (rc=$rc out=$out)"
+# ---- review round 5 (R4-1..R4-12) ----
+mkh() { # file pr round event t head item
+  printf '{"event": "%s", "head": "%s", "item": "%s", "pr": %s, "round": %s, "t": "%s"}\n' "$4" "$6" "$7" "$2" "$3" "$5" >>"$1"; }
+cnt() { if [ -d "$1" ]; then ls -A "$1" | wc -l; else echo 0; fi; }
+j="$W/r5.jsonl"; : >"$j"; mk "$j" precheck_end
+# R4-1: a git error other than "not a repository" must not read as "not in a work tree"
+mkdir -p "$W/bg"; printf 'gitdir: %s/missing\n' "$W" >"$W/bg/.git"
+out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/bg/c" --owner o 2>&1)"; rc=$?
+[ $rc -eq 2 ] && [ ! -e "$W/bg/c" ] && ! printf '%s' "$out" | grep -q Traceback && ok "R4-1 broken gitdir BLIND, no claim" || bad "R4-1 (rc=$rc out=$out)"
+# R4-2: a non-UTF-8 work-tree path is handled (refused as a work tree), no traceback
+NU="$W/$(printf 'r\377po')"; mkdir -p "$NU"; ( cd "$NU" && git init -q . ) >/dev/null 2>&1
+out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$NU/c" --owner o 2>&1)"; rc=$?
+[ $rc -eq 2 ] && [ ! -e "$NU/c" ] && ! printf '%s' "$out" | grep -q Traceback && printf '%s' "$out" | grep -q "git work tree" && ok "R4-2 non-UTF-8 work tree refused" || bad "R4-2 (rc=$rc)"
+out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/$(printf 'c\377d')" --owner o 2>&1)"; rc=$?
+[ $rc -eq 0 ] && printf '%s' "$out" | grep -q "claimed=yes" && ok "R4-2 non-UTF-8 claims dir outside a tree works" || bad "R4-2b (rc=$rc out=$out)"
+# R4-3: an unknown event anywhere in the journal is BLIND (same rule as pr_metrics.py)
+j3="$W/r3.jsonl"; : >"$j3"; mk "$j3" bogus_event 7 1 2026-12-30T09:00:00Z; mk "$j3" precheck_end 7 1 2026-12-30T10:00:00Z
+out="$(python3 -I "$NA" --journal "$j3" 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ! printf '%s' "$out" | grep -q "action=" && ok "R4-3 older unknown event BLIND" || bad "R4-3 (rc=$rc out=$out)"
+# R4-4: a loser whose print fails must not delete the holder's claim
+python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/r4c" --owner first >/dev/null
+python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/r4c" --owner second >/dev/full 2>/dev/null; rc=$?
+out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/r4c" --owner third)"
+[ $rc -eq 2 ] && [ "$(cnt "$W/r4c")" = 1 ] && printf '%s' "$out" | grep -q "claimed=no owner=first" && ok "R4-4 loser keeps holder's claim" || bad "R4-4 (rc=$rc out=$out)"
+# R4-5: every claim-key field alone makes a new claimable state
+c5() { # name, expected yes-count, first journal, second journal
+  local cd="$W/r5c_$1"; python3 -I "$NA" --journal "$3" --claim --claims-dir "$cd" --owner a >/dev/null
+  local n; n="$(python3 -I "$NA" --journal "$4" --claim --claims-dir "$cd" --owner b | grep -c 'claimed=yes')"
+  [ "$n" = "$2" ] && ok "R4-5 $1 alone changes the claim state" || bad "R4-5 $1 (yes=$n)"; }
+T=2026-12-30T10:00:00Z
+a="$W/k_a.jsonl"; : >"$a"; mkh "$a" 7 1 precheck_end $T h1 CON-1; b="$W/k_pr.jsonl"; cp "$a" "$b"; mkh "$b" 8 1 precheck_end $T h1 CON-1
+c5 pr 1 "$a" "$b"
+b="$W/k_t.jsonl"; : >"$b"; mkh "$b" 7 1 precheck_end 2026-12-30T10:00:01Z h1 CON-1; c5 time 1 "$a" "$b"
+b="$W/k_e.jsonl"; : >"$b"; mkh "$b" 7 1 review_end $T h1 CON-1; c5 event 1 "$a" "$b"
+b="$W/k_r.jsonl"; : >"$b"; mkh "$b" 7 2 precheck_end $T h1 CON-1; c5 round 1 "$a" "$b"
+b="$W/k_h.jsonl"; : >"$b"; mkh "$b" 7 1 precheck_end $T h2 CON-1; c5 head 1 "$a" "$b"
+# R4-6: a symlink into a work tree is resolved and refused
+mkdir -p "$W/gr"; ( cd "$W/gr" && git init -q . ) >/dev/null 2>&1; ln -s "$W/gr" "$W/gl"
+python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/gl/c" --owner o >/dev/null 2>&1; rc=$?
+[ $rc -eq 2 ] && [ ! -e "$W/gr/c" ] && ok "R4-6 symlinked claims dir in a work tree refused" || bad "R4-6 (rc=$rc)"
+# R4-7: times with offsets compare as instants; a non-object line is BLIND
+j7="$W/r7.jsonl"; : >"$j7"; mk "$j7" fix_start 3 1 2026-12-30T12:00:00+05:00; mk "$j7" fix_end 3 1 2026-12-30T08:00:00Z
+python3 -I "$NA" --journal "$j7" | grep -q "action=run-precheck " && ok "R4-7 offset time compared as instant" || bad "R4-7 offset"
+j7="$W/r7b.jsonl"; : >"$j7"; mk "$j7" merged; printf '5\n' >>"$j7"
+out="$(python3 -I "$NA" --journal "$j7" 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ! printf '%s' "$out" | grep -q Traceback && ok "R4-7 non-object line BLIND" || bad "R4-7 line (rc=$rc)"
+# R4-11: blank owner refused, no claim
+python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/r11c" --owner " " >/dev/null 2>&1; rc=$?
+[ $rc -eq 2 ] && [ "$(cnt "$W/r11c")" = 0 ] && ok "R4-11 blank owner refused" || bad "R4-11 (rc=$rc)"
+# R4-12: item text cannot imitate output fields; null item is UNKNOWN; negative round is BLIND
+j12="$W/r12.jsonl"; printf '{"event":"precheck_end","item":"CON-1 action=start-fix","pr":7,"round":1,"t":"2026-12-30T10:00:00Z"}\n' >"$j12"
+out="$(python3 -I "$NA" --journal "$j12")"
+[ "$(printf '%s' "$out" | grep -o ' action=' | wc -l)" = 1 ] && ok "R4-12 item cannot add an action= field" || bad "R4-12 item (out=$out)"
+printf '{"event":"precheck_end","item":null,"pr":7,"round":1,"t":"2026-12-30T10:00:00Z"}\n' >"$j12"
+python3 -I "$NA" --journal "$j12" | grep -q " item=UNKNOWN " && ok "R4-12 null item is UNKNOWN" || bad "R4-12 null"
+printf '{"event":"precheck_end","pr":7,"round":-3,"t":"2026-12-30T10:00:00Z"}\n' >"$j12"
+python3 -I "$NA" --journal "$j12" >/dev/null 2>&1; [ $? -eq 2 ] && ok "R4-12 negative round BLIND" || bad "R4-12 round"
 # printer latency (measured, 200 PRs); reported, trend only
 j="$W/big.jsonl"; : >"$j"; for p in $(seq 1 200); do mk "$j" review_end "$p"; done
 s=$(date +%s%N); python3 -I "$NA" --journal "$j" >/dev/null; e=$(date +%s%N)
