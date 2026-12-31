@@ -70,6 +70,58 @@ python3 -I "$NA" --journal "$j" --claim --claims-dir "$C" --owner z | grep -q "c
 python3 -I "$NA" --journal "$j" --claim --claims-dir "$ROOT/claims_in_tree" --owner z >/dev/null 2>&1; [ $? -eq 2 ] && [ ! -e "$ROOT/claims_in_tree" ] && ok "claims dir inside work tree refused" || bad "claims dir inside tree"
 if [ -d "$ROOT/claims_in_tree" ]; then rm -f -- "$ROOT"/claims_in_tree/*; rmdir "$ROOT/claims_in_tree"; fi
 python3 -I "$NA" --journal "$j" --claim --owner z >/dev/null 2>&1; [ $? -eq 2 ] && ok "--claim without dir/owner refused" || bad "--claim without dir"
+# ---- review round (F1..F6, F12) ----
+PY="$(command -v python3)"
+# F1: validate all PRs before claiming any; a later bogus PR must not strand earlier claims
+j="$W/f1.jsonl"; : >"$j"; mk "$j" precheck_end 1; mk "$j" bogus_event 2; C1="$W/f1claims"
+python3 -I "$NA" --journal "$j" --claim --claims-dir "$C1" --owner o >"$W/f1.out" 2>&1; rc=$?
+n=0; [ -d "$C1" ] && n=$(ls -A "$C1" | wc -l)
+[ $rc -eq 2 ] && [ "$n" = 0 ] && ! grep -q "claimed=" "$W/f1.out" && ok "F1 bogus later PR leaves no claim" || bad "F1 (rc=$rc claims=$n)"
+# F2: unreadable inputs are BLIND exit 2, no traceback
+j="$W/f2.jsonl"; printf '\377\376\n' >"$j"
+out="$(python3 -I "$NA" --journal "$j" 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ! printf '%s' "$out" | grep -q Traceback && ok "F2 non-UTF-8 journal BLIND" || bad "F2 non-utf8 (rc=$rc)"
+if [ "$(id -u)" != 0 ]; then
+  j="$W/f2b.jsonl"; : >"$j"; mk "$j" precheck_end; chmod 000 "$j"
+  out="$(python3 -I "$NA" --journal "$j" 2>&1)"; rc=$?; chmod 600 "$j"
+  [ $rc -eq 2 ] && ! printf '%s' "$out" | grep -q Traceback && ok "F2 mode-000 journal BLIND" || bad "F2 mode 000 (rc=$rc)"
+fi
+j="$W/f2c.jsonl"; : >"$j"; mk "$j" precheck_end; : >"$W/regfile"
+out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/regfile" --owner o 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ! printf '%s' "$out" | grep -q Traceback && ok "F2 claims dir is a regular file BLIND" || bad "F2 claims file (rc=$rc)"
+out="$(env -i PATH=/nonexistent "$PY" -I "$NA" --journal "$j" --claim --claims-dir "$W/nogit" --owner o 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ! printf '%s' "$out" | grep -q Traceback && [ ! -e "$W/nogit" ] && ok "F2 missing git BLIND, no claim" || bad "F2 no git (rc=$rc out=$out)"
+# F3: precheck_end text names the receipt condition
+python3 -I "$NA" --journal "$j" | grep -q "if receipt GREEN dispatch review, else fix" && ok "F3 precheck_end conditional text" || bad "F3 text"
+# F4: losing claimer is shown the holder
+python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/f4c" --owner first >/dev/null
+out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/f4c" --owner second)"
+printf '%s' "$out" | grep -q "claimed=no owner=first" && ok "F4 loser sees holder" || bad "F4 holder (out=$out)"
+# F5: claims dir under .git refused; GIT_* env scrubbed for the tree check
+mkdir -p "$W/fake/.git"; python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/fake/.git/c" --owner o >/dev/null 2>&1; rc=$?
+[ $rc -eq 2 ] && [ ! -e "$W/fake/.git/c" ] && ok "F5 claims dir under .git refused" || bad "F5 .git (rc=$rc)"
+GIT_DIR="$ROOT/.git" GIT_WORK_TREE="$W" python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/f5c" --owner o 2>&1 | grep -q "claimed=yes" && ok "F5 GIT_DIR/GIT_WORK_TREE scrubbed" || bad "F5 git env"
+# F6: ordering discriminators
+j="$W/o1.jsonl"; : >"$j"; mk "$j" fix_start 3 2 2026-12-30T09:00:00Z; mk "$j" review_end 3 1 2026-12-30T12:00:00Z
+python3 -I "$NA" --journal "$j" | grep -q "action=wait-fix " && ok "F6 round 2 at 09:00 beats round 1 at 12:00" || bad "F6 round beats time"
+j="$W/o2.jsonl"; : >"$j"; mk "$j" fix_end 3 1 2026-12-30T12:00:00Z; mk "$j" fix_start 3 1 2026-12-30T09:00:00Z
+python3 -I "$NA" --journal "$j" | grep -q "action=run-precheck " && ok "F6 out-of-order times: later time wins" || bad "F6 time beats file order"
+j="$W/o3.jsonl"; : >"$j"; mk "$j" fix_start 3 1 2026-12-30T10:00:00Z; mk "$j" fix_end 3 1 2026-12-30T10:00:00Z
+python3 -I "$NA" --journal "$j" | grep -q "action=run-precheck " && ok "F6 equal times: later file line wins" || bad "F6 tie-break"
+# input validation
+j="$W/v.jsonl"; : >"$j"; mk "$j" precheck_end 7
+out="$(python3 -I "$NA" --journal "$j" --pr 99 2>&1)"; rc=$?; [ $rc -eq 2 ] && ok "absent --pr BLIND" || bad "absent --pr (rc=$rc)"
+for bad_row in '{"event":"merged","pr":"7","round":1,"t":"2026-12-30T10:00:00Z"}' \
+  '{"event":"merged","pr":7,"round":true,"t":"2026-12-30T10:00:00Z"}' \
+  '{"event":"merged","pr":7,"round":1,"t":5}' \
+  '{"event":"merged","pr":7,"round":1,"t":"not-a-time"}'; do
+  printf '%s\n' "$bad_row" >"$W/vb.jsonl"; python3 -I "$NA" --journal "$W/vb.jsonl" >/dev/null 2>&1; rc=$?
+  [ $rc -eq 2 ] && ok "bad row BLIND: $bad_row" || bad "bad row (rc=$rc): $bad_row"
+done
+python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/oc" >/dev/null 2>&1; [ $? -eq 2 ] && [ ! -e "$W/oc" ] && ok "owner missing alone refused" || bad "owner missing alone"
+# F12: newlines in item are sanitised to one output line
+printf '{"event":"precheck_end","item":"a\\nb","pr":7,"round":1,"t":"2026-12-30T10:00:00Z"}\n' >"$W/nl.jsonl"
+[ "$(python3 -I "$NA" --journal "$W/nl.jsonl" | wc -l)" = 1 ] && ok "F12 item newline sanitised" || bad "F12 newline"
 # printer latency (measured, 200 PRs); reported, trend only
 j="$W/big.jsonl"; : >"$j"; for p in $(seq 1 200); do mk "$j" review_end "$p"; done
 s=$(date +%s%N); python3 -I "$NA" --journal "$j" >/dev/null; e=$(date +%s%N)

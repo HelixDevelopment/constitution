@@ -28,10 +28,29 @@ PY
 mut "unknown event guessed, not BLIND"  'if r["event"] not in ACTIONS:' 'if False:'
 mut "claim not exclusive"               'os.O_WRONLY | os.O_CREAT | os.O_EXCL' 'os.O_WRONLY | os.O_CREAT'
 mut "closed PR still printed"           'if r["event"] == CLOSED:' 'if False:'
-mut "oldest round wins"                 'if cur is None or key > (cur["round"], cur["_ts"], cur["_n"]):' 'if cur is None or key < (cur["round"], cur["_ts"], cur["_n"]):'
+mut "sort key: round dropped"           'return (r["round"], r["_ts"], r["_n"])' 'return (r["_ts"], r["_n"])'
+mut "sort key: time dropped"            'return (r["round"], r["_ts"], r["_n"])' 'return (r["round"], r["_n"])'
+mut "sort key: file-order tie-break dropped" 'return (r["round"], r["_ts"], r["_n"])' 'return (r["round"], r["_ts"], 0)'
+mut "sort key: oldest wins"             'if cur is None or sort_key(r) > sort_key(cur):' 'if cur is None or sort_key(r) < sort_key(cur):'
 mut "empty journal not BLIND"           'if not rows:' 'if False:'
 mut "claims dir tree check dropped"     'if top and (real == top or real.startswith(top + os.sep)):' 'if False:'
-mut "precheck_end wrong action"         '("dispatch-review", "dispatch' '("run-precheck", "dispatch'
+mut "precheck_end wrong action"         '("dispatch-review", "if receipt' '("run-precheck", "if receipt'
+mut "precheck_end text unconditional"   'if receipt GREEN dispatch review, else fix' 'dispatch the independent review'
+mut "claim before validating all PRs"   '        todo.append(r)' '        todo.append(r)
+        if a.claim: claim(a.claims_dir, r, a.owner)'
+mut ".git claims dir allowed"           'if ".git" in real.split(os.sep):' 'if False:'
+mut "GIT_ env not scrubbed"             'if not k.startswith("GIT_")}' 'if True}'
+mut "loser shown own name"              'return False, str(json.load(f).get("owner", "UNKNOWN"))' 'return False, owner'
+mut "item newline not sanitised"        'item = " ".join(str(r.get("item", "UNKNOWN")).split())' 'item = str(r.get("item", "UNKNOWN"))'
+mut "non-UTF-8 not BLIND"               'except (OSError, UnicodeError) as e:
+        die("journal' 'except OSError as e:
+        die("journal'
+mut "git missing not BLIND"             'except OSError as e:
+        die("cannot run git' 'except ZeroDivisionError as e:
+        die("cannot run git'
+mut "bool accepted as int"              'or isinstance(r.get(k), bool):' ':'
+mut "bad timestamp accepted"            'die("bad timestamp %r" % (s,))' 'return datetime(1970, 1, 1, tzinfo=timezone.utc)'
+mut "absent --pr not BLIND"             'if a.pr is not None and a.pr not in best:' 'if False:'
 mut "malformed line skipped"            'die("journal line %d is not JSON" % n)' 'continue'
 mut "claim needs no owner"              'if a.claim and not (a.claims_dir and a.owner):' 'if False:'
 mut "all PRs printed with --pr"         'if a.pr is not None and pr != a.pr:' 'if False:'

@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 ACTIONS = {
     "first_commit":    ("run-precheck", "run scripts/review/precheck.sh on the head"),
     "precheck_start":  ("wait-precheck", "precheck is running; work the next PR, then re-check"),
-    "precheck_end":    ("dispatch-review", "dispatch the independent review for the head"),
+    "precheck_end":    ("dispatch-review", "if receipt GREEN dispatch review, else fix"),
     "review_dispatch": ("wait-review-start", "review dispatched; confirm the reviewer started"),
     "review_start":    ("wait-review", "review running; work the next PR, then re-check"),
     "review_end":      ("read-verdict", "read the review report verdict; NO-GO -> fix, GO -> merge steps"),
@@ -52,33 +52,40 @@ def load(path):
     if not os.path.isfile(path):
         die("journal %s unreadable" % path)
     rows = []
-    with open(path, encoding="utf-8") as f:
-        for n, line in enumerate(f, 1):
-            if not line.strip():
-                continue
-            try:
-                r = json.loads(line)
-            except Exception:
-                die("journal line %d is not JSON" % n)
-            if not isinstance(r, dict):
-                die("journal line %d is not an object" % n)
-            for k, ty in (("pr", int), ("round", int), ("t", str), ("event", str)):
-                if not isinstance(r.get(k), ty) or isinstance(r.get(k), bool):
-                    die("journal line %d: %s missing or wrong type" % (n, k))
-            r["_ts"] = parse_t(r["t"])
-            r["_n"] = n
-            rows.append(r)
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = list(enumerate(f, 1))
+    except (OSError, UnicodeError) as e:
+        die("journal %s unreadable: %s" % (path, e))
+    for n, line in lines:
+        if not line.strip():
+            continue
+        try:
+            r = json.loads(line)
+        except Exception:
+            die("journal line %d is not JSON" % n)
+        if not isinstance(r, dict):
+            die("journal line %d is not an object" % n)
+        for k, ty in (("pr", int), ("round", int), ("t", str), ("event", str)):
+            if not isinstance(r.get(k), ty) or isinstance(r.get(k), bool):
+                die("journal line %d: %s missing or wrong type" % (n, k))
+        r["_ts"] = parse_t(r["t"])
+        r["_n"] = n
+        rows.append(r)
     if not rows:
         die("journal %s holds no events" % path)
     return rows
+
+
+def sort_key(r):
+    return (r["round"], r["_ts"], r["_n"])
 
 
 def states(rows):
     best = {}
     for r in rows:
         cur = best.get(r["pr"])
-        key = (r["round"], r["_ts"], r["_n"])
-        if cur is None or key > (cur["round"], cur["_ts"], cur["_n"]):
+        if cur is None or sort_key(r) > sort_key(cur):
             best[r["pr"]] = r
     return best
 
@@ -87,29 +94,46 @@ def toplevel(path):
     anc = path
     while anc and not os.path.isdir(anc) and os.path.dirname(anc) != anc:
         anc = os.path.dirname(anc)
-    r = subprocess.run(["git", "-C", anc, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        r = subprocess.run(["git", "-C", anc, "rev-parse", "--show-toplevel"],
+                           capture_output=True, text=True, env=env)
+    except OSError as e:
+        die("cannot run git to check the claims dir: %s" % e)
     return os.path.realpath(r.stdout.strip()) if r.returncode == 0 else None
 
 
 def claim(cdir, r, owner):
     real = os.path.realpath(cdir)
+    if ".git" in real.split(os.sep):
+        die("claims dir %s is under a .git directory" % real)
     top = toplevel(real)
     if top and (real == top or real.startswith(top + os.sep)):
         die("claims dir %s is inside a git work tree" % real)
-    os.makedirs(real, exist_ok=True)
+    try:
+        os.makedirs(real, exist_ok=True)
+    except OSError as e:
+        die("claims dir %s unusable: %s" % (real, e))
     state = "%d|%d|%s|%s|%s" % (r["pr"], r["round"], r["event"], r["t"], r.get("head", ""))
     name = hashlib.sha256(state.encode()).hexdigest()[:32]
+    path = os.path.join(real, name)
     try:
-        fd = os.open(os.path.join(real, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
-        return False
+        try:
+            with open(path, encoding="utf-8") as f:
+                return False, str(json.load(f).get("owner", "UNKNOWN"))
+        except (OSError, ValueError, AttributeError):
+            return False, "UNKNOWN"
+    except OSError as e:
+        die("claim file in %s not creatable: %s" % (real, e))
     with os.fdopen(fd, "w") as f:
         f.write(json.dumps({"owner": owner, "state": state}) + "\n")
-    return True
+    return True, owner
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--journal", required=True)
     ap.add_argument("--pr", type=int)
     ap.add_argument("--claim", action="store_true")
@@ -121,7 +145,7 @@ def main():
     best = states(load(a.journal))
     if a.pr is not None and a.pr not in best:
         die("no events for PR %d" % a.pr)
-    out = []
+    todo = []
     for pr in sorted(best):
         if a.pr is not None and pr != a.pr:
             continue
@@ -130,15 +154,17 @@ def main():
             continue
         if r["event"] not in ACTIONS:
             die("PR %d: event %r has no defined action" % (pr, r["event"]))
+        todo.append(r)
+    # every selected PR is validated above; only now claim, printing each line as its claim succeeds
+    for r in todo:
         act, text = ACTIONS[r["event"]]
+        item = " ".join(str(r.get("item", "UNKNOWN")).split())
         line = "pr=%d item=%s round=%d event=%s action=%s %s" % (
-            pr, r.get("item", "UNKNOWN"), r["round"], r["event"], act, text)
+            r["pr"], item, r["round"], r["event"], act, text)
         if a.claim:
-            line += " claimed=%s owner=%s" % ("yes" if claim(a.claims_dir, r, a.owner) else "no", a.owner)
-        out.append(line)
-    if out:
-        print("\n".join(out))
-
+            won, holder = claim(a.claims_dir, r, a.owner)
+            line += " claimed=%s owner=%s" % ("yes" if won else "no", " ".join(holder.split()))
+        print(line, flush=True)
 
 if __name__ == "__main__":
     main()
