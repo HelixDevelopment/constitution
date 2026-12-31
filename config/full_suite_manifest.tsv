@@ -1533,7 +1533,7 @@ tests/replace_targets/test_replace_targets_mutations.sh	sh	entry	default	bash	-	
 tests/reporting/test_report_item_bug_states.sh	sh	entry	default	bash	-	auto
 tests/review/test_precheck.sh	sh	entry	default	bash	-	auto
 tests/review/test_precheck_mutations.sh	sh	entry	heavy	bash	-	auto
-tests/review/test_mutation_plan.sh	sh	entry	default	bash	-	auto
+tests/review/test_mutation_plan.sh	sh	entry	heavy	bash	-	auto
 tests/review/test_mutation_plan_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/scaling/test_parallel_scaling.sh	sh	entry	default	bash	-	auto
 tests/scaling/test_parallel_scaling_mutations.sh	sh	entry	heavy	bash	-	auto
