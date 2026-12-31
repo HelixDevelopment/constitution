@@ -185,7 +185,8 @@ if [ -z "$ROOT" ]; then
 fi
 [ -n "$SEAMS" ]     || SEAMS="$GATES_DIR/wiring_seam_files.tsv"
 [ -n "$DISPATCH" ]  || DISPATCH="$GATES_DIR/wiring_data_dispatch.tsv"
-[ -n "$DEFERRALS" ] || DEFERRALS="$GATES_DIR/gate_ledger_deferrals.tsv"
+_defl_default=0
+if [ -z "$DEFERRALS" ]; then DEFERRALS="$GATES_DIR/gate_ledger_deferrals.tsv"; _defl_default=1; fi
 [ -n "$REMOVALS" ]  || REMOVALS="$GATES_DIR/gate_ledger_removals.tsv"
 # No --result => report-only: never write into the tracked tree as a side effect of a check run.
 if [ -z "$RESULT" ]; then NOWRITE=1; RESULT="$GATES_DIR/wiring_sweep_result.tsv"; fi
@@ -193,6 +194,12 @@ if [ -z "$RESULT" ]; then NOWRITE=1; RESULT="$GATES_DIR/wiring_sweep_result.tsv"
 TAB=$(printf '\t')
 TMP=$(mktemp -d 2>/dev/null) || { echo "REFUSE: store_UNREADABLE — mktemp failed"; exit 2; }
 trap 'rm -rf "$TMP"' EXIT INT TERM HUP
+# S8: the DEFAULT deferral registry is read through the loader (baseline file + deferrals.d fragments); a loader
+# failure leaves the path untouched so validate_inputs refuses as before. A --deferrals path is read as given.
+if [ "$_defl_default" = 1 ] && [ -x "$SELF_DIR/lib/deferrals_load.sh" ] \
+   && "$SELF_DIR/lib/deferrals_load.sh" "$GATES_DIR" > "$TMP/gate_ledger_deferrals.tsv" 2>/dev/null; then
+    DEFERRALS="$TMP/gate_ledger_deferrals.tsv"
+fi
 
 refuse() { printf 'REFUSE: %s — %s\n' "$1" "$2"; exit 2; }
 data()   { grep -v '^#' "$1" 2>/dev/null | grep -v '^[[:space:]]*$'; }

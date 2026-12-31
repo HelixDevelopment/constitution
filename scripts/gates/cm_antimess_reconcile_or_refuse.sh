@@ -85,7 +85,7 @@ fi
 root="$(cd "$root" && pwd)"
 
 catalogue="${root}/config/antimess_invariants.tsv"
-deferrals="${root}/scripts/gates/gate_ledger_deferrals.tsv"
+# S8: deferral rows are read through the loader (baseline file + deferrals.d fragments), see lib/deferrals_load.sh
 
 if [ ! -f "$catalogue" ]; then
     echo "${GATE}: SKIP — no anti-mess catalogue at config/antimess_invariants.tsv; this project declares no control-plane invariants (§${ANCHOR}, latent binding, never PASS)"
@@ -148,7 +148,7 @@ while IFS=$'\t' read -r id plane condition detector paired_test reconcile eviden
             owner_slug="$(printf '%s' "$owner" | tr 'A-Z' 'a-z' | tr '-' '_')"
             resolved=""
             [ -f "${root}/scripts/gates/${owner_slug}.sh" ] && resolved="gate-script"
-            if [ -z "$resolved" ] && [ -f "$deferrals" ] && grep -qE "^${owner}[[:space:]]" "$deferrals"; then
+            if [ -z "$resolved" ] && "${here}/lib/deferrals_load.sh" "${root}/scripts/gates" 2>/dev/null | grep -qE "^${owner}[[:space:]]"; then
                 resolved="deferral-row"
             fi
             [ -n "$resolved" ] || bad="${bad} owned-by-owner-unresolved(${owner});"
