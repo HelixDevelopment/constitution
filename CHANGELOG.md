@@ -1,5 +1,64 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+## helixconstitution-v74 — release entry prepared 2026-12-31 (production release; the tag is not cut by this change)
+
+**Status of this entry: prepared before the cut, by documentation only. It is a changelog entry, not evidence: it adds no test, gate or tracker change. V74 is a production release of a governance repository (no flashed hardware); the operator decided that §11.4.298 does not apply to it, so no hardware live run or `NO-WORSE-PROVEN` record exists or is claimed. Items below that this entry could not read from the tracker or the documents are marked UNCONFIRMED (§11.4.6), never filled in.**
+
+The release adds everything merged on `main` after `helixconstitution-v74-pre-2` (the merged pull requests #67 to #176 are listed by theme below; #66 is the pre-2 tag commit). Read with `gh pr view` on 2026-12-31, these numbers in the range are NOT merged and are CLOSED: #100, #115, #147 (superseded by #152, then by #161), #148 (replaced by #156), #152, #163.
+
+### What V74 contains since `helixconstitution-v74-pre-2`, by theme
+
+- **Release QA, review protocol and sweep (from #67):** v74 manual QA catalogue (#67; it IS in this release, only running it is post-tag), `--record-retest-evidence` accepts a 12-character head and PASS-FULL only (#68), every doc reachable from its directory index with a §11.4.212 gate (#69), CON-653 git-env scrub and issue-sync post-merge fix (#70), the §11.4.276(H) review protocol v2 and (I) gate budget governance amendment (#71), per-gate timing store and hang-class guard for the sweep (#72).
+- **Context efficiency and delivery (PROVISIONAL):** WP0 measurement harness (#139), generated L1 index and L2 cards (#142), generated L0 core and footprint gate (#146), carrier body helper and thin-carrier gate (#141), thin carrier generator with compare-and-swap writes (#159, supersedes #151), consumer forms and pinned import (#143, #160), WP12 follow-ups on wrapped hook commands and list-item fences (#149), carrier-script classification gate (#144), operator-trims tooling (#145), delivery hook with ledger and blocking table (#150), allow-list router in shadow (#161), live A/B harness (#156), delta-only label-sync context (#138), hook registration in mode `dual` (#166), skill-surface gate (#140), and the context implementation plan (#137). The carrier flip itself is not part of V74 (see Owed).
+- **Jev decision layer safety:** calibration reports `labeler-failed` when every label call fails (#168; its landing comment cites the round-4 Opus verdict GO-with-follow-ups); the decision-layer rule is kept in the loaded text before any carrier flip (#169). Decision-layer fixture servers stay gate-logic evidence (§11.4.289(I)). No live calibration or live decision-model run was made.
+- **Speed and review loop:** mechanical pre-review check enforced by the delivery engine (#164), PR metrics events and frozen baseline (#162), review speed rules and decisions (#134), post-V74 speed-waves plan (#173), retest preflight and one-pass covenant propagation sweep (#90), parallel worker pool for the full-suite runner (#136), declared per-unit timeout table (#112, #122), verdict-cache adapter v1 and crash-consistent v2 (#135, #165; no verdict is reused, modes `off|shadow|verify`).
+- **Release engine:** `<release>-pre-<N>` tag grammar accepted (#81), tag before human manual QA pass 1a (#88), landing checks, badges and census hardening (#91), `PASS-FULL-WITH-TOPOLOGY-GAPS` verdict from a reviewed topology map (#133), evidence census allowlist (#124), reduced blocking bar documented (#79).
+- **Gates, tests and scanners:** header and manifest gates (#76, #77, #80), env-read allowlist and Lumen freshness (#74), capacity-derived host limits and `CM-HOST-LIMITS-DERIVED` (#78, #129), git-environment class census (#87, #95), scanner structural replacement cluster (#93), full-suite excluded set accepted (#94), slow mutation tests (#127), test B2 follows CON-655 plus the huge-blocker register (#116), triage group 6 ledger v2 (#83), the zero-findings sweep self-test pair (#92), and many stale-anchor and mutation-runner fixes from the retest (#98, #99, #101 to #114, #117 to #126, #128, #129, #131, #132, #170; #100 and #115 are closed, not merged), §11.4.245 oracle names for 754 test functions (#85), known reds cleared before the tag (#155, #174, #175).
+- **Fork register / §11.4.305:** keep-condition and review fixes (#97).
+- **Install, setup and docs:** done-claims triage proposal (#130), pinned and verified `setup.sh` download (#82), poppler `pdftotext` as a setup dependency (#73), relative skill symlinks (#75), computed README badge row (#84), tracker refresh (#96), spotted-issue fixes and twin regeneration (#86, #89), component guides (#157), request-ledger backfill and audit follow-ups (#153, #158, #167), scratch cleanup (#154), V74 decisions and resume records (#171, #172, #176).
+- **Workable-item id allocator: PARKED, not in V74** (operator decision; it was at round 3 NO-GO in `helixconstitution-v74-pre-2`).
+
+### VERIFIED
+
+- UNCONFIRMED at the time this entry was written: the cut reads this from the tracker and the retest record. Nothing is claimed VERIFIED here.
+
+### PROVISIONAL
+
+- Every pull request above merged as PROVISIONAL (§11.4.290): their independent review verdicts were not re-read for this entry, so no per-PR verdict is claimed here (UNCONFIRMED); several carry follow-ups that are open. Per-item PROVISIONAL counts and verification-job targets: UNCONFIRMED.
+
+### REOPENED
+
+- CON-255, CON-257 and CON-651 are `Reopened` in `docs/Issues_Summary.md` on main at the time of writing (they were Reopened at pre-2 too); re-read at the cut. #170 targets surviving mutants of CON-262 and CON-255; this entry does not claim that it closes CON-255.
+
+### OVERDUE
+
+- UNCONFIRMED: no verification-job ledger was read for this entry.
+
+### OWED
+
+**(a) 36 unguarded done-claims.** 17 Fixed Bugs plus 1 Fixed Feature, 9 Ready-for-testing Bugs and 9 Completed Tasks are marked done or ready with no registered regression guard and are not in the custody ratchet. Their ids, types, statuses and post-tag options are in `docs/mission/v74/P4_done_claims_proposal.md`. The operator decided on 2026-12-30 to list them as owed here: no ratchet widening, no guards before the tag, no tracker row changed. `scripts/gates/cm_status_custody_sweep.sh` stays FAIL at the tag (it printed `done=131 complete=50 incomplete=81 ratchet=45 new=36` when the proposal was written). Guards are post-tag work.
+
+**(b) 142 scripts with missing documentation.** The script-docs ratchet ceiling was raised ONCE from 19 to 142 by operator decision (PR #174, tracked as CON-2014; shrink-only afterwards). The census is missing_guide=129, missing_insource=24, missing_both=11; 142 is their union, so 129 scripts lack a component guide and 13 have a guide but lack the in-source header. Follow-up: CON-PENDING-V74-KNOWN-REDS-N1. Note: the lines in the older §11.4.305 development entries below that say "158 against a ceiling of 19" are dated 2026-12-08 and 2026-12-09, describe the state then, and are left as written (outside this entry's scope).
+
+**(c) Known topology gaps.**
+RETEST-TOPOLOGY-GAPS: FILL: at cut from docs/qa/release-evidence/retest-topology-gaps.txt
+Required format at the cut (checked by `render_release_entry.py --check-changelog-gaps`): a bare line `Topology gaps:` followed by one `- <member>` line per gap.
+
+**(d) Stale generated twins.** Measured on `main` 63e844840: `cm_docs_composite_sync` is FAIL with 4 STALE violations, `docs/Issues.html`, `docs/Fixed.html`, `docs/Fixed_Summary.html` and `README.html` being older than their `.md` sources. That gate compares file modification times (`-ot`), so its result depends on the checkout: it FAILs on fresh clones too, with a varying stale set (a reviewer's fresh clone at the head of PR #177 had 5 stale: Issues, Issues_Summary, Fixed, CONTINUATION and codegraph/Status). The twins are not regenerated before the tag. `CONTINUATION.html` is likely really stale (not measured). The regeneration engine is `scripts/testing/export_docs_formats.sh` (with `DOCS_EXPORT=1`); `render-governance-twins.sh` renders only the five governance carriers. Other twins (for example CONTINUATION, and the `CHANGELOG` twins, which this change does not regenerate) are UNCONFIRMED. Follow-up: CON-PENDING-RESUME-FINAL-N1.
+
+**(e) Release class, QA ordering and open bar items (decided; filled at cut where marked).** Release class (D3, approved 2026-12-20, `docs/mission/v74/BAR_RECONCILE_PROPOSAL.md` §8): production is declared a provisional-eligible class for V74 ONLY. QA ordering label (D4; see `docs/qa/v74_manual_release_notes_step.md`): `manual QA: PENDING (post-tag confirmation)`; the V74 manual QA catalogue is in this release (#67), running it is post-tag. Open bar items: about 72 (UNCONFIRMED until the tracker is refreshed at the cut), all Owed and none PROVISIONAL (`BAR_RECONCILE_PROPOSAL.md` §8: Queued and In progress items are Owed, never PROVISIONAL). Snapshot of 2026-12-09 from the proposal §5, by class: GATED-BY-RETEST (27, §5.1) CON-030, 098, 124, 125, 126, 150, 151, 152, 153, 166, 167, 168, 169, 174, 175, 261, 290, 292, 293, 294, 325, 326, 492, 552, 632, 257, 656; ENGINE-PATH (7, §5.2) CON-416, 417, 479, 485, 512, 513, 595; OPERATOR (3, §5.3) CON-498, CON-574 (security-urgent: credential rotation in other own-org repositories), CON-645; DROPPED (1, §5.4) CON-641 (replaced by the manual release-notes step); PROVISIONAL class of the proposal (34, §5.5, moved to v75) CON-034, 036, 047, 085, 108, 112, 123, 133, 139, 163, 254, 070, 328, 391, 396, 449, 456, 497, 519, 521, 524, 541, 578, 587, 593, 600, 622, 255, 634, 640, 643, 665, 667, 668. This is a snapshot, not the current state: `<FILL: every open bar item id with class, from bar_reconcile_proposal.tsv after the tracker refresh>`. Position on §11.4.230(F.3)(2): CON-668 is NOT an (L7) entry (operator A7, 2026-12-30); whether any other item is an (L1), (L6) or (L7) entry is UNCONFIRMED (not decided here; an open (L7) entry would block every class). Supply chain: Build level L0, no signed provenance and no SBOM, no SLSA L2 claim (CON-649 known limit). GitVerse release leg: skipped with reason (D5/A3, CON-479, CON-485); the tag is still pushed to the GitVerse git remote and read back. RELEASE-CLASS-DETAILS: FILL: at cut.
+
+**(f) Declared non-claims.** No speed "after" figure exists and no 10x claim is made: only the frozen baseline in `config/speed_baseline_2026_12.json` exists, and no after-measurement was run. The context-efficiency work is shadow or dual mode only; no per-turn token saving is claimed. The carrier flip, Jev calibration against a real model, running the manual-QA catalogue (§11.4.185; the catalogue itself is in V74, #67) and the speed waves S1a to S14 are post-V74.
+
+### Release class and gates
+
+- §11.4.298 is N/A for V74 (governance repository, no flashed hardware; operator decision), so no hardware gate record is produced.
+- No §11.4.40 full retest result is recorded in this entry (UNCONFIRMED here); the cut records it with its verdict word.
+
+### Honest limits
+
+- Written from `git log helixconstitution-v74-pre-2..github/main` and the merged pull request titles on 2026-12-31; titles are not proof that each change works. No test, gate sweep or retest was run for this entry beyond the two documentation gates named in the pull request.
+
 #### Jev rule preservation before the WP9 carrier flip: L0 rule line, decision-layer router pin and path class, golden cases, gate CM-DECISION-LAYER-RULE-DELIVERED (not a release; Roadmap-Item CON-PENDING-JEV-WP9-PRESERVE; PROVISIONAL, independent review owed)
 
 - **Why:** the Jev regression audit (scope C) found that after the thin-carrier flip no Jev rule is left in the text an agent loads, and no gate notices (the covenant gates read the full carrier). Nothing is flipped here; carriers, `scripts/jev/**`, thresholds, calibration and hook registration are untouched.
