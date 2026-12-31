@@ -82,10 +82,10 @@ mut "R9 missing planned unit not detected" 'if not os.path.isfile(os.path.join(r
 mut "R10 non-positive unit-timeout accepted" 'if a.unit_timeout <= 0:' 'if False:'
 mut "R11 results left out of the record hash" '"results": [{"path": r["path"], "verdict": r["verdict"], "rc": r["rc"]} for r in rec["results"]],' ''
 mut "R12 --head ignored"             'base_sha, head_sha = resolve(repo, a.base), resolve(repo, a.head)' 'base_sha, head_sha = resolve(repo, a.base), resolve(repo, "HEAD")'
-mut "R13 record not saved after each unit" '            rec["results"].append(r)
-            save()' '            rec["results"].append(r)'
-mut "R14 runner stops at the first failure" '            rec["results"].append(r)
-            save()' '            rec["results"].append(r)
+mut "R13 record not saved after each unit" '                die("after unit %s: %s" % (u, prob))
+            save()' '                die("after unit %s: %s" % (u, prob))'
+mut "R14 runner stops at the first failure" '                die("after unit %s: %s" % (u, prob))
+            save()' '                die("after unit %s: %s" % (u, prob))
             save()
             if r["verdict"] != "PASS":
                 break'
