@@ -3,9 +3,10 @@
 
 Prints `<tier>\t<path count>\t<deciding path>\t<reason>` and exits 0, or `BLIND\t<reason>` and exits 2.
 Nothing imports or calls this tool; it relaxes no review or landing rule.
-Input: `-` (stdin, one path per line), `--paths-file F`, or `--diff A B` (git diff --name-only --no-renames A B).
-Map: env RISK_TIER_MAP, else `--map F`, else `--map-from-git REF` (the base map, `git show REF:config/review_risk_tiers.tsv`),
-else config/review_risk_tiers.tsv next to this tree. See docs/scripts/risk_tier.md.
+Input: `-` (stdin, one path per line), `--paths-file F`, or `--diff A B` (git diff --name-only -z --no-renames A B).
+Map: `--map F` or `--map-from-git REF` (the base map, `git cat-file blob REF:config/review_risk_tiers.tsv`; the two are
+mutually exclusive), else env RISK_TIER_MAP, else config/review_risk_tiers.tsv next to this tree. An explicit flag always
+beats the env var. Exit: 0 tier, 2 BLIND, 64 usage error. See docs/scripts/risk_tier.md.
 """
 import argparse
 import os
@@ -56,16 +57,16 @@ def parse_map(text):
 def norm(p):
     if not p or "\0" in p or "\\" in p or p.startswith("/"):
         raise Blind("unusable path %r" % p)
-    if p.startswith("./"):
-        p = p[2:]
-    if any(seg in ("", "..") for seg in p.split("/")):
+    if p != p.strip():
+        raise Blind("unusable path %r" % p)
+    if any(seg in ("", ".", "..") for seg in p.split("/")):
         raise Blind("unusable path %r" % p)
     return p
 
 
 def classify(paths, rules):
     """-> (tier, deciding path, reason). Highest tier wins; no matching rule is T3 (unknown)."""
-    paths = sorted({norm(p.strip()) for p in paths if p.strip()})
+    paths = sorted({norm(p) for p in paths if p != ""})
     if not paths:
         raise Blind("empty diff")
     best = (-1, "", "")
@@ -88,37 +89,58 @@ def read_text(path):
 
 
 def git(*a):
-    r = subprocess.run(("git",) + a, capture_output=True, text=True)
+    # Ambient git state must not change what is listed: drop every GIT_* variable (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE,
+    # GIT_CONFIG_COUNT/KEY_n/VALUE_n ...) and ignore the system and global config files.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    r = subprocess.run(("git",) + a, capture_output=True, env=env)
     if r.returncode != 0:
         raise Blind("git %s failed" % a[0])
-    return r.stdout
+    return r.stdout.decode("utf-8", "surrogateescape")
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        sys.stderr.write("usage error: %s\n" % message)
+        sys.exit(64)
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = Parser(description=__doc__.splitlines()[0])
     ap.add_argument("src", nargs="?", help="'-' = read paths from stdin")
     ap.add_argument("--paths-file")
     ap.add_argument("--diff", nargs=2, metavar=("A", "B"))
     ap.add_argument("--map")
     ap.add_argument("--map-from-git", metavar="REF")
     a = ap.parse_args(argv)
+    if a.map and a.map_from_git:
+        ap.error("--map and --map-from-git are mutually exclusive")
     try:
         if a.map_from_git:
-            mtext = git("show", "%s:%s" % (a.map_from_git, MAP_REL))
+            if a.map_from_git.startswith("-"):
+                raise Blind("unusable ref %r" % a.map_from_git)
+            mtext = git("cat-file", "blob", "%s:%s" % (a.map_from_git, MAP_REL))
         else:
-            mpath = os.environ.get("RISK_TIER_MAP") or a.map or os.path.join(
+            mpath = a.map or os.environ.get("RISK_TIER_MAP") or os.path.join(
                 os.path.dirname(os.path.abspath(__file__)), "..", "..", MAP_REL)
             mtext = read_text(mpath)
         rules = parse_map(mtext)
+        sep = "\n"
         if a.diff:
-            raw = git("diff", "--name-only", "--no-renames", a.diff[0], a.diff[1])
+            for ref in a.diff:
+                if ref.startswith("-"):
+                    raise Blind("unusable ref %r" % ref)
+            raw = git("diff", "--name-only", "-z", "--no-renames", "--no-relative", "--ignore-submodules=none",
+                      a.diff[0], a.diff[1])
+            sep = "\0"
         elif a.paths_file:
             raw = read_text(a.paths_file)
         elif a.src == "-":
             raw = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
         else:
             raise Blind("no input given")
-        tier, path, why, n = classify(raw.split("\n"), rules)
+        tier, path, why, n = classify(raw.split(sep), rules)
     except Blind as e:
         print("BLIND\t%s" % e)
         return 2
