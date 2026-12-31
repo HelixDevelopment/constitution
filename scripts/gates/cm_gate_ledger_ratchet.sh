@@ -115,7 +115,15 @@ root="$(cd "$root" && pwd)"
 
 corpus="${root}/Constitution.md"
 impl="${root}/scripts"
-deferrals="${root}/scripts/gates/gate_ledger_deferrals.tsv"
+# S8: the registry is read through the loader (baseline file + deferrals.d fragments), materialised into a private
+# directory so the engine still finds its gate_ledger_aliases.tsv beside the deferrals file.
+_defl_dir="$(mktemp -d)" || { echo "${GATE}: BLIND — cannot create a scratch directory" >&2; exit 2; }
+trap 'rm -rf "${_defl_dir:?}"' EXIT
+deferrals="${_defl_dir}/gate_ledger_deferrals.tsv"
+if ! "${here}/lib/deferrals_load.sh" "${root}/scripts/gates" > "$deferrals"; then
+    echo "${GATE}: BLIND — deferral registry not loadable (baseline file and deferrals.d fragments; see deferrals_load.sh)" >&2; exit 2
+fi
+[ ! -f "${root}/scripts/gates/gate_ledger_aliases.tsv" ] || cp -- "${root}/scripts/gates/gate_ledger_aliases.tsv" "${_defl_dir}/gate_ledger_aliases.tsv"
 baseline="${root}/scripts/gates/gate_ledger_baseline.txt"
 prev_names="${root}/scripts/gates/gate_ledger_prev_names.txt"
 removals="${root}/scripts/gates/gate_ledger_removals.tsv"
@@ -173,7 +181,7 @@ case "$status_cell" in
 esac
 
 ledger_tmp="$(mktemp)"
-trap 'rm -f "$ledger_tmp"' EXIT
+trap 'rm -rf "${_defl_dir:?}" "$ledger_tmp"' EXIT
 
 if ! "$engine" generate "$impl" "$deferrals" "${corpus_files[@]}" > "$ledger_tmp"; then
     echo "${GATE}: BLIND — gate_ledger.sh generate failed (see stderr above)" >&2

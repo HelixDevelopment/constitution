@@ -185,7 +185,8 @@ if [ -z "$ROOT" ]; then
 fi
 [ -n "$SEAMS" ]     || SEAMS="$GATES_DIR/wiring_seam_files.tsv"
 [ -n "$DISPATCH" ]  || DISPATCH="$GATES_DIR/wiring_data_dispatch.tsv"
-[ -n "$DEFERRALS" ] || DEFERRALS="$GATES_DIR/gate_ledger_deferrals.tsv"
+_defl_default=0
+if [ -z "$DEFERRALS" ]; then DEFERRALS="$GATES_DIR/gate_ledger_deferrals.tsv"; _defl_default=1; fi
 [ -n "$REMOVALS" ]  || REMOVALS="$GATES_DIR/gate_ledger_removals.tsv"
 # No --result => report-only: never write into the tracked tree as a side effect of a check run.
 if [ -z "$RESULT" ]; then NOWRITE=1; RESULT="$GATES_DIR/wiring_sweep_result.tsv"; fi
@@ -193,6 +194,18 @@ if [ -z "$RESULT" ]; then NOWRITE=1; RESULT="$GATES_DIR/wiring_sweep_result.tsv"
 TAB=$(printf '\t')
 TMP=$(mktemp -d 2>/dev/null) || { echo "REFUSE: store_UNREADABLE — mktemp failed"; exit 2; }
 trap 'rm -rf "$TMP"' EXIT INT TERM HUP
+# S8: the DEFAULT deferral registry is read through the loader (baseline file + deferrals.d fragments); a loader
+# failure refuses (exit 2) with the loader's message. A --deferrals path is read as given.
+if [ "$_defl_default" = 1 ]; then
+    if [ ! -x "$SELF_DIR/lib/deferrals_load.sh" ]; then #MUT-LDR
+        printf 'REFUSE: store_UNREADABLE — deferral loader missing or not executable: %s\n' "$SELF_DIR/lib/deferrals_load.sh"; exit 2
+    fi
+    if "$SELF_DIR/lib/deferrals_load.sh" "$GATES_DIR" > "$TMP/gate_ledger_deferrals.tsv"; then
+        DEFERRALS="$TMP/gate_ledger_deferrals.tsv"
+    else
+        printf 'REFUSE: store_UNREADABLE — deferral registry not loadable via deferrals_load.sh (see message above)\n'; exit 2
+    fi
+fi
 
 refuse() { printf 'REFUSE: %s — %s\n' "$1" "$2"; exit 2; }
 data()   { grep -v '^#' "$1" 2>/dev/null | grep -v '^[[:space:]]*$'; }
@@ -335,7 +348,12 @@ fingerprint() {
     {
         printf 'gates\n'; while IFS= read -r p; do printf '%s ' "$p"; hash_of < "$p"; done < "$TMP/gates.txt"
         printf 'seams\n'; sort -u "$TMP/seamfiles.txt" 2>/dev/null | while IFS= read -r p; do printf '%s ' "$p"; hash_of < "$p"; done
-        printf 'packs\n'; for p in "$SEAMS" "$DISPATCH" "$DEFERRALS" "$REMOVALS"; do printf '%s ' "$p"; hash_of < "$p"; done
+        # The DEFAULT deferral registry is a per-run temp copy: hash it under its LOGICAL path so the fingerprint is
+        # stable across runs (content still covered); a caller-named path is hashed as given.
+        printf 'packs\n'; for p in "$SEAMS" "$DISPATCH" "$DEFERRALS" "$REMOVALS"; do
+            if [ "$_defl_default" = 1 ] && [ "$p" = "$DEFERRALS" ]; then printf '%s ' "$GATES_DIR/gate_ledger_deferrals.tsv"; else printf '%s ' "$p"; fi
+            hash_of < "$p"
+        done
     } | hash_of
 }
 

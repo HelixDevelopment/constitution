@@ -20,6 +20,10 @@
 #   T8 mutate CONDITION: desired_condition is the detector's own basename -> FAILs.
 #   T9 mutate CONDITION: id plane disagrees with the plane field -> FAILs.
 #   T10 SKIP path: no catalogue -> exit 3, never PASS.
+#   T11 consumer fixture, NO deferral registry at all: an owner that is a real gate script -> PASSes (rc 0), as before S8.
+#   T12 consumer fixture, NO deferral registry and no scripts/gates dir: an auto-safe row -> PASSes (rc 0).
+#   T13 a registry that exists but cannot load (symlinked deferrals.d) -> BLIND (rc 2), never PASS.
+#   T14 owner resolved only through a deferrals.d fragment row -> PASSes (rc 0); same without the fragment -> FAILs.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_antimess_reconcile_or_refuse_mutation_test.sh
@@ -121,6 +125,30 @@ expect_rc 1 "T9 mutate CONDITION: id plane contradicts the plane field FAILs" --
 # ---- T10 SKIP path ----
 rm -rf "${scratch}/empty"; mkdir -p "${scratch}/empty"
 expect_rc 3 "T10 SKIP path: no catalogue -> exit 3, never PASS" --root "${scratch}/empty"
+
+# ---- T11 consumer fixture with NO deferral registry: real-gate owner still resolves (R2-1 regression) ----
+mk_fixture
+rm -f "${scratch}/proj/scripts/gates/gate_ledger_deferrals.tsv"
+sed -i 's/\toperator-gated\t/\towned-by:CM-OWNER-GATE\t/' "${scratch}/proj/config/antimess_invariants.tsv"
+expect_rc 0 "T11 no registry, owner is a real gate script: PASS (as before the loader)" --root "${scratch}/proj"
+
+# ---- T12 consumer with no scripts/gates dir at all and only an auto-safe row ----
+rm -rf "${scratch}/proj2"; mkdir -p "${scratch}/proj2/config"
+printf 'INV-G-01\tG\tthe anchor block appears exactly once per carrier\tscripts/gates/cm_a.sh\tscripts/gates/cm_a_mutation_test.sh\tauto-safe\tverdict-log\n' > "${scratch}/proj2/config/antimess_invariants.tsv"
+expect_rc 0 "T12 no scripts/gates dir, auto-safe row: PASS (as before the loader)" --root "${scratch}/proj2"
+
+# ---- T13 a registry that exists but cannot load is BLIND ----
+mk_fixture
+mkdir -p "${scratch}/real_d"; ln -s "${scratch}/real_d" "${scratch}/proj/scripts/gates/deferrals.d"
+expect_rc 2 "T13 symlinked deferrals.d: BLIND (rc 2), never PASS" --root "${scratch}/proj"
+
+# ---- T14 owner resolved only through a fragment row ----
+mk_fixture
+sed -i 's/\toperator-gated\t/\towned-by:CM-FRAG-ONLY-OWNER\t/' "${scratch}/proj/config/antimess_invariants.tsv"
+expect_rc 1 "T14a owner named only in a fragment, fragment absent: FAIL" --root "${scratch}/proj"
+mkdir -p "${scratch}/proj/scripts/gates/deferrals.d"
+printf 'CM-FRAG-ONLY-OWNER\tOWED-GATE-9990\tfragment owner\n' > "${scratch}/proj/scripts/gates/deferrals.d/0001.tsv"
+expect_rc 0 "T14b same owner resolved via a deferrals.d fragment row: PASS" --root "${scratch}/proj"
 
 echo "MUTATION-TEST-SUMMARY: pass=${pass} fail=${fail_count}"
 [ "$fail_count" -eq 0 ] || exit 1

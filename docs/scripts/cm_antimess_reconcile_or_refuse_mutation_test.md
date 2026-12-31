@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-07T23:30:00Z |
+| Last modified | 2026-12-31T16:30:00Z |
 | Status | active |
 | Anchor | §11.4.233(C) |
 | Script | `scripts/gates/cm_antimess_reconcile_or_refuse_mutation_test.sh` |
@@ -32,6 +32,7 @@ never decoration, and never the ledger the gate consults.
 The mutation list is in the script header and prints one `MUTATION-TEST:` line
 per case plus a `MUTATION-TEST-SUMMARY: pass=N fail=M` line. A golden-GOOD case
 precedes every mutation so a gate that fails everything cannot pass the harness.
+T11/T12 are consumer fixtures with no deferral registry (rc 0, as before the loader), T13 a symlinked `deferrals.d` (rc 2), T14 an owner resolved only through a `deferrals.d` fragment (rc 1 without it, rc 0 with it).
 
 ## Verdict contract
 

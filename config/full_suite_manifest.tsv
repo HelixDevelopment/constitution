@@ -1206,6 +1206,7 @@ tests/gates/cm_skill_name_grammar_mutation_test.sh	sh	entry	heavy	bash	-	auto
 tests/gates/gate_verdict_mutants.sh	sh	member	heavy	-	tests/gates/test_gate_tool_bare_modes.sh	auto: run by tests/gates/test_gate_tool_bare_modes.sh (argv-driven mutant driver; bare run prints usage, exit 64)
 tests/gates/test_con144_blk_read_order.sh	sh	entry	default	bash	-	auto
 tests/gates/test_default_scan_root.sh	sh	entry	default	bash	-	auto
+tests/gates/test_deferrals_load.sh	sh	entry	default	bash	-	auto
 tests/gates/test_execution_record_selfpath.sh	sh	entry	default	bash	-	auto
 tests/gates/test_fastcycle_real_db.sh	sh	entry	default	bash	-	auto
 tests/gates/test_full_suite_tool_members_not_alone.sh	sh	entry	default	bash	-	auto

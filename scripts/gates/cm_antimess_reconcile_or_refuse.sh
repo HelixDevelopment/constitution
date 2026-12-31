@@ -51,7 +51,10 @@
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
 #   0 PASS. 1 FAIL — at least one row's disposition is undecidable. 2 BLIND —
-#   the catalogue is unreadable or the control needle saw nothing (never PASS).
+#   the catalogue is unreadable, the control needle saw nothing, or a deferral
+#   registry that EXISTS cannot be loaded by lib/deferrals_load.sh (unreadable or
+#   dangling baseline, symlinked / unreadable deferrals.d, bad fragment); a root
+#   with no registry at all counts as zero deferral rows (never PASS on BLIND).
 #   3 SKIP — no catalogue exists (latent binding, §11.4.96).
 #
 # ── Cross-references ─────────────────────────────────────────────────────────
@@ -85,7 +88,8 @@ fi
 root="$(cd "$root" && pwd)"
 
 catalogue="${root}/config/antimess_invariants.tsv"
-deferrals="${root}/scripts/gates/gate_ledger_deferrals.tsv"
+# S8: deferral rows are read through the loader (baseline file + deferrals.d fragments), see lib/deferrals_load.sh;
+# loaded once below; a loader failure is BLIND (exit 2), never an owner-unresolved FAIL.
 
 if [ ! -f "$catalogue" ]; then
     echo "${GATE}: SKIP — no anti-mess catalogue at config/antimess_invariants.tsv; this project declares no control-plane invariants (§${ANCHOR}, latent binding, never PASS)"
@@ -107,6 +111,16 @@ fi
 if grep -qF -e "$neg_needle" "$catalogue" 2>/dev/null; then
     echo "${GATE}: FAIL — the negative control '${neg_needle}' matched a row; a fabricated id in the catalogue is a row no reconciler owns" >&2
     exit 1
+fi
+
+# No baseline file and no deferrals.d at all = a project with no deferral registry = ZERO rows (as before S8, where
+# an absent file only meant "no owner resolvable"). A registry that EXISTS (baseline, dangling link or fragment dir)
+# must load, or the gate is BLIND (exit 2).
+_defl_rows=""
+if [ -e "${root}/scripts/gates/gate_ledger_deferrals.tsv" ] || [ -L "${root}/scripts/gates/gate_ledger_deferrals.tsv" ] \
+   || [ -e "${root}/scripts/gates/deferrals.d" ] || [ -L "${root}/scripts/gates/deferrals.d" ]; then #MUT-ABSENT
+    _defl_rows="$("${here}/lib/deferrals_load.sh" "${root}/scripts/gates")" \
+        || { echo "${GATE}: BLIND — deferral registry not loadable via ${here}/lib/deferrals_load.sh (see message above)" >&2; exit 2; }
 fi
 
 rows=0
@@ -148,7 +162,7 @@ while IFS=$'\t' read -r id plane condition detector paired_test reconcile eviden
             owner_slug="$(printf '%s' "$owner" | tr 'A-Z' 'a-z' | tr '-' '_')"
             resolved=""
             [ -f "${root}/scripts/gates/${owner_slug}.sh" ] && resolved="gate-script"
-            if [ -z "$resolved" ] && [ -f "$deferrals" ] && grep -qE "^${owner}[[:space:]]" "$deferrals"; then
+            if [ -z "$resolved" ] && printf '%s\n' "$_defl_rows" | grep -qE "^${owner}[[:space:]]"; then
                 resolved="deferral-row"
             fi
             [ -n "$resolved" ] || bad="${bad} owned-by-owner-unresolved(${owner});"

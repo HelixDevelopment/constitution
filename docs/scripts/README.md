@@ -921,6 +921,8 @@ NOT follow the `4 = SKIP` convention.
 | [lib_badge_row](lib_badge_row.md) | A library, not a gate. |
 | [lib_claim_ledger](lib_claim_ledger.md) | A library, not a gate. |
 | [lib_control_needle](lib_control_needle.md) | The E4 control-result evaluator: judges whether a RECORDED needle certification actually certifies the zero it is attached to, returning SIGHTED or BLIND. |
+| [deferrals_load](deferrals_load.md) | Prints the deferral registry as one stream: the baseline file plus the fragments in deferrals.d, so concurrent pull requests add a file instead of editing one shared file; an unreadable or symlinked fragment, or no baseline and no fragment row, is BLIND. |
+| [test_deferrals_load](test_deferrals_load.md) | Test of the deferral loader and of the four switched gates: ordering, BLIND cases, header-only baseline, fingerprint stability, paired mutations. |
 | [lib_covenant_propagation_engine](lib_covenant_propagation_engine.md) | The single §11.4.227(B) anchor-block-integrity check behind all 110 `CM-COVENANT-114-<N>-PROPAGATION` wrappers: block-starts (never bare literals) exactly once per carrier, full-block sha256 lockstep across carriers. |
 | [compact_excerpts](compact_excerpts.md) | A library (awk), not a gate: splits a canonical anchor block into whole sentences and rebuilds or checks the compact carrier line from the excerpt selection rows; used by the propagation engine's excerpt step. |
 | [print_compact_excerpts](print_compact_excerpts.md) | Prints the compact carrier line of an excerpt-form anchor, rebuilt from the canonical block and its selection rows with the engine's own program, so a carrier edit is generated, never hand-typed. |

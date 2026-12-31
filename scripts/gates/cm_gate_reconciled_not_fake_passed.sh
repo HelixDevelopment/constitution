@@ -118,6 +118,14 @@ root="$(cd "$root" && pwd)"
 D="$(mktemp -d)"
 trap 'rm -rf "$D"' EXIT
 
+# S8: when the ledger is the DEFAULT registry, read it through the loader (baseline file + deferrals.d fragments);
+# a path the caller named is read as given. A loader failure is BLIND (exit 2) with the loader's message on stderr.
+if [ "$ledger" = "$gates_dir/gate_ledger_deferrals.tsv" ]; then
+    _ldr="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/lib/deferrals_load.sh"
+    if [ -x "$_ldr" ] && "$_ldr" "$gates_dir" > "$D/gate_ledger_deferrals.tsv"; then ledger="$D/gate_ledger_deferrals.tsv"
+    else echo "${GATE}: BLIND — deferral registry not loadable via ${_ldr} (see message above)" >&2; exit 2; fi
+fi
+
 # impl_script <gate-name> <gates-dir> → 0 when an implementation script that
 # DECLARES this gate id exists (its `GATE=` assignment or its title line). Name
 # matching alone is a proxy that produces FALSE MATCHES (§11.4.201(7)(a)): an
