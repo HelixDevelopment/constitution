@@ -23,11 +23,17 @@ Rules: the file name must equal the lowercased Item plus `.md`; Item and body ar
 file order. `apply` replaces only the text between the two marker comments in the Unreleased section
 (adding them at the end of that section the first time), never other hand-written text.
 
-Exit: 0 ok, 1 invalid fragment / stale block, 2 BLIND (no fragments) or usage / IO error.
+Exit: 0 ok, 1 invalid fragment / stale block, 2 usage error, 3 BLIND (no fragments), 4 IO error (unreadable or
+unwritable directory / changelog). A caller must tell 3 from 4: BLIND may be accepted as "nothing to do", IO never.
+
+Already-released fragments: a fragment whose bullet lines already appear (whole lines) in the changelog outside the
+Unreleased marker block is skipped by `apply`, so a retry after the release promotion never re-adds it. `consume`
+deletes such fragments and strips the marker comments left in released sections by the promotion.
 """
 import hashlib
 import os
 import re
+import shutil
 import sys
 
 SECTIONS = ("Added", "Changed", "Fixed", "Removed", "Security", "Governance", "Release engine", "Docs", "Tests")
@@ -147,12 +153,71 @@ def apply_block(text, frags):
 
 def write_atomic(path, text):
     tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(text)
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
+
+def unreleased_blocks(lines):
+    """Index set of every line inside a marker block that sits in a `## Unreleased` section (markers included)."""
+    heads = [i for i, ln in enumerate(lines) if HEADING.match(ln)]
+    hid = set()
+    for i in heads:
+        if not re.match(r"^## Unreleased(\s|$)", lines[i]):
+            continue
+        e = next((h for h in heads if h > i), len(lines))
+        a = next((k for k in range(i + 1, e) if lines[k] == BEGIN), None)
+        z = next((k for k in range(i + 1, e) if lines[k] == END), None)
+        if a is not None and z is not None and a < z:
+            hid.update(range(a, z + 1))
+    return hid
+
+
+def present(lines, hid, seq):
+    """True when seq occurs as consecutive WHOLE lines outside the Unreleased marker block."""
+    n = len(seq)
+    for i in range(len(lines) - n + 1):
+        if lines[i:i + n] == seq and not any(k in hid for k in range(i, i + n)):
+            return True
+    return False
+
+
+def not_yet_released(text, frags):
+    lines = text.split("\n")
+    hid = unreleased_blocks(lines)
+    return [f for f in frags if not present(lines, hid, bullet(f[1], f[2]))]
+
+
+def strip_markers(text):
+    """Remove marker comments (and the blank line each carried) from every section except Unreleased."""
+    lines = text.split("\n")
+    hid = unreleased_blocks(lines)
+    out, i = [], 0
+    while i < len(lines):
+        ln = lines[i]
+        if i not in hid and ln == BEGIN:
+            i += 1
+            if i < len(lines) and lines[i] == "":
+                i += 1
+            continue
+        if i not in hid and ln == END:
+            if out and out[-1] == "":
+                out.pop()
+            i += 1
+            continue
+        out.append(ln)
+        i += 1
+    return "\n".join(out)
 
 
 def main(argv):
@@ -164,7 +229,7 @@ def main(argv):
         frags = load(d)
         if not frags:
             print(f"changelog_assemble: BLIND: no fragments in {d}; an empty set is not an empty changelog", file=sys.stderr)
-            return 2
+            return 3
         if mode == "render":
             sys.stdout.write(render(frags))
             return 0
@@ -172,7 +237,7 @@ def main(argv):
             if len(argv) == 4:
                 with open(argv[3], encoding="utf-8") as fh:
                     cur = fh.read()
-                if apply_block(cur, frags) != cur:
+                if apply_block(cur, not_yet_released(cur, frags)) != cur:
                     print("changelog_assemble: STALE: the assembled block in the changelog differs from the fragments", file=sys.stderr)
                     return 1
             print(f"changelog_assemble: ok, {len(frags)} fragments")
@@ -183,24 +248,31 @@ def main(argv):
         with open(argv[3], encoding="utf-8") as fh:
             cur = fh.read()
         if mode == "apply":
-            new = apply_block(cur, frags)
-            if new != cur:
-                write_atomic(argv[3], new)
-            print(f"changelog_assemble: applied {len(frags)} fragments")
+            todo = not_yet_released(cur, frags)
+            if todo:
+                new = apply_block(cur, todo)
+                if new != cur:
+                    write_atomic(argv[3], new)
+            print(f"changelog_assemble: applied {len(todo)} fragments ({len(frags) - len(todo)} already released)")
             return 0
+        lines = cur.split("\n")
+        hid = unreleased_blocks(lines)
         gone = 0
-        for sec, item, body, n in frags:          # delete only what is provably already in the changelog
-            if "\n".join(bullet(item, body)) in cur:
+        for sec, item, body, n in frags:          # delete only what is provably already in the changelog (whole lines)
+            if present(lines, hid, bullet(item, body)):
                 os.unlink(os.path.join(d, n))
                 gone += 1
+        new = strip_markers(cur)
+        if new != cur:
+            write_atomic(argv[3], new)
         print(f"changelog_assemble: consumed {gone} of {len(frags)} fragments (the rest are not in the changelog and are kept)")
         return 0
     except Bad as exc:
         print(f"changelog_assemble: INVALID: {exc}", file=sys.stderr)
         return 1
     except OSError as exc:
-        print(f"changelog_assemble: {exc}", file=sys.stderr)
-        return 2
+        print(f"changelog_assemble: IO error: {exc}", file=sys.stderr)
+        return 4
 
 
 if __name__ == "__main__":

@@ -434,7 +434,10 @@ QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
 # but generated documents has changed since" is the honest claim, and it is decidable.
 #
 # A change under any of these paths is a change to the CODE the retest covered; it voids the evidence.
-GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
+# NOTE (S7, review F3, a deliberate LOOSENING of this staleness gate): `changelog.d/<name>.md` fragments are allowed here
+# too, because the release commit itself CONSUMES (deletes) them; without this a retry after that commit reports the retest
+# STALE. Only `.md` files directly in changelog.d/ qualify; any other path there (a marker, a script) still voids it.
+GENERATED_PATH_RE='^(docs/|changelog\.d/[^/]+\.md$|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
 # CON-2022: shortest head abbreviation accepted from a log (= the length run_full_suite.py prints).
 RETEST_HEAD_MIN_LEN=12
 head_commit() { git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
@@ -2011,15 +2014,22 @@ else
             [ "$QA_AFTER_TAG" -eq 0 ] || _label="release — $QA_PENDING_TEXT"
             # Speed wave S7: fragments in changelog.d/ are assembled into the Unreleased section BEFORE the promotion
             # (so promote collapses them into the release entry) and consumed AFTER it (only what is provably in the
-            # changelog is deleted). Latent: no changelog.d/ or no fragments = nothing happens (rc 2 BLIND is not an error here).
+            # changelog is deleted). OPT-IN: only a project that has the marker file changelog.d/.assemble uses it, so a
+            # consumer with its own changelog.d/ (towncrier style) is never touched. Exit codes of the tool: 0 ok,
+            # 3 BLIND (no fragments = nothing to do), anything else (invalid, usage, IO) refuses the release.
             _asm="$SCRIPT_DIR/changelog_assemble.py"; _frd="$PROJECT_ROOT/changelog.d"; _frag_used=0
-            if [ -f "$_asm" ] && [ -d "$_frd" ]; then
-                python3 -I "$_asm" apply "$_frd" "$PROJECT_ROOT/$CHANGELOG_REL" >"$RUN_TMP"/frag_apply.log 2>&1; _frc=$?
-                case "$_frc" in
-                    0) _frag_used=1; say "CHANGELOG fragments assembled ($(tail -1 "$RUN_TMP"/frag_apply.log))" ;;
-                    2) say "CHANGELOG fragments: none (changelog.d is empty or unreadable: $(tail -1 "$RUN_TMP"/frag_apply.log))" ;;
-                    *) die 2 "CHANGELOG fragments invalid, release refused: $(tail -1 "$RUN_TMP"/frag_apply.log)" ;;
-                esac
+            if [ -f "$_asm" ] && [ -f "$_frd/.assemble" ]; then
+                if ! grep -qE '^## Unreleased([[:space:]]|$)' "$PROJECT_ROOT/$CHANGELOG_REL"; then
+                    # a changelog without an Unreleased section cannot take the block; fragments already released are still consumed
+                    _frag_used=1; say "CHANGELOG fragments: not assembled (no '## Unreleased' section in $CHANGELOG_REL); fragments already in it are consumed"
+                else
+                    python3 -I "$_asm" apply "$_frd" "$PROJECT_ROOT/$CHANGELOG_REL" >"$RUN_TMP"/frag_apply.log 2>&1; _frc=$?
+                    case "$_frc" in
+                        0) _frag_used=1; say "CHANGELOG fragments assembled ($(tail -1 "$RUN_TMP"/frag_apply.log))" ;;
+                        3) say "CHANGELOG fragments: none (changelog.d has no fragments: $(tail -1 "$RUN_TMP"/frag_apply.log))" ;;
+                        *) die 2 "CHANGELOG fragments failed (exit $_frc), release refused: $(tail -1 "$RUN_TMP"/frag_apply.log)" ;;
+                    esac
+                fi
             fi
             _editor="$SCRIPT_DIR/changelog_edit.py"
             if [ -f "$_editor" ] && python3 "$_editor" promote "$PROJECT_ROOT/$CHANGELOG_REL" \

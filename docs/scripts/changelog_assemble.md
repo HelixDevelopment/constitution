@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-31 |
 | Last modified | 2026-12-31T00:00:00Z |
 | Status | active |
@@ -17,7 +17,7 @@
 - [Evidence and limits](#evidence-and-limits)
 - [Related scripts](#related-scripts)
 
-Fragments directory: [`changelog.d/`](../../changelog.d/README.md). Source: `scripts/release/changelog_assemble.py`. Tests: `tests/release/test_changelog_assemble.sh`.
+Fragments directory: [`changelog.d/`](../../changelog.d/README.md). Source: `scripts/release/changelog_assemble.py`. Tests: `tests/release/test_changelog_assemble.sh` (tool, 8+ paired mutations) and `tests/release/test_changelog_fragments_engine.sh` (the hook in `release_all.sh` on fixture repositories, with paired engine mutations).
 
 ## Overview
 
@@ -46,16 +46,31 @@ two marker comments inside the Unreleased section and never touches hand-written
 
 | Status | Meaning |
 | --- | --- |
-| `0` | ok (apply is idempotent) |
+| `0` | ok (apply is idempotent; fragments already present in a released section are skipped, so a retry never duplicates) |
 | `1` | invalid or duplicate fragment, stale block, damaged markers, or not exactly one Unreleased section |
-| `2` | BLIND: no fragments (an empty set is never read as an empty changelog), or usage / IO error |
+| `2` | usage error |
+| `3` | BLIND: no fragments (an empty set is never read as an empty changelog); a caller may accept it as "nothing to do" |
+| `4` | IO error (unreadable or unwritable directory or changelog); never accepted as "nothing to do" |
+
+`apply` and `consume` write atomically (temp file, fsync, rename), keep the file mode, and remove the temp file on failure.
+`consume` deletes only fragments whose bullet lines appear as whole lines in the changelog outside the Unreleased marker
+block, and strips the marker comments the promotion left inside released sections.
 
 ## Release integration
 
-`scripts/release/release_all.sh` runs `apply` before `changelog_edit.py promote` (so the promotion collapses the
-fragments into the release entry) and `consume` after it. An invalid fragment refuses the release; no `changelog.d/`
-or an empty one changes nothing. `config/delivery.conf` still lists `CHANGELOG.md` as a shared single file, because
-the release itself and hand edits still touch it; a change that uses a fragment does not.
+The hook in `scripts/release/release_all.sh` is **opt-in**: it runs only when the marker file `changelog.d/.assemble`
+exists, so a consumer project that has its own `changelog.d/` (for example a towncrier-style one) is never touched. With the
+marker it runs `apply` before `changelog_edit.py promote` (so the promotion collapses the fragments into the release entry)
+and `consume` after it. Tool exit `3` (no fragments) changes nothing; any other non-zero exit (`1`, `2`, `4`) refuses the
+release. A changelog without a `## Unreleased` section is not refused: nothing is assembled, and fragments already present in
+it are consumed. `config/delivery.conf` still lists `CHANGELOG.md` as a shared single file, because the release itself and
+hand edits still touch it; a change that uses a fragment does not.
+
+**Staleness gate (deliberate loosening, S7 review F3).** The consuming release commit deletes `changelog.d/<name>.md` files.
+So that a retry does not report the retest evidence STALE, `GENERATED_PATH_RE` (`release_all.sh`) and `EV_GENERATED_PATH_RE`
+(`lib/evidence.sh`) now also allow exactly `changelog.d/<name>.md` (one path segment, `.md`). Every other path under
+`changelog.d/` (the marker, scripts, sub-directories) still voids the evidence; `test_changelog_fragments_engine.sh` case E6
+pins both lists.
 
 ## Evidence and limits
 
