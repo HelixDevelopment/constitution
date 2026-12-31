@@ -90,10 +90,19 @@ def trim(body):
     return body
 
 
+def heading_is(rest, name):
+    """True only when the heading text IS `name`: equal, or `name` then whitespace then a separator
+    (em/en dash, hyphen, or an opening parenthesis). A `name-pre-2` / `nameish` suffix is a DIFFERENT heading."""
+    if not rest.startswith(name):
+        return False
+    tail = rest[len(name):]
+    return tail == "" or (tail[0].isspace() and (tail.strip() == "" or tail.strip()[0] in "—–-("))
+
+
 def names_section(head, tag):
-    # `## <tag> — date — label` and `## Unreleased` are the two we own
+    # `## <tag> — date — label` and `## Unreleased` are the two we own; EXACT match, never startswith
     rest = head[3:].strip()
-    return rest.startswith((tag,) + OWN_PREFIXES)
+    return any(heading_is(rest, n) for n in (tag,) + OWN_PREFIXES)
 
 
 def promote(path, tag, label, handover_tag, today):
@@ -119,7 +128,7 @@ def handover(path, handover_tag, today):
     outside, released, found = [], None, None
     for head, body in sections:
         rest = head[3:].strip()
-        if rest.startswith("Unreleased"):
+        if heading_is(rest, "Unreleased"):
             if found is None:
                 found = (want, list(body))         # rewrite the heading, keep its content
             continue                                # a second Unreleased heading is dropped

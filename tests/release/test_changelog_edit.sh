@@ -94,5 +94,41 @@ check "handover refuses a changelog with no release heading" "$rc4" "2"
 python3 "$TOOL" promote "$W/../escape.md" t l h d >/dev/null 2>&1; rc5=$?
 check "a path containing '..' is refused" "$rc5" "2"
 
+# --- 6. promote matches the EXACT tag only: -pre-N sections must survive untouched (V74 incident) ---
+C6="$W/c6"
+cat >"$C6" <<'EOF2'
+# Changelog
+
+## Unreleased — 2026-12-30 — development toward helixconstitution-v75
+
+- next
+
+## helixconstitution-v74-pre-2 — 2026-12-29 — PROVISIONAL pre-release
+
+- Nothing in it is VERIFIED-DONE
+
+## helixconstitution-v74-pre-1 — 2026-12-28 — PROVISIONAL pre-release
+
+- pre-one text
+
+## helixconstitution-v74 — 2026-12-30 — release
+
+- v74 real notes
+EOF2
+python3 "$TOOL" promote "$C6" helixconstitution-v74 "release" helixconstitution-v75 2026-12-31 >/dev/null 2>&1
+check "promote keeps the -pre-2 heading" "$(grep -c '^## helixconstitution-v74-pre-2' "$C6")" "1"
+check "promote keeps the -pre-1 heading" "$(grep -c '^## helixconstitution-v74-pre-1' "$C6")" "1"
+check "promote makes the exact tag first" "$(first_heading "$C6" | cut -c1-26)" "## helixconstitution-v74 —"
+v74body="$(awk '/^## helixconstitution-v74 — /{f=1;next} /^## /{f=0} f' "$C6")"
+case "$v74body" in *VERIFIED-DONE*|*pre-one*) bad "V74 section must not carry pre-release text";; *) ok "V74 section carries no pre-release text";; esac
+case "$v74body" in *"v74 real notes"*) ok "V74 section keeps its own notes";; *) bad "V74 section lost its own notes";; esac
+C6B="$W/c6b"; cp "$C6" "$C6B"
+python3 "$TOOL" handover "$C6" helixconstitution-v75 2026-12-31 >/dev/null 2>&1
+check "handover leaves -pre sections alone" "$(grep -c '^## helixconstitution-v74-pre' "$C6")" "2"
+C7="$W/c7"; printf '# C\n\n## helixconstitution-v74 (final)\n\n- a\n\n## Unreleasedish thing\n\n- keep\n' >"$C7"
+python3 "$TOOL" promote "$C7" helixconstitution-v74 release helixconstitution-v75 2026-12-31 >/dev/null 2>&1
+check "promote still owns '## <tag> (…)' style" "$(grep -c '^## helixconstitution-v74' "$C7")" "1"
+check "promote does not own '## Unreleasedish'" "$(grep -c '^## Unreleasedish' "$C7")" "1"
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
