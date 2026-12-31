@@ -395,5 +395,51 @@ rr4 a_snap --snapshot --cache shadow --cache-dir "$T/a_cache4" --affected-base H
 rr4 a_esc --cache shadow --cache-dir "$T/a_cache5" --affected-base HEAD --include-heavy
 [ "$RC" = 2 ] && [ ! -s "$T/a_esc/results.jsonl" ] && ok "release path with cache flags still refused (exit 2)" || ko "release path accepted cache flags (rc $RC)"
 
+# ---- review R2-1 (round 2): the changed set must not be hidden by the work-tree config or by a submodule / symlink shape.
+# A fresh root R5: unit tests/test_x.sh declares data/ ; every shape below must leave BOTH units would-run (a would-skip is the bug).
+SUBSRC=$T/subsrc; mkdir -p "$SUBSRC"; printf 's\n' > "$SUBSRC/lib.txt"; git init -q "$SUBSRC" && gitc "$SUBSRC" add -A && gitc "$SUBSRC" commit -q -m s
+R5=$T/r5; mkdir -p "$R5/tests" "$R5/config" "$R5/data"
+printf 'ceiling=0\nadopted_rows=0\n' > "$R5/config/full_suite_excluded_ratchet_baseline.txt"
+printf '#!/bin/sh\nexit 0\n' > "$R5/tests/test_x.sh"; chmod 644 "$R5/tests/test_x.sh"
+printf '#!/bin/sh\nexit 0\n' > "$R5/tests/test_z.sh"
+printf 'a\n' > "$R5/data/a.txt"; printf 'o\n' > "$R5/other.txt"; printf 't\n' > "$R5/target.txt"; ln -s target.txt "$R5/lnk.txt"; ln -s data "$R5/lnkdir"
+git init -q "$R5"; git -C "$R5" -c protocol.file.allow=always submodule add -q "$SUBSRC" sub >/dev/null 2>&1 || exit 2
+printf '{"schema": 1, "units": {"tests/test_x.sh": {"inputs": ["lnk.txt", "sub/lib.txt"]}, "tests/test_z.sh": {"inputs": ["lnkdir", "sub/lib.txt"]}}}\n' > "$R5/config/gate_inputs_map.json"
+gitc "$R5" add -A && gitc "$R5" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$R5" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$R5" add -A && gitc "$R5" commit -q -m manifest
+rr5(){ local o=$1; shift; env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$R5" --out "$T/$o" --allow-topology-gaps --cache shadow --cache-dir "$T/$o.cache" --affected-base HEAD "$@" >"$T/$o.txt" 2>&1; RC=$?; }
+rr5 b_ctl   # control: nothing changed -> both would-skip (the instrument can see a would-skip at all)
+grep -q 'would-run=0 would-skip=2' "$T/b_ctl.txt" && ok "R2 control: an unchanged tree is would-skip for both units" || ko "R2 control: $(grep 'affected\[' "$T/b_ctl.txt")"
+printf 't2\n' > "$R5/target.txt"   # the symlink TARGET of declared input lnk.txt
+rr5 b_ln
+grep -q 'would-run=1 would-skip=1' "$T/b_ln.txt" && ok "R2-1: editing the target of a symlinked declared input makes that unit would-run" || ko "R2-1 symlink target: $(grep 'affected\[' "$T/b_ln.txt")"
+gitc "$R5" checkout -q -- target.txt
+printf 'a2\n' > "$R5/data/a.txt"   # a file inside the directory that declared input lnkdir points at
+rr5 b_ld
+grep -q 'would-run=1 would-skip=1' "$T/b_ld.txt" && ok "R2-1: editing a file under the target of a symlinked declared directory makes that unit would-run" || ko "R2-1 symlink dir: $(grep 'affected\[' "$T/b_ld.txt")"
+gitc "$R5" checkout -q -- data/a.txt
+printf 'u\n' > "$R5/sub/untracked_in_sub.txt"   # a new UNTRACKED file in the submodule that holds a declared input
+rr5 b_su
+grep -q 'would-run=2 would-skip=0' "$T/b_su.txt" && ok "R2-1: a new untracked file in a submodule holding a declared input makes both units would-run" || ko "R2-1 submodule untracked: $(grep 'affected\[' "$T/b_su.txt")"
+rm -f "$R5/sub/untracked_in_sub.txt"
+gitc "$R5" config -f .gitmodules submodule.sub.ignore all; gitc "$R5" config submodule.sub.ignore all   # ignore=all hides a dirty submodule from a plain git status
+printf 'u\n' > "$R5/sub/untracked_in_sub.txt"; printf 'm\n' >> "$R5/sub/lib.txt"
+rr5 b_ig
+grep -q 'would-run=2 would-skip=0' "$T/b_ig.txt" && ok "R2-1: submodule.<name>.ignore=all does not hide a changed submodule (--ignore-submodules=none)" || ko "R2-1 ignore=all: $(grep 'affected\[' "$T/b_ig.txt")"
+git -C "$R5/sub" checkout -q -- lib.txt; rm -f "$R5/sub/untracked_in_sub.txt"
+gitc "$R5" config --unset submodule.sub.ignore; gitc "$R5" checkout -q -- .gitmodules
+gitc "$R5" config core.fileMode false; chmod 755 "$R5/tests/test_x.sh"   # an exec-bit flip is invisible while core.fileMode=false
+rr5 b_fm
+grep -q 'would-run=1 would-skip=1' "$T/b_fm.txt" && ok "R2-1: core.fileMode=false does not hide an exec-bit change of a unit script (-c core.fileMode=true)" || ko "R2-1 fileMode: $(grep 'affected\[' "$T/b_fm.txt")"
+chmod 644 "$R5/tests/test_x.sh"; gitc "$R5" config --unset core.fileMode
+# refusal ordering (round 2): the release-path refusal comes first, then the missing --cache, then the ref check
+runner --out "$T/o1" --include-heavy --affected-base no-such-ref-zz --allow-topology-gaps >"$T/o1.txt" 2>&1; XRC=$?
+[ "$XRC" = 2 ] && grep -q 'release' "$T/o1.txt" && ! grep -q 'does not resolve' "$T/o1.txt" && ok "refusal order: --include-heavy + a bad ref is refused for the release path, before the ref is looked at" || ko "refusal order heavy (rc $XRC): $(head -3 "$T/o1.txt")"
+runner --out "$T/o2" --affected-base no-such-ref-zz --allow-topology-gaps >"$T/o2.txt" 2>&1; XRC=$?
+[ "$XRC" = 2 ] && grep -q 'needs --cache' "$T/o2.txt" && ! grep -q 'does not resolve' "$T/o2.txt" && ok "refusal order: --affected-base without --cache + a bad ref is refused for the missing --cache, before the ref is looked at" || ko "refusal order cache (rc $XRC): $(head -3 "$T/o2.txt")"
+runner --out "$T/o3" --cache shadow --cache-dir "$T/o3c" --affected-base no-such-ref-zz --allow-topology-gaps >"$T/o3.txt" 2>&1; XRC=$?
+[ "$XRC" = 2 ] && grep -q 'does not resolve' "$T/o3.txt" && [ ! -s "$T/o3/results.jsonl" ] && ok "refusal order: with the cache flags valid, a bad ref is refused (exit 2), no unit ran" || ko "refusal order ref (rc $XRC)"
+
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ]

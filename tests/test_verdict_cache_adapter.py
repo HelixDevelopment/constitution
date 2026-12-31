@@ -989,12 +989,18 @@ class Affected(Base):  # S12: affected-set prediction, observation only (CON-PEN
         self.assertEqual(len(out), 1)
 
     # ---- review F187-1/2/4: shapes of a false would-skip, each its own test (RED before the fix)
-    def pred(self, inputs, changed, mutants=None, extra=None):
+    def pred(self, inputs, changed, mutants=None, extra=None, create=True):
         ent = {"inputs": inputs}
         if mutants is not None:
             ent["mutants"] = mutants
         ent.update(extra or {})
         m = {"schema": 1, "units": {"tests/test_a.sh": ent}}
+        for x in (list(inputs or []) + list(mutants if isinstance(mutants, list) else []) if create else []):
+            if isinstance(x, str) and x and not os.path.isabs(x) and ".." not in x.split("/") and not os.path.lexists(os.path.join(self.root, x)):
+                if x.endswith("/"):
+                    os.makedirs(os.path.join(self.root, x))
+                else:
+                    self.w(x, "x")  # an absent declared input is would-run (R2-4); these tests are about the other shapes
         a = self.ad("shadow", imap=m)
         a.set_changed(changed)
         return a, a.affected_prediction(self.unit("tests/test_a.sh"))
@@ -1039,6 +1045,80 @@ class Affected(Base):  # S12: affected-set prediction, observation only (CON-PEN
     def test_non_list_mutants_of_other_types_are_would_run(self):
         for bad in ({"a": 1}, 5, True):
             self.assertEqual(self.pred(["data/"], ["other.txt"], mutants=bad)[1][0], "would-run", bad)
+
+    # ---- round-2 follow-ups of the review (R2-1 / R2-4 / R2-5): each shape of a false would-skip, RED before the fix
+    def link(self, rel, target):
+        os.makedirs(os.path.dirname(os.path.join(self.root, rel)) or self.root, exist_ok=True)
+        os.symlink(target, os.path.join(self.root, rel))
+
+    def test_symlinked_input_file_target_edited_is_would_run(self):
+        self.w("real/x.txt", "x"); self.link("lnk.txt", "real/x.txt")
+        self.assertEqual(self.pred(["lnk.txt"], ["real/x.txt"])[1], ("would-run", "input-changed"))
+
+    def test_symlinked_input_dir_target_edited_is_would_run(self):
+        self.w("realdir/f.txt", "x"); self.link("lnkdir", "realdir")
+        self.assertEqual(self.pred(["lnkdir"], ["realdir/f.txt"])[1], ("would-run", "input-changed"))
+
+    def test_input_inside_a_symlinked_dir_is_would_run_when_the_target_file_changes(self):
+        self.w("realdir/f.txt", "x"); self.link("lnkdir", "realdir")
+        self.assertEqual(self.pred(["lnkdir/f.txt"], ["realdir/f.txt"])[1], ("would-run", "input-changed"))
+
+    def test_symlink_chain_middle_hop_changed_is_would_run(self):
+        self.w("real/x.txt", "x"); self.link("hop2", "real/x.txt"); self.link("hop1", "hop2")
+        self.assertEqual(self.pred(["hop1"], ["hop2"])[1], ("would-run", "input-changed"))
+
+    def test_symlinked_input_with_an_unrelated_change_stays_would_skip(self):  # control: the fix is not a would-run-always
+        self.w("real/x.txt", "x"); self.link("lnk.txt", "real/x.txt")
+        self.assertEqual(self.pred(["lnk.txt"], ["other.txt"])[1][0], "would-skip")
+
+    def test_symlink_leaving_the_root_is_would_run(self):
+        out = os.path.join(self.tmp, "outside.txt")
+        with open(out, "w") as fh:
+            fh.write("x")
+        self.link("esc.txt", out)
+        self.assertEqual(self.pred(["esc.txt"], ["other.txt"])[1][0], "would-run")
+        self.link("esc2.txt", "../outside.txt")
+        self.assertEqual(self.pred(["esc2.txt"], ["other.txt"])[1][0], "would-run")
+
+    def test_dangling_symlink_input_is_would_run(self):
+        self.link("dang.txt", "nowhere.txt")
+        self.assertEqual(self.pred(["dang.txt"], ["other.txt"])[1], ("would-run", "input-missing"))
+
+    def test_absent_input_is_would_run(self):  # R2-4
+        a, p = self.pred(["data/"], ["other.txt"], mutants=["no/such/mutant.sh"], create=False)
+        self.assertEqual(p, ("would-run", "input-missing"))
+
+    def test_wrongly_cased_input_is_would_run(self):  # R2-4: on a case-sensitive file system `Data/` is not `data/`
+        if os.path.exists(os.path.join(self.root, "DATA")):
+            self.skipTest("case-insensitive file system")
+        a = self.ad("shadow", imap={"schema": 1, "units": {"tests/test_a.sh": {"inputs": ["DATA/"]}}})
+        a.set_changed(["other.txt"])
+        self.assertEqual(a.affected_prediction(self.unit("tests/test_a.sh")), ("would-run", "input-missing"))
+
+    def test_empty_inputs_list_is_would_run(self):  # R2-5
+        self.assertEqual(self.pred([], ["other.txt"])[1], ("would-run", "inputs-empty"))
+        self.assertEqual(self.pred([], ["other.txt"], mutants=["data/in1.txt"])[1], ("would-run", "inputs-empty"))
+
+    def test_unit_script_under_a_changed_submodule_pointer_is_would_run(self):
+        self.w("submodules/s/tests/t.sh", "#!/bin/sh\n")
+        a = self.ad("shadow", imap={"schema": 1, "units": {"submodules/s/tests/t.sh": {"inputs": ["data/"]}}})
+        a.set_changed(["submodules/s"])
+        self.assertEqual(a.affected_prediction(self.unit("submodules/s/tests/t.sh")), ("would-run", "self-change"))
+
+    def test_unit_script_symlink_target_edited_is_would_run(self):
+        self.w("real/t.sh", "#!/bin/sh\n"); self.link("tests/t_link.sh", "../real/t.sh")
+        a = self.ad("shadow", imap={"schema": 1, "units": {"tests/t_link.sh": {"inputs": ["data/"]}}})
+        a.set_changed(["real/t.sh"])
+        self.assertEqual(a.affected_prediction(self.unit("tests/t_link.sh")), ("would-run", "self-change"))
+
+    def test_absent_unit_script_is_would_run(self):
+        a = self.ad("shadow", imap={"schema": 1, "units": {"tests/gone.sh": {"inputs": ["data/"]}}})
+        a.set_changed(["other.txt"])
+        self.assertEqual(a.affected_prediction(self.unit("tests/gone.sh")), ("would-run", "inputs-unknown"))
+
+    def test_symlink_loop_is_would_run_not_a_crash(self):
+        self.link("loop1", "loop2"); self.link("loop2", "loop1")
+        self.assertEqual(self.pred(["loop1"], ["other.txt"])[1][0], "would-run")
 
     def test_prediction_fault_never_prevents_the_record(self):
         a = self.ad()

@@ -4,9 +4,9 @@ verdict-cache key formula (scripts/fastcycle/gates/verdict_cache.py, VC-001).  C
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-29T12:00:00Z |
+| Last modified | 2026-12-31T20:35:00Z (revision 4: round-2 follow-ups R2-1..R2-5, symlink hops, unit script covered, absent or empty inputs would-run) |
 | Status | draft; independent review owed (section 11.4.142) |
 | Guide | docs/guides/full_suite_verdict_cache_adapter.md |
 | Tests | tests/test_verdict_cache_adapter.py, tests/test_verdict_cache_adapter_mutation.sh, tests/test_run_full_suite_cache_adapter.sh |
@@ -548,17 +548,63 @@ class CacheAdapter:
         n = os.path.normpath(rel)
         return not (os.path.isabs(rel) or n == ".." or n.startswith(".." + os.sep))
 
+    def _touch_set(self, rel):
+        """-> frozenset of root-relative paths whose change affects `rel`: its own normalised path plus every symlink hop on the way
+        to its real target (a changed link target, a changed link, a changed file inside a linked directory). None (= cannot tell:
+        absent, dangling, unreadable, or a link that leaves the root) is would-run for the caller. Existence uses a following stat, so
+        an absent or wrongly-cased path is None, never a silent would-skip (review R2-1, R2-4)."""
+        try:
+            if not isinstance(rel, str) or not rel or not self._inside_root(rel):
+                return None
+            lex = os.path.normpath(rel)
+            if not os.path.exists(os.path.join(self.root, lex)):
+                return None
+            rroot = os.path.realpath(self.root)
+            out, seen, stack = set(), set(), [lex]
+            while stack:
+                p = stack.pop()
+                if p in seen:
+                    continue
+                if len(seen) > 64:
+                    return None
+                seen.add(p)
+                out.add(p)
+                parts = [x for x in p.split(os.sep) if x and x != "."]
+                cur = ""
+                for i, part in enumerate(parts):
+                    cur = os.path.join(cur, part) if cur else part
+                    full = os.path.join(self.root, cur)
+                    if os.path.islink(full):
+                        tgt = os.readlink(full)
+                        if os.path.isabs(tgt):
+                            new = os.path.relpath(os.path.normpath(tgt), rroot)
+                        else:
+                            new = os.path.normpath(os.path.join(os.path.dirname(cur), tgt))
+                        stack.append(os.path.normpath(os.path.join(new, *parts[i + 1:])))
+                        break
+            real = os.path.realpath(os.path.join(self.root, lex))
+            if real != rroot and not real.startswith(rroot + os.sep):
+                return None
+            return frozenset(out)
+        except OSError:
+            return None
+
     def affected_prediction(self, u):
-        """-> (prediction, basis). Would-skip ONLY for a unit with a declared input list of root-relative string paths, a list-typed
-        mutants value, whose own script and declared inputs/mutants are all untouched by the changed paths (equal, inside, or an
-        ancestor of a declared path counts as touched). Anything this function cannot classify is would-run. Limits: the changed set
-        omits git-ignored files (--exclude-standard), so an ignored file inside a declared input is invisible; the traced input map is
-        owed (CON-PENDING-SPEED-S12-INPUTMAP), so with the shipped empty map every unit would run."""
+        """-> (prediction, basis). Would-skip ONLY for a unit with a non-empty declared input list of root-relative string paths that
+        all exist, a list-typed mutants value, whose own script and declared inputs/mutants (each with its symlink hops) are all
+        untouched by the changed paths (equal, inside, or an ancestor of one counts as touched; the unit script is checked the same
+        way, so a submodule pointer bump over it counts). Anything this function cannot classify is would-run. Limits: the changed
+        set omits git-ignored files, so an ignored file inside a declared input is invisible; a file created inside a symlinked
+        directory that git does not track is only seen through the link target's own path; the traced input map is owed
+        (CON-PENDING-SPEED-S12-INPUTMAP), so with the shipped empty map every unit would run."""
         if self.changed is None:
             return "would-run", "no-base"
         if self.imap is None:
             return "would-run", "map-unreadable"
-        if os.path.normpath(u["path"]) in self.changed:
+        script = self._touch_set(u["path"])
+        if script is None:
+            return "would-run", "inputs-unknown"
+        if any(self._covers(i, c) for i in script for c in self.changed):
             return "would-run", "self-change"
         ent = self.imap.get("units", {}).get(u["path"])
         if not isinstance(ent, dict) or ent.get("uncacheable") or not isinstance(ent.get("inputs"), list):
@@ -569,11 +615,18 @@ class CacheAdapter:
         paths = list(ent["inputs"]) + muts
         if not all(isinstance(x, str) and x and self._inside_root(x) for x in paths):
             return "would-run", "inputs-unknown"
-        if any(self._covers(i, c) for i in paths for c in self.changed):
+        if not ent["inputs"]:
+            return "would-run", "inputs-empty"
+        touch = set()
+        for x in paths:
+            t = self._touch_set(x)
+            if t is None:
+                return "would-run", "input-missing"
+            touch |= t
+        if any(self._covers(i, c) for i in touch for c in self.changed):
             return "would-run", "input-changed"
         return "would-skip", "declared-inputs-unchanged"
 
-    # -- hooks (all guarded: a fault is counted and recorded, never raised)
     def _guard(self, what, fn):
         try:
             return fn()

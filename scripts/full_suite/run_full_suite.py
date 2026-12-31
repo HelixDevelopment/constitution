@@ -6324,8 +6324,12 @@ def main(argv):
         if git(root, "rev-parse", "--verify", "-q", affected_base + "^{commit}", check=False).strip() == "":
             raise Fatal(2, f"--affected-base {affected_base!r} does not resolve to a commit")
         # --no-renames: a rename out of a declared input must list the OLD path too (the default lists only the new one)
+        # review R2-1: the config of the work tree must not hide a change: -c core.fileMode=true shows an exec-bit flip even where the
+        # repository config says false, and --ignore-submodules=none overrides submodule.<name>.ignore=all and lists a submodule whose
+        # pointer moved OR whose work tree holds a modified or untracked file (its path, which the adapter treats as an ancestor).
         changed_paths = [x for x in (
-            git(root, "diff", "--name-only", "--no-renames", "-z", affected_base, "--").split("\0")
+            git(root, "-c", "core.fileMode=true", "diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z",
+                affected_base, "--").split("\0")
             + git(root, "ls-files", "-o", "--exclude-standard", "-z").split("\0")) if x]
     CACHE_AD = load_cache_adapter(here, cache_mode, cache_dir, root, outdir)  # CACHE-ADAPTER hook
     CACHE_AD.set_changed(changed_paths)  # CACHE-ADAPTER hook (S12): None = no base, nothing recorded

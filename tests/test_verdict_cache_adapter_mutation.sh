@@ -73,8 +73,8 @@ unit_mut "M10 a renamed file in a declared directory is invisible" 'h.update(n.e
 unit_mut "M11 unknown tool version is keyed" 'if not ver:
             return None, "unknown:tool-version-unresolved"' 'ver = ver or "none"'
 unit_mut "M12 a disagreement overwrites the cached entry" 'not (hit and rec["agree"] is False)' 'True'
-unit_mut "S12a an input change does not make a unit would-run" 'if any(self._covers(i, c) for i in paths for c in self.changed):' 'if False:'
-unit_mut "S12b a unit's own script change is ignored" 'if os.path.normpath(u["path"]) in self.changed:' 'if False:'
+unit_mut "S12a an input change does not make a unit would-run" 'if any(self._covers(i, c) for i in touch for c in self.changed):' 'if False:'
+unit_mut "S12b a unit's own script change is ignored" 'if any(self._covers(i, c) for i in script for c in self.changed):' 'if False:'
 unit_mut "S12c a unit with no map entry is would-skip" 'if not isinstance(ent, dict) or ent.get("uncacheable") or not isinstance(ent.get("inputs"), list):' 'if False:
             ent = ent or {}'
 unit_mut "S12d verify ignores an affected-set disagreement" 'if self.affected_disagree:
@@ -153,8 +153,26 @@ unit_mut "R5b (own) a negative lock timeout accepted" 'return f if math.isfinite
 eng_mut "M13 hook: the verify failure is not decided before the RESULT line" 'if cache_fail:  # CACHE-ADAPTER hook: the RESULT line and the exit status must agree' 'if False:  # CACHE-ADAPTER hook: the RESULT line and the exit status must agree'
 eng_mut "S12g release path accepts --cache / --affected-base" 'if heavy and (cache_mode != "off" or affected_base):' 'if False:'
 eng_mut "S12h --affected-base alone is accepted" 'if affected_base and cache_mode == "off":' 'if False:'
-eng_mut "S12r renames are followed (the old path of a rename is lost)" '"--name-only", "--no-renames", "-z"' '"--name-only", "-z"'
+eng_mut "S12r renames are followed (the old path of a rename is lost)" '"--name-only", "--no-renames", "--ignore-submodules=none", "-z"' '"--name-only", "--ignore-submodules=none", "-z"'
 eng_mut "S12i untracked files are not part of the changed set" '+ git(root, "ls-files", "-o", "--exclude-standard", "-z").split("\0")' '+ []'
+unit_mut "R2a (round 2) symlink hops are not followed" 'stack.append(os.path.normpath(os.path.join(new, *parts[i + 1:])))' 'pass'
+unit_mut "R2c (round 2) an absent or dangling input is not would-run" 'if not os.path.exists(os.path.join(self.root, lex)):
+                return None' 'if False:
+                return None'
+unit_mut "R2d (round 2) a symlink leaving the root is followed" 'if real != rroot and not real.startswith(rroot + os.sep):
+                return None' 'if False:
+                return None'
+unit_mut "R2e (round 2) the unit script is compared by equality only (a submodule pointer bump over it is missed)" 'if any(self._covers(i, c) for i in script for c in self.changed):' 'if os.path.normpath(u["path"]) in self.changed:'
+unit_mut "R2f (round 2) an empty inputs list is would-skip" 'if not ent["inputs"]:' 'if False:'
+unit_mut "R2g (round 2) an absent declared input is skipped over" 'if t is None:
+                return "would-run", "input-missing"' 'if t is None:
+                continue'
+unit_mut "R2h (round 2) an absent unit script is treated as untouched" 'if script is None:
+            return "would-run", "inputs-unknown"' 'if script is None:
+            script = frozenset()'
+eng_mut "R2j (round 2) core.fileMode is taken from the work tree config" '"-c", "core.fileMode=true", "diff"' '"diff"'
+eng_mut "R2k (round 2) the changed set honours submodule.<name>.ignore of the config" '"--no-renames", "--ignore-submodules=none", "-z"' '"--no-renames", "-z"'
+eng_mut "R2m (round 2) the release path refusal does not cover --affected-base alone" 'if heavy and (cache_mode != "off" or affected_base):' 'if heavy and cache_mode != "off":'
 eng_mut "M14 hook: after_unit never called" '            CACHE_AD.after_unit(u, verdict, reason, logsha)' '            pass'
 eng_mut "M15 hook: --cache use accepted" 'if cache_mode not in ("off", "shadow", "verify"):' 'if cache_mode not in ("off", "shadow", "verify", "use"):'
 eng_mut "M16 hook: off still writes (adapter loaded as shadow)" 'if mode == "off":
