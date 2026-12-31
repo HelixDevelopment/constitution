@@ -1,0 +1,31 @@
+# scripts/review/mutation_plan.py
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-12-31 |
+| Last modified | 2026-12-31T15:10:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Exit codes](#exit-codes)
+- [Related scripts](#related-scripts)
+
+## Overview
+Enumerates the paired mutation units that cover a change (rules M1 to M5 in the script header), splits them into a smoke set and a long set (a unit with a raised timer row in `config/full_suite_unit_timeouts.tsv` is long), runs the chosen set and writes a verdict record. Nothing is sampled. The tool is **unwired**: no gate, release step or runner calls it, and its record always says `landing_claim: none`. See [the guide](../guides/mutation_smoke_set_guide.md).
+
+## Usage
+- `plan --repo R (--base REF [--head REF] | --changed-file F) [--manifest M] [--timeouts T]` prints the plan as canonical JSON (`smoke`, `long`, `unmapped`, `unclassified`, `plan_sha256`).
+- `run --plan FILE --repo R --out-dir D [--set smoke|long|all] [--unit-timeout S]` runs the selected units one at a time and writes `D/record.json` (atomically, after every unit) and `D/NN.log`.
+- `check RECORD` re-validates a record and prints its verdict.
+
+## Exit codes
+- plan: 0 ok; 2 BLIND (unreadable or malformed input, empty change set, empty table, git failure).
+- run: 0 all selected units PASS; 1 a unit FAILed or timed out; 2 BLIND (bad plan, plan hash mismatch, unclassified unit); 3 nothing selected (never a pass).
+- check: 0 complete and PASS; 1 complete with a failure; 2 BLIND (unreadable, malformed, edited); 3 recorded EMPTY; 4 INCOMPLETE (runner never finished: overdue, never a pass).
+
+## Related scripts
+[test_mutation_plan.md](test_mutation_plan.md), [test_mutation_plan_mutation.md](test_mutation_plan_mutation.md).

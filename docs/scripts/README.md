@@ -959,6 +959,9 @@ the carriers (with a stated token estimate), the frozen probe corpus and the BEF
 | [pr_metrics](pr_metrics.md) | WP-S0: records PR measurement events to an append-only journal outside the tree, reports merged-PR metrics, compares with the frozen speed baseline; `UNKNOWN` for missing data. |
 | [test_pr_metrics](test_pr_metrics.md) | The golden, negative-control and real-history suite for `pr_metrics.py`. |
 | [test_pr_metrics_mutation](test_pr_metrics_mutation.md) | Ten paired mutants of `pr_metrics.py`; each must fail the suite. |
+| [mutation_plan](mutation_plan.md) | WP-S9 (tooling part, unwired): enumerates the paired mutation units a change touches, runs the smoke set, writes a verdict record; never a landing claim. |
+| [test_mutation_plan](test_mutation_plan.md) | Fixture-repository suite for `mutation_plan.py`, including the unwired check. |
+| [test_mutation_plan_mutation](test_mutation_plan_mutation.md) | Paired mutants of `mutation_plan.py`; each must fail the suite. |
 | [test_operator_trims](test_operator_trims.md) | The suite for `operator_trims.sh`, written before the tool; fixture HOMEs only. |
 | [test_operator_trims_mutation](test_operator_trims_mutation.md) | Paired mutants of `operator_trims.py`; each must make the suite fail. |
 

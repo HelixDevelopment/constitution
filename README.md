@@ -812,6 +812,7 @@ when it does not behave as documented.
 | Destructive-path safeguard (§11.4.287) | [manual](docs/manuals/destructive_path_safeguard_manual.md) | [guide](docs/guides/destructive_path_safeguard.md) | [FAQ](docs/faq/destructive_path_safeguard_faq.md) |
 | Review speed rules (§11.4.276(J)) | — | [guide](docs/guides/review_speed_process.md) | — |
 | PR delivery metrics and speed baseline (WP-S0) | — | [guide](docs/guides/pr_metrics_guide.md) | — |
+| Mutation smoke set and runner, unwired tooling (WP-S9) | — | [guide](docs/guides/mutation_smoke_set_guide.md) | — |
 | Dependency manifests (§11.4.31) | [manual](docs/manuals/dependency_manifest_manual.md) | [guide](docs/guides/dependency_manifest_user_guide.md) | [FAQ](docs/faq/dependency_manifest_faq.md) |
 | Upstream sync and parity | [manual](docs/manuals/sync_upstreams_manual.md) | [guide](docs/guides/sync_upstreams_user_guide.md) | [FAQ](docs/faq/sync_upstreams_faq.md) |
 | Extensions: skills, MCP, per-platform wiring (§11.4.228) | [manual](docs/manuals/extensions_manual.md) | [guide](docs/guides/extensions_guide.md) | [FAQ](docs/faq/extensions_faq.md) |
