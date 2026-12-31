@@ -2,16 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-31 |
-| Last modified | 2026-12-31T15:10:00Z |
+| Last modified | 2026-12-31T18:00:00Z |
 | Status | active |
 | Status summary | Task-oriented guide for `scripts/review/mutation_plan.py`: plan the paired mutation units a change touches, run the smoke set, check the verdict record. Unwired tooling; no gate or release step calls it. |
 | Authority | Work package S9 of the post-V74 speed plan (`docs/superpowers/plans/2026-12-30-speed-waves-post-v74.md`), tooling part only; trend and convenience tool, never a gate. |
 | Scope | Universal (§11.4.17); the unit classes come from this repository's `config/full_suite_manifest.tsv` and `config/full_suite_unit_timeouts.tsv`. |
 | Issues | none |
 | Issues summary | — |
-| Fixed | initial creation |
+| Fixed | round-1 review findings I-1 to I-4 and M-1 to M-5 (code identity, fail-closed check, GIT_* scrub, reviewer mutants adopted) |
 | Fixed summary | — |
 | Continuation | — |
 
@@ -35,7 +35,7 @@ python3 scripts/review/mutation_plan.py plan --repo . --base origin/main > plan.
 python3 scripts/review/mutation_plan.py plan --repo . --changed-file paths.txt > plan.json
 ```
 
-The repository must be checked out at the change head. A changed path maps to a unit by these rules; a candidate must exist as a file:
+The plan is bound to the code it was made for: it carries `code` = the resolved base and head commit ids (`base` is null with `--changed-file`, where the head is the repository `HEAD`), the head tree id and whether the work tree was dirty, all inside `plan_sha256`. Two different changes to the same paths therefore give different plan hashes. The repository must be the top level of its work tree and checked out at the change head when you `run`. A changed path maps to a unit by these rules; a candidate must exist as a file:
 
 | Rule | Changed path | Unit |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ The repository must be checked out at the change head. A changed path maps to a 
 | M4 | `tests/<area>/test_<s>.sh` | `tests/<area>/test_<s>_mutation.sh` |
 | M5 | `<dir>/<s>.py` or `.sh` | `<dir>/test_<s>_mutation.sh` |
 
-A path with no unit goes to `unmapped` (documents, data, anything without a paired unit). A unit with no `entry` row in the manifest goes to `unclassified`, and `run` refuses such a plan. A unit with a row in `config/full_suite_unit_timeouts.tsv` is `long` (its timer was raised because it is slow); every other unit is `smoke`. The plan carries its own sha256 and the same inputs give byte-identical output. An empty change set, an empty or malformed table, a duplicate row or a git failure is BLIND (exit 2).
+A path with no unit goes to `unmapped` (documents, data, anything without a paired unit). A unit with no `entry` row in the manifest goes to `unclassified`, and `run` refuses such a plan. A unit with a row in `config/full_suite_unit_timeouts.tsv` is `long` (its timer was raised because it is slow); every other unit is `smoke`. The plan carries its own sha256 and the same inputs give byte-identical output. An empty change set, an empty or malformed table, a duplicate row, a non-UTF-8 input or a git failure is BLIND (exit 2). Every git call of the tool runs with all `GIT_*` variables removed, so a `GIT_DIR` that names another repository cannot redirect it.
 
 ## Run
 
@@ -53,7 +53,7 @@ A path with no unit goes to `unmapped` (documents, data, anything without a pair
 python3 scripts/review/mutation_plan.py run --plan plan.json --repo . --out-dir "$SCRATCH/s9" [--set smoke|long|all] [--unit-timeout 900]
 ```
 
-Units run one at a time with `bash`, each in its own process group; a unit over its timer is killed whole and recorded `TIMEOUT`. The default set is `smoke`; the long units are listed in `not_run` with the reason. `record.json` is rewritten atomically after every unit and starts as status `running`. Exit 0 all selected units PASS, 1 a unit FAILed or timed out, 2 BLIND (plan edited, unclassified unit), 3 nothing selected (verdict `EMPTY`, never a pass). Run it alone and under `nice`; the units are heavy.
+`run` refuses (exit 2) when `HEAD` is not the plan's head (a stale plan), when the `HEAD` tree differs, or when the work tree is dirty; it also removes an old `record.json` in the out-dir **before** any refusal, so a refused rerun can never leave a stale record that `check` would pass. Units run one at a time with `bash`, each in its own process group; a unit over its timer is killed whole and recorded `TIMEOUT`, and the unit's whole group is killed when it ends on every path (a PASSing unit that leaves a background child behind included). TERM and INT kill the running unit's group, leave the record `running` (so `check` says INCOMPLETE) and exit 143 or 130. A malformed plan (string entries, no code identity) or an uncreatable out-dir is exit 2, never a traceback. The default set is `smoke`; the long units are listed in `not_run` with the reason. `record.json` is rewritten atomically after every unit and starts as status `running`. Exit 0 all selected units PASS, 1 a unit FAILed or timed out, 2 BLIND (plan edited, unclassified unit), 3 nothing selected (verdict `EMPTY`, never a pass). Run it alone and under `nice`; the units are heavy.
 
 ## Check
 
@@ -61,7 +61,9 @@ Units run one at a time with `bash`, each in its own process group; a unit over 
 python3 scripts/review/mutation_plan.py check "$SCRATCH/s9/record.json"
 ```
 
-Re-computes the record hash. Exit 0 complete and PASS, 1 complete with a failure, 2 BLIND (unreadable or edited), 3 recorded EMPTY, 4 INCOMPLETE: a runner that was killed leaves status `running`, which is overdue, never a pass.
+`check` fails closed. It re-computes the record hash, then re-derives what the hash cannot protect (the hash is unkeyed, so someone who edits a record can recompute it): `landing_claim` must be `none`, `coverage` must equal what the `unmapped` and `not_run` lists imply, the verdict must be one of `SMOKE-PASS`, `PASS`, `FAIL`, `BLIND`, `EMPTY`, and it must agree with the results (a PASS needs non-empty results that all passed with rc 0 and the right set; a FAIL needs a failing row; an EMPTY has no results). Anything inconsistent is exit 2. Exit 0 complete, consistent and PASS, 1 complete with a failure, 2 BLIND (unreadable, edited, inconsistent, unknown verdict, recorded BLIND), 3 recorded EMPTY, 4 INCOMPLETE: a runner that was killed leaves status `running`, which is overdue, never a pass. The output line prints the RECORDED values, for example `SMOKE-PASS coverage=partial unmapped=1 not_run=0 landing_claim=none`.
+
+The record hash covers schema, plan hash, code identity, set, results (path, verdict, rc), `not_run`, `unmapped`, `coverage`, `landing_claim`, status and verdict. `seconds` and `out_sha256` (the hash of a unit log) are deliberately **outside** it, because they differ between identical runs; editing them does not change what `check` reports.
 
 ## What it deliberately does not do
 
@@ -69,6 +71,8 @@ It is not wired into the landing rules, any gate, `release_all.sh` or the full-s
 
 ## Honest limits
 
+- **Reach gap (measured 2026-12-31 on this checkout with the tool's own rules over `git ls-files`; the same instrument finds the real gate `cm_script_docs_ratchet.sh` mapped to its unit):** the manifest lists 487 entry-class `.sh` units whose name contains `mutation`; 380 are reachable from some source path by rules M2 to M5 and 107 (about 22 percent) are reachable only when the unit file itself changes (rule M1). Many of those 107 have a plural or shard name (`..._mutations.sh`, `..._shard_N.sh`) that the singular `test_<s>_mutation.sh` rule does not produce. A change that touches only the code those units cover is reported under `unmapped`, never as covered. A changed `.sh` whose name contains `mutation` but which has no manifest `entry` row (for example a helper) is `unclassified`, and `run` refuses the whole plan until the row exists.
+- A record ties its verdict to a commit (`code.head`) and the dirty flag at plan time; it does not prove the units were strong or that the change is correct.
 - A `SMOKE-PASS` says the smoke units passed. It says nothing about the long units, the unmapped paths, or whether the mutation units themselves are strong.
 - The smoke/long split uses "has a raised timer row" as the only evidence of slowness. Whether that matches what an operator would call fast is UNCONFIRMED; no timing was measured for this tool and no speed-up is claimed.
 - The plan text says "sharded by mutant"; this tool runs a unit whole. Mutant-level sharding is not implemented (UNCONFIRMED how the plan wants it split, since units are opaque scripts).

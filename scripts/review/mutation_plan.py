@@ -11,10 +11,15 @@ Usage      mutation_plan.py plan  --repo R (--base REF [--head REF] | --changed-
            mutation_plan.py check RECORD
 Inputs     the repository checked out at the change head; config/full_suite_manifest.tsv and
            config/full_suite_unit_timeouts.tsv (or the --manifest / --timeouts overrides).
-Outputs    plan: canonical JSON on stdout. run: D/record.json (written atomically after every unit,
-           status "running" until the last unit ends) and D/NN.log per unit. check: a one-line verdict.
+Outputs    plan: canonical JSON on stdout, bound to the code it was made for (resolved base and head
+           commit ids, head tree id, dirty flag). run: D/record.json (written atomically after every unit,
+           status "running" until the last unit ends) and D/NN.log per unit. check: a one-line verdict
+           that prints the RECORDED coverage, unmapped and not_run counts and landing_claim.
 Side effects  run executes the selected units with bash in the repository root; the units create
-           and remove their own scratch. The runner writes only inside D.
+           and remove their own scratch. The runner writes only inside D. It removes an old D/record.json
+           BEFORE any refusal, so a refused rerun never leaves a stale record that check could pass. Every
+           unit's whole process group is killed when the unit ends (PASS, FAIL or timeout) and on TERM/INT
+           (record stays "running" -> check exit 4). All git calls run with every GIT_* variable removed.
 Dependencies  python3 (stdlib only), git (plan --base only), bash.
 Related    docs/scripts/mutation_plan.md, docs/guides/mutation_smoke_set_guide.md.
 
@@ -27,14 +32,32 @@ Mapping rules (a changed path P gives a candidate unit; the candidate must exist
 A path with no existing candidate is listed under "unmapped" (the record then claims partial
 coverage, never full). A candidate without a manifest row is "unclassified": run refuses (BLIND).
 
+Code identity: the plan carries code = {base, head, head_tree, dirty} (resolved commit ids). run refuses
+(exit 2) when HEAD is not the plan's head, the HEAD tree differs, or the working tree is dirty; the record
+carries and hashes the same code, so a verdict can only be read as "these units passed at THAT commit".
+
+Hash scope: deterministic_sha256 covers schema, plan_sha256, code, set, results (path, verdict, rc),
+not_run, unmapped, coverage, landing_claim, status and verdict. seconds and out_sha256 (the unit log hash)
+are deliberately OUTSIDE it: they vary between identical runs. check re-derives coverage and the verdict
+from the results and refuses anything inconsistent or edited (the hash is unkeyed, so a recomputed hash on
+an edited record is caught by the re-derivation, not by the hash).
+
+Reach gap (measured, see the guide): the rules map a source path to its unit; an entry-class mutation unit
+no rule reaches from any source path is only selected when the unit file itself changes (M1). A changed
+.sh file whose name contains "mutation" but which has no manifest entry row is "unclassified" and run
+refuses the whole plan (BLIND) until it is classified.
+
 Honest scope: a SMOKE verdict says the smoke units passed. It is never a landing decision, a
 release decision, or a claim about the long units; the record carries landing_claim "none".
 
 Exit codes  plan: 0 ok, 2 BLIND (unreadable or malformed input, git failure).
             run:  0 every selected unit PASS, 1 a unit FAILed or timed out, 2 BLIND (bad plan, plan
-                  hash mismatch, unclassified unit), 3 nothing selected (never a pass).
-            check: 0 complete and all PASS, 1 complete with a failure, 2 BLIND (unreadable, malformed,
-                  hash mismatch, recorded BLIND), 3 recorded EMPTY (nothing ran), 4 INCOMPLETE (runner never finished: overdue, never a pass).
+                  hash mismatch, stale head, dirty tree, unclassified unit, bad option, unwritable
+                  out-dir), 3 nothing selected (never a pass), 130/143 interrupted (INT/TERM).
+            check: 0 complete, consistent and all PASS, 1 complete with a failure, 2 BLIND (unreadable,
+                  malformed, edited, inconsistent, unknown verdict, recorded BLIND), 3 recorded EMPTY
+                  (nothing ran), 4 INCOMPLETE (runner never finished: overdue, never a pass).
+            Any unexpected internal error is exit 2 BLIND, never a traceback with exit 1.
 """
 import argparse, hashlib, json, os, re, signal, subprocess, sys, time
 
@@ -42,6 +65,9 @@ MANIFEST_REL = "config/full_suite_manifest.tsv"
 TIMEOUTS_REL = "config/full_suite_unit_timeouts.tsv"
 DEFAULT_UNIT_TIMEOUT = 900
 SETS = ("smoke", "long", "all")
+VERDICTS = ("SMOKE-PASS", "PASS", "FAIL", "BLIND", "EMPTY")
+COVERAGES = ("partial", "all-listed-units")
+SHA_RE = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?")
 
 
 def die(msg, code=2):
@@ -57,11 +83,30 @@ def sha(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def git_env():
+    """Environment for every git call and every unit: no GIT_* variable of the caller (a GIT_DIR that points
+    at another repository must never redirect the tool's git calls or the units' own git use)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(repo, *args):
+    try:
+        r = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, env=git_env())
+    except OSError as e:
+        die("cannot run git: %s" % e)
+    if r.returncode != 0:
+        die("git %s failed: %s" % (args[0], r.stderr.decode("utf-8", "replace").strip() or "exit %d" % r.returncode))
+    try:
+        return r.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        die("git %s output is not UTF-8" % args[0])
+
+
 def read_tsv(path, ncols_min):
     try:
         with open(path, encoding="utf-8") as f:
             lines = f.read().split("\n")
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         die("cannot read %s: %s" % (path, e))
     rows = []
     for i, ln in enumerate(lines, 1):
@@ -123,23 +168,40 @@ def candidates(p):
     return res
 
 
-def changed_paths(a):
+def resolve(repo, ref):
+    out = git(repo, "rev-parse", "--verify", "--quiet", ref + "^{commit}").strip()
+    if not SHA_RE.fullmatch(out):
+        die("cannot resolve ref %r to a commit" % ref)
+    return out
+
+
+def tree_dirty(repo):
+    return bool(git(repo, "status", "--porcelain", "--untracked-files=normal").strip())
+
+
+def check_toplevel(repo):
+    top = os.path.realpath(git(repo, "rev-parse", "--show-toplevel").strip())
+    if top != repo:
+        die("--repo %s is not the top level of its git work tree (%s)" % (repo, top))
+
+
+def changed_paths(a, repo, base_sha, head_sha):
     if a.changed_file:
         try:
             with open(a.changed_file, encoding="utf-8") as f:
                 ps = [x for x in f.read().split("\n") if x.strip()]
-        except OSError as e:
+        except (OSError, UnicodeDecodeError) as e:
             die("cannot read %s: %s" % (a.changed_file, e))
     else:
-        if not a.base:
-            die("plan needs --base REF or --changed-file F")
-        r = subprocess.run(["git", "-C", a.repo, "diff", "--name-only", "-z", "--no-renames",
-                            a.base + "..." + a.head], capture_output=True)
-        if r.returncode != 0:
-            die("git diff failed: %s" % r.stderr.decode("utf-8", "replace").strip())
-        ps = [x for x in r.stdout.decode("utf-8").split("\0") if x]
+        out = git(repo, "diff", "--name-only", "-z", "--no-renames", base_sha + "..." + head_sha)
+        ps = [x for x in out.split("\0") if x]
     if not ps:
         die("no changed paths (an empty change set is BLIND, not an empty plan)")
+    for x in ps:
+        try:
+            x.encode("utf-8")
+        except UnicodeEncodeError:
+            die("changed path is not valid UTF-8")
     return sorted(set(ps))
 
 
@@ -147,10 +209,19 @@ def cmd_plan(a):
     repo = os.path.realpath(a.repo)
     if not os.path.isdir(repo):
         die("repo is not a directory: %s" % a.repo)
+    if not a.changed_file and not a.base:
+        die("plan needs --base REF or --changed-file F")
+    check_toplevel(repo)
     man, tmo = load_tables(a.manifest or os.path.join(repo, MANIFEST_REL),
                            a.timeouts or os.path.join(repo, TIMEOUTS_REL))
+    if a.changed_file:
+        base_sha, head_sha = None, resolve(repo, "HEAD")
+    else:
+        base_sha, head_sha = resolve(repo, a.base), resolve(repo, a.head)
+    code = {"base": base_sha, "head": head_sha,
+            "head_tree": git(repo, "rev-parse", head_sha + "^{tree}").strip(), "dirty": tree_dirty(repo)}
     units, unmapped, unclassified = {}, [], []
-    for p in changed_paths(a):
+    for p in changed_paths(a, repo, base_sha, head_sha):
         hit = [c for c in candidates(p) if os.path.isfile(os.path.join(repo, c))]
         if not hit:
             unmapped.append(p)
@@ -169,7 +240,7 @@ def cmd_plan(a):
             long_.append(ent)
         else:
             smoke.append(ent)
-    body = {"schema": 1, "smoke": smoke, "long": long_, "unmapped": sorted(unmapped),
+    body = {"schema": 1, "code": code, "smoke": smoke, "long": long_, "unmapped": sorted(unmapped),
             "unclassified": unclassified,
             "rules": "M1..M5 (see script header); smoke = no raised timer row; long = raised timer row"}
     body["plan_sha256"] = sha(canon(body))
@@ -187,37 +258,85 @@ def write_atomic(path, text):
 
 
 def det_hash(rec):
-    d = {"plan_sha256": rec["plan_sha256"], "set": rec["set"],
+    d = {"schema": rec["schema"], "plan_sha256": rec["plan_sha256"], "code": rec["code"], "set": rec["set"],
          "results": [{"path": r["path"], "verdict": r["verdict"], "rc": r["rc"]} for r in rec["results"]],
-         "not_run": rec["not_run"], "unmapped": rec["unmapped"], "status": rec["status"],
-         "verdict": rec["verdict"]}
+         "not_run": rec["not_run"], "unmapped": rec["unmapped"], "coverage": rec["coverage"],
+         "landing_claim": rec["landing_claim"], "status": rec["status"], "verdict": rec["verdict"]}
     return sha(canon(d))
 
 
+def safe_pgid(pid):
+    """Section 11.4.263: a process-group signal is only ever sent to an integer pgid greater than 1."""
+    return isinstance(pid, int) and not isinstance(pid, bool) and pid > 1
+
+
+def kill_group(pid):
+    if not safe_pgid(pid):
+        return
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+class Interrupted(Exception):
+    def __init__(self, code):
+        Exception.__init__(self, code)
+        self.code = code
+
+
+def on_signal(signum, _frame):
+    raise Interrupted(128 + signum)
+
+
 def run_unit(repo, path, timeout, log):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     t0 = time.time()
     with open(log, "wb") as lf:
         p = subprocess.Popen(["bash", path], cwd=repo, stdout=lf, stderr=subprocess.STDOUT,
-                             env=env, start_new_session=True)
+                             env=git_env(), start_new_session=True)
         try:
-            rc = p.wait(timeout=timeout)
-            verdict = "PASS" if rc == 0 else "FAIL"
-        except subprocess.TimeoutExpired:
-            if isinstance(p.pid, int) and p.pid > 1:  # section 11.4.263: never signal pgid <= 1
+            try:
+                rc = p.wait(timeout=timeout)
+                verdict = "PASS" if rc == 0 else "FAIL"
+            except subprocess.TimeoutExpired:
+                kill_group(p.pid)
+                p.wait()
+                rc, verdict = -9, "TIMEOUT"
+        finally:
+            kill_group(p.pid)  # the unit's whole group, on every exit path (also after PASS, and on TERM/INT)
+            if p.poll() is None:
                 try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
+                    p.wait(timeout=10)
+                except subprocess.TimeoutExpired:
                     pass
-            p.wait()
-            rc, verdict = -9, "TIMEOUT"
     with open(log, "rb") as lf:
         h = hashlib.sha256(lf.read()).hexdigest()
     return {"rc": rc, "verdict": verdict, "seconds": round(time.time() - t0, 2), "out_sha256": h}
 
 
+def invalidate(out_dir):
+    """Remove an old record BEFORE any refusal: a refused rerun must not leave a stale record behind."""
+    for n in ("record.json", "record.json.tmp"):
+        try:
+            os.remove(os.path.join(out_dir, n))
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            die("cannot remove old %s: %s" % (n, e))
+
+
+def valid_entries(plan, k):
+    for e in plan[k]:
+        if not isinstance(e, dict) or not isinstance(e.get("path"), str) or not e["path"]:
+            die("plan field %s has a malformed entry" % k)
+        if "timer_s" in e and (not isinstance(e["timer_s"], int) or isinstance(e["timer_s"], bool)
+                               or e["timer_s"] <= 0):
+            die("plan field %s has a bad timer_s" % k)
+
+
 def cmd_run(a):
     repo = os.path.realpath(a.repo)
+    invalidate(a.out_dir)
     try:
         with open(a.plan, encoding="utf-8") as f:
             plan = json.load(f)
@@ -226,15 +345,37 @@ def cmd_run(a):
     if not isinstance(plan, dict) or "plan_sha256" not in plan:
         die("plan has no plan_sha256")
     body = {k: v for k, v in plan.items() if k != "plan_sha256"}
-    if sha(canon(body)) != plan["plan_sha256"]:
+    try:
+        good = sha(canon(body)) == plan["plan_sha256"]
+    except (TypeError, ValueError):
+        good = False
+    if not good:
         die("plan hash mismatch (plan edited after it was made)")
     for k in ("smoke", "long", "unmapped", "unclassified"):
         if not isinstance(plan.get(k), list):
             die("plan field %s missing or not a list" % k)
+    for k in ("unmapped", "unclassified"):
+        if not all(isinstance(x, str) for x in plan[k]):
+            die("plan field %s has a non-string entry" % k)
+    valid_entries(plan, "smoke")
+    valid_entries(plan, "long")
+    code = plan.get("code")
+    if (not isinstance(code, dict) or not isinstance(code.get("head"), str) or not SHA_RE.fullmatch(code["head"])
+            or not isinstance(code.get("head_tree"), str) or not isinstance(code.get("dirty"), bool)
+            or not (code.get("base") is None or (isinstance(code["base"], str) and SHA_RE.fullmatch(code["base"])))):
+        die("plan has no valid code identity (head, head_tree, dirty, base)")
     if plan["unclassified"]:
         die("plan has unclassified units (no manifest entry row): %s" % ",".join(plan["unclassified"]))
     if a.unit_timeout <= 0:
         die("--unit-timeout must be positive")
+    check_toplevel(repo)
+    cur = resolve(repo, "HEAD")
+    if cur != code["head"]:
+        die("HEAD %s is not the plan's head %s (stale plan: make a new plan)" % (cur, code["head"]))
+    if git(repo, "rev-parse", "HEAD^{tree}").strip() != code["head_tree"]:
+        die("HEAD tree differs from the plan's head tree")
+    if tree_dirty(repo):
+        die("working tree is dirty (the verdict could not be tied to a commit)")
     sel = (plan["smoke"] if a.set == "smoke" else plan["long"] if a.set == "long"
            else plan["smoke"] + plan["long"])
     timers = {e["path"]: e.get("timer_s", 0) for e in plan["long"]}
@@ -243,33 +384,46 @@ def cmd_run(a):
     if a.set != "all":
         other = plan["long"] if a.set == "smoke" else plan["smoke"]
         not_run = [{"path": e["path"], "reason": "outside --set %s" % a.set} for e in other]
-    os.makedirs(a.out_dir, exist_ok=True)
+    try:
+        os.makedirs(a.out_dir, exist_ok=True)
+    except OSError as e:
+        die("cannot create out-dir %s: %s" % (a.out_dir, e))
     recp = os.path.join(a.out_dir, "record.json")
-    rec = {"schema": 1, "plan_sha256": plan["plan_sha256"], "set": a.set, "status": "running",
+    rec = {"schema": 1, "plan_sha256": plan["plan_sha256"], "code": code, "set": a.set, "status": "running",
            "verdict": "RUNNING", "landing_claim": "none", "results": [], "not_run": not_run,
            "unmapped": plan["unmapped"],
            "coverage": "partial" if (plan["unmapped"] or not_run) else "all-listed-units"}
 
     def save():
         rec["deterministic_sha256"] = det_hash(rec)
-        write_atomic(recp, json.dumps(rec, sort_keys=True, indent=1) + "\n")
+        try:
+            write_atomic(recp, json.dumps(rec, sort_keys=True, indent=1) + "\n")
+        except OSError as e:
+            die("cannot write record: %s" % e)
 
     if not sel:
         rec["status"], rec["verdict"] = "complete", "EMPTY"
         save()
         print("EMPTY: no unit selected (never a pass)")
         return 3
+    for sg in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sg, on_signal)
     save()
-    for i, u in enumerate(sel, 1):
-        if not os.path.isfile(os.path.join(repo, u)):
-            rec["status"], rec["verdict"] = "complete", "BLIND"
+    try:
+        for i, u in enumerate(sel, 1):
+            if not os.path.isfile(os.path.join(repo, u)):
+                rec["status"], rec["verdict"] = "complete", "BLIND"
+                save()
+                die("planned unit missing from repo: %s" % u)
+            timer = max(a.unit_timeout, timers.get(u, 0))
+            r = run_unit(repo, u, timer, os.path.join(a.out_dir, "%02d.log" % i))
+            r["path"] = u
+            rec["results"].append(r)
             save()
-            die("planned unit missing from repo: %s" % u)
-        timer = max(a.unit_timeout, timers.get(u, 0))
-        r = run_unit(repo, u, timer, os.path.join(a.out_dir, "%02d.log" % i))
-        r["path"] = u
-        rec["results"].append(r)
-        save()
+    except Interrupted as e:
+        save()  # status stays "running": check reports INCOMPLETE (exit 4), never a pass
+        print("INTERRUPTED (signal %d): record left INCOMPLETE" % (e.code - 128), file=sys.stderr)
+        return e.code
     bad = [r for r in rec["results"] if r["verdict"] != "PASS"]
     rec["status"] = "complete"
     rec["verdict"] = "FAIL" if bad else ("SMOKE-PASS" if a.set == "smoke" else "PASS")
@@ -279,33 +433,76 @@ def cmd_run(a):
     return 1 if bad else 0
 
 
-def cmd_check(a):
+def load_record(path):
     try:
-        with open(a.record, encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             rec = json.load(f)
-        keys = ("plan_sha256", "set", "results", "not_run", "unmapped", "status", "verdict",
-                "deterministic_sha256")
-        if not isinstance(rec, dict) or any(k not in rec for k in keys):
-            raise ValueError("missing field")
-        if rec["status"] not in ("running", "complete"):
-            raise ValueError("bad status")
+    except (OSError, ValueError) as e:
+        die("record unreadable or malformed: %s" % e)
+    keys = ("schema", "plan_sha256", "code", "set", "results", "not_run", "unmapped", "coverage",
+            "landing_claim", "status", "verdict", "deterministic_sha256")
+    if not isinstance(rec, dict) or any(k not in rec for k in keys):
+        die("record unreadable or malformed: missing field")
+    ok = (isinstance(rec["code"], dict) and rec["set"] in SETS and isinstance(rec["results"], list)
+          and isinstance(rec["not_run"], list) and isinstance(rec["unmapped"], list)
+          and all(isinstance(x, str) for x in rec["unmapped"]) and isinstance(rec["status"], str)
+          and isinstance(rec["verdict"], str) and isinstance(rec["coverage"], str)
+          and isinstance(rec["landing_claim"], str) and isinstance(rec["plan_sha256"], str)
+          and all(isinstance(r, dict) and isinstance(r.get("path"), str) and isinstance(r.get("verdict"), str)
+                  and isinstance(r.get("rc"), int) and not isinstance(r.get("rc"), bool) for r in rec["results"])
+          and all(isinstance(x, dict) for x in rec["not_run"]))
+    if not ok:
+        die("record unreadable or malformed: bad field type")
+    return rec
+
+
+def cmd_check(a):
+    rec = load_record(a.record)
+    try:
         h = det_hash(rec)
-    except (OSError, ValueError, KeyError, TypeError) as e:
+    except (KeyError, TypeError, ValueError) as e:
         die("record unreadable or malformed: %s" % e)
     if h != rec["deterministic_sha256"]:
         die("record hash mismatch (edited)")
+    if rec["landing_claim"] != "none":
+        die("record claims landing_claim %r (this tool only ever records none)" % rec["landing_claim"])
+    derived = "partial" if (rec["unmapped"] or rec["not_run"]) else "all-listed-units"
+    if rec["coverage"] not in COVERAGES or rec["coverage"] != derived:
+        die("record coverage %r does not match its unmapped/not_run lists (derived %s)" % (rec["coverage"], derived))
+    if rec["status"] not in ("running", "complete"):
+        die("record status %r unknown" % rec["status"])
+    info = "coverage=%s unmapped=%d not_run=%d landing_claim=%s" % (
+        rec["coverage"], len(rec["unmapped"]), len(rec["not_run"]), rec["landing_claim"])
     if rec["status"] != "complete":
-        print("INCOMPLETE: runner did not finish (overdue, never a pass)")
+        print("INCOMPLETE: runner did not finish (overdue, never a pass) %s" % info)
         return 4
-    if rec["verdict"] in ("FAIL", "BLIND", "EMPTY"):
-        print("%s" % rec["verdict"])
-        return {"FAIL": 1, "BLIND": 2, "EMPTY": 3}[rec["verdict"]]
-    print("%s landing_claim none" % rec["verdict"])
+    v, res = rec["verdict"], rec["results"]
+    if v not in VERDICTS:
+        die("record verdict %r is not one of %s" % (v, ",".join(VERDICTS)))
+    if v == "BLIND":
+        print("BLIND %s" % info)
+        return 2
+    if v == "EMPTY":
+        if res:
+            die("record says EMPTY but has results")
+        print("EMPTY %s" % info)
+        return 3
+    allpass = bool(res) and all(r["verdict"] == "PASS" and r["rc"] == 0 for r in res)
+    if v == "FAIL":
+        if not res or allpass:
+            die("record says FAIL but no result failed")
+        print("FAIL %s" % info)
+        return 1
+    if not allpass:
+        die("record says %s but its results are empty or contain a non-PASS row" % v)
+    if (v == "SMOKE-PASS") != (rec["set"] == "smoke"):
+        die("record verdict %s does not match set %s" % (v, rec["set"]))
+    print("%s %s" % (v, info))
     return 0
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan")
     p.add_argument("--repo", required=True)
@@ -323,7 +520,13 @@ def main():
     c = sub.add_parser("check")
     c.add_argument("record")
     a = ap.parse_args()
-    sys.exit({"plan": cmd_plan, "run": cmd_run, "check": cmd_check}[a.cmd](a))
+    try:
+        rc = {"plan": cmd_plan, "run": cmd_run, "check": cmd_check}[a.cmd](a)
+    except SystemExit:
+        raise
+    except Exception as e:  # fail closed: an unexpected error is BLIND (2), never a traceback with exit 1
+        die("internal error (%s): %s" % (type(e).__name__, e))
+    sys.exit(rc)
 
 
 if __name__ == "__main__":
