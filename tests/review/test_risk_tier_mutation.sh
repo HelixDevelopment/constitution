@@ -36,7 +36,7 @@ mut "diff takes lowest tier not highest" 'if t > best[0]:' 'if best[0] < 0 or t 
 mut "path takes first match not highest" 'max(hits, key=lambda h: h[0])' 'hits[0]'
 mut "empty diff is not BLIND"            'raise Blind("empty diff")' 'return "T0", "", "empty", 0'
 mut "dotdot path accepted"               'if any(seg in ("", "..") for seg in p.split("/")):' 'if any(seg == "" for seg in p.split("/")):'
-mut "absolute path accepted"             'or p.startswith("/"):' ':'
+mut "backslash path accepted"            'or "\\" in p' ''
 mut "malformed map tier accepted"        'f[1] not in TIERS or ' ''
 mut "input order leaks (no sort)"        'paths = sorted({norm(p.strip()) for p in paths if p.strip()})' 'paths = list(dict.fromkeys(norm(p.strip()) for p in paths if p.strip()))[::-1] if False else [norm(p.strip()) for p in paths if p.strip()]'
 mapmut "Jev scripts row removed (data)"  '^scripts/jev/\*\*'

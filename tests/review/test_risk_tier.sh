@@ -32,12 +32,13 @@ done < "$GOLD"
 [ "$(tier_of 'docs/notes.md')" = T0 ] && ok "control: docs-only is T0" || bad "control: docs-only is not T0"
 
 # 3. BLIND, never a tier
-for case_ in empty blank nul dotdot abs missingfile; do
+for case_ in empty blank nul dotdot abs backslash missingfile; do
   case "$case_" in
     empty)  out="$(printf '' | run - 2>&1)"; rc=$?;;
     blank)  out="$(printf '\n  \n' | run - 2>&1)"; rc=$?;;
     nul)    out="$(printf 'docs/a\0b\n' | run - 2>&1)"; rc=$?;;
     dotdot) out="$(printf 'docs/../../etc/x\n' | run - 2>&1)"; rc=$?;;
+    backslash) out="$(printf 'docs\\a.md\n' | run - 2>&1)"; rc=$?;;
     abs)    out="$(printf '/etc/passwd\n' | run - 2>&1)"; rc=$?;;
     missingfile) out="$(run --paths-file /nonexistent/zz 2>&1)"; rc=$?;;
   esac
@@ -49,7 +50,7 @@ out="$(RISK_TIER_MAP="$badmap" run - <<<'docs/a.md' 2>&1)"; rc=$?; rm -f -- "$ba
 
 pw=0
 # 4. Jev decision-layer, gate, calibration, threshold, ledger, hook, release, security, host-safety => T3 even beside docs
-for p in scripts/jev/jev-calibrate.sh scripts/jev/systemd/jev-calibrate.timer tests/jev/test_x.sh docs/jev/a.md \
+for p in scripts/jev/bootstrap.sh tests/jev/bootstrap_x.sh scripts/jev/jev-calibrate.sh scripts/jev/systemd/jev-calibrate.timer tests/jev/test_x.sh docs/jev/a.md \
          config/jev-thresholds.json scripts/gates/cm_x.sh scripts/hooks/guard-x.sh scripts/lib/lib_calibrate_rows.sh \
          scripts/gates/gate_ledger_deferrals.tsv scripts/release/release_all.sh tests/security/t.sh \
          docs/host_limits/x.md scripts/lib/safe_rm.sh config/gate_env_allowlist.tsv docs/operator_decisions/jev-thresholds.md; do
@@ -61,7 +62,8 @@ done
 h1="$(for i in 1 2 3; do while IFS=$'\t' read -r id exp paths; do case "$id" in '#'*|'') continue;; esac; tr ' ' '\n' <<<"$paths" | run -; done < "$GOLD" | sha256sum; done | sort -u | wc -l)"
 [ "$h1" = 1 ] && ok "3 runs give identical output" || bad "runs differ ($h1 distinct)"
 a="$(printf 'docs/a.md\nscripts/x.sh\ntests/t.sh\n' | run -)"; b="$(printf 'tests/t.sh\ndocs/a.md\nscripts/x.sh\n' | run -)"
-[ "$a" = "$b" ] && ok "input order does not change output" || bad "input order changes output"
+c="$(printf 'scripts/gates/b.sh\nscripts/gates/a.sh\n' | run -)"; d="$(printf 'scripts/gates/a.sh\nscripts/gates/b.sh\n' | run -)"
+[ "$a" = "$b" ] && [ "$c" = "$d" ] && ok "input order does not change output (ties included)" || bad "input order changes output"
 
 # 6. the map and the tool are themselves T3 (a PR editing the map is judged by the base map: see guide)
 [ "$(tier_of 'config/review_risk_tiers.tsv')" = T3 ] && ok "map file edit is T3" || bad "map file edit is not T3"
