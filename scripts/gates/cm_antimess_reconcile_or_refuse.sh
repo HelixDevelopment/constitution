@@ -51,7 +51,10 @@
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
 #   0 PASS. 1 FAIL — at least one row's disposition is undecidable. 2 BLIND —
-#   the catalogue is unreadable or the control needle saw nothing (never PASS).
+#   the catalogue is unreadable, the control needle saw nothing, or a deferral
+#   registry that EXISTS cannot be loaded by lib/deferrals_load.sh (unreadable or
+#   dangling baseline, symlinked / unreadable deferrals.d, bad fragment); a root
+#   with no registry at all counts as zero deferral rows (never PASS on BLIND).
 #   3 SKIP — no catalogue exists (latent binding, §11.4.96).
 #
 # ── Cross-references ─────────────────────────────────────────────────────────
@@ -110,8 +113,15 @@ if grep -qF -e "$neg_needle" "$catalogue" 2>/dev/null; then
     exit 1
 fi
 
-_defl_rows="$("${here}/lib/deferrals_load.sh" "${root}/scripts/gates")" \
-    || { echo "${GATE}: BLIND — deferral registry not loadable via ${here}/lib/deferrals_load.sh (see message above)" >&2; exit 2; }
+# No baseline file and no deferrals.d at all = a project with no deferral registry = ZERO rows (as before S8, where
+# an absent file only meant "no owner resolvable"). A registry that EXISTS (baseline, dangling link or fragment dir)
+# must load, or the gate is BLIND (exit 2).
+_defl_rows=""
+if [ -e "${root}/scripts/gates/gate_ledger_deferrals.tsv" ] || [ -L "${root}/scripts/gates/gate_ledger_deferrals.tsv" ] \
+   || [ -e "${root}/scripts/gates/deferrals.d" ] || [ -L "${root}/scripts/gates/deferrals.d" ]; then #MUT-ABSENT
+    _defl_rows="$("${here}/lib/deferrals_load.sh" "${root}/scripts/gates")" \
+        || { echo "${GATE}: BLIND — deferral registry not loadable via ${here}/lib/deferrals_load.sh (see message above)" >&2; exit 2; }
+fi
 
 rows=0
 fails=0

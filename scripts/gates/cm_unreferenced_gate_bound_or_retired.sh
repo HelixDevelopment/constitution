@@ -196,7 +196,10 @@ TMP=$(mktemp -d 2>/dev/null) || { echo "REFUSE: store_UNREADABLE — mktemp fail
 trap 'rm -rf "$TMP"' EXIT INT TERM HUP
 # S8: the DEFAULT deferral registry is read through the loader (baseline file + deferrals.d fragments); a loader
 # failure refuses (exit 2) with the loader's message. A --deferrals path is read as given.
-if [ "$_defl_default" = 1 ] && [ -x "$SELF_DIR/lib/deferrals_load.sh" ]; then
+if [ "$_defl_default" = 1 ]; then
+    if [ ! -x "$SELF_DIR/lib/deferrals_load.sh" ]; then #MUT-LDR
+        printf 'REFUSE: store_UNREADABLE — deferral loader missing or not executable: %s\n' "$SELF_DIR/lib/deferrals_load.sh"; exit 2
+    fi
     if "$SELF_DIR/lib/deferrals_load.sh" "$GATES_DIR" > "$TMP/gate_ledger_deferrals.tsv"; then
         DEFERRALS="$TMP/gate_ledger_deferrals.tsv"
     else

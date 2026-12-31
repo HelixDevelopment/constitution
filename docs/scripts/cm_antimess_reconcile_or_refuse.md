@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-07T23:30:00Z |
+| Last modified | 2026-12-31T16:30:00Z |
 | Status | active |
 | Anchor | §11.4.233(C) |
 | Script | `scripts/gates/cm_antimess_reconcile_or_refuse.sh` |
@@ -36,6 +36,7 @@ Asserts every catalogued anti-mess invariant carries a DECIDABLE reconcile-or-re
 ## Edge cases
 
 - An `owned-by:` owner that names nothing is FAIL: it is the refusal that never happens.
+- Deferral rows are read through `scripts/gates/lib/deferrals_load.sh` (baseline file plus `deferrals.d` fragments). A root with no registry at all (no baseline file, no `deferrals.d`) counts as zero deferral rows, so a project without a registry keeps its pre-loader verdicts; a registry that exists but cannot be loaded (dangling baseline, symlinked or unreadable `deferrals.d`, bad fragment) is BLIND, exit 2.
 - A row whose condition text IS the detector's name is FAIL — the detector cannot be wrong about its own title, so the row states nothing checkable.
 
 ## Honest boundary

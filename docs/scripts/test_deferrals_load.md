@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-31 |
-| Last modified | 2026-12-31T00:00:00Z |
+| Last modified | 2026-12-31T16:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 Test of `scripts/gates/lib/deferrals_load.sh` (the deferral registry loader of speed wave S8) and of the four gates that read through it. It is executed, never sourced. Exit 0 only when every case holds.
 
 ## Prerequisites
-bash, awk, find, sort, git, mktemp. All scratch is under one `mktemp -d` root removed on exit. The L12 cases copy `scripts/gates` (about 13 MB) into that root and run three gates there, `nice -n 15`.
+bash, awk, find, sort, git, mktemp. All scratch is under one `mktemp -d` root removed on exit. The L12 cases copy `scripts/gates` (about 13 MB) into that root and run the gates there, `nice -n 15`; the L16 and gate-mutant cases copy the whole `scripts` tree (about 73 MB) once. Allow a few minutes.
 
 ## Usage examples
 ```bash
@@ -34,6 +34,9 @@ nice -n 15 tests/gates/test_deferrals_load.sh
 - L10: header-only and empty baselines are legal (exit 0).
 - L11: an unreadable or symlinked fragment gives exit 2 with a message on stderr.
 - L12: with a symlinked fragment in a fixture copy of the gates, the ratchet, reconciled, unreferenced and antimess gates each exit 2 and show the loader message.
+- L14: a symlinked `deferrals.d`, a mode-000 `deferrals.d`, a regular file named `deferrals.d` and a dangling-symlink baseline each give exit 2 with the loader message; one mutant per check (and a failing `find`) is detected.
+- L15: a fragment row is SEEN by each switched gate: ratchet (rc 1 without the row, rc 0 with it), antimess (owner unresolved, then resolved), reconciled (output changes).
+- L16: the unreferenced-gate fingerprint changes when a fragment row is added or edited; gate mutants M5 (constant hash), M6 (baseline read instead of the loaded rows), M7 (antimess greps the baseline), M8 (loader presence check dropped) are each detected.
 - L13: the `--fingerprint` of the unreferenced-gate sweep is identical across two runs.
 
 ## Related scripts
