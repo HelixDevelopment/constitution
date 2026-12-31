@@ -54,4 +54,10 @@ mut "absent --pr not BLIND"             'if a.pr is not None and a.pr not in bes
 mut "malformed line skipped"            'die("journal line %d is not JSON" % n)' 'continue'
 mut "claim needs no owner"              'if a.claim and not (a.claims_dir and a.owner):' 'if False:'
 mut "all PRs printed with --pr"         'if a.pr is not None and pr != a.pr:' 'if False:'
+mut "claim file not creatable not BLIND" 'die("claim file in %s not creatable: %s" % (real, e))' 'return False, "UNKNOWN"'
+mut "unreadable claim shows own name"   'return False, "UNKNOWN"' 'return False, owner'
+mut "__doc__ guard dropped"             '(__doc__ or "")' '__doc__'
+mut "surrogate check dropped"           'journal line %d holds invalid text' 'x'
+mut "claim kept when print fails"       'os.unlink(cpath)  # N2-print' 'pass'
+mut "claim kept when write fails"       'os.unlink(path)  # N2-write' 'pass'
 [ $fails -eq 0 ] && { echo "ALL PASS"; exit 0; } || { echo "$fails FAILED"; exit 1; }

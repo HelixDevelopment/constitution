@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-31 |
-| Last modified | 2026-12-31T14:37:49Z |
+| Last modified | 2026-12-31T14:58:56Z |
 | Status | active |
 | Status summary | Task guide for `scripts/review/next_action.py`. |
 | Authority | Work package S11 of the review and delivery speed plan; tooling only, relaxes no rule. |
@@ -21,6 +21,7 @@
 - [Use](#use)
 - [State table](#state-table)
 - [Claims](#claims)
+- [Which round to record](#which-round-to-record)
 - [Honest limits](#honest-limits)
 
 ## What it is for
@@ -44,6 +45,8 @@ Latest event of the highest round decides: first_commit, fix_end, base_merge →
 The printer takes the highest round of a PR. Record `merged` and `parity_done` at the PR's current highest round (the round of its last review or fix event); a lower round loses to the older higher-round event and the PR would keep showing a stale action.
 
 ## Honest limits
+- A lone surrogate in the journal is BLIND (exit 2). If the action line cannot be written (full or closed stdout) or the claim file cannot be written, the claim just made is removed and the exit is 2, so no claim exists that the caller did not see.
+- Wait states are claimable and `--claim` without `--pr` claims all open PRs; this is intended and matches the Claims section above.
 - Unknown event, malformed, empty or unreadable journal → BLIND (exit 2), no action printed.
 - `precheck_end` does not carry the receipt colour either; the action text says "if receipt GREEN dispatch review, else fix" and leaves the decision to the reader.
 - Unreadable inputs (non-UTF-8 or unreadable journal, claims dir that cannot be created, missing git) are BLIND exit 2.

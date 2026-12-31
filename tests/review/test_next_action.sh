@@ -122,6 +122,40 @@ python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/oc" >/dev/null 2>&1; [ 
 # F12: newlines in item are sanitised to one output line
 printf '{"event":"precheck_end","item":"a\\nb","pr":7,"round":1,"t":"2026-12-30T10:00:00Z"}\n' >"$W/nl.jsonl"
 [ "$(python3 -I "$NA" --journal "$W/nl.jsonl" | wc -l)" = 1 ] && ok "F12 item newline sanitised" || bad "F12 newline"
+# ---- review round 2 (N1..N3) ----
+# N1: a lone surrogate in the journal is BLIND exit 2, no traceback, no claim left behind
+printf '{"event":"precheck_end","item":"a\\ud800b","pr":7,"round":1,"t":"2026-12-30T10:00:00Z"}\n' >"$W/n1.jsonl"
+out="$(python3 -I "$NA" --journal "$W/n1.jsonl" --claim --claims-dir "$W/n1c" --owner o 2>&1)"; rc=$?
+n=0; [ -d "$W/n1c" ] && n=$(ls -A "$W/n1c" | wc -l)
+[ $rc -eq 2 ] && ! printf '%s' "$out" | grep -q Traceback && [ "$n" = 0 ] && ok "N1 lone surrogate BLIND, no claim" || bad "N1 surrogate (rc=$rc claims=$n out=$out)"
+# N2: stdout cannot take the line -> exit 2 and the claim is removed (caller never saw it)
+j="$W/n2.jsonl"; : >"$j"; mk "$j" precheck_end
+python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/n2c" --owner o >/dev/full 2>/dev/null; rc=$?
+n=0; [ -d "$W/n2c" ] && n=$(ls -A "$W/n2c" | wc -l)
+[ $rc -eq 2 ] && [ "$n" = 0 ] && ok "N2 print failure removes the claim" || bad "N2 stdout (rc=$rc claims=$n)"
+# N2: claim write fails (file size limit 0) -> exit 2 and no half-written claim
+( ulimit -f 0; python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/n2d" --owner o >/dev/null 2>&1 ); rc=$?
+n=0; [ -d "$W/n2d" ] && n=$(ls -A "$W/n2d" | wc -l)
+[ $rc -eq 2 ] && [ "$n" = 0 ] && ok "N2 claim write failure removes the claim" || bad "N2 write (rc=$rc claims=$n)"
+# N3: claim file not creatable (read-only claims dir) is BLIND
+if [ "$(id -u)" != 0 ]; then
+  mkdir -p "$W/n3ro"; chmod 500 "$W/n3ro"
+  out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/n3ro" --owner o 2>&1)"; rc=$?; chmod 700 "$W/n3ro"
+  [ $rc -eq 2 ] && printf '%s' "$out" | grep -q "not creatable" && ! printf '%s' "$out" | grep -q Traceback && ok "N3 uncreatable claim file BLIND" || bad "N3 uncreatable (rc=$rc out=$out)"
+fi
+# N3: empty / unreadable existing claim file shows owner UNKNOWN, claimed=no
+python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/n3c" --owner first >/dev/null
+f="$(ls "$W/n3c" | head -1)"; : >"$W/n3c/$f"
+out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/n3c" --owner second)"
+printf '%s' "$out" | grep -q "claimed=no owner=UNKNOWN" && ok "N3 empty claim file shows UNKNOWN" || bad "N3 empty (out=$out)"
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$W/n3c/$f"
+  out="$(python3 -I "$NA" --journal "$j" --claim --claims-dir "$W/n3c" --owner second)"; chmod 600 "$W/n3c/$f"
+  printf '%s' "$out" | grep -q "claimed=no owner=UNKNOWN" && ok "N3 unreadable claim file shows UNKNOWN" || bad "N3 unreadable (out=$out)"
+fi
+# N3: __doc__ guard: python3 -OO strips docstrings; the printer must still run
+out="$(python3 -OO -I "$NA" --journal "$j" 2>&1)"; rc=$?
+[ $rc -eq 0 ] && printf '%s' "$out" | grep -q "action=dispatch-review " && ok "N3 works under python3 -OO" || bad "N3 -OO (rc=$rc out=$out)"
 # printer latency (measured, 200 PRs); reported, trend only
 j="$W/big.jsonl"; : >"$j"; for p in $(seq 1 200); do mk "$j" review_end "$p"; done
 s=$(date +%s%N); python3 -I "$NA" --journal "$j" >/dev/null; e=$(date +%s%N)

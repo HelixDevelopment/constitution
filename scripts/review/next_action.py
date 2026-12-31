@@ -69,6 +69,10 @@ def load(path):
         for k, ty in (("pr", int), ("round", int), ("t", str), ("event", str)):
             if not isinstance(r.get(k), ty) or isinstance(r.get(k), bool):
                 die("journal line %d: %s missing or wrong type" % (n, k))
+        try:
+            json.dumps(r, ensure_ascii=False).encode("utf-8")
+        except UnicodeEncodeError:
+            die("journal line %d holds invalid text (lone surrogate)" % n)
         r["_ts"] = parse_t(r["t"])
         r["_n"] = n
         rows.append(r)
@@ -122,14 +126,21 @@ def claim(cdir, r, owner):
     except FileExistsError:
         try:
             with open(path, encoding="utf-8") as f:
-                return False, str(json.load(f).get("owner", "UNKNOWN"))
+                return False, str(json.load(f).get("owner", "UNKNOWN")), None
         except (OSError, ValueError, AttributeError):
-            return False, "UNKNOWN"
+            return False, "UNKNOWN", None
     except OSError as e:
         die("claim file in %s not creatable: %s" % (real, e))
-    with os.fdopen(fd, "w") as f:
-        f.write(json.dumps({"owner": owner, "state": state}) + "\n")
-    return True, owner
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps({"owner": owner, "state": state}) + "\n")
+    except OSError as e:
+        try:
+            os.unlink(path)  # N2-write
+        except OSError:
+            pass
+        die("claim file %s not writable: %s" % (path, e))
+    return True, owner, path
 
 
 def main():
@@ -146,6 +157,7 @@ def main():
     if a.pr is not None and a.pr not in best:
         die("no events for PR %d" % a.pr)
     todo = []
+    cpath = None
     for pr in sorted(best):
         if a.pr is not None and pr != a.pr:
             continue
@@ -162,9 +174,22 @@ def main():
         line = "pr=%d item=%s round=%d event=%s action=%s %s" % (
             r["pr"], item, r["round"], r["event"], act, text)
         if a.claim:
-            won, holder = claim(a.claims_dir, r, a.owner)
+            won, holder, cpath = claim(a.claims_dir, r, a.owner)
             line += " claimed=%s owner=%s" % ("yes" if won else "no", " ".join(holder.split()))
-        print(line, flush=True)
+        try:
+            print(line, flush=True)
+        except (OSError, UnicodeError) as e:
+            # the caller never saw this line: a claim made for it must not be left behind
+            if a.claim and cpath:
+                try:
+                    os.unlink(cpath)  # N2-print
+                except OSError:
+                    pass
+            try:
+                os.dup2(os.open(os.devnull, os.O_WRONLY), 1)  # no second failure at interpreter exit
+            except OSError:
+                pass
+            die("cannot write the action line: %s" % e)
 
 if __name__ == "__main__":
     main()
