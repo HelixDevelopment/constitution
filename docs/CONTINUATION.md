@@ -2,15 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 29 |
+| Revision | 30 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-30T18:56:00Z |
+| Last modified | 2026-12-31T13:30:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
 ## Table of contents
 
+- [REV 30 note — 2026-12-31 (current truth, wins over the REV 28 text and older)](#rev-30-note--2026-12-31-current-truth-wins-over-the-rev-28-text-and-older)
 - [REV 28 note — 2026-12-30 (final resume point, wins over the REV 27 text and older)](#rev-28-note--2026-12-30-final-resume-point-wins-over-the-rev-27-text-and-older)
 - [REV 27 note — 2026-12-30 (decisions and resume point, wins over older text)](#rev-27-note--2026-12-30-decisions-and-resume-point-wins-over-older-text)
 - [REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)](#rev-26-note--2026-12-27-current-truth-wins-over-the-rev-24-text-below-where-they-differ)
@@ -54,6 +55,10 @@
 - [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history--2026-12-04-2200-utc-con-583-fc_timer-selftest--two-root-causes-both-fixed)
 
 
+## REV 30 note — 2026-12-31 (current truth, wins over the REV 28 text and older)
+
+**Corrections (read first):** (a) `main` = `41de729ff`: PR #177 (the V74 changelog entry) and PR #178 (the promote-heading fix) merged 2026-12-31, parity 8/8 upstreams. (b) Step 6 of the REV 27 resume recipe named the wrong stale files and the wrong engine; the corrected text is in that step. (c) The recent-work validation is re-run on the new head in clone `const-v74-r4` (started about 14:3x CET); its result is not yet recorded. (d) Remaining open steps, in order: retest, `--record-retest-evidence`, fill the two `FILL:` placeholders in the V74 CHANGELOG entry (topology gaps and the open bar item list; write every id in full, replace the placeholder, do not append), operator-only items, cut.
+
 ## REV 28 note — 2026-12-30 (final resume point, wins over the REV 27 text and older)
 
 **REV 28 corrections (read first):** (a) PRs #171 (`7fe7f92ad`, decisions), #174 (`d9de7ebaa`, known reds and the ratchet raise 19 -> 142, CON-2014), #172 (`b9e232029`, done-claims proposal) and #173 (`5cc2d1a14`, speed-waves plan) are MERGED on `main` (merge commits). PR #175 (the three red docs gates) is MERGED as `a4042bad9`, parity exit 0 on all 8 upstreams (re-verify with `scripts/sync/verify_upstream_parity.sh`). (b) The three red docs gates are DECIDED by the operator: "Fix by PR before the tag" (PR #175); the "PROPOSED, not decided" wording below is superseded. (c) The ratchet raise 19 -> 142 is ACCEPTED as one recorded raise and landed in #174; the V74 CHANGELOG MUST list the 142 undocumented scripts as owed (follow-up `CON-PENDING-V74-KNOWN-REDS-N1`): an explicit pre-tag step. (d) The 36 unguarded done-claims: final operator answer "List as owed in changelog"; no tracker change; the custody sweep stays FAIL at the tag; the proposal doc landed in #172; the changelog lists them as owed. (e) Pending operator-only items: see the list in the decisions file, "Operator-only items still open".
@@ -80,7 +85,7 @@ Written on vehicle `task/v74-decisions-continuation` (Roadmap-Item `CON-PENDING-
 3. `scripts/run_full_suite.sh --preflight`; `scripts/release/lib/require_independent_digests.sh`; `scripts/run_full_suite.sh --verify-manifest` in a throwaway clone (not combinable with other flags); `scripts/badges/compute_badges.sh --check`.
 4. Guarded retest: `scripts/full_suite/run_full_suite_guarded.sh` with `HEAVY_SUITE_ENTRY='bash scripts/run_full_suite.sh'`, `HEAVY_SUITE_SLOTS=2`, args `--include-heavy --jobs auto`, one run per log, keep the full log.
 5. `bash scripts/release/release_all.sh --record-retest-evidence <log>`; commit the evidence (`docs/qa/release-evidence/retest-latest.json`). `--record-retest-evidence` needs a clean tree with HEAD equal to the log's head, so nothing may be committed between the retest and this record step. If the suite exits 13, the engine writes `docs/qa/release-evidence/retest-topology-gaps.txt`; the tag gate reads it, and the changelog lists every topology gap.
-6. The V74 changelog lists the 36 done-claims as owed (17 Fixed Bugs + 1 Feature, 9 Ready-for-testing Bugs, 9 Completed Tasks), the 142 undocumented scripts (script-docs ratchet ceiling raised 19 -> 142), as explicit pre-tag steps (the 142 follow-up is `CON-PENDING-V74-KNOWN-REDS-N1`). The three red docs gates are fixed by PR #175 (merged), not listed. OWED before the fresh validation: the CONTINUATION HTML/PDF twins and the Issues/Fixed twins are stale (`cm_docs_composite_sync` FAILs with 4 pre-existing violations on `main`: Issues.html, Fixed.html, CONTINUATION.html, CONTINUATION.pdf). Regenerate them with `scripts/render/render-governance-twins.sh` in a throwaway clone first, or list them as owed in the changelog (follow-up `CON-PENDING-RESUME-FINAL-N1`).
+6. The V74 changelog lists the 36 done-claims as owed (17 Fixed Bugs + 1 Feature, 9 Ready-for-testing Bugs, 9 Completed Tasks), the 142 undocumented scripts (script-docs ratchet ceiling raised 19 -> 142), as explicit pre-tag steps (the 142 follow-up is `CON-PENDING-V74-KNOWN-REDS-N1`). The three red docs gates are fixed by PR #175 (merged), not listed. Stale document twins (REV 30 correction): the `cm_docs_composite_sync` gate is mtime-based (`-ot`), so its stale set varies per fresh clone (HTML twins of Issues, Fixed, Fixed_Summary, README or similar), not a fixed list. The sanctioned exporter is `scripts/testing/export_docs_formats.sh` (run with `DOCS_EXPORT=1`). `scripts/render/render-governance-twins.sh` renders only the five governance carriers and is a no-op while `formats_export=false`, so it does NOT regenerate these twins. Stale twins are listed OWED in the V74 changelog entry and are not regenerated by a PR (follow-up `CON-PENDING-RESUME-FINAL-N1`).
 7. Operator tokens (by variable name, in `~/api_keys.sh`) and the cut authorisation; then `bash scripts/release/release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"`; message the operator at tag time; after the tag the operator runs, from a terminal, `bash scripts/release/release_all.sh --confirm-manual-qa helixconstitution-v74 --reviewer <id> --what <text>`; the release gates need the resulting `docs/qa/release-evidence/engine-written-qa-approval.txt` with real `approved-by:` and `decision:` lines, which only that operator command writes; then speed waves S1a to S14 (plan `docs/superpowers/plans/2026-12-30-speed-waves-post-v74.md`; nothing else until V75 materials).
 
 ## REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)
