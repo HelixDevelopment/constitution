@@ -1010,6 +1010,7 @@ scripts/multitrack/test_multitrack_work_binding_submodule_db.sh	sh	entry	default
 scripts/multitrack/test_ruler_suite_discovery.sh	sh	entry	default	bash	-	auto
 scripts/pr/selftest.sh	sh	entry	heavy	bash	-	auto
 scripts/pr/selftest_mutations.sh	sh	entry	heavy	bash	-	auto
+scripts/review/mutation_plan.py	py	excluded	-	-	-	reason: library: unwired speed-plan tool (plan, run, check) exercised by tests/review/test_mutation_plan.sh; not a test entry point
 scripts/scheduled-work-engine	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/scheduled-work-engine/test/live_smoke.sh	sh	entry	heavy	bash	-	auto
 scripts/scheduled-work-engine/test/meta_mutation.sh	sh	entry	heavy	bash	-	auto
