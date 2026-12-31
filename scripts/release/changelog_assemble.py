@@ -26,9 +26,16 @@ file order. `apply` replaces only the text between the two marker comments in th
 Exit: 0 ok, 1 invalid fragment / stale block, 2 usage error, 3 BLIND (no fragments), 4 IO error (unreadable or
 unwritable directory / changelog). A caller must tell 3 from 4: BLIND may be accepted as "nothing to do", IO never.
 
+Duplicates are possible, never silent loss: this tool does not promise "never duplicates". Known cases (F2): (1) a fragment whose
+bullet equals a hand-written bullet in Unreleased is skipped by `apply` (the hand bullet is the one published), so it is not
+published a second time by the block and a later release may publish the fragment's text again once the hand bullet has
+moved; (2) if `consume` rewrote the changelog but crashed before deleting the fragments, a retry sees the promoted bullet
+without its markers (stripped) and `apply` adds it again to Unreleased, so the next release lists it twice. Both are visible
+in review; neither loses text.
+
 Already-released fragments: a fragment whose bullet (whole lines, ending at a bullet boundary) already appears inside a
 generated marker block that a promotion moved into a release section, or in hand text of Unreleased outside its own
-block, is skipped by `apply`, so a retry after the promotion never re-adds it. Older hand-written release bullets never
+block, is skipped by `apply`, so a retry after the promotion (before `consume` stripped the markers) does not re-add it. Older hand-written release bullets never
 match, so a new fragment equal to an old bullet is still released. `consume` rewrites the changelog (stripping the
 promotion's markers) first and only then deletes such fragments.
 """
@@ -209,12 +216,15 @@ def searchable(lines, hid):
 
 def present(lines, ok, seq):
     """True when seq occurs as consecutive WHOLE lines inside `ok` and the bullet ends there (the next line is not an
-    indented continuation of a longer bullet)."""
+    indented continuation of a longer bullet, also after blank lines)."""
     n = len(seq)
     for i in range(len(lines) - n + 1):
         if lines[i:i + n] != seq or not all(k in ok for k in range(i, i + n)):
             continue
-        nxt = lines[i + n] if i + n < len(lines) else ""
+        j = i + n
+        while j < len(lines) and lines[j] == "":      # a bullet may continue after blank lines (F1)
+            j += 1
+        nxt = lines[j] if j < len(lines) else ""
         if nxt.startswith("  "):
             continue
         return True

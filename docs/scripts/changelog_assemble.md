@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-31 |
-| Last modified | 2026-12-31T15:20:37Z |
+| Last modified | 2026-12-31T20:35:37Z |
 | Status | active |
 
 ## Table of contents
@@ -46,7 +46,7 @@ two marker comments inside the Unreleased section and never touches hand-written
 
 | Status | Meaning |
 | --- | --- |
-| `0` | ok (apply is idempotent; a fragment whose bullet is already inside a promoted marker block of a release section (or in hand text of Unreleased) is skipped, so a retry never duplicates; older hand-written release bullets never match, so a new fragment equal to an old bullet is still released) |
+| `0` | ok (apply is idempotent; a fragment whose bullet is already inside a promoted marker block of a release section (or in hand text of Unreleased) is skipped, so a plain retry does not duplicate (but see Evidence and limits: duplicates are possible in two documented cases); older hand-written release bullets never match, so a new fragment equal to an old bullet is still released) |
 | `1` | invalid or duplicate fragment, stale block, damaged markers, or not exactly one Unreleased section |
 | `2` | usage error |
 | `3` | BLIND: no fragments (an empty set is never read as an empty changelog); a caller may accept it as "nothing to do" |
@@ -78,6 +78,16 @@ See the pull request body for the measured figures. The assembled output is NOT 
 hand-written CHANGELOG sections: history was never written in fragments. `config/generated_artifacts.tsv` does not
 declare `CHANGELOG.md`, which is only partly generated. The S5 dependency of the plan (the twin rule) is moot
 after the S5 drop: the tool never reads or writes twins.
+
+## Known limits: duplicates (follow-up F2)
+
+The tool does NOT promise "never duplicates"; it promises no silent loss. Two cases produce a visible duplicate:
+(1) a fragment whose bullet equals a hand-written bullet in Unreleased is skipped by `apply` (the hand bullet is published)
+and, once that hand bullet has moved on, the fragment text can be published again by a later release; (2) when `consume`
+rewrote the changelog (markers stripped) but crashed before deleting the fragments, a retry of `apply` no longer sees the
+promoted bullet inside a marker block and adds it to Unreleased again, so the next release lists it twice. Tests
+`F2a`/`F2b` in `test_changelog_assemble.sh` pin both. A bullet that continues after a blank line (`- a`, blank, `  more`)
+is matched as a whole: a one-line fragment equal to its first paragraph is not taken for it (follow-up F1).
 
 ## Related scripts
 
