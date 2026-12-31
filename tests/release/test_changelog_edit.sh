@@ -25,6 +25,8 @@ ok()  { PASS=$((PASS+1)); printf 'PASS %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf 'FAIL %s\n' "$1"; }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected [$3], got [$2])"; fi; }
 first_heading() { grep -m1 '^## ' "$1"; }
+# locale-independent prefix check: echoes $2 when heading of $1 starts with it, else the heading itself
+heading_prefix() { local h; h="$(first_heading "$1")"; if [[ "$h" == "$2"* ]]; then printf '%s' "$2"; else printf '%s' "$h"; fi; }
 
 # a changelog shaped like the real one: prose first, then releases newest-first, Unreleased in the middle
 mk() {
@@ -51,7 +53,7 @@ EOF
 C1="$W/c1"; mk "$C1"
 python3 "$TOOL" promote "$C1" helixconstitution-v73.6 "PROVISIONAL pre-release" helixconstitution-v73.7 2026-12-04 \
     && ok "promote exits 0" || bad "promote failed"
-check "the first ## heading is the released tag" "$(first_heading "$C1" | cut -c1-30)" "## helixconstitution-v73.6 — 2"
+check "the first ## heading is the released tag" "$(heading_prefix "$C1" "## helixconstitution-v73.6 — 2")" "## helixconstitution-v73.6 — 2"
 case "$(cat "$C1")" in
     *"introductory prose that must survive"*) ok "the preamble before the first heading is preserved" ;;
     *) bad "the preamble was lost" ;;
@@ -83,7 +85,7 @@ case "$(cat "$C3")" in
     *"toward helixconstitution-v73.9"*) ok "handover renamed the cycle to the requested version" ;;
     *) bad "handover did not rename the cycle" ;;
 esac
-check "handover did not disturb the first heading" "$(first_heading "$C3" | cut -c1-30)" "## helixconstitution-v73.5 — 2"
+check "handover did not disturb the first heading" "$(heading_prefix "$C3" "## helixconstitution-v73.5 — 2")" "## helixconstitution-v73.5 — 2"
 
 # --- 4. a changelog with NO release heading is refused (nothing to anchor against) ---
 C4="$W/c4"; printf '# C\n\n## Unreleased — 2026-12-04 — x\n\n- y\n' >"$C4"
@@ -118,7 +120,7 @@ EOF2
 python3 "$TOOL" promote "$C6" helixconstitution-v74 "release" helixconstitution-v75 2026-12-31 >/dev/null 2>&1
 check "promote keeps the -pre-2 heading" "$(grep -c '^## helixconstitution-v74-pre-2' "$C6")" "1"
 check "promote keeps the -pre-1 heading" "$(grep -c '^## helixconstitution-v74-pre-1' "$C6")" "1"
-check "promote makes the exact tag first" "$(first_heading "$C6" | cut -c1-26)" "## helixconstitution-v74 —"
+check "promote makes the exact tag first" "$(heading_prefix "$C6" "## helixconstitution-v74 —")" "## helixconstitution-v74 —"
 v74body="$(awk '/^## helixconstitution-v74 — /{f=1;next} /^## /{f=0} f' "$C6")"
 case "$v74body" in *VERIFIED-DONE*|*pre-one*) bad "V74 section must not carry pre-release text";; *) ok "V74 section carries no pre-release text";; esac
 case "$v74body" in *"v74 real notes"*) ok "V74 section keeps its own notes";; *) bad "V74 section lost its own notes";; esac

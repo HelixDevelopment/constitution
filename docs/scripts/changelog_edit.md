@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-31T12:00:00Z |
+| Last modified | 2026-12-31T13:21:30Z |
 | Status | active |
 
 ## Table of contents
@@ -12,6 +12,7 @@
 - [Overview](#overview)
 - [Prerequisites](#prerequisites)
 - [Usage](#usage)
+  - [Heading match rule (exact tag, never a prefix)](#heading-match-rule-exact-tag-never-a-prefix)
 - [Exit codes / failure contract](#exit-codes-failure-contract)
 - [Edge cases](#edge-cases)
 - [Internal behaviour](#internal-behaviour)
