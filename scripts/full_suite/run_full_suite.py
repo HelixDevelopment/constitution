@@ -6001,6 +6001,13 @@ def main(argv):
             name = x.split("=", 1)[0]
             shown = name if name in known_options() else None
             raise Fatal(2, f"unknown arg: {shown}" if shown else "unknown or unexpected argument (not echoed: it may hold a value)")
+    # CACHE-ADAPTER hook (S12): refused here, with the other argument checks, before identity/topology/resume work. The release path
+    # (a --include-heavy retest, section 11.4.40) never takes part in a cache or affected-set observation: it is the full, fresh
+    # retest and nothing may even look like it was shortened.
+    if heavy and (cache_mode != "off" or affected_base):
+        raise Fatal(2, "the release path (--include-heavy) refuses --cache and --affected-base: a release retest is complete and fresh (section 11.4.40)")
+    if affected_base and cache_mode == "off":
+        raise Fatal(2, "--affected-base needs --cache shadow or --cache verify (it only adds an observation to the cache adapter)")
     if not os.path.isdir(root):
         raise Fatal(2, f"no such root: {root}")
     ROOT = root
@@ -6311,17 +6318,14 @@ def main(argv):
     global CACHE_AD
     # CACHE-ADAPTER hook (S12): the release path (a --include-heavy retest, section 11.4.40) never takes part in a cache or
     # affected-set observation: it is the full, fresh retest and nothing may even look like it was shortened.
-    if heavy and (cache_mode != "off" or affected_base):
-        raise Fatal(2, "the release path (--include-heavy) refuses --cache and --affected-base: a release retest is complete and fresh (section 11.4.40)")
-    if affected_base and cache_mode == "off":
-        raise Fatal(2, "--affected-base needs --cache shadow or --cache verify (it only adds an observation to the cache adapter)")
     changed_paths = None
     if affected_base:
         # tracked changes against the ref plus untracked files; an unresolvable ref is a usage error, never a silent no-base run
         if git(root, "rev-parse", "--verify", "-q", affected_base + "^{commit}", check=False).strip() == "":
             raise Fatal(2, f"--affected-base {affected_base!r} does not resolve to a commit")
+        # --no-renames: a rename out of a declared input must list the OLD path too (the default lists only the new one)
         changed_paths = [x for x in (
-            git(root, "diff", "--name-only", "-z", affected_base, "--").split("\0")
+            git(root, "diff", "--name-only", "--no-renames", "-z", affected_base, "--").split("\0")
             + git(root, "ls-files", "-o", "--exclude-standard", "-z").split("\0")) if x]
     CACHE_AD = load_cache_adapter(here, cache_mode, cache_dir, root, outdir)  # CACHE-ADAPTER hook
     CACHE_AD.set_changed(changed_paths)  # CACHE-ADAPTER hook (S12): None = no base, nothing recorded

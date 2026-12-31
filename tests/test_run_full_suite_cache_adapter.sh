@@ -385,5 +385,15 @@ gitc "$R4" checkout -q -- data/a.txt; printf 'n\n' > "$R4/data/new.txt"   # only
 rr4 a_un --cache shadow --cache-dir "$T/a_cache3" --affected-base HEAD
 grep -q 'would-run=2 would-skip=0' "$T/a_un.txt" && ok "affected shadow: an untracked file inside a declared input makes both units would-run" || ko "affected shadow untracked file: $(grep 'affected\[' "$T/a_un.txt")"
 
+rm -f "$R4/data/new.txt"
+gitc "$R4" mv data/a.txt moved_a.txt   # a RENAME out of a declared input: git lists only the new path unless told otherwise
+rr4 a_rn --cache shadow --cache-dir "$T/a_cache3" --affected-base HEAD
+grep -q 'would-run=2 would-skip=0' "$T/a_rn.txt" && ok "affected shadow: a rename out of a declared input makes both units would-run (--no-renames)" || ko "affected shadow rename: $(grep 'affected\[' "$T/a_rn.txt")"
+gitc "$R4" mv moved_a.txt data/a.txt
+rr4 a_snap --snapshot --cache shadow --cache-dir "$T/a_cache4" --affected-base HEAD
+[ "$RC" = 2 ] && grep -q 'affected-base cannot be combined with --snapshot' "$T/a_snap.txt" && [ ! -s "$T/a_snap/results.jsonl" ] && ok "--affected-base with --snapshot is refused (exit 2), no unit ran" || ko "--snapshot with --affected-base (rc $RC)"
+rr4 a_esc --cache shadow --cache-dir "$T/a_cache5" --affected-base HEAD --include-heavy
+[ "$RC" = 2 ] && [ ! -s "$T/a_esc/results.jsonl" ] && ok "release path with cache flags still refused (exit 2)" || ko "release path accepted cache flags (rc $RC)"
+
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ]

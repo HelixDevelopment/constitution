@@ -988,6 +988,68 @@ class Affected(Base):  # S12: affected-set prediction, observation only (CON-PEN
         out = []; b.finish(out.append)
         self.assertEqual(len(out), 1)
 
+    # ---- review F187-1/2/4: shapes of a false would-skip, each its own test (RED before the fix)
+    def pred(self, inputs, changed, mutants=None, extra=None):
+        ent = {"inputs": inputs}
+        if mutants is not None:
+            ent["mutants"] = mutants
+        ent.update(extra or {})
+        m = {"schema": 1, "units": {"tests/test_a.sh": ent}}
+        a = self.ad("shadow", imap=m)
+        a.set_changed(changed)
+        return a, a.affected_prediction(self.unit("tests/test_a.sh"))
+
+    def test_whole_repo_input_dot_any_change_is_would_run(self):
+        self.assertEqual(self.pred(["."], ["other.txt"])[1][0], "would-run")
+
+    def test_whole_repo_input_dot_slash_any_change_is_would_run(self):
+        self.assertEqual(self.pred(["./"], ["other.txt"])[1][0], "would-run")
+
+    def test_changed_ancestor_of_declared_input_is_would_run(self):  # submodule pointer bump
+        self.assertEqual(self.pred(["submodules/x/lib"], ["submodules/x"])[1][0], "would-run")
+
+    def test_changed_sibling_of_declared_input_stays_would_skip(self):
+        self.assertEqual(self.pred(["submodules/x/lib"], ["submodules/xy"])[1][0], "would-skip")
+
+    def test_input_escaping_root_is_would_run(self):
+        self.assertEqual(self.pred(["../out"], ["other.txt"])[1][0], "would-run")
+
+    def test_absolute_input_is_would_run(self):
+        self.assertEqual(self.pred(["/etc/passwd"], ["other.txt"])[1][0], "would-run")
+
+    def test_exact_file_input_changed_is_would_run(self):  # kills: dropping the exact-file match in _covers
+        self.assertEqual(self.pred(["data/in1.txt"], ["data/in1.txt"])[1], ("would-run", "input-changed"))
+
+    def test_mutant_changed_is_would_run(self):  # kills: ignoring mutants
+        self.assertEqual(self.pred(["data/"], ["mut/m.txt"], mutants=["mut/m.txt"])[1], ("would-run", "input-changed"))
+
+    def test_uncacheable_entry_is_would_run(self):  # kills: ignoring uncacheable
+        self.assertEqual(self.pred(["data/"], ["other.txt"], extra={"uncacheable": True})[1], ("would-run", "inputs-unknown"))
+
+    def test_non_string_input_is_would_run(self):  # kills: dropping the non-string input check
+        self.assertEqual(self.pred(["data/", 7], ["other.txt"])[1], ("would-run", "inputs-unknown"))
+
+    def test_string_mutants_value_is_would_run_and_record_is_appended(self):
+        a, p = self.pred(["data/"], ["other.txt"], mutants="mut/m.txt")
+        self.assertEqual(p[0], "would-run")
+        self.run_unit(a, "tests/test_a.sh")
+        self.assertEqual(a.errors, 0)
+        self.assertEqual(self.report(a)[0]["affected"], "would-run")
+
+    def test_non_list_mutants_of_other_types_are_would_run(self):
+        for bad in ({"a": 1}, 5, True):
+            self.assertEqual(self.pred(["data/"], ["other.txt"], mutants=bad)[1][0], "would-run", bad)
+
+    def test_prediction_fault_never_prevents_the_record(self):
+        a = self.ad()
+        a.set_changed(["other.txt"])
+        a.affected_prediction = lambda u: (_ for _ in ()).throw(RuntimeError("boom"))
+        self.run_unit(a, "tests/test_a.sh")
+        r = self.report(a)
+        self.assertEqual(len([x for x in r if x.get("unit")]), 1)
+        self.assertEqual(r[0]["affected"], "would-run")
+        self.assertEqual(r[0]["affected_basis"], "prediction-fault")
+
     def test_poisoned_cache_entry_is_rejected_and_reported(self):
         self.run_unit(self.ad(), "tests/test_a.sh", "FAIL")
         cp = os.path.join(self.cache, "chain.jsonl")

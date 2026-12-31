@@ -536,13 +536,24 @@ class CacheAdapter:
 
     @staticmethod
     def _covers(inp, changed):
+        """True when a changed path affects a declared input: equal, inside it, or an ANCESTOR of it (a submodule pointer bump
+        changes `submodules/x` while the declared input is `submodules/x/lib`). The whole repository (`.`, `./`) is affected by any change."""
         n = os.path.normpath(inp)
-        return changed == n or changed.startswith(n + os.sep)
+        if n == ".":
+            return True
+        return changed == n or changed.startswith(n + os.sep) or n.startswith(changed + os.sep)
+
+    @staticmethod
+    def _inside_root(rel):
+        n = os.path.normpath(rel)
+        return not (os.path.isabs(rel) or n == ".." or n.startswith(".." + os.sep))
 
     def affected_prediction(self, u):
-        """-> (prediction, basis). Sound by construction: would-skip ONLY for a unit with a declared input list, whose own script
-        and declared inputs/mutants are all untouched. Anything unknown is would-run (the traced input map is owed:
-        CON-PENDING-SPEED-S12-INPUTMAP, so with the shipped empty map every unit would run)."""
+        """-> (prediction, basis). Would-skip ONLY for a unit with a declared input list of root-relative string paths, a list-typed
+        mutants value, whose own script and declared inputs/mutants are all untouched by the changed paths (equal, inside, or an
+        ancestor of a declared path counts as touched). Anything this function cannot classify is would-run. Limits: the changed set
+        omits git-ignored files (--exclude-standard), so an ignored file inside a declared input is invisible; the traced input map is
+        owed (CON-PENDING-SPEED-S12-INPUTMAP), so with the shipped empty map every unit would run."""
         if self.changed is None:
             return "would-run", "no-base"
         if self.imap is None:
@@ -550,10 +561,13 @@ class CacheAdapter:
         if os.path.normpath(u["path"]) in self.changed:
             return "would-run", "self-change"
         ent = self.imap.get("units", {}).get(u["path"])
-        if ent is None or ent.get("uncacheable") or not isinstance(ent.get("inputs"), list):
+        if not isinstance(ent, dict) or ent.get("uncacheable") or not isinstance(ent.get("inputs"), list):
             return "would-run", "inputs-unknown"
-        paths = list(ent["inputs"]) + (ent.get("mutants") or [])
-        if not all(isinstance(x, str) and x for x in paths):
+        muts = ent.get("mutants") or []
+        if not isinstance(muts, list):
+            return "would-run", "inputs-unknown"
+        paths = list(ent["inputs"]) + muts
+        if not all(isinstance(x, str) and x and self._inside_root(x) for x in paths):
             return "would-run", "inputs-unknown"
         if any(self._covers(i, c) for i in paths for c in self.changed):
             return "would-run", "input-changed"
@@ -602,7 +616,10 @@ class CacheAdapter:
                     with self._lock:
                         self.disagree += 1
             if self.changed is not None:
-                pred, why = self.affected_prediction(u)
+                try:
+                    pred, why = self.affected_prediction(u)
+                except Exception:  # noqa: BLE001 -- a prediction fault must never drop the unit's record
+                    pred, why = "would-run", "prediction-fault"
                 rec["affected"], rec["affected_basis"], rec["affected_agree"] = pred, why, None
                 if pred == "would-skip" and verdict in STORED:
                     rec["affected_agree"] = verdict == "PASS"  # a skipped unit is presumed PASS; a fresh FAIL is the finding
