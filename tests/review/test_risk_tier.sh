@@ -15,6 +15,91 @@ run() { python3 -I "$RT" "$@"; }                      # args; stdin passes throu
 tier_of() { printf '%s\n' "$@" | run - 2>/dev/null | cut -f1; }
 [ -f "$RT" ] || { echo "FAIL: tool missing: $RT"; exit 1; }
 
+# 0. generated checks over the map (one python process; also run alone by the mutation suite via RISK_TIER_SECTION=rows)
+rows_check() {
+  RT_PATH="$RT" RT_ROOT="$ROOT" RT_MAP="$RISK_TIER_MAP" RT_SHADOW="$HERE/fixtures/risk_tier_shadowed_rows.txt" python3 -I - <<'PY'
+import importlib.util, os, re, subprocess, sys
+rt, root, mapfile, shadow = (os.environ[k] for k in ("RT_PATH", "RT_ROOT", "RT_MAP", "RT_SHADOW"))
+spec = importlib.util.spec_from_file_location("risk_tier_ut", rt); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+fails = 0
+def bad(msg):
+    global fails
+    fails += 1
+    print("  " + msg)
+tracked = [f for f in subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True).stdout.decode("utf-8", "surrogateescape").split("\0") if f]
+rules = m.parse_map(open(mapfile, encoding="utf-8").read())
+base = [l.split("\t") for l in open(os.path.join(root, "config/review_risk_tiers.tsv"), encoding="utf-8").read().splitlines() if l.strip() and not l.startswith("#")]
+t3 = [f[0] for f in base if f[1] == "T3"]
+rxs = {g: m.glob_re(g) for g in t3}
+cis = {g: re.compile(rxs[g].pattern, re.IGNORECASE) for g in t3}
+def synth(g):
+    out = []
+    for a, b, c in (("d/", "d/x", "x"), ("", "x", "x")):
+        out.append(g.replace("**/", a).replace("**", b).replace("*", c))
+    return out
+def unique(g, cand):
+    return rxs[g].match(cand) and not any(h != g and cis[h].match(cand) for h in t3)
+reps, shadowed = {}, []
+for g in t3:
+    pool = [f for f in tracked if rxs[g].match(f)] + synth(g)
+    r = next((c for c in pool if unique(g, c)), None)
+    if r is None:
+        shadowed.append(g)
+    else:
+        reps[g] = r
+doc = set(l.rstrip("\n") for l in open(shadow, encoding="utf-8") if l.strip() and not l.startswith("#"))
+for g, r in reps.items():
+    got = m.classify([r], rules)[0]
+    if got != "T3":
+        bad("T3 row lowered or lost: %s (representative %s is %s)" % (g, r, got))
+for g in shadowed:
+    if g not in doc:
+        bad("T3 row has no unique representative and is not documented: %s" % g)
+for g in sorted(doc):
+    if g in reps:
+        bad("documented as shadowed but has a representative: %s" % g)
+    elif g not in t3:
+        bad("documented row is not a T3 row of the map: %s" % g)
+for g in ("scripts/**/*credential*", ".claude/**", "progressive/**", "carriers/**", "groups/**", "scripts/validation/**",
+          "scripts/verify-all-constitution-rules.sh", "config/custody*", "scripts/review/**", "tests/pr/**"):
+    if g not in reps:
+        bad("named row has no representative: %s" % g)
+print("  rows: %d T3 rows, %d with a representative, %d documented shadowed" % (len(t3), len(reps), len(shadowed)))
+# hook dependencies derived from the registered hook sources must all be T3 (depth 1: files named by a repo-relative
+# token in a hook source; tokens that are computed at run time cannot be derived: see docs/scripts/risk_tier.md)
+tset = set(tracked)
+tok = re.compile(r"[A-Za-z0-9_@%+=:,./${}\-]*[A-Za-z0-9_.\-]+\.(?:sh|py|json|tsv|list|ya?ml|txt|conf|sha256|js)\b")
+seeds = [f for f in tracked if (f.startswith("scripts/hooks/") and not os.path.basename(f).startswith("test_"))
+         or f in ("scripts/context/context_hook.py", "scripts/context/context_hook.sh")]
+deps = set(seeds)
+for f in seeds:
+    try:
+        txt = open(os.path.join(root, f), encoding="utf-8", errors="replace").read()
+    except OSError:
+        continue
+    for mt in tok.finditer(txt):
+        t = re.sub(r"^\$\{?[A-Za-z_]+\}?/", "", mt.group(0))
+        d = os.path.dirname(f)
+        for c in (t, os.path.normpath(os.path.join(d, t)), os.path.normpath(os.path.join(d, "..", "..", t)),
+                  os.path.normpath(os.path.join(d, "..", t)), os.path.join(d, os.path.basename(t))):
+            if c in tset and not c.startswith(("docs/", "tests/")) and not os.path.basename(c).startswith("test_"):
+                deps.add(c)
+                break
+if len(deps) < 30 or "scripts/context/router.py" not in deps:
+    bad("hook dependency derivation looks blind (%d files)" % len(deps))
+low = [(d, m.classify([d], rules)[0]) for d in sorted(deps)]
+for d, t in low:
+    if t != "T3":
+        bad("hook dependency is %s, not T3: %s" % (t, d))
+print("  hook dependencies derived: %d files" % len(deps))
+sys.exit(1 if fails else 0)
+PY
+}
+if [ "${RISK_TIER_SECTION:-}" = rows ]; then
+  rows_check; exit $?
+fi
+rows_check && ok "every T3 row has a T3 representative; hook dependencies are T3" || bad "T3 row representatives or hook dependencies"
+
 # 1. golden table (>= 40 historical diffs)
 n=0; wrong=0
 while IFS=$'\t' read -r id exp paths; do
@@ -44,7 +129,7 @@ for case_ in empty blank nul dotdot abs backslash missingfile; do
   esac
   if [ "$rc" -eq 2 ] && [[ "$out" == BLIND* ]] && ! grep -qE '^T[0-3]' <<<"$out"; then ok "BLIND on $case_"; else bad "BLIND on $case_ (rc=$rc out=$out)"; fi
 done
-badmap="$(mktemp)"; printf 'docs/**\tT9\tbad\n' > "$badmap"
+badmap="$(mktemp)"; printf 'zz_unmatched/**\tT9\tbad\ndocs/**\tT0\tprose\n' > "$badmap"
 out="$(RISK_TIER_MAP="$badmap" run - <<<'docs/a.md' 2>&1)"; rc=$?; rm -f -- "$badmap"
 [ "$rc" -eq 2 ] && [[ "$out" == BLIND* ]] && ok "BLIND on malformed map" || bad "BLIND on malformed map (rc=$rc)"
 
@@ -152,7 +237,7 @@ out="$(cd "$FX" && python3 -I "$RT" --map "$FX/config/review_risk_tiers.tsv" --d
 out="$(cd "$FX" && python3 -I "$RT" --map-from-git nosuchref --diff "$C1" "$C2" 2>&1)"; rc=$?
 [ "$rc" -eq 2 ] && [[ "$out" == BLIND*"git cat-file failed"* ]] && ok "BLIND on unknown --map-from-git ref" || bad "map ref failure: rc=$rc $out"
 out="$(cd "$FX" && python3 -I "$RT" --map-from-git "$C1" --diff nosuchref "$C2" 2>&1)"; rc=$?
-[ "$rc" -eq 2 ] && [[ "$out" == BLIND*"git diff failed"* ]] && ok "BLIND on unknown --diff ref" || bad "diff ref failure: rc=$rc $out"
+[ "$rc" -eq 2 ] && [[ "$out" == BLIND*"git rev-parse failed"* ]] && ok "BLIND on unknown --diff ref" || bad "diff ref failure: rc=$rc $out"
 out="$(cd "$FXD" && python3 -I "$RT" --map-from-git "$C1" --diff "$C1" "$C2" 2>&1)"; rc=$?
 [ "$rc" -eq 2 ] && [[ "$out" == BLIND*"git cat-file failed"* ]] && ok "BLIND outside a git repository" || bad "outside repo: rc=$rc $out"
 # renames: both sides listed (a gate renamed into docs stays T3)
@@ -183,6 +268,66 @@ out="$(cd "$FX" && python3 -I "$RT" --map-from-git "$C1" --diff --stat "$C2" 2>&
 [ "$rc" -eq 2 ] && [[ "$out" == BLIND*"unusable ref"* ]] && ok "BLIND on an option-like --diff ref" || bad "option-like ref: rc=$rc $out"
 out="$(cd "$FX" && python3 -I "$RT" --map-from-git=--stat --diff "$C1" "$C2" 2>&1)"; rc=$?
 [ "$rc" -eq 2 ] && [[ "$out" == BLIND*"unusable ref"* ]] && ok "BLIND on an option-like --map-from-git ref" || bad "option-like map ref: rc=$rc $out"
+
+# 12. --diff arguments must be commits: a non-ref second argument is never read as a path (N2)
+out="$(cd "$FX" && python3 -I "$RT" --map-from-git "$C1" --diff HEAD docs 2>&1)"; rc=$?
+[ "$rc" -eq 2 ] && [[ "$out" == BLIND* ]] && ok "BLIND on --diff HEAD docs (a path, not a ref)" || bad "--diff HEAD docs: rc=$rc $out"
+out="$(cd "$FX" && python3 -I "$RT" --map-from-git "$C1" --diff HEAD~1 '^HEAD~2' 2>&1)"; rc=$?
+[ "$rc" -eq 2 ] && [[ "$out" == BLIND* ]] && ok "BLIND on --diff HEAD~1 ^HEAD~2 (an exclusion, not a commit)" || bad "--diff exclusion ref: rc=$rc $out"
+out="$(cd "$FX" && python3 -I "$RT" --map-from-git "$C1" --diff "$(fxg rev-parse "$C2^{tree}")" "$C3" 2>&1)"; rc=$?
+[ "$rc" -eq 2 ] && [[ "$out" == BLIND* ]] || bad "--diff with a tree id: rc=$rc $out"
+out="$(cd "$FX" && python3 -I "$RT" --map-from-git "$C1" --diff HEAD~3 HEAD 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && ok "control: --diff with symbolic commit refs still works" || bad "control symbolic refs: rc=$rc $out"
+
+# 13. empty values and input sources (N3): never a silent fallback
+for case_ in mapempty gitempty pathsempty diffempty bothsrc nosrc badsrc diffpaths envempty; do
+  case "$case_" in
+    mapempty)   out="$(cd "$FX" && printf 'docs/a.md\n' | python3 -I "$RT" --map "" - 2>&1)"; rc=$?; want=64;;
+    gitempty)   out="$(cd "$FX" && printf 'docs/a.md\n' | python3 -I "$RT" --map-from-git "" - 2>&1)"; rc=$?; want=64;;
+    pathsempty) out="$(cd "$FX" && python3 -I "$RT" --paths-file "" </dev/null 2>&1)"; rc=$?; want=64;;
+    diffempty)  out="$(cd "$FX" && python3 -I "$RT" --diff "" HEAD </dev/null 2>&1)"; rc=$?; want=64;;
+    bothsrc)    out="$(cd "$FX" && printf 'docs/a.md\n' | python3 -I "$RT" --paths-file /dev/null - 2>&1)"; rc=$?; want=64;;
+    nosrc)      out="$(cd "$FX" && python3 -I "$RT" </dev/null 2>&1)"; rc=$?; want=64;;
+    badsrc)     out="$(cd "$FX" && python3 -I "$RT" docs/a.md </dev/null 2>&1)"; rc=$?; want=64;;
+    diffpaths)  out="$(cd "$FX" && python3 -I "$RT" --paths-file /dev/null --diff HEAD~1 HEAD </dev/null 2>&1)"; rc=$?; want=64;;
+    envempty)   out="$(printf 'docs/a.md\n' | RISK_TIER_MAP= python3 -I "$RT" - 2>&1)"; rc=$?; want=2;;
+  esac
+  if [ "$rc" -eq "$want" ] && ! grep -qE '^T[0-3]' <<<"$out"; then ok "rc $want on $case_"; else bad "$case_: rc=$rc (want $want) out=$out"; fi
+done
+out="$(printf 'docs/a.md\n' | python3 -I "$RT" --map /nonexistent/zz.tsv - 2>&1)"; rc=$?
+[ "$rc" -eq 2 ] && [[ "$out" == BLIND*"cannot read"* ]] && ok "BLIND on a missing --map file" || bad "missing map file: rc=$rc $out"
+out="$(printf 'docs/a.md\n' | RISK_TIER_MAP=/nonexistent/zz.tsv python3 -I "$RT" - 2>&1)"; rc=$?
+[ "$rc" -eq 2 ] && [[ "$out" == BLIND* ]] && ok "BLIND on a missing RISK_TIER_MAP file" || bad "missing env map: rc=$rc $out"
+
+# 14. matching robustness (N4): case, depth, prose extensions, newline paths
+pm=0
+for pair in scripts/Gates/x.sh:T3 scripts/lib/Safe_rm.sh:T3 scripts/x/MyLedger.tsv:T3 Scripts/Gates/x.sh:T3 config/sub/x_gate.json:T3 config/a/b/secret.json:T3 \
+            config/a/b/release_x.conf:T3 config/a/safe_rm.list:T3 config/a/b/c/credential.txt:T3 README.sh:T3 CHANGELOG.py:T3 README:T3 \
+            README.md:T0 CHANGELOG.docx:T0 README.rst:T0 config/plain.conf:T2; do
+  p="${pair%%:*}"; want="${pair##*:}"
+  [ "$(tier_of "$p")" = "$want" ] || { bad "tier of $p is not $want"; pm=$((pm+1)); }
+done
+[ "$pm" -eq 0 ] && ok "case, depth and prose-extension variants classify as expected"
+fxg commit -q --allow-empty -m c8; C8="$(fxg rev-parse HEAD)"
+printf 'x' > "$FX/$(printf 'docs/a\nb.md')"; fxg add -A; fxg commit -q -m c9; C9="$(fxg rev-parse HEAD)"
+out="$(cd "$FX" && python3 -I "$RT" --map-from-git "$C1" --diff "$C8" "$C9" 2>&1)"; rc=$?
+[ "$rc" -eq 2 ] && [[ "$out" == BLIND* ]] && ok "BLIND on a path containing a newline" || bad "newline path: rc=$rc $out"
+
+# 15. non-UTF-8 paths never crash; exit codes stay within 0/2/64
+out="$(printf 'docs/\377.md\n' | PYTHONIOENCODING=utf-8:strict python3 -I "$RT" - 2>&1)"; rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]; } && ! grep -q Traceback <<<"$out" && ok "non-UTF-8 path on stdin: rc=$rc, no crash" || bad "non-UTF-8 stdin: rc=$rc $out"
+printf 'docs/\377.md\n' > "$FXD/nonutf.txt"
+out="$(PYTHONIOENCODING=utf-8:strict python3 -I "$RT" --paths-file "$FXD/nonutf.txt" 2>&1)"; rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]; } && ! grep -q Traceback <<<"$out" && ok "non-UTF-8 path in --paths-file: rc=$rc, no crash" || bad "non-UTF-8 paths-file: rc=$rc $out"
+printf 'x' > "$FX/$(printf 'scripts/gates/\377g.sh')"; fxg add -A; fxg commit -q -m c10; C10="$(fxg rev-parse HEAD)"
+out="$(cd "$FX" && PYTHONIOENCODING=utf-8:strict python3 -I "$RT" --map-from-git "$C1" --diff "$C9" "$C10" 2>&1)"; rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]; } && ! grep -q Traceback <<<"$out" && ok "non-UTF-8 path in --diff: rc=$rc, no crash" || bad "non-UTF-8 diff: rc=$rc $out"
+
+# 16. the git environment handed to git: system config off, global config discarded (a fake git on PATH records it)
+SHIM="$FXD/shim"; mkdir -p "$SHIM"; REALGIT="$(command -v git)"
+printf '#!/bin/sh\nprintf "%%s|%%s\\n" "${GIT_CONFIG_NOSYSTEM-unset}" "${GIT_CONFIG_GLOBAL-unset}" >> "%s/env.log"\nexec "%s" "$@"\n' "$SHIM" "$REALGIT" > "$SHIM/git"; chmod +x "$SHIM/git"
+(cd "$FX" && PATH="$SHIM:$PATH" python3 -I "$RT" --map-from-git "$C1" --diff "$C2" "$C3" >/dev/null 2>&1)
+if [ -s "$SHIM/env.log" ] && ! grep -qv '^1|/dev/null$' "$SHIM/env.log"; then ok "git runs with GIT_CONFIG_NOSYSTEM=1 and GIT_CONFIG_GLOBAL=/dev/null ($(wc -l < "$SHIM/env.log") calls)"; else bad "git env: $(cat "$SHIM/env.log" 2>/dev/null)"; fi
 
 echo "risk_tier tests: fails=$fails"
 [ "$fails" -eq 0 ]

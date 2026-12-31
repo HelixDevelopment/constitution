@@ -5,8 +5,20 @@
 #        T2 = ordinary scripts, plugins and non-critical config; T3 = gates, Jev decision layer and calibration, hooks, release seam,
 #        security, host safety, governance text, review and landing machinery, full-suite manifests and ledgers, this map and its tool, and anything unknown.
 # The tier labels in tests/review/fixtures/risk_tier_golden.tsv were first written by the implementer and then compared with an independent reviewer's labels (see the notes in that file).
-CHANGELOG.*	T0	prose
-README.*	T0	prose
+CHANGELOG.md	T0	prose
+CHANGELOG.txt	T0	prose
+CHANGELOG.rst	T0	prose
+CHANGELOG.adoc	T0	prose
+CHANGELOG.html	T0	prose
+CHANGELOG.pdf	T0	prose
+CHANGELOG.docx	T0	prose
+README.md	T0	prose
+README.txt	T0	prose
+README.rst	T0	prose
+README.adoc	T0	prose
+README.html	T0	prose
+README.pdf	T0	prose
+README.docx	T0	prose
 tests/**	T1	tests only
 docs/qa/**	T1	evidence records
 docs/operator_decisions/**	T1	binding records
@@ -28,39 +40,39 @@ scripts/release/**	T3	release seam
 tests/release/**	T3	release seam
 scripts/**/*gate*	T3	gates (code and config only; docs mentioning it are prose)
 tests/**/*gate*	T3	gates (code and config only; docs mentioning it are prose)
-config/*gate*	T3	gates (code and config only; docs mentioning it are prose)
+config/**/*gate*	T3	gates (code and config only; docs mentioning it are prose)
 plugins/**/*gate*	T3	gates (code and config only; docs mentioning it are prose)
 scripts/**/*release*	T3	release seam (code and config only; docs mentioning it are prose)
 tests/**/*release*	T3	release seam (code and config only; docs mentioning it are prose)
-config/*release*	T3	release seam (code and config only; docs mentioning it are prose)
+config/**/*release*	T3	release seam (code and config only; docs mentioning it are prose)
 plugins/**/*release*	T3	release seam (code and config only; docs mentioning it are prose)
 scripts/**/*security*	T3	security (code and config only; docs mentioning it are prose)
 tests/**/*security*	T3	security (code and config only; docs mentioning it are prose)
-config/*security*	T3	security (code and config only; docs mentioning it are prose)
+config/**/*security*	T3	security (code and config only; docs mentioning it are prose)
 plugins/**/*security*	T3	security (code and config only; docs mentioning it are prose)
 scripts/**/*secret*	T3	security (code and config only; docs mentioning it are prose)
 tests/**/*secret*	T3	security (code and config only; docs mentioning it are prose)
-config/*secret*	T3	security (code and config only; docs mentioning it are prose)
+config/**/*secret*	T3	security (code and config only; docs mentioning it are prose)
 plugins/**/*secret*	T3	security (code and config only; docs mentioning it are prose)
 scripts/**/*credential*	T3	security (code and config only; docs mentioning it are prose)
 tests/**/*credential*	T3	security (code and config only; docs mentioning it are prose)
-config/*credential*	T3	security (code and config only; docs mentioning it are prose)
+config/**/*credential*	T3	security (code and config only; docs mentioning it are prose)
 plugins/**/*credential*	T3	security (code and config only; docs mentioning it are prose)
 scripts/**/*host_limit*	T3	host safety (code and config only; docs mentioning it are prose)
 tests/**/*host_limit*	T3	host safety (code and config only; docs mentioning it are prose)
-config/*host_limit*	T3	host safety (code and config only; docs mentioning it are prose)
+config/**/*host_limit*	T3	host safety (code and config only; docs mentioning it are prose)
 plugins/**/*host_limit*	T3	host safety (code and config only; docs mentioning it are prose)
 scripts/**/*host_safety*	T3	host safety (code and config only; docs mentioning it are prose)
 tests/**/*host_safety*	T3	host safety (code and config only; docs mentioning it are prose)
-config/*host_safety*	T3	host safety (code and config only; docs mentioning it are prose)
+config/**/*host_safety*	T3	host safety (code and config only; docs mentioning it are prose)
 plugins/**/*host_safety*	T3	host safety (code and config only; docs mentioning it are prose)
 scripts/**/*destructive*	T3	host safety (code and config only; docs mentioning it are prose)
 tests/**/*destructive*	T3	host safety (code and config only; docs mentioning it are prose)
-config/*destructive*	T3	host safety (code and config only; docs mentioning it are prose)
+config/**/*destructive*	T3	host safety (code and config only; docs mentioning it are prose)
 plugins/**/*destructive*	T3	host safety (code and config only; docs mentioning it are prose)
 scripts/**/*safe_rm*	T3	host safety (code and config only; docs mentioning it are prose)
 tests/**/*safe_rm*	T3	host safety (code and config only; docs mentioning it are prose)
-config/*safe_rm*	T3	host safety (code and config only; docs mentioning it are prose)
+config/**/*safe_rm*	T3	host safety (code and config only; docs mentioning it are prose)
 plugins/**/*safe_rm*	T3	host safety (code and config only; docs mentioning it are prose)
 **/security/**	T3	security
 docs/host_limits/**	T3	host safety
@@ -133,7 +145,7 @@ docs/workable_items.db	T3	tracker database
 docs/findings/*_ratchet.tsv	T3	findings ratchet
 docs/dependencies/upstream_forks.tsv	T3	upstream fork register
 scripts/**/*jev*	T3	Jev decision layer (code and config by name)
-config/**/*jev*	T3	Jev decision layer (code and config by name)
+config/**/**/*jev*	T3	Jev decision layer (code and config by name)
 plugins/**/*jev*	T3	Jev decision layer (code and config by name)
 tests/**/*jev*	T3	Jev decision layer (code and config by name)
 skills/**/*jev*	T3	Jev decision layer (code and config by name)
@@ -173,3 +185,19 @@ scripts/workable-items/**	T3	tracker engine (judgement call: conservative T3)
 scripts/setup*.sh	T3	setup/update/install scripts (judgement call: conservative T3)
 scripts/update*.sh	T3	setup/update/install scripts (judgement call: conservative T3)
 scripts/install*.sh	T3	setup/update/install scripts (judgement call: conservative T3)
+scripts/context/**	T3	context router and hooks (hook dependencies: critical surface by derivation)
+config/context/**	T3	context router config (blocking table, hook limits, agent types: critical surface)
+scripts/lib/constitution_layout.sh	T3	hook dependency (sourced by hooks)
+scripts/multitrack/track_branch_label.sh	T3	hook dependency (label guard)
+scripts/multitrack/multitrack_work_binding.sh	T3	hook dependency (work-track binding guard)
+scripts/multitrack/gen_agent_label_defs.sh	T3	hook dependency (agent label types)
+scripts/multitrack/multitrack_cwd_hook.sh	T3	hook (judgement call: cwd hook of the multitrack ruler)
+scripts/action_prefix_lib.sh	T3	hook dependency (action prefix expansion)
+scripts/generate_agent_prefix_commands.sh	T3	hook dependency (action prefix commands)
+scripts/issue_sync.sh	T3	hook dependency (issue sync entry)
+scripts/issue_sync/**	T3	issue sync redaction and visibility (hook dependencies; judgement call: whole directory)
+config/oracle_frozen_evidence_exclusions.tsv	T3	gate input (oracle exclusions)
+scripts/anchors/constitution_generate.py	T3	judgement call: generates the governance carriers
+scripts/testing/sync_governance_twins.sh	T3	judgement call: syncs governance twins
+scripts/audit/zero_findings_sweep.sh	T3	judgement call: zero-findings ratchet input
+scripts/deps_manifest/override_guard.sh	T3	judgement call: override guard

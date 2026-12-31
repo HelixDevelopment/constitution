@@ -2092,8 +2092,8 @@ it to a curated section — never edit this block.
 | [`test_real_row_judged`](test_real_row_judged.md) | The full-suite row `scripts/upstream_forks/tests/test_real_upstream_fork_register.sh` is useful only if the full-suite runner reads its outcome the way the row … |
 | [`test_real_upstream_fork_register`](test_real_upstream_fork_register.md) | Runs `scripts/upstream_forks/check_upstream_fork_register.py --offline` on this repository's real register, citation manifest, item database and TSV. |
 | [`test_render_register`](test_render_register.md) | Hermetic test of `scripts/upstream_forks/render_register.py`. |
-| [`test_risk_tier`](test_risk_tier.md) | Golden table of 48 merged-PR diffs (at least 40 required), unknown path is T3, BLIND cases (empty, blank, NUL, `..`, `.`, whitespace, absolute, missing file, malformed map, git failures), a fixture-git-repo check of `--diff` and `--map-from-git`, one T3 case per protected surface … |
-| [`test_risk_tier_mutation`](test_risk_tier_mutation.md) | Paired mutants applied to scratch copies: the unmutated copies must pass (control) and every mutant (tool and map) must make `test_risk_tier.sh` fail. |
+| [`test_risk_tier`](test_risk_tier.md) | Golden table of 48 merged-PR diffs (at least 40 required, with the independent-review notes as comment lines), unknown path is T3, BLIND cases (empty, blank … |
+| [`test_risk_tier_mutation`](test_risk_tier_mutation.md) | Paired mutants applied to scratch copies: the unmutated copies must pass (control) and every mutant must make `test_risk_tier.sh` fail. |
 | [`test_skill_budget_gate`](test_skill_budget_gate.md) | The behaviour test of [skill_budget_gate](skill_budget_gate.md), written before the change (WP7 of the context-efficiency plan; RED run in … |
 | [`test_skill_budget_gate_mutation`](test_skill_budget_gate_mutation.md) | Paired mutants of [skill_budget_gate](skill_budget_gate.md): each must make [test_skill_budget_gate](test_skill_budget_gate.md) fail, so the test is not … |
 | [`tune_pi_render_budget`](tune_pi_render_budget.md) | This is the **mechanism** that bounds pi's transcript render cost (§11.4.304). |
