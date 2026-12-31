@@ -22,6 +22,8 @@
 #   +14 -0 ...). Classifying them as generated would demand a regeneration marker for a hand
 #   review that legitimately happened. The audit's "generated" label is wrong for those two; the
 #   measurement that produced it counted COMMITS, not writers.
+#   CHANGELOG.md is NOT declared (S7): only the marker block in its Unreleased section is assembled, from changelog.d/
+#   by scripts/release/changelog_assemble.py; the rest is hand-written, so a same-commit-cause rule would misfire.
 #   README.md is a HYBRID: hand-written prose plus two generated sections (the badge row and the
 #   §11.4.57 doc-link table). A same-commit-cause rule on README.md would fire on every prose
 #   edit, so it is not declared here either. Its generated sections are covered by the DECIDABLE

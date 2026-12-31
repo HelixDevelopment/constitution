@@ -45,7 +45,7 @@ _ev_assign_paths() {
 _ev_assign_paths
 # an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it
 if [[ -n ${RUN_START_HEAD+x} ]]; then [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD; fi   # attribute only (a glob over the declare -p text would also read the VALUE); the +x guard keeps it safe under set -u
-EV_GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
+EV_GENERATED_PATH_RE='^(docs/|changelog\.d/[^/]+\.md$|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
 EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""
 declare -A _EVF=(); _EVI=(); _EV_CONTENT=""; _EVR_OUT=""; _EVR_REASON=""; _EV_REL=""; _EV_SHA=""
 
@@ -380,7 +380,7 @@ _ev_commit_checks() { # COMMITTEXT NOSTALE(0|1) LABEL -> 0 ok (_EV_SHA set) ; el
     git -C "$PROJECT_ROOT" merge-base --is-ancestor "$_EV_SHA" HEAD 2>/dev/null; a=$?
     if [ "$a" -eq 1 ]; then _ev_set INVALID "the $label names ${_EV_SHA:0:12}, which is not an ancestor of HEAD"; return 1; fi
     if [ "$a" -ne 0 ]; then _ev_set UNREADABLE "git merge-base failed"; return 1; fi
-    names="$(git -C "$PROJECT_ROOT" diff --name-only "$_EV_SHA..HEAD" 2>/dev/null)" || { _ev_set UNREADABLE "git diff failed"; return 1; }
+    names="$(git -C "$PROJECT_ROOT" diff --name-only --no-renames "$_EV_SHA..HEAD" 2>/dev/null)" || { _ev_set UNREADABLE "git diff failed"; return 1; }
     while IFS= read -r p; do
         [ -n "$p" ] || continue
         if [[ ! "$p" =~ $EV_GENERATED_PATH_RE ]]; then cnt=$((cnt+1)); [ "$cnt" -le 3 ] && changed="$changed ${p}"; fi
