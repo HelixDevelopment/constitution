@@ -2009,6 +2009,18 @@ else
         if [ "$DO_IT" -eq 1 ]; then
             _label="PROVISIONAL pre-release"; [ "$CLASS" = release ] && _label="release"
             [ "$QA_AFTER_TAG" -eq 0 ] || _label="release — $QA_PENDING_TEXT"
+            # Speed wave S7: fragments in changelog.d/ are assembled into the Unreleased section BEFORE the promotion
+            # (so promote collapses them into the release entry) and consumed AFTER it (only what is provably in the
+            # changelog is deleted). Latent: no changelog.d/ or no fragments = nothing happens (rc 2 BLIND is not an error here).
+            _asm="$SCRIPT_DIR/changelog_assemble.py"; _frd="$PROJECT_ROOT/changelog.d"; _frag_used=0
+            if [ -f "$_asm" ] && [ -d "$_frd" ]; then
+                python3 -I "$_asm" apply "$_frd" "$PROJECT_ROOT/$CHANGELOG_REL" >"$RUN_TMP"/frag_apply.log 2>&1; _frc=$?
+                case "$_frc" in
+                    0) _frag_used=1; say "CHANGELOG fragments assembled ($(tail -1 "$RUN_TMP"/frag_apply.log))" ;;
+                    2) say "CHANGELOG fragments: none (changelog.d is empty or unreadable: $(tail -1 "$RUN_TMP"/frag_apply.log))" ;;
+                    *) die 2 "CHANGELOG fragments invalid, release refused: $(tail -1 "$RUN_TMP"/frag_apply.log)" ;;
+                esac
+            fi
             _editor="$SCRIPT_DIR/changelog_edit.py"
             if [ -f "$_editor" ] && python3 "$_editor" promote "$PROJECT_ROOT/$CHANGELOG_REL" \
                     "$TAG" "$_label" "$HANDOVER_TAG" "$(date -u +%Y-%m-%d)"; then
@@ -2016,6 +2028,7 @@ else
             else
                 say "CHANGELOG promotion: WARNING (changelog_edit.py failed; the tagger may refuse)"
             fi
+            [ "$_frag_used" -eq 0 ] || python3 -I "$_asm" consume "$_frd" "$PROJECT_ROOT/$CHANGELOG_REL" >/dev/null 2>&1 || say "CHANGELOG fragments: WARNING (consume failed; fragments are kept, nothing is lost)"
             say "CHANGELOG promoted to '$TAG'"
         else
             say "[dry-run] promote CHANGELOG entry for $TAG"

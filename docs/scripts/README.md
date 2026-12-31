@@ -19,7 +19,7 @@ state.
 | CodeGraph — sanctioned entry points and MCP | 12 |
 | CodeGraph — scope, watch, Lumen and owed-work | 12 |
 | CodeGraph — consumer-project update and sync | 3 |
-| Release and versioning | 8 |
+| Release and versioning | 9 |
 | Documentation sync, exports and badges | 14 |
 | DeepWiki badge | 6 |
 | Multi-track binding, labels and guard hooks | 7 |
@@ -160,6 +160,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | [release_tag](release_tag.md) | Creates one annotated tag named `<PREFIX>-<version>`, with the prefix taken only from `release_prefix.sh`; no prefix literal lives in this file. |
 | [release_publish_gitea](release_publish_gitea.md) | Publishes (creates or updates) a Gitea/Forgejo release for an existing git tag, through the Gitea REST API. |
 | [ensure_release_shim](ensure_release_shim.md) | Gives a project its `scripts/release.sh` — a symlink to the Constitution's release engine, which forwards every argument. |
+| [changelog_assemble](changelog_assemble.md) | Assembles per-change CHANGELOG fragments from `changelog.d/` into the `## Unreleased` section, so concurrent changes do not conflict on `CHANGELOG.md`. |
 | [sync_governance_twins](sync_governance_twins.md) | Regenerates the `.html` + `.pdf` twins of the six root governance documents. |
 
 ## Documentation sync, exports and badges
@@ -1333,6 +1334,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [capture_fc_timer_triplet](capture_fc_timer_triplet.md)
 - [catchset_compare](catchset_compare.md)
 - [cg_fp](cg_fp.md)
+- [changelog_assemble](changelog_assemble.md)
 - [changelog_edit](changelog_edit.md)
 - [check_mutation_anchors](check_mutation_anchors.md)
 - [check_provisional_verification_lines](check_provisional_verification_lines.md)
