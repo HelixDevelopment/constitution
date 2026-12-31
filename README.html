@@ -443,22 +443,21 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 class="title">README</h1>
 </header>
 <h1 id="helix-constitution">Helix Constitution</h1>
-<p><img
-src="https://img.shields.io/badge/version-v74--pre--2-amber?color=ffbf00"
+<p><img src="https://img.shields.io/badge/version-v74-green"
 alt="Version" /> <img
 src="https://img.shields.io/badge/anchors-317-green" alt="Anchors" />
 <img src="https://img.shields.io/badge/groups-12-green" alt="Groups" />
-<img src="https://img.shields.io/badge/gates-365%2F365_paired-green"
+<img src="https://img.shields.io/badge/gates-367%2F367_paired-green"
 alt="Gates" /> <img
-src="https://img.shields.io/badge/mutation__tests-380-green"
+src="https://img.shields.io/badge/mutation__tests-382-green"
 alt="Mutation" /> <img
 src="https://img.shields.io/badge/progressive-332_rules-green"
 alt="Progressive" /> <img
 src="https://img.shields.io/badge/submodules-29%2F29_linked-green"
 alt="Submodules" /> <img
-src="https://img.shields.io/badge/twins-7%2F7_current-green"
+src="https://img.shields.io/badge/twins-6%2F7_current-red"
 alt="Twins" /> <img
-src="https://img.shields.io/badge/readiness-attention-amber?color=ffbf00"
+src="https://img.shields.io/badge/readiness-blocked-red"
 alt="Readiness" /> <a
 href="https://deepwiki.com/HelixDevelopment/constitution"><img
 src="https://img.shields.io/badge/Ask-DeepWiki-6E4AFF"
@@ -705,7 +704,7 @@ triage</a>.</p>
 <tbody>
 <tr>
 <td>Revision</td>
-<td>38</td>
+<td>39</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -713,7 +712,7 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-27T01:00:00Z</td>
+<td>2026-12-31T23:38:25Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -721,8 +720,16 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Status summary</td>
-<td>R34 2026-12-25 (unreleased): context efficiency WP2 (generated L0
-core <code>progressive/core.md</code>, gate
+<td>R35 2027-01-01 (unreleased): badge row recomputed with
+<code>scripts/badges/compute_badges.sh --print</code> at main 41de729ff
+(version v74, gates 367/367, mutation tests 382; Twins 6/7 because the
+CHANGELOG twins are stale: CHANGELOG.html and CHANGELOG.pdf are outside
+the docs-only allow-list (GENERATED_PATH_RE) and are a separate open
+decision (exporter:
+<code>DOCS=CHANGELOG bash scripts/render/render-governance-twins.sh</code>),
+Readiness blocked); README twins regenerated in the same commit; R34
+2026-12-25 (unreleased): context efficiency WP2 (generated L0 core
+<code>progressive/core.md</code>, gate
 <code>CM-CONTEXT-FOOTPRINT-BUDGET</code>); badge row recomputed after
 merging main (gates 362/362, mutation tests 377); R33 2026-12-21
 (unreleased): <code>main</code> 7676d1d9 merged in; the badge computer
