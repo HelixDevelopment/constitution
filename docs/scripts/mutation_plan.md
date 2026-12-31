@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-31 |
-| Last modified | 2026-12-31T18:00:00Z |
+| Last modified | 2026-12-31T18:35:00Z |
 | Status | active |
 
 ## Table of contents
@@ -19,12 +19,12 @@ Enumerates the paired mutation units that cover a change (rules M1 to M5 in the 
 
 ## Usage
 - `plan --repo R (--base REF [--head REF] | --changed-file F) [--manifest M] [--timeouts T]` prints the plan as canonical JSON (`code` with the resolved base and head commit ids, head tree and dirty flag; `smoke`, `long`, `unmapped`, `unclassified`, `plan_sha256`).
-- `run --plan FILE --repo R --out-dir D [--set smoke|long|all] [--unit-timeout S]` runs the selected units one at a time and writes `D/record.json` (atomically, after every unit) and `D/NN.log`. It refuses a stale head or a dirty tree, removes an old record before any refusal and kills each unit's whole process group on every exit path; TERM/INT leave the record INCOMPLETE.
-- `check RECORD` re-validates a record (hash, `landing_claim` none, coverage re-derived, verdict whitelist and consistency with the results) and prints the recorded verdict, coverage, unmapped and not_run counts and landing_claim. `seconds` and `out_sha256` are outside the hash by design.
+- `run --plan FILE --repo R --out-dir D [--set smoke|long|all] [--unit-timeout S]` runs the selected units one at a time and writes `D/record.json` (atomically, after every unit) and `D/NN.log`. It refuses a dirty plan, a stale head or a dirty tree, re-checks the identity after every unit (BLIND when a unit changed it), removes an old record before every refusal the tool raises itself (an argparse option error keeps it) and kills each unit's process group on every exit path (descendants in their own group, for example via setsid, can survive); TERM/INT/HUP leave the record INCOMPLETE.
+- `check RECORD` re-validates a record (hash, `landing_claim` none, coverage re-derived, verdict whitelist and consistency with the results) and validates the code identity and schema, and prints the recorded verdict, coverage, unmapped and not_run counts, landing_claim and head. `seconds` and `out_sha256` are outside the hash by design.
 
 ## Exit codes
 - plan: 0 ok; 2 BLIND (unreadable or malformed input, empty change set, empty table, git failure).
-- run: 0 all selected units PASS; 1 a unit FAILed or timed out; 2 BLIND (bad plan, plan hash mismatch, stale head, dirty tree, unclassified unit, bad option, unwritable out-dir); 3 nothing selected (never a pass); 130/143 interrupted by INT/TERM.
+- run: 0 all selected units PASS; 1 a unit FAILed or timed out; 2 BLIND (bad plan, plan hash mismatch, stale head, dirty tree or plan, identity changed during a unit, unclassified unit, bad option, unwritable out-dir, internal error); 3 nothing selected (never a pass); 129/130/143 interrupted by HUP/INT/TERM.
 - check: 0 complete and PASS; 1 complete with a failure; 2 BLIND (unreadable, malformed, edited, inconsistent, unknown verdict, recorded BLIND); 3 recorded EMPTY; 4 INCOMPLETE (runner never finished: overdue, never a pass).
 
 ## Related scripts

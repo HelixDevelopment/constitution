@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/review/test_mutation_plan.sh -- WP-S9 (tooling part) acceptance for scripts/review/mutation_plan.py.
-# Revision 2 | Created 2026-12-31 | Last modified 2026-12-31T00:00:00Z
+# Revision 3 | Created 2026-12-31 | Last modified 2026-12-31T18:32:36Z
 # Fixture repo with known mutation units (pass, fail, hang, long, unregistered), golden plan/run/check
 # results, negative controls (docs-only change is EMPTY, never a pass), BLIND exits on unreadable or
 # malformed inputs, a tampered plan and record, a killed runner (INCOMPLETE, exit 4), determinism over
@@ -25,7 +25,7 @@ case "$W" in "${SCR_BASE:?}"/t.*) ;; *) echo "bad scratch"; exit 2;; esac
 cleanup() { safe_rm_rf "${W:?}"; }
 trap cleanup EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-VICTIM_SELF="${BASH_SOURCE[0]}"
+VICTIM_SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"   # absolute: used after cd "$ROOT"
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "PASS: $1"; }
 bad() { fail=$((fail+1)); echo "FAIL: $1"; }
@@ -83,6 +83,10 @@ unit scripts/gates/cm_bg.sh 'exit 0'
 unit scripts/gates/cm_bg_mutation_test.sh 'sleep 100 & echo $! > "${BG_CHILD:?}"; exit 0'
 unit scripts/gates/cm_mem.sh 'exit 0'
 unit scripts/gates/cm_mem_mutation_test.sh 'exit 0'
+unit scripts/gates/cm_mv.sh 'exit 0'
+unit scripts/gates/cm_mv_mutation_test.sh 'git commit -q --allow-empty -m moved-during-run; exit 0'
+unit scripts/gates/cm_ed.sh 'exit 0'
+unit scripts/gates/cm_ed_mutation_test.sh 'echo "# dirt" >> scripts/gates/cm_ok.sh; exit 0'
 unit scripts/gates/cm_env.sh 'exit 0'
 unit scripts/gates/cm_env_mutation_test.sh '[ -z "${GIT_DIR:-}" ] || exit 1'
 echo 'x = 1' > scripts/foo/tool.py
@@ -97,7 +101,7 @@ echo doc > docs/readme.md
 printf '# manifest\n' > config/full_suite_manifest.tsv
 for u in scripts/gates/cm_ok_mutation_test.sh scripts/gates/cm_bad_mutation_test.sh scripts/gates/cm_slow_mutation_test.sh \
          scripts/gates/cm_lng_mutation_test.sh scripts/gates/cm_hang_mutation_test.sh scripts/gates/cm_hang2_mutation_test.sh \
-         scripts/gates/cm_bg_mutation_test.sh tests/foo/test_nap_mutation.sh tests/foo/test_tool_mutation.sh \
+         scripts/gates/cm_bg_mutation_test.sh scripts/gates/cm_mv_mutation_test.sh scripts/gates/cm_ed_mutation_test.sh tests/foo/test_nap_mutation.sh tests/foo/test_tool_mutation.sh \
          tests/foo/test_x_mutation.sh scripts/lib/test_h_mutation.sh scripts/gates/cm_env_mutation_test.sh; do
   printf '%s\tsh\tentry\theavy\tbash\t-\tauto\n' "$u" >> config/full_suite_manifest.tsv
 done
@@ -242,7 +246,7 @@ eq "record: partial coverage (unmapped)" "$(echo "$REC" | jq1 "d['coverage']")" 
 eq "record: results"               "$(echo "$REC" | jq1 "[(x['path'], x['verdict']) for x in d['results']]")" "[('scripts/gates/cm_ok_mutation_test.sh', 'PASS'), ('tests/foo/test_tool_mutation.sh', 'PASS')]"
 eq "check complete pass"           "$(rc python3 -I "$MP" check "$OUT/record.json")" 0
 CK="$(py check "$OUT/record.json")"
-eq "check prints the recorded coverage, counts and landing_claim" "$CK" "SMOKE-PASS coverage=partial unmapped=1 not_run=0 landing_claim=none"
+eq "check prints the recorded coverage, counts and landing_claim" "$CK" "SMOKE-PASS coverage=partial unmapped=1 not_run=0 landing_claim=none head=$H1"
 [ -s "$OUT/01.log" ] && grep -q 'mutants killed' "$OUT/01.log" && ok "unit log kept" || bad "unit log missing"
 # R4: the record is written by temp file + rename: no temp file is left behind
 if ls "$OUT" | grep -q '\.tmp$'; then bad "R4: temp file left behind in the out-dir"; else ok "R4: record written atomically (no temp file left)"; fi
@@ -282,14 +286,14 @@ py plan --repo "$R" --changed-file "$W/c4.txt" > "$W/p5.json"
 py run --plan "$W/p5.json" --repo "$R" --out-dir "$W/o5" --set all >/dev/null 2>&1; r=$?
 eq "run --set all exit"            "$r" 0
 eq "run --set all verdict PASS and nothing left" "$(jq1 "(d['verdict'], d['not_run'], d['coverage'])" < "$W/o5/record.json")" "('PASS', [], 'all-listed-units')"
-eq "check on a fully covered PASS record" "$(py check "$W/o5/record.json")" "PASS coverage=all-listed-units unmapped=0 not_run=0 landing_claim=none"
+eq "check on a fully covered PASS record" "$(py check "$W/o5/record.json")" "PASS coverage=all-listed-units unmapped=0 not_run=0 landing_claim=none head=$TIP"
 
 # ---- default set is smoke: the long unit is not run and is listed in not_run (R5: coverage is partial then)
 py run --plan "$W/p5.json" --repo "$R" --out-dir "$W/o5s" >/dev/null 2>&1; r=$?
 eq "run default set exit"          "$r" 0
 eq "run default set: only smoke ran, long listed" "$(jq1 "([x['path'] for x in d['results']], d['not_run'])" < "$W/o5s/record.json")" "(['scripts/gates/cm_ok_mutation_test.sh'], [{'path': 'scripts/gates/cm_slow_mutation_test.sh', 'reason': 'outside --set smoke'}])"
 eq "R5: coverage partial when a unit was not run (no unmapped path)" "$(jq1 "(d['unmapped'], d['coverage'])" < "$W/o5s/record.json")" "([], 'partial')"
-eq "check prints not_run count" "$(py check "$W/o5s/record.json")" "SMOKE-PASS coverage=partial unmapped=0 not_run=1 landing_claim=none"
+eq "check prints not_run count" "$(py check "$W/o5s/record.json")" "SMOKE-PASS coverage=partial unmapped=0 not_run=1 landing_claim=none head=$TIP"
 bl "R5: coverage claimed all with a unit not run (hash recomputed)" python3 -I "$MP" check "$(edited "$W/o5s/record.json" "$W/e13.json" "d['coverage'] = 'all-listed-units'" rehash)"
 # R3: a long unit with a raised timer runs past a short --unit-timeout
 printf 'scripts/gates/cm_lng.sh\n' > "$W/c14.txt"; py plan --repo "$R" --changed-file "$W/c14.txt" > "$W/p14.json"
@@ -307,7 +311,7 @@ eq "failing unit: exit 1"          "$r" 1
 eq "failing unit: verdict FAIL"    "$(jq1 "d['verdict']" < "$W/o6/record.json")" FAIL
 eq "R14: the unit after the failure still ran" "$(jq1 "[(x['path'], x['verdict']) for x in d['results']]" < "$W/o6/record.json")" "[('scripts/gates/cm_bad_mutation_test.sh', 'FAIL'), ('scripts/gates/cm_ok_mutation_test.sh', 'PASS')]"
 eq "check complete failure"        "$(rc python3 -I "$MP" check "$W/o6/record.json")" 1
-eq "check FAIL line"               "$(py check "$W/o6/record.json")" "FAIL coverage=all-listed-units unmapped=0 not_run=0 landing_claim=none"
+eq "check FAIL line"               "$(py check "$W/o6/record.json")" "FAIL coverage=all-listed-units unmapped=0 not_run=0 landing_claim=none head=$TIP"
 edit_rec "$W/o6/record.json" "$W/rec_t.json" "d['verdict'] = 'SMOKE-PASS'"
 bl "edited record verdict: BLIND 2" python3 -I "$MP" check "$W/rec_t.json"
 bl "I-2: PASS with a FAIL row, hash recomputed" python3 -I "$MP" check "$(edited "$W/o6/record.json" "$W/e14.json" "d['verdict'] = 'SMOKE-PASS'" rehash)"
@@ -418,6 +422,65 @@ for sg in TERM INT; do
   eq "M-1: $sg: record left INCOMPLETE (check exit 4)" "$(rc python3 -I "$MP" check "$W/o10$sg/record.json")" 4
 done
 unset NAP_PID
+
+# ---- round 3: identity is re-checked after EVERY unit (F1), fail-closed paths (F2), plan/record shape (F4, F5), hash scope (F3)
+at "$H1"
+# F1: a unit that moves HEAD during the run must not give SMOKE-PASS; the run stops and the record is BLIND
+printf 'scripts/gates/cm_mv.sh\nscripts/gates/cm_ok.sh\n' > "$W/c20.txt"; py plan --repo "$R" --changed-file "$W/c20.txt" > "$W/p20.json"
+bl "F1: unit moved HEAD during the run: exit 2" python3 -I "$MP" run --plan "$W/p20.json" --repo "$R" --out-dir "$W/o21"
+eq "F1: HEAD-moving unit: record BLIND, run stopped after it" "$(jq1 "(d['verdict'], d['status'], [x['path'] for x in d['results']])" < "$W/o21/record.json")" "('BLIND', 'complete', ['scripts/gates/cm_mv_mutation_test.sh'])"
+eq "F1: check of that record is exit 2" "$(rc python3 -I "$MP" check "$W/o21/record.json")" 2
+git -C "$R" reset -q --hard "$H1"
+# F1: a unit that modifies a tracked file during the run
+printf 'scripts/gates/cm_ed.sh\nscripts/gates/cm_ok.sh\n' > "$W/c21.txt"; py plan --repo "$R" --changed-file "$W/c21.txt" > "$W/p21.json"
+bl "F1: unit dirtied the tree during the run: exit 2" python3 -I "$MP" run --plan "$W/p21.json" --repo "$R" --out-dir "$W/o22"
+eq "F1: tree-dirtying unit: record BLIND, run stopped after it" "$(jq1 "(d['verdict'], [x['path'] for x in d['results']])" < "$W/o22/record.json")" "('BLIND', ['scripts/gates/cm_ed_mutation_test.sh'])"
+eq "F1: check of that record is exit 2" "$(rc python3 -I "$MP" check "$W/o22/record.json")" 2
+git -C "$R" checkout -q -- .
+# F2: an unexpected internal error (unit log path is a directory) is exit 2 with a mutation_plan: message, record stays INCOMPLETE
+mkdir -p "$W/o23/01.log"
+bl "F2: internal error in the runner: exit 2, no traceback" python3 -I "$MP" run --plan "$W/p1.json" --repo "$R" --out-dir "$W/o23"
+eq "F2: record left by the internal error is INCOMPLETE (check exit 4)" "$(rc python3 -I "$MP" check "$W/o23/record.json")" 4
+# F3/N20: staged-only change counts as dirty
+echo "# staged" >> "$R/scripts/gates/cm_ok.sh"; git -C "$R" add scripts/gates/cm_ok.sh
+bl "F3: staged-only change is dirty: exit 2" python3 -I "$MP" run --plan "$W/p1.json" --repo "$R" --out-dir "$W/o24"
+git -C "$R" reset -q HEAD; git -C "$R" checkout -q -- .
+# F3/N7 + F4: a plan made on a dirty tree says so, and run refuses it even after the tree is clean again
+echo "# dirt" >> "$R/scripts/gates/cm_ok.sh"
+py plan --repo "$R" --changed-file "$W/c13.txt" > "$W/p25.json"
+eq "F3: plan on a dirty tree records dirty true" "$(jq1 "d['code']['dirty']" < "$W/p25.json")" True
+git -C "$R" checkout -q -- .
+bl "F4: run refuses a plan made on a dirty tree (tree clean now)" python3 -I "$MP" run --plan "$W/p25.json" --repo "$R" --out-dir "$W/o25"
+python3 -I "$MP" run --plan "$W/p25.json" --repo "$R" --out-dir "$W/o25" 2>&1 | grep -q 'dirty work tree' && ok "F4: refusal names the dirty plan" || bad "F4: refusal does not name the dirty plan"
+# F3/N9: plan code identity validated (valid hash, bad shape)
+edit_rec "$W/p1.json" "$W/p26.json" "d['code']['dirty'] = 'yes'" rehash
+bl "F3: plan code.dirty not a bool (valid hash): exit 2" python3 -I "$MP" run --plan "$W/p26.json" --repo "$R" --out-dir "$W/o26"
+python3 -I "$MP" run --plan "$W/p26.json" --repo "$R" --out-dir "$W/o26" 2>&1 | grep -q 'no valid code identity' && ok "F3: bad code identity named" || bad "F3: bad code identity not named"
+edit_rec "$W/p1.json" "$W/p27.json" "d['code']['head'] = 'nope'" rehash
+python3 -I "$MP" run --plan "$W/p27.json" --repo "$R" --out-dir "$W/o26" 2>&1 | grep -q 'no valid code identity' && ok "F3: bad code head named" || bad "F3: bad code head not named"
+# F3/N8, N14-N17, N19: check re-validates what a weaker hash or rc handling would let through
+bl "F3: PASS row with rc 1 (hash recomputed)"          python3 -I "$MP" check "$(edited "$OUT/record.json" "$W/e20.json" "d['results'][0]['rc'] = 1" rehash)"
+bl "F3: not_run edited (hashed field, no rehash)"      python3 -I "$MP" check "$(edited "$OUT/record.json" "$W/e21.json" "d['not_run'].append({'path': 'x', 'reason': 'y'})")"
+bl "F3: set edited long (hashed field, no rehash)"     python3 -I "$MP" check "$(edited "$W/o5/record.json" "$W/e22.json" "d['set'] = 'long'")"
+bl "F3: status edited running (hashed, no rehash)"     python3 -I "$MP" check "$(edited "$OUT/record.json" "$W/e23.json" "d['status'] = 'running'")"
+bl "F3: plan_sha256 edited (hashed, no rehash)"        python3 -I "$MP" check "$(edited "$OUT/record.json" "$W/e24.json" "d['plan_sha256'] = 'f' * 64")"
+bl "F3: SMOKE-PASS on set all (hash recomputed)"       python3 -I "$MP" check "$(edited "$W/o5/record.json" "$W/e25.json" "d['verdict'] = 'SMOKE-PASS'" rehash)"
+# F5: check validates the code identity and the schema
+bl "F5: record code identity empty (hash recomputed)"  python3 -I "$MP" check "$(edited "$OUT/record.json" "$W/e26.json" "d['code'] = {}" rehash)"
+bl "F5: record head malformed (hash recomputed)"       python3 -I "$MP" check "$(edited "$OUT/record.json" "$W/e27.json" "d['code']['head'] = 'nope'" rehash)"
+bl "F5: record code.dirty true (hash recomputed)"      python3 -I "$MP" check "$(edited "$OUT/record.json" "$W/e28.json" "d['code']['dirty'] = True" rehash)"
+bl "F5: record schema 99 (hash recomputed)"            python3 -I "$MP" check "$(edited "$OUT/record.json" "$W/e29.json" "d['schema'] = 99" rehash)"
+bl "F5: record plan_sha256 empty (hash recomputed)"    python3 -I "$MP" check "$(edited "$OUT/record.json" "$W/e30.json" "d['plan_sha256'] = ''" rehash)"
+# F7: HUP is handled like TERM (record INCOMPLETE, exit 129); the unit's group is gone
+printf 'scripts/gates/cm_hang.sh\n' > "$W/c22.txt"; py plan --repo "$R" --changed-file "$W/c22.txt" > "$W/p28.json"
+export HANG_PID="$W/hang3.pid"; rm -f "$HANG_PID"
+python3 -I "$MP" run --plan "$W/p28.json" --repo "$R" --out-dir "$W/o28" >/dev/null 2>&1 & rp=$!
+for _i in $(seq 1 60); do [ -s "$HANG_PID" ] && break; sleep 0.2; done
+kill -HUP "$rp" 2>/dev/null; wait "$rp"; r=$?
+eq "F7: HUP: runner exit 129" "$r" 129
+eq "F7: HUP: record left INCOMPLETE (check exit 4)" "$(rc python3 -I "$MP" check "$W/o28/record.json")" 4
+hp="$(cat "$HANG_PID" 2>/dev/null)"
+if [ -n "$hp" ] && gone "$hp"; then ok "F7: HUP: the unit process is gone"; else bad "F7: HUP: unit still running (pid '$hp')"; [ -n "$hp" ] && kill "$hp" 2>/dev/null; fi
 
 # ---- unwired: nothing but the tool, its tests and the manifest refers to it in an executable or wiring surface
 # (docs, evidence and CONTINUATION may mention it; scripts, tests, config, actions, skills, plugins, mcp may not)

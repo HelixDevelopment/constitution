@@ -2,7 +2,7 @@
 # tests/review/test_mutation_plan_mutation.sh -- paired mutations for WP-S9 (tooling part): every mutant of
 # scripts/review/mutation_plan.py must make tests/review/test_mutation_plan.sh FAIL; the unmutated copy must
 # PASS (control). Mutants are applied to a scratch copy; the repository file is never touched.
-# Revision 2 | Created 2026-12-31 | Last modified 2026-12-31T00:00:00Z
+# Revision 3 | Created 2026-12-31 | Last modified 2026-12-31T18:33:34Z
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -111,5 +111,29 @@ mut "TERM/INT handler not installed" '        signal.signal(sg, on_signal)' '   
 mut "leftover group not killed after the unit" '            kill_group(p.pid)  # the unit' '            pass  # the unit'
 mut "repo top level not checked"     '    if top != repo:' '    if False:'
 mut "plan entries not validated"     '    valid_entries(plan, "smoke")' '    pass'
+# ---- round-3 behaviours (review round 2: N2/N3 catch-all, N7-N9, N14-N17, N19, N20 adopted; F1 per-unit identity, F4, F5, F7)
+mut "N2 catch-all returns 0"         '        die("internal error (%s): %s" % (type(e).__name__, e))' '        rc = 0'
+mut "N3 catch-all removed (traceback)" '    except Exception as e:  # fail closed' '    except ZeroDivisionError as e:  # fail closed'
+mut "N7 plan dirty flag always False" '"dirty": tree_dirty(repo)}' '"dirty": False}'
+mut "N8 check ignores rc"            'r["verdict"] == "PASS" and r["rc"] == 0 for' 'r["verdict"] == "PASS" for'
+mut "N9 plan code validation dropped" '        die("plan has no valid code identity (head, head_tree, dirty, base)")' '        pass'
+mut "N14 not_run out of record hash" '"not_run": rec["not_run"], "unmapped": rec["unmapped"], "coverage"' '"unmapped": rec["unmapped"], "coverage"'
+mut "N15 set out of record hash"     '"code": rec["code"], "set": rec["set"],' '"code": rec["code"],'
+mut "N16 status out of record hash"  '"status": rec["status"], "verdict": rec["verdict"]}' '"verdict": rec["verdict"]}'
+mut "N17 plan_sha256 out of record hash" '{"schema": rec["schema"], "plan_sha256": rec["plan_sha256"],' '{"schema": rec["schema"],'
+mut "N19 SMOKE-PASS on a non-smoke set accepted" 'if (v == "SMOKE-PASS") != (rec["set"] == "smoke"):' 'if v == "PASS" and rec["set"] == "smoke":'
+mut "N20 staged-only change not dirty" 'return bool(git(repo, "status", "--porcelain", "--untracked-files=normal").strip())' 'return bool([l for l in git(repo, "status", "--porcelain", "--untracked-files=normal").split("\n") if l[:2] in (" M", "??")])'
+mut "F1 identity not re-checked after a unit" '            try:
+                prob = identity_problem(repo, code)
+            except SystemExit:' '            try:
+                prob = None
+            except SystemExit:'
+mut "F1 re-check only before the first unit" '            if prob:  # a unit moved HEAD' '            if False:  # a unit moved HEAD'
+mut "F4 dirty plan accepted by run"  '    if code["dirty"]:' '    if False:'
+mut "F5 check ignores the code identity" '    if not code_shape_ok(rec["code"]) or rec["code"]["dirty"]:' '    if False:'
+mut "F5 check ignores the schema"    '    if rec["schema"] != 1 or isinstance(rec["schema"], bool):' '    if False:'
+mut "F5 check ignores plan_sha256 shape" '    if not re.fullmatch(r"[0-9a-f]{64}", rec["plan_sha256"]):' '    if False:'
+mut "F5 check does not print head"   'rec["coverage"], len(rec["unmapped"]), len(rec["not_run"]), rec["landing_claim"], rec["code"]["head"])' 'rec["coverage"], len(rec["unmapped"]), len(rec["not_run"]), rec["landing_claim"], "-")'
+mut "F7 HUP not handled"             'for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):' 'for sg in (signal.SIGTERM, signal.SIGINT):'
 echo "RESULT: mutation failures=$fails"
 [ "$fails" -eq 0 ]

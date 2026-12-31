@@ -17,9 +17,14 @@ Outputs    plan: canonical JSON on stdout, bound to the code it was made for (re
            that prints the RECORDED coverage, unmapped and not_run counts and landing_claim.
 Side effects  run executes the selected units with bash in the repository root; the units create
            and remove their own scratch. The runner writes only inside D. It removes an old D/record.json
-           BEFORE any refusal, so a refused rerun never leaves a stale record that check could pass. Every
-           unit's whole process group is killed when the unit ends (PASS, FAIL or timeout) and on TERM/INT
-           (record stays "running" -> check exit 4). All git calls run with every GIT_* variable removed.
+           before every refusal the tool raises itself (plan, identity, option checks), so a refused rerun
+           never leaves a stale record that check could pass; an option error rejected by argparse (bad --set,
+           non-integer --unit-timeout) happens before the tool runs and KEEPS the old record (check of that
+           old record is still correct for the run that wrote it). Every unit's process group (the group the
+           runner started the unit in) is killed when the unit ends (PASS, FAIL or timeout) and on TERM/INT/HUP
+           (record stays "running" -> check exit 4). A descendant that leaves that group (setsid, or timeout(1)
+           started in the background, which makes its own group) can survive: this is NOT a whole-tree kill.
+           All git calls run with every GIT_* variable removed.
 Dependencies  python3 (stdlib only), git (plan --base only), bash.
 Related    docs/scripts/mutation_plan.md, docs/guides/mutation_smoke_set_guide.md.
 
@@ -33,8 +38,13 @@ A path with no existing candidate is listed under "unmapped" (the record then cl
 coverage, never full). A candidate without a manifest row is "unclassified": run refuses (BLIND).
 
 Code identity: the plan carries code = {base, head, head_tree, dirty} (resolved commit ids). run refuses
-(exit 2) when HEAD is not the plan's head, the HEAD tree differs, or the working tree is dirty; the record
-carries and hashes the same code, so a verdict can only be read as "these units passed at THAT commit".
+(exit 2) when the plan itself was made on a dirty tree (code.dirty true), when HEAD is not the plan's head, the
+HEAD tree differs, or the working tree is dirty. The same identity is re-checked after EVERY unit; a unit that
+moved HEAD, changed the tree or dirtied it makes the record BLIND (exit 2) and stops the run. The record carries
+and hashes the same code, so a verdict can only be read as "these units passed at THAT commit". The dirty test is
+`git status --porcelain --untracked-files=normal`: it sees staged, modified and untracked files but NOT
+gitignored files and NOT files marked assume-unchanged / skip-worktree (a unit that reads such a file can give a
+result the commit does not determine). A unit that leaves an untracked file in the repository makes the run BLIND.
 
 Hash scope: deterministic_sha256 covers schema, plan_sha256, code, set, results (path, verdict, rc),
 not_run, unmapped, coverage, landing_claim, status and verdict. seconds and out_sha256 (the unit log hash)
@@ -52,8 +62,9 @@ release decision, or a claim about the long units; the record carries landing_cl
 
 Exit codes  plan: 0 ok, 2 BLIND (unreadable or malformed input, git failure).
             run:  0 every selected unit PASS, 1 a unit FAILed or timed out, 2 BLIND (bad plan, plan
-                  hash mismatch, stale head, dirty tree, unclassified unit, bad option, unwritable
-                  out-dir), 3 nothing selected (never a pass), 130/143 interrupted (INT/TERM).
+                  hash mismatch, stale head, dirty tree or plan, identity changed during a unit,
+                  unclassified unit, bad option, unwritable out-dir), 3 nothing selected (never a pass),
+                  129/130/143 interrupted (HUP/INT/TERM).
             check: 0 complete, consistent and all PASS, 1 complete with a failure, 2 BLIND (unreadable,
                   malformed, edited, inconsistent, unknown verdict, recorded BLIND), 3 recorded EMPTY
                   (nothing ran), 4 INCOMPLETE (runner never finished: overdue, never a pass).
@@ -177,6 +188,25 @@ def resolve(repo, ref):
 
 def tree_dirty(repo):
     return bool(git(repo, "status", "--porcelain", "--untracked-files=normal").strip())
+
+
+def code_shape_ok(code):
+    return (isinstance(code, dict) and isinstance(code.get("head"), str) and bool(SHA_RE.fullmatch(code["head"]))
+            and isinstance(code.get("head_tree"), str) and bool(SHA_RE.fullmatch(code["head_tree"]))
+            and isinstance(code.get("dirty"), bool)
+            and (code.get("base") is None or (isinstance(code["base"], str) and bool(SHA_RE.fullmatch(code["base"])))))
+
+
+def identity_problem(repo, code):
+    """None when HEAD, its tree and the clean flag still match the plan's code identity, else the reason."""
+    cur = resolve(repo, "HEAD")
+    if cur != code["head"]:
+        return "HEAD %s is not the plan's head %s (stale plan or HEAD moved: make a new plan)" % (cur, code["head"])
+    if git(repo, "rev-parse", "HEAD^{tree}").strip() != code["head_tree"]:
+        return "HEAD tree differs from the plan's head tree"
+    if tree_dirty(repo):
+        return "working tree is dirty (the verdict could not be tied to a commit)"
+    return None
 
 
 def check_toplevel(repo):
@@ -360,22 +390,18 @@ def cmd_run(a):
     valid_entries(plan, "smoke")
     valid_entries(plan, "long")
     code = plan.get("code")
-    if (not isinstance(code, dict) or not isinstance(code.get("head"), str) or not SHA_RE.fullmatch(code["head"])
-            or not isinstance(code.get("head_tree"), str) or not isinstance(code.get("dirty"), bool)
-            or not (code.get("base") is None or (isinstance(code["base"], str) and SHA_RE.fullmatch(code["base"])))):
+    if not code_shape_ok(code):
         die("plan has no valid code identity (head, head_tree, dirty, base)")
+    if code["dirty"]:
+        die("plan was made on a dirty work tree (code.dirty is true): commit or discard, then make a new plan")
     if plan["unclassified"]:
         die("plan has unclassified units (no manifest entry row): %s" % ",".join(plan["unclassified"]))
     if a.unit_timeout <= 0:
         die("--unit-timeout must be positive")
     check_toplevel(repo)
-    cur = resolve(repo, "HEAD")
-    if cur != code["head"]:
-        die("HEAD %s is not the plan's head %s (stale plan: make a new plan)" % (cur, code["head"]))
-    if git(repo, "rev-parse", "HEAD^{tree}").strip() != code["head_tree"]:
-        die("HEAD tree differs from the plan's head tree")
-    if tree_dirty(repo):
-        die("working tree is dirty (the verdict could not be tied to a commit)")
+    prob = identity_problem(repo, code)
+    if prob:
+        die(prob)
     sel = (plan["smoke"] if a.set == "smoke" else plan["long"] if a.set == "long"
            else plan["smoke"] + plan["long"])
     timers = {e["path"]: e.get("timer_s", 0) for e in plan["long"]}
@@ -406,7 +432,7 @@ def cmd_run(a):
         save()
         print("EMPTY: no unit selected (never a pass)")
         return 3
-    for sg in (signal.SIGTERM, signal.SIGINT):
+    for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sg, on_signal)
     save()
     try:
@@ -419,6 +445,14 @@ def cmd_run(a):
             r = run_unit(repo, u, timer, os.path.join(a.out_dir, "%02d.log" % i))
             r["path"] = u
             rec["results"].append(r)
+            try:
+                prob = identity_problem(repo, code)
+            except SystemExit:
+                prob = "identity re-check failed (git error)"
+            if prob:  # a unit moved HEAD, changed the tree or dirtied it: the verdict is tied to no commit
+                rec["status"], rec["verdict"] = "complete", "BLIND"
+                save()
+                die("after unit %s: %s" % (u, prob))
             save()
     except Interrupted as e:
         save()  # status stays "running": check reports INCOMPLETE (exit 4), never a pass
@@ -464,6 +498,12 @@ def cmd_check(a):
         die("record unreadable or malformed: %s" % e)
     if h != rec["deterministic_sha256"]:
         die("record hash mismatch (edited)")
+    if rec["schema"] != 1 or isinstance(rec["schema"], bool):
+        die("record schema %r unknown" % (rec["schema"],))
+    if not re.fullmatch(r"[0-9a-f]{64}", rec["plan_sha256"]):
+        die("record plan_sha256 is empty or malformed")
+    if not code_shape_ok(rec["code"]) or rec["code"]["dirty"]:
+        die("record has no valid, clean code identity (head, head_tree, dirty, base)")
     if rec["landing_claim"] != "none":
         die("record claims landing_claim %r (this tool only ever records none)" % rec["landing_claim"])
     derived = "partial" if (rec["unmapped"] or rec["not_run"]) else "all-listed-units"
@@ -471,8 +511,8 @@ def cmd_check(a):
         die("record coverage %r does not match its unmapped/not_run lists (derived %s)" % (rec["coverage"], derived))
     if rec["status"] not in ("running", "complete"):
         die("record status %r unknown" % rec["status"])
-    info = "coverage=%s unmapped=%d not_run=%d landing_claim=%s" % (
-        rec["coverage"], len(rec["unmapped"]), len(rec["not_run"]), rec["landing_claim"])
+    info = "coverage=%s unmapped=%d not_run=%d landing_claim=%s head=%s" % (
+        rec["coverage"], len(rec["unmapped"]), len(rec["not_run"]), rec["landing_claim"], rec["code"]["head"])
     if rec["status"] != "complete":
         print("INCOMPLETE: runner did not finish (overdue, never a pass) %s" % info)
         return 4
