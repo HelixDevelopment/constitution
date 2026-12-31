@@ -2,7 +2,7 @@
 # tests/sync/test_push_parallel.sh -- S10: parallel, time-limited, resumable, never-forced push_all_upstreams.sh.
 # Local bare remotes only (temp dir); no network; no real remote is ever touched. Cases P1..P6 + paired mutations X1/X2.
 # Eight upstreams: u3 slow (hook sleeps past the limit), u5 refusing, u7 diverged, the rest fast-forwardable (1 s hook).
-# Cases P7 (F1 signal), P8 (F2 git-env), P9 (F4-F6 option values), P10 (F9 landed-then-timeout, peak concurrency).
+# Cases P7 (F1/N2 signals TERM/INT/HUP), P11/P12 (N1 alias retry, real refusal), X5-X8 mutants; P7, P8 (F2 git-env), P9 (F4-F6 option values), P10 (F9 landed-then-timeout, peak concurrency).
 # Exit 0 all expectations met · 1 a case differed · 2 environment fault.
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
@@ -60,12 +60,15 @@ ok=1; for i in 0 1 2; do [ "$(echo "${PAR[$i]} * 2 < ${SEQ[$i]}" | bc)" = 1 ] ||
 bash "$P" --repo "$W" --sha "$C2" --jobs 0 >/dev/null 2>&1; expect "P6a --jobs 0 -> 2" 2 $?  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
 bash "$P" --repo "$W" --sha "$C2" --push-timeout x >/dev/null 2>&1; expect "P6b --push-timeout x -> 2" 2 $?
 
-# P7 (F1) interrupt: signalling the tool terminates its background pushes; no upstream receives the sha afterwards
-setup 'sleep 6' 'sleep 6'; recreate 5 "$C1" 'sleep 6'; recreate 7 "$C1" 'sleep 6'  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
-bash "$P" --repo "$W" --sha "$C2" --apply --jobs 8 --push-timeout 60 >/dev/null 2>&1 & tp=$!  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
-sleep 2; kill -TERM "$tp" 2>/dev/null; wait "$tp" 2>/dev/null; rc=$?  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
-[ "$rc" != 0 ] && r=1 || r=0; expect "P7a interrupted tool exits non-zero" 1 "$r"
-sleep 9; ok=1; for n in 1 2 3 4 5 6 7 8; do [ "$(tip $n)" = "$C2" ] && ok=0; done; expect "P7b no upstream received the sha after the interrupt window" 1 "$ok"  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+# P7 (F1/N2) interrupt: TERM, INT and HUP each terminate the background pushes, rc 130, no leftover temp dir, nothing lands afterwards
+sigrun() { # sigrun TOOL SIG -> "rc=N landed=K leftover=L"; the tool starts with default signal dispositions (a plain `&` job ignores INT)
+  local tool="$1" sig="$2" td tp rc landed leftover n
+  td=$(mktemp -d "${T:?}/sigtmp.XXXXXX"); setup 'sleep 4' 'sleep 4'; recreate 5 "$C1" 'sleep 4'; recreate 7 "$C1" 'sleep 4'  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+  TMPDIR="$td" python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT,signal.SIG_DFL); os.execvp("bash",["bash"]+sys.argv[1:])' "$tool" --repo "$W" --sha "$C2" --apply --jobs 8 --push-timeout 60 >/dev/null 2>&1 & tp=$!  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+  sleep 1.5; kill -"$sig" "$tp" 2>/dev/null; wait "$tp" 2>/dev/null; rc=$?  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+  sleep 6; landed=0; for n in 1 2 3 4 5 6 7 8; do [ "$(tip $n)" = "$C2" ] && landed=$((landed+1)); done  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+  leftover=$(ls -A "$td" | wc -l); echo "rc=$rc landed=$landed leftover=$leftover"; }
+for sg in TERM INT HUP; do expect "P7 $sg: rc 130, no sha landed, empty private TMPDIR" "rc=130 landed=0 leftover=0" "$(sigrun "$P" $sg)"; done
 # P8 (F2) a caller's GIT_DIR must not redirect the test's git calls into a victim repo
 V="$T/victim"; git init -q -b main "$V"; echo v > "$V/v"; git -C "$V" add v; git -C "$V" commit -qm v
 before=$(git -C "$V" config -l | sort | md5sum)
@@ -88,6 +91,19 @@ pk() { local j="$1" n tool="${2:-$P}"; setup 'true' 'true'; for n in 1 2 3 4 5 6
 expect "P10b --jobs 1 peak concurrency is 1" 1 "$(pk 1)"  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
 expect "P10b --jobs 2 peak concurrency is 2" 2 "$(pk 2)"  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
 m=$(pk 8); [ "${m:-0}" -ge 3 ] && r=1 || r=0; expect "P10b --jobs 8 runs several at once (peak $m)" 1 "$r"  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+# P11 (N1) alias: two declared URLs name ONE repository (symlink); the concurrent loser is rejected but the sha landed -> rc 0 via the sequential retry
+A="$T/w2"; git clone -q "$W" "$A"; git -C "$A" remote remove origin
+mkalias() { local d="${T:?}/ua.git"; rm -rf "${d:?}" "${T:?}/ub.git"; git init -q --bare -b main "$d"; git -C "$W" push -q "$d" "$C1:refs/heads/main"; printf '#!/bin/sh\nsleep 1\n' > "$d/hooks/pre-receive"; chmod +x "$d/hooks/pre-receive"; ln -s "$d" "$T/ub.git"; git -C "$A" remote remove ra 2>/dev/null; git -C "$A" remote remove rb 2>/dev/null; git -C "$A" remote add ra "$d"; git -C "$A" remote add rb "$T/ub.git"; }  # host-limit: test-fixture S10 test parameter, not a host-capacity limit
+aliasrun() { local tool="$1"; mkalias; bash "$tool" --repo "$A" --sha "$C2" --apply --jobs 8 >"$T/alias.out" 2>&1; echo "rc=$? tip=$(git -C "$T/ua.git" rev-parse main)"; }
+for i in 1 2 3; do expect "P11 alias run $i: rc 0 and the sha landed" "rc=0 tip=$C2" "$(aliasrun "$P")"; done
+grep -q '^RETRY' "$T/alias.out" && r=1 || r=0; expect "P11 the loser is reported RETRY (retry accepted)" 1 "$r"
+# P12 (N1) a genuinely rejecting remote still refuses after the retry: rc 1, BLOCKED, hook ran twice, nothing landed
+setup 'true' 'true'; recreate 5 "$C1" "echo hit >> '$T/rej.log'; echo REFUSED-BY-HOOK >&2; exit 1"; recreate 7 "$C1" ''; rm -f "$T/rej.log"
+o=$(bash "$P" --repo "$W" --sha "$C2" --apply 2>&1); rc=$?
+expect "P12a real refusal stays rc 1 after the retry" 1 "$rc"
+printf '%s' "$o" | grep -q "^BLOCKED .*u5.git.*REFUSED-BY-HOOK" && r=1 || r=0; expect "P12b refusing upstream still BLOCKED" 1 "$r"
+expect "P12c the refusing hook saw exactly the first push and ONE retry" 2 "$(wc -l < "$T/rej.log")"
+[ "$(tip 5)" = "$C1" ] && r=1 || r=0; expect "P12d refused upstream unchanged (never forced)" 1 "$r"
 # X paired mutations: a mutant of the tool must make the test's own expectations fail
 mkmut() { sed -E "$2" "$P" > "$T/$1.sh"; sed -i 's#^HERE=.*#HERE='"$(dirname "$P")"'#' "$T/$1.sh"; cmp -s "$P" "$T/$1.sh" && return 1; return 0; }
 mkmut x1 's#push "\$url" "\$SHA:#push -f "$url" "+$SHA:#'; expect "X1 mutant differs from the tool" 0 $?
@@ -102,4 +118,16 @@ bash "$T/x4.sh" --repo "$W" --sha "$C2" --apply --push-timeout 3 >/dev/null 2>&1
 setup 'true' 'true'; recreate 5 "$C1" 'exit 1'
 mkmut x2 's#^exit "\$rc2"#exit 0#'; expect "X2 mutant differs from the tool" 0 $?
 bash "$T/x2.sh" --repo "$W" --sha "$C2" --apply >/dev/null 2>&1; expect "X2 refusal-ignoring mutant returns 0 though u5/u7 pending (P1a would FAIL)" 0 $?
+# X5 (N1) no-retry mutant: must fail P11/P12 expectations
+mkmut x5 's#case "\$prc" in 0\|124\|137\) ;; \*\)#case "$prc" in *) ;; *)#'; expect "X5 no-retry mutant differs" 0 $?
+expect "X5 no-retry mutant fails the alias case (P11 would FAIL)" "rc=1 tip=$C2" "$(aliasrun "$T/x5.sh")"
+setup 'true' 'true'; recreate 5 "$C1" "echo hit >> '$T/rej.log'; exit 1"; rm -f "$T/rej.log"; bash "$T/x5.sh" --repo "$W" --sha "$C2" --apply >/dev/null 2>&1
+expect "X5 no-retry mutant: hook sees one push only (P12c would FAIL)" 1 "$(wc -l < "$T/rej.log")"
+# X6 (N2) signal mutants: no forwarding in one(), INT dropped from the main trap, pid>1 guard dropped
+mkmut x6 '/trap .kill -TERM "\$tp" 2>\/dev\/null. TERM INT HUP/d'; expect "X6 no-forwarding mutant differs" 0 $?
+r=$(sigrun "$T/x6.sh" TERM); [ "$r" != "rc=130 landed=0 leftover=0" ] && r=1 || r=0; expect "X6 no-forwarding mutant killed by P7" 1 "$r"
+mkmut x7 "s#exit 130' INT TERM HUP#exit 130' TERM HUP#"; expect "X7 INT-dropped mutant differs" 0 $?
+r=$(sigrun "$T/x7.sh" INT); [ "$r" != "rc=130 landed=0 leftover=0" ] && r=1 || r=0; expect "X7 INT-dropped mutant killed by P7" 1 "$r"
+mkmut x8 's#\[ "\$p" -gt 1 \] \&\& ##'; expect "X8 pid-guard-dropped mutant differs" 0 $?
+grep -q '\[ "\$p" -gt 1 \]' "$P" && ! grep -q '\[ "\$p" -gt 1 \]' "$T/x8.sh" && r=1 || r=0; expect "X8 pid>1 guard present in the tool, absent in the mutant (static check: a pid <= 1 cannot be injected safely)" 1 "$r"
 echo "RESULT pass=$PASS fail=$FAIL"; [ "$FAIL" = 0 ]

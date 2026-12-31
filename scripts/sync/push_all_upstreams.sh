@@ -10,11 +10,13 @@
 #   counts as a refusal (exit 1) and is RESUMABLE: re-running the same command only pushes what is still BEHIND.
 #   Closure (exit 0) needs the per-upstream read-back (git ls-remote) to show every upstream carrying the sha. A TIMEOUT line
 #   keeps exit 1 even when the read-back shows the sha landed (conservative: the push never confirmed; re-run to settle).
+#   ALIAS RETRY  a BLOCKED upstream is retried ONCE, sequentially, after the wave with the same unforced refspec (two declared
+#   URLs may name one repository: the concurrent loser is rejected although the sha landed); a real refusal stays BLOCKED (exit 1).
 #   INTERRUPT (INT/TERM/HUP) terminates the recorded push jobs (by recorded pid), removes the result dir, exits non-zero.
 # SAFETY  never force: the refspec is `SHA:refs/heads/BRANCH` (never `+`), no --force/--force-with-lease/--no-verify; git itself
 #   refuses a non-fast-forward and the refusal is reported as BLOCKED, never bypassed. SHA must be a commit of DIR and an
 #   ancestor-or-equal of DIR's local BRANCH tip is NOT required (a merged sha fetched from the platform is accepted) but
-#   it must exist locally. Per-upstream result lines: PUSHED / BLOCKED / TIMEOUT / SKIPPED. EXIT 0 every upstream reads the sha
+#   it must exist locally. Per-upstream result lines: PUSHED / BLOCKED / TIMEOUT. EXIT 0 every upstream reads the sha
 #   after the push (read-back) · 1 a push was refused or a read-back differs · 2 cannot determine / usage.
 # Classification: universal (§11.4.17).
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
@@ -47,7 +49,7 @@ if [ "$APPLY" = 1 ] && [ "${#URLS[@]}" -gt 0 ]; then
   RES=$(mktemp -d) || exit 2; PIDS=()
   stop_jobs() { # terminate the recorded push jobs by their recorded pids only (never pgid <= 1, never a pattern match)
     local p
-    for p in "${PIDS[@]}"; do case "$p" in ''|*[!0-9]*) continue;; esac; [ "$p" -gt 1 ] && kill -TERM "$p" 2>/dev/null; done
+    for p in $(jobs -rp); do case "$p" in ''|*[!0-9]*) continue;; esac; [ "$p" -gt 1 ] && kill -TERM "$p" 2>/dev/null; done
     wait 2>/dev/null; rm -rf "${RES:?}"
   }
   trap 'rm -rf "${RES:?}"' EXIT
@@ -65,9 +67,13 @@ if [ "$APPLY" = 1 ] && [ "${#URLS[@]}" -gt 0 ]; then
     one "$i" "$url" & PIDS+=("$!"); i=$((i + 1))
   done
   wait
+  trap - INT TERM HUP; PIDS=()  # the wave is over: a late signal must not hit a recycled pid or print the jobs-terminated notice
   i=0
   for url in "${URLS[@]}"; do
     prc=$(cat "$RES/$i.rc" 2>/dev/null || echo 125); shown=$(printf '%s' "$url" | strip)
+    case "$prc" in 0|124|137) ;; *) # ALIAS RETRY: once, sequential, same unforced refspec; a real refusal fails again and stays BLOCKED
+      GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes" timeout -k 5 "$PTO" git -C "$REPO" push "$url" "$SHA:refs/heads/$BRANCH" >/dev/null 2>"$RES/$i.err"; prc=$?
+      [ "$prc" = 0 ] && echo "RETRY    $shown  (first push was rejected, sequential retry accepted: same repository under another spelling)";; esac
     case "$prc" in
       0) echo "PUSHED   $shown";;
       124|137) echo "TIMEOUT  $shown  (pending: no answer within ${PTO}s; re-run to resume, never forced)"; BLOCK=1;;
