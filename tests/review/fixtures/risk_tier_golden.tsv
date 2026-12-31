@@ -6,7 +6,7 @@
 a4042bad9	T1	docs/qa/README.md docs/scripts/README.md docs/scripts/shell_allow_realprog.md
 5cc2d1a14	T0	docs/README.md docs/superpowers/plans/2026-12-30-speed-waves-post-v74.md
 b9e232029	T0	docs/mission/README.md docs/mission/v74/P4_done_claims_proposal.md
-# d9de7ebaa: independent reviewer: T3. docs/findings/script_docs_ratchet.tsv is a ratchet (gate input), not a finding note; config/context data stays T2 but the ratchet decides (was T2)
+# d9de7ebaa: independent reviewer: T3. docs/findings/script_docs_ratchet.tsv is a ratchet (gate input), not a finding note; config/context data is T3 (hook/context router config) and the ratchet is T3 too (was T2)
 d9de7ebaa	T3	config/context/carrier_adapt_pinned.txt config/context/carrier_script_classes.tsv docs/findings/script_docs_ratchet.tsv
 7fe7f92ad	T1	docs/CONTINUATION.md docs/operator_decisions/2026-12-30_release_bar_and_speed.md docs/operator_decisions/README.md
 49f577a13	T3	scripts/fastcycle/tests/check_safepath_census.py scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh scripts/fastcycle/tests/test_fc_supervisor_unit.sh

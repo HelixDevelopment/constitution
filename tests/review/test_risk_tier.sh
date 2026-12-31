@@ -155,7 +155,7 @@ c="$(printf 'scripts/gates/b.sh\nscripts/gates/a.sh\n' | run -)"; d="$(printf 's
 [ "$(tier_of 'scripts/review/risk_tier.py')" = T3 ] && ok "tool edit is T3" || bad "tool edit is not T3"
 
 # 7. nothing else imports or calls it (unwired): only its own files may name it
-refs="$(cd "$ROOT" && git grep -l -E 'risk_tier|review_risk_tiers' -- . 2>/dev/null | grep -v -E '^(scripts/review/risk_tier\.py|config/review_risk_tiers\.tsv|tests/review/(test_risk_tier|test_risk_tier_mutation)\.sh|tests/review/fixtures/risk_tier_golden\.tsv|docs/scripts/(risk_tier|test_risk_tier|test_risk_tier_mutation|README)\.md|config/full_suite_manifest\.tsv|docs/superpowers/plans/.*|CHANGELOG\..*|docs/.*)$')"
+refs="$(cd "$ROOT" && git grep -l -E 'risk_tier|review_risk_tiers' -- . 2>/dev/null | grep -v -E '^(scripts/review/risk_tier\.py|config/review_risk_tiers\.tsv|tests/review/(test_risk_tier|test_risk_tier_mutation)\.sh|tests/review/fixtures/risk_tier_(golden\.tsv|shadowed_rows\.txt)|docs/scripts/(risk_tier|test_risk_tier|test_risk_tier_mutation|README)\.md|config/full_suite_manifest\.tsv|docs/superpowers/plans/.*|CHANGELOG\..*|docs/.*)$')"
 [ -z "$refs" ] && ok "no consumer references risk_tier" || bad "unexpected references: $refs"
 
 
@@ -174,7 +174,8 @@ for p in Constitution.md Constitution.html Constitution.pdf Constitution.docx CL
          config/oracle_ratchet_a.tsv config/covenant_propagation_exclusions.tsv config/canonical_mirror_lockstep.tsv config/anchor_block_carriers.tsv \
          config/context/governance_rules.json config/context/core_anchors.json config/context/core_required.json \
          scripts/workable-items/cmd/main.go scripts/setup.sh scripts/update.sh scripts/install.sh scripts/install_x.sh \
-         skills/x/page.html skills/x/doc.pdf misc/unknown.docx docs/x/unknown.bin docs/x/unknown.txt; do
+         skills/x/page.html skills/x/doc.pdf scripts/label-sync/labelctl.sh scripts/label-sync/bincache.sh scripts/label-sync/install_label_sync.sh scripts/label-sync/adapters/install_adapters.sh scripts/skill_activation/skill_activate.sh scripts/skill_activation/settings.session-init.fragment.json \
+         misc/unknown.docx docs/x/unknown.bin docs/x/unknown.txt; do
   [ "$(tier_of "$p")" = T3 ] || { bad "surface not T3 alone: $p"; ps=$((ps+1)); }
 done
 [ "$ps" -eq 0 ] && ok "every protected surface is T3 alone"
@@ -328,6 +329,26 @@ SHIM="$FXD/shim"; mkdir -p "$SHIM"; REALGIT="$(command -v git)"
 printf '#!/bin/sh\nprintf "%%s|%%s\\n" "${GIT_CONFIG_NOSYSTEM-unset}" "${GIT_CONFIG_GLOBAL-unset}" >> "%s/env.log"\nexec "%s" "$@"\n' "$SHIM" "$REALGIT" > "$SHIM/git"; chmod +x "$SHIM/git"
 (cd "$FX" && PATH="$SHIM:$PATH" python3 -I "$RT" --map-from-git "$C1" --diff "$C2" "$C3" >/dev/null 2>&1)
 if [ -s "$SHIM/env.log" ] && ! grep -qv '^1|/dev/null$' "$SHIM/env.log"; then ok "git runs with GIT_CONFIG_NOSYSTEM=1 and GIT_CONFIG_GLOBAL=/dev/null ($(wc -l < "$SHIM/env.log") calls)"; else bad "git env: $(cat "$SHIM/env.log" 2>/dev/null)"; fi
+
+# 17. gaps closed in the third round: internal-error handler, interior CR, case-sensitivity of non-T3 rows, undecodable bytes kept
+out="$(python3 -I "$RT" - <&- 2>&1)"; rc=$?
+[ "$rc" -eq 2 ] && [[ "$out" == BLIND*"internal error"* ]] && ! grep -q Traceback <<<"$out" && ok "BLIND (not a traceback) on an unexpected internal error (closed stdin)" || bad "internal error handler: rc=$rc out=$out"
+out="$(printf 'docs/a\rb.md\n' | run - 2>&1)"; rc=$?
+[ "$rc" -eq 2 ] && [[ "$out" == BLIND* ]] && ok "BLIND on a carriage return inside a path" || bad "interior CR: rc=$rc out=$out"
+cs=0
+for pair in Docs/a.md:T3 DOCS/x/a.md:T3 Scripts/foo/ordinary.sh:T3 Tests/x/test_a.sh:T3 Config/plain.conf:T3 CHANGELOG.MD:T3 readme.md:T3; do
+  p="${pair%%:*}"; want="${pair##*:}"
+  [ "$(tier_of "$p")" = "$want" ] || { bad "case variant of a T0/T1/T2 row is not $want: $p"; cs=$((cs+1)); }
+done
+[ "$cs" -eq 0 ] && ok "T0/T1/T2 rows are case-sensitive (a case variant is unknown, T3)"
+out="$(printf 'docs/\377.md\ndocs/\376.md\n' | run - 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(cut -f2 <<<"$out")" = 2 ] && ok "two distinct undecodable stdin paths stay two (bytes preserved, not dropped)" || bad "undecodable stdin paths: rc=$rc out=$out"
+out="$(printf 'docs/\377.md\n' | run - 2>&1)"; [[ "$out" == *'docs/\udcff.md'* ]] && ok "undecodable byte is shown escaped, not dropped" || bad "undecodable byte output: $out"
+printf 'docs/\377.md\ndocs/\376.md\n' > "$FXD/nonutf2.txt"
+out="$(run --paths-file "$FXD/nonutf2.txt" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(cut -f2 <<<"$out")" = 2 ] && ok "two distinct undecodable --paths-file paths stay two" || bad "undecodable paths-file: rc=$rc out=$out"
+out="$(cd "$FX" && python3 -I "$RT" --map-from-git "$C1" --diff "$C9" "$C10" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [[ "$out" == T3*'scripts/gates/\udcffg.sh'* ]] && ok "undecodable byte in a --diff path is kept (T3 gate path)" || bad "undecodable diff path: rc=$rc out=$out"
 
 echo "risk_tier tests: fails=$fails"
 [ "$fails" -eq 0 ]

@@ -145,7 +145,7 @@ docs/workable_items.db	T3	tracker database
 docs/findings/*_ratchet.tsv	T3	findings ratchet
 docs/dependencies/upstream_forks.tsv	T3	upstream fork register
 scripts/**/*jev*	T3	Jev decision layer (code and config by name)
-config/**/**/*jev*	T3	Jev decision layer (code and config by name)
+config/**/*jev*	T3	Jev decision layer (code and config by name)
 plugins/**/*jev*	T3	Jev decision layer (code and config by name)
 tests/**/*jev*	T3	Jev decision layer (code and config by name)
 skills/**/*jev*	T3	Jev decision layer (code and config by name)
@@ -201,3 +201,9 @@ scripts/anchors/constitution_generate.py	T3	judgement call: generates the govern
 scripts/testing/sync_governance_twins.sh	T3	judgement call: syncs governance twins
 scripts/audit/zero_findings_sweep.sh	T3	judgement call: zero-findings ratchet input
 scripts/deps_manifest/override_guard.sh	T3	judgement call: override guard
+scripts/label-sync/labelctl.sh	T3	hook dependency (label-sync control entry called by the label-sync hooks)
+scripts/label-sync/bincache.sh	T3	hook dependency (label-sync binary cache used by the label-sync hooks)
+scripts/label-sync/install_label_sync.sh	T3	hook installer (label-sync hooks)
+scripts/label-sync/adapters/install_adapters.sh	T3	hook installer (label-sync agent adapters)
+scripts/skill_activation/skill_activate.sh	T3	hook dependency (SessionStart skill-activation hook command)
+scripts/skill_activation/settings.session-init.fragment.json	T3	hook wiring data (SessionStart hook fragment)
