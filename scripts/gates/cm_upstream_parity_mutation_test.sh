@@ -93,7 +93,7 @@ mk "$W"; rw b "$C1"; export SHIMLOG="$T/shim.log"; : > "$SHIMLOG"
 PATH="$SH:$PATH" bash "$P" --repo "$W" --sha "$C2" --apply >/dev/null 2>&1; expect "M21a shimmed --apply read-back -> 0" 0 $?
 [ -s "$SHIMLOG" ] && expect "M21b the shim saw a real push argv" 0 0 || expect "M21b the shim saw a real push argv" 0 1
 forceseen "$SHIMLOG" && expect "M21c no force construct in recorded push argv" 0 1 || expect "M21c no force construct in recorded push argv" 0 0
-sed -e 's#^    perr=\$(#    RS="+$SHA:refs/heads/$BRANCH"; perr=$(#' -e 's#git -C "$REPO" push "$url" "$SHA:refs/heads/$BRANCH"#git -C "$REPO" push "$url" "$RS"#' "$P" > "$T/mut_push_all.sh"; sed -i 's#^HERE=.*#HERE="'"$HERE/../sync"'"#' "$T/mut_push_all.sh"
+sed -e 's#^    GIT_TERMINAL_PROMPT=0 #    RS="+$SHA:refs/heads/$BRANCH"\n    GIT_TERMINAL_PROMPT=0 #' -e 's#git -C "$REPO" push "$url" "$SHA:refs/heads/$BRANCH"#git -C "$REPO" push "$url" "$RS"#' "$P" > "$T/mut_push_all.sh"; sed -i 's#^HERE=.*#HERE="'"$HERE/../sync"'"#' "$T/mut_push_all.sh"
 mk "$W"; rw b "$C1"; : > "$SHIMLOG"
 PATH="$SH:$PATH" bash "$T/mut_push_all.sh" --repo "$W" --sha "$C2" --apply >/dev/null 2>&1
 forceseen "$SHIMLOG" && expect "M21d seeded variable-held + mutant IS flagged by the runtime check" 0 0 || expect "M21d seeded variable-held + mutant IS flagged by the runtime check" 0 1

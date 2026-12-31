@@ -22,7 +22,7 @@ if python3 -I "$here/test_exit0_s2a.py"; then echo "=== test_exit0_s2a OK"; else
 if python3 -I "$here/test_exit0_s2b1.py"; then echo "=== test_exit0_s2b1 OK"; else failed+=(test_exit0_s2b1); fi
 if python3 -I "$here/test_exit0_s2b.py"; then echo "=== test_exit0_s2b OK"; else failed+=(test_exit0_s2b); fi
 suites=(test_integration test_e2e test_full_automation test_security test_determinism test_ui test_hardening)
-[ "$quick" = 1 ] || suites+=(test_chaos test_perf test_faults test_robustness)
+[ "$quick" = 1 ] || suites+=(test_chaos test_perf test_push_parallel test_faults test_robustness)
 for s in "${suites[@]}"; do
   echo "=== $s"; t0=$SECONDS
   if bash "$here/$s.sh"; then echo "=== $s OK ($((SECONDS-t0))s)"; else failed+=("$s"); echo "=== $s FAILED"; fi
