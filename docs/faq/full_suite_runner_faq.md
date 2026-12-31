@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-24T14:00:00Z (revision 3: recording against the committed map, rc 13); 2026-12-24T11:05:00Z (revision 2: exit 13 PASS-FULL-WITH-TOPOLOGY-GAPS); 2026-12-04T20:59:06Z |
+| Last modified | 2026-12-31T14:47:11Z (revision 4: census-line FAQ sentence fix); 2026-12-24T14:00:00Z (revision 3: recording against the committed map, rc 13); 2026-12-24T11:05:00Z (revision 2: exit 13 PASS-FULL-WITH-TOPOLOGY-GAPS); 2026-12-04T20:59:06Z |
 | Status | active. Answers derived from the runner's own contract (`scripts/run_full_suite.sh` |
 
 ## Table of contents
@@ -251,8 +251,7 @@ marker.
 ### Do I have to hand-edit the census line in the guide?
 
 No, and you should not. It is generated; `--sync-guide` rewrites only the lines between the markers
-and copies every other byte unchanged. A stale line is detected and refused by `--verify-manifest`,
-The block holds a fixed line and no numbers, so a manifest change never makes it stale; a hand edit of it is
+and copies every other byte unchanged. The block holds a fixed line and no numbers, so a manifest change never makes it stale; a hand edit of it is
 refused at once by `--verify-manifest`. The census numbers are computed and printed by `--verify-manifest`.
 
 ### Who may accept an excluded-set change, and can I emulate them?
