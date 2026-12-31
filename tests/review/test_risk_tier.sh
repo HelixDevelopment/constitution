@@ -59,7 +59,7 @@ done
 [ "$pw" -eq 0 ] && ok "all protected paths are T3 beside docs"
 
 # 5. determinism over 3 runs and order independence
-h1="$(for i in 1 2 3; do while IFS=$'\t' read -r id exp paths; do case "$id" in '#'*|'') continue;; esac; tr ' ' '\n' <<<"$paths" | run -; done < "$GOLD" | sha256sum; done | sort -u | wc -l)"
+h1="$(for _ in 1 2 3; do while IFS=$'\t' read -r id exp paths; do case "$id" in '#'*|'') continue;; esac; tr ' ' '\n' <<<"$paths" | run -; done < "$GOLD" | sha256sum; done | sort -u | wc -l)"
 [ "$h1" = 1 ] && ok "3 runs give identical output" || bad "runs differ ($h1 distinct)"
 a="$(printf 'docs/a.md\nscripts/x.sh\ntests/t.sh\n' | run -)"; b="$(printf 'tests/t.sh\ndocs/a.md\nscripts/x.sh\n' | run -)"
 c="$(printf 'scripts/gates/b.sh\nscripts/gates/a.sh\n' | run -)"; d="$(printf 'scripts/gates/a.sh\nscripts/gates/b.sh\n' | run -)"
