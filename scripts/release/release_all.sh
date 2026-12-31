@@ -2181,7 +2181,7 @@ else
             bash "$PROJECT_ROOT/scripts/sync/push_all_upstreams.sh" --repo "$PROJECT_ROOT" \
                 --sha "$(git rev-parse HEAD)" --branch "$(git rev-parse --abbrev-ref HEAD)" --apply \
                 >"$RUN_TMP"/push1.log 2>&1 && say "pushed to every upstream" \
-                || die 1 "push failed — see "$RUN_TMP"/push1.log (a release whose commits are not on every upstream is not released, §11.4.299)"
+                || die 1 "push failed — see "$RUN_TMP"/push1.log (a release whose commits are not on every upstream is not released, §11.4.299; a TIMEOUT line means raise HELIX_PUSH_TIMEOUT and re-run)"
         else
             say "[dry-run] push_all_upstreams.sh --apply"
         fi

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T18:15:21Z |
+| Last modified | 2026-12-31T17:50:00Z |
 | Status | active |
 
 ## Table of contents
@@ -43,7 +43,7 @@ its `BEHIND` lines.
 
 ## Prerequisites
 
-- `bash`, `git`, `grep`, `sed`, `cut`.
+- `bash`, `git`, `grep`, `sed`, `cut`, `timeout` (coreutils), `mktemp`, `wc`.
 - A repository where `SHA` exists locally (`git cat-file -e "$SHA^{commit}"` is checked up front; a missing sha is
   a usage error, exit 2).
 - SSH credentials for the upstreams you intend to push to, supplied the way git already expects them. The push
@@ -67,7 +67,10 @@ bash scripts/sync/push_all_upstreams.sh --repo . --sha <sha40> --branch release/
 # honour a mirror exemption list
 bash scripts/sync/push_all_upstreams.sh --repo . --sha <sha40> --exempt config/upstream_exempt.tsv --apply
 
-# usage text is lines 2..12 of the script
+# parallel push: 4 at a time, 30 s limit per upstream (env HELIX_PUSH_TIMEOUT sets the default limit)
+bash scripts/sync/push_all_upstreams.sh --repo . --sha <sha40> --jobs 4 --push-timeout 30 --apply
+
+# usage text is lines 2..18 of the script
 bash scripts/sync/push_all_upstreams.sh --help
 ```
 
@@ -77,7 +80,7 @@ bash scripts/sync/push_all_upstreams.sh --help
 | --- | --- |
 | `0` | every upstream reads the sha after the push (in a dry run: the parity verdict was clean) |
 | `1` | a push was refused, or a read-back differs — a refused push is a finding and outranks 2 |
-| `2` | cannot determine or usage error (`--repo`/`--sha` missing, the sha is not in the repository, or no upstream is declared) |
+| `2` | cannot determine or usage error (`--repo`/`--sha` missing, `--jobs`/`--push-timeout`/`HELIX_PUSH_TIMEOUT` not a positive integer without leading zero (`0`, `00`, `08` are refused), the sha is not in the repository, or no upstream is declared) |
 
 In dry-run mode the script exits with the **parity** result of the first pass, so a clean dry run and a clean
 applied run agree.
@@ -88,8 +91,23 @@ applied run agree.
 | --- | --- |
 | `WOULD-PUSH <url>` | dry run: this upstream is `BEHIND` and would have been pushed |
 | `PUSHED <url>` | the push exited 0 |
+| `RETRY <url> (first push was refused, sequential retry accepted ...)` | the concurrent push was refused, but the single sequential retry (same unforced refspec) was accepted. Happens after a transient refusal, or when two declared URLs name one repository (the concurrent loser is rejected although the sha landed). Counts as pushed (exit 0 if the read-back is clean) |
+| `TIMEOUT <url> (pending: no answer within Ns; ...)` | the push hit the per-upstream limit; counts as a refusal (exit 1) and is resumable by re-running. The sha may already have landed (a slow post-receive hook): the read-back shows it, but the exit stays 1 on purpose, because the push never confirmed (re-run: nothing is BEHIND any more, so the second run closes with 0) |
 | `BLOCKED <url> (push refused; never forced): <git stderr, truncated to 300 chars>` | the push was refused — reported, never retried with force |
 | `BLOCKED  refused URL beginning with -` | the upstream URL looked like a git option and was refused outright |
+
+## Parallel pushing (S10)
+
+- `--jobs N` (default 8; 1 = sequential) bounds how many pushes run at once; each push is wrapped in `timeout -k 5`.
+- `--push-timeout SEC` (default 120) is the per-upstream limit; the environment variable `HELIX_PUSH_TIMEOUT` sets the
+  default for callers that cannot pass flags, and the flag overrides it. `release_all.sh`-style callers that do not pass
+  `--push-timeout` get the default (120 s, or `HELIX_PUSH_TIMEOUT` when exported); raise it for slow upstreams.
+- Every push that is not accepted and did not time out is retried ONCE, sequentially, after the wave with the same unforced
+  refspec; a real refusal (pre-receive hook, non-fast-forward) fails again and stays `BLOCKED` (exit 1). A `TIMEOUT` points at
+  `HELIX_PUSH_TIMEOUT` (release_all.sh's push step names it in its failure message). Total retry time is bounded by (rejected upstreams) x (push timeout + 5 s kill grace), because retries run one after another.
+- Interrupting the tool (INT, TERM, HUP), during the wave AND during the retry phase (the retry runs as a background job under the same armed trap), terminates the running push jobs (by their recorded pids), removes the result
+  directory and exits 130; nothing is claimed delivered, re-run to resume.
+- `-k 5` (kill grace), the defaults 8 and 120 are network-bound constants, annotated `host-limit: constant`.
 
 ## Edge cases
 
@@ -111,14 +129,14 @@ applied run agree.
 ## Internal behaviour
 
 1. Clears repository-locating `GIT_*` variables and parses `--repo`, `--sha`, `--branch`, `--exempt`, `--apply`.
-2. Requires both `--repo` and `--sha`, then proves the sha is a commit in that repository.
+2. Validates the numeric options, requires both `--repo` and `--sha`, then proves the sha is a commit in that repository.
 3. Runs `verify_upstream_parity.sh --repo … --branch … --sha …` with `VUP_RAW=1`, captures its output, redacts
    it, and prints it. If parity could not find any declared upstream, exits 2 immediately.
 4. Reads `BEHIND` lines from that output and, for each: refuses a `-`-prefixed URL; in dry-run prints
-   `WOULD-PUSH`; with `--apply` runs `git -C <repo> push <url> <sha>:refs/heads/<branch>` and prints `PUSHED` or
+   `WOULD-PUSH`; with `--apply` runs up to `--jobs` pushes at once, each `timeout -k 5 <limit> git -C <repo> push <url> <sha>:refs/heads/<branch>`, and prints `PUSHED`, `TIMEOUT` or
    `BLOCKED` (truncating git's message to 300 characters, redacted).
 5. Dry run ends here, exiting with the first parity result.
-6. With `--apply`, prints `-- read-back --` and re-runs `verify_upstream_parity.sh`; a `BLOCKED` push forces the
+6. With `--apply`, prints `-- read-back --` and re-runs `verify_upstream_parity.sh`; a `BLOCKED` or `TIMEOUT` push forces the
    final exit to 1.
 
 ## Related scripts
@@ -133,7 +151,7 @@ applied run agree.
 ## Last verified
 
 2026-12-04 — `bash -n scripts/sync/push_all_upstreams.sh` → exit 0;
-`bash scripts/sync/push_all_upstreams.sh --help` → exit 0 (prints lines 2–12 of the script).
+`bash scripts/sync/push_all_upstreams.sh --help` → exit 0 (prints the whole header, line 2 up to the `# Classification` line).
 
 Dry-run behaviour a reader can repeat (writes nothing):
 
