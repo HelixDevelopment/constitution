@@ -102,7 +102,7 @@ M15	                    add(\n                        path,\n                   
 M16	[] if heavy_mode else ["--quick"]	[]
 M17	        run = heavy_mode or not eff_heavy(r)\n        add(path, runner, [], tier, run,	        run = True\n        add(path, runner, [], tier, run,
 M18	        return 4\n    if cats	        return 0\n    if cats
-M19	        return 5\n    if cats	        return 0\n    if cats
+M19	        return 5\n    topo_gaps = bool(cats["SKIP"])	        return 0\n    topo_gaps = bool(cats["SKIP"])
 M20	        return "ERROR", f"killed_by_signal_{-rc}", "exit-code", None	        return "TIMEOUT", f"killed_by_signal_{-rc}", "exit-code", None
 M21	            raise Fatal(2, "--out %s is inside the repository root; suites	            pass  # raise Fatal(2, "--out %s is inside the repository root; suites
 M22	if not re.match(r"^[1-9][0-9]{0,5}$", v):	if not re.match(r"^[0-9]{1,6}$", v):
@@ -116,7 +116,7 @@ M30	        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)	        pass
 M31	            if o["seq"] != n or o["prev"] != want_prev:	            if False:
 M32	        hrec(h, b"D", file_digest(os.path.join(os.fsencode(root), f)))\n    return h.hexdigest()	        pass\n    return h.hexdigest()
 M33	"git status --porcelain=v1 -z --untracked-files=all; git diff HEAD	"true; git status --porcelain=v1 -z --untracked-files=all >/dev/null; git diff HEAD >/dev/null
-M34	        flip = len(set(r["verdict"] for r in mine)) > 1	        flip = False
+M34	        flip = len({r["verdict"] for r in mine}) > 1	        flip = False
 M35	        if o["log"] in logs:	        if False:
 J1	    if fin is False:\n        return "ERROR", "unparsed_fail_signal", "summary", None	    if False:\n        pass
 J2	and not any(_CRASH_I.search(e) or _CRASH_K.search(e) or _CRASH_T.search(e) for e in win[:-1])	and True
@@ -143,7 +143,7 @@ J31	_CAUGHT_WIN_BAD.match(e.strip()) for e in win[:-1]\n    ):	_CAUGHT_WIN_BAD.m
 J32	^mutant\\s+\\S+\\s+\\S+\\s+(?:SURVIVED	^mutant\\s+.*(?:SURVIVED
 J23	|^RESULT: caught [0-9]+ of [0-9]+",	|^RESULT: XX [0-9]+ of [0-9]+",
 R1	 and o["runner_hash"] == rhash	
-R2	    if tree_end != tree:\n        out("RESULT: FAIL	    if False:\n        out("RESULT: FAIL
+R2	    if tree_end != tree:\n        out(f"RESULT: FAIL (repository tree changed during the run; {tail})")	    if False:\n        out(f"RESULT: FAIL (repository tree changed during the run; {tail})")
 R3	    census_needle(scratch)\n	    pass\n
 R4	    if not isinstance(o, dict) or o.get("schema") != SCHEMA:\n        return False\n	    if not isinstance(o, dict):\n        return False\n    return True\n
 R5	                    timed_out, term_at = True, now	                    term_at = now
@@ -168,7 +168,7 @@ E1	    if added or removed or changed:	    if False:
 E2	        if ex:\n            return [\n                f"excluded set ({len(ex)} row(s)) is not accepted	        if False:\n            return [\n                f"excluded set ({len(ex)} row(s)) is not accepted
 E3	                if m.group(1) not in EXCL_CATS:	                if False:
 E4	                if (name_test(b) or GO_PATTERN.match(b)) and not o:	                if False:
-E5	        summ.append("EXCLUDED  %s  (%s)" % (p_, note))	        pass
+E5	        summ.append(f"EXCLUDED  {p_}  ({note})")	        pass
 S1	        if table is self.invoked and not self.consumed:	        if False:
 S2	            elif path in alone:	            elif False:
 S3	    return lit_text(cmds[0][1][0]) in ABSORB	    return False
@@ -178,16 +178,16 @@ T1	    if gaps and not allow_topo:	    if False:
 T2	        if flag == "-":	        if False:
 T3	        return 8	        return 0
 C1	        if JS_EXT.search(b):\n            scripts[f] = "js"\n            continue	        if False:\n            pass
-C2	            if u["runner"] in ("node", "bats") and shutil.which(u["runner"], path=unit_env_path()) is None:	            if False:
+C2	                elif u["runner"] in ("node", "bats") and shutil.which(u["runner"], path=unit_env_path()) is None:	                elif False:
 C3	    return "." not in b and (in_tdir or TEST_KEYWORD.search(b) is not None)	    return "." not in b and in_tdir
 O2	    if "f" in st or info["c_fail"]:	    if "f" in st:
 O5	    if last is None or last != excl_set_hash(sorted((p_, h) for p_, h in body.items())):	    if last is None:
 O7	        if kid and not flip:\n            known_n += 1	        if kid:\n            known_n += 1
 O9	    if p.returncode != 0:\n        msg = p.stderr	    if False:\n        msg = p.stderr
 D1	        if flag == "+":	        if False:
-D2	    if dirty:\n        out("RESULT: PARTIAL-DIRTY-TREE	    if False:\n        out("RESULT: PARTIAL-DIRTY-TREE
+D2	    if dirty:\n        out(\n            f"RESULT: PARTIAL-DIRTY-TREE	    if False:\n        out(\n            f"RESULT: PARTIAL-DIRTY-TREE
 D3	    elif dirty:\n        h = hashlib.sha256	    elif False:\n        h = hashlib.sha256
-D4	, len(ex), ident))	, len(ex), ""))
+D4	{len(ex)} excluded (listed in summary.txt); {ident}"	{len(ex)} excluded (listed in summary.txt); "
 S5	        if neg and cons != "cond":	        if False:
 S6	            cv = False if all(	            cv = "cond" if all(
 S7	                    if c is True and not self.errexit and not _status_decides(items, i + 1):	                    if False:
@@ -199,14 +199,14 @@ W1	    if prob or who not in ids:\n        raise Fatal(	    if False:\n        r
 W2	    if who not in ids:\n        return f"excluded set last accepted by {who!r}, who	    if False:\n        return f"excluded set last accepted by {who!r}, who
 W3	    if t.returncode != 0 or d.returncode != 0:	    if False:
 W4	        if ch != acc_chain(prev, ts, who, seth, rows):	        if False:
-W5	    if excl_who:\n        out("RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED	    if False:\n        out("RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED
+W5	    if excl_who:\n        out(f"RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED	    if False:\n        out(f"RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED
 I1	            if q == qc0 and not ident_unknown(q):\n                return True	            if True:\n                return True
 I2	    if not id_changed:\n        qid = quick_ident(root, subs0)	    if False:\n        qid = quick_ident(root, subs0)
-I3	    if id_changed:\n        out("RESULT: FAIL (%sidentity	    if False:\n        out("RESULT: FAIL (%sidentity
+I3	    if id_changed:\n        out(\n            "RESULT: FAIL ({}identity changed during the run	    if False:\n        out(\n            "RESULT: FAIL ({}identity changed during the run
 L1	    if os.path.islink(path):\n        return (\n            set(),\n            f"operator roster {path} is a symlink	    if False:\n        return (\n            set(),\n            f"operator roster {path} is a symlink
 L2	    if os.path.islink(lock_path):\n        return [\n            f"{lock_path} is a symlink (its edits would leave no trace in git history); commit it	    if False:\n        return [\n            f"{lock_path} is a symlink (its edits would leave no trace in git history); commit it
 L3	    if os.path.islink(lock_path):\n        # CON-235	    if False:\n        # CON-235
-Z4	    if dirty:\n        out("RESULT: PARTIAL-DIRTY-TREE	    if dirty and not known_n:\n        out("RESULT: PARTIAL-DIRTY-TREE
+Z4	    if dirty:\n        out(\n            f"RESULT: PARTIAL-DIRTY-TREE	    if dirty and not known_n:\n        out(\n            f"RESULT: PARTIAL-DIRTY-TREE
 Z7	        dirty.append(\n            f"git status failed (rc {st.returncode} / {fe.returncode}): the tree state is unknown"\n        )	        pass
 M30a	        parsed = parse_sub_status(line, known)\n        if parsed is not None and parsed[0] != "-" and parsed[2] not in out_:\n            out_.append(parsed[2])	        f = line[1:].split()\n        if line[:1] != "-" and len(f) >= 2:\n            out_.append(f[1])
 M30c	        flag, sha, path = parsed\n	        flag, rest = line[0], line[1:].split()\n        sha, path = rest[0], rest[1]\n
@@ -255,7 +255,7 @@ H1d	                "key": (path, tuple(args)),	                "key": (path, ()
 H2a	        lines = gov_lines(path)\n    except GovLineError as e:\n        raise Fatal(3, "manifest	        lines = list(enumerate(open(path).read().splitlines(), 1))\n    except GovLineError as e:\n        raise Fatal(3, "manifest
 H2b	LINE_BREAKERS = re.compile("[\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f\\u2028\\u2029]")	LINE_BREAKERS = re.compile("[\\x00-\\x08\\x0a-\\x1f\\x7f]")
 H3a	    sys.stdout.write(esc_out(msg) + "\\n")	    sys.stdout.write(msg + "\\n")
-H3b	        fh.write("".join(esc_out(l) + "\\n" for l in summ))	        fh.write("".join(l + "\\n" for l in summ))
+H3b	        fh.write("".join(esc_out(entry) + "\\n" for entry in summ))	        fh.write("".join(entry + "\\n" for entry in summ))
 H3c	        bad = LINE_BREAKERS.search(f) or ("\\t" if "\\t" in f else None)	        bad = re.search("[\\n\\t]", f)
 H3d	    return LINE_BREAKERS.sub(one, s)	    return s
 RW1	    return q.status is None or any(v is None for _p, v in q.heads)	    return any(v is None for _p, v in q.heads)
@@ -278,7 +278,7 @@ RX1	    sys.stderr.write(esc_out(msg) + "\\n")	    sys.stderr.write(msg + "\\n")
 RX2	    except GovLineError as e:\n        return str(e)	    except GovLineError as e:\n        return None
 RX3	        return set(), f"operator roster {e}"	        return set(), None
 RX4	        uid = path + ("" if not args else " " + " ".join(args))	        uid = path
-RX5	    for l in summ:\n        out(l)	    out("\\n".join(summ))
+RX5	    for entry in summ:\n        out(entry)	    out("\\n".join(summ))
 RX6	        bad = LINE_BREAKERS.search(f) or ("\\t" if "\\t" in f else None)	        bad = re.search("[\\x00-\\x1f\\x7f]", f) or ("\\t" if "\\t" in f else None)
 RX7	        rec_key(o) == u["key"]	        (rec_key(o) == u["key"] or o["unit"] == u["id"])
 RX8	        s = s.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")	        pass
