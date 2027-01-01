@@ -163,5 +163,55 @@ check "bump with generator rc=3: exit 0" "$rc" "0"
 check "bump with generator rc=3: says a document lacks a header" "$(grep -c 'lacks a §11.4.44 header' "$W/rc3.out")" "1"
 cp "$ROOT/scripts/testing/update_readme_doc_links.sh" "$R/scripts/testing/update_readme_doc_links.sh"
 
+
+# --- 9. round-4: valid READMEs are accepted; every command status counts ---------------------------
+R2="$W/r2"; mkdir -p "$R2/scripts/testing" "$R2/docs"; cp "$R/scripts/testing/update_readme_doc_links.sh" "$R2/scripts/testing/"
+cp "$R"/docs/*.md "$R2/docs/"; G2="$R2/scripts/testing/update_readme_doc_links.sh"
+# 9a. no marker block, no trailing newline -> appended, exit 0, a real block appears.
+printf '# Readme\n\nNo block here and no final newline' >"$R2/README.md"
+bash "$G2" --quiet >/dev/null 2>&1; rc=$?
+check "no block + no trailing newline: exit 0" "$rc" "0"
+check "no block + no trailing newline: block appended" "$(grep -cxF '<!-- doc-link-section:begin -->' "$R2/README.md")" "1"
+check "no block + no trailing newline: original text kept" "$(grep -c 'No block here and no final newline' "$R2/README.md")" "1"
+# 9b. no block, trailing newline (regression guard for the other half of the EXPECT rule).
+printf '# Readme\n\nNo block here\n' >"$R2/README.md"
+bash "$G2" --quiet >/dev/null 2>&1; check "no block + trailing newline: exit 0" "$?" "0"
+# 9c. both markers mentioned inline in prose, no real block -> append branch, exit 0.
+printf '# Readme\n\nThe generator uses `<!-- doc-link-section:begin -->` and `<!-- doc-link-section:end -->` markers.\n' >"$R2/README.md"
+bash "$G2" --quiet >/dev/null 2>&1; rc=$?
+check "inline marker mentions only: exit 0" "$rc" "0"
+check "inline marker mentions only: one real block appended" "$(grep -cxF '<!-- doc-link-section:begin -->' "$R2/README.md")" "1"
+check "inline marker mentions only: prose kept" "$(grep -c 'The generator uses' "$R2/README.md")" "1"
+bash "$G2" --check --quiet >/dev/null 2>&1; check "…and a second run is a no-op" "$?" "0"
+# 9d. killed `cat` of the row list (status of a non-last command) -> exit 1, README identical.
+stale; cp "$R/README.md" "$W/README.ref"
+# (cat prints every row and then dies: the section is complete, so only the command's own status can stop the run)
+printf '#!/bin/sh\ncase "$*" in *rows.txt*) /bin/cat "$@"; kill -9 $$;; esac\nexec /bin/cat "$@"\n' >"$W/stub/cat"; chmod +x "$W/stub/cat"
+out="$(PATH="$W/stub:$PATH" bash "$GEN" 2>&1)"; rc=$?
+check "killed cat of the rows: generator exits 1" "$rc" "1"
+check "killed cat of the rows: README identical" "$(same "$R/README.md" "$W/README.ref")" "same"
+check "killed cat of the rows: no success line" "$(printf '%s' "$out" | grep -c 'wrote ')" "0"
+rm -f "$W/stub/cat"
+# 9e. marker-count check: right line count, but the end marker mangled (small fixture so nothing else can explain the refusal).
+printf '# R\n\n<!-- doc-link-section:begin -->\nold\n<!-- doc-link-section:end -->\n\ntail\n' >"$R2/README.md"; cp "$R2/README.md" "$W/README2.ref"
+printf '#!/bin/sh\ncase "$*" in *sec=*) %s "$@" | sed "s/doc-link-section:end/doc-link-section:XXX/"; exit 0;; esac\nexec %s "$@"\n' "$REALAWK" "$REALAWK" >"$W/stub/awk"; chmod +x "$W/stub/awk"
+out="$(PATH="$W/stub:$PATH" bash "$G2" 2>&1)"; rc=$?
+check "mangled end marker with correct line count: exit 1" "$rc" "1"
+check "mangled end marker: message says incomplete" "$(printf '%s' "$out" | grep -c 'incomplete')" "1"
+check "mangled end marker: README identical" "$(same "$R2/README.md" "$W/README2.ref")" "same"
+rm -f "$W/stub/awk"
+# 9f. byte-equality of the copy: the copy written to the temp file differs from the rendered file.
+printf '#!/bin/sh\ncase "$*" in *README.new*) /bin/cat "$@" | head -n -3; exit 0;; esac\nexec /bin/cat "$@"\n' >"$W/stub/cat"; chmod +x "$W/stub/cat"
+PATH="$W/stub:$PATH" bash "$GEN" >/dev/null 2>&1; rc=$?
+check "short copy (cat status 0): exit 1" "$rc" "1"
+check "short copy: README identical" "$(same "$R/README.md" "$W/README.ref")" "same"
+# 9g. append status honoured: cat of README prints everything but dies with status 137 (no-block README).
+printf '# Readme\n\nplain\n' >"$R2/README.md"; cp "$R2/README.md" "$W/README2.ref"
+printf '#!/bin/sh\ncase "$*" in *README.md*) /bin/cat "$@"; kill -9 $$;; esac\nexec /bin/cat "$@"\n' >"$W/stub/cat"; chmod +x "$W/stub/cat"
+PATH="$W/stub:$PATH" bash "$G2" >/dev/null 2>&1; rc=$?
+check "append: failing cat status stops the run (exit 1)" "$rc" "1"
+check "append: README identical" "$(same "$R2/README.md" "$W/README2.ref")" "same"
+rm -f "$W/stub/cat"
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$pass" "$fail"
 if [ "$fail" -eq 0 ]; then printf 'RESULT: PASS\n'; exit 0; else printf 'RESULT: FAIL\n'; exit 1; fi
