@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2027-01-01T10:32:29Z |
 | Status | active |
 
 ## Table of contents
@@ -67,6 +67,13 @@ does not itself skip.
 | **K2** | subclause_cases with `setfacl` refused | exits `77`, names `G-T-LEAF-NO-ACL` and `G-T-DIR-NO-ACL` |
 | **K3** | r2 with `setfacl` refused | exits `77`, names `T-ACL` |
 | **K4** | the full-suite runner's judge | reads that exit as SKIP with reason `proof_legs_skipped`, never PASS |
+| **K5** | r2 suite on a self-built group-writable (`0775`) `TMPDIR` parent | exit `77`, `T` and `T-ACL` named on `SKIP:` lines |
+| **K6** | same, with a `python3` stand-in that crashes only the chain checker | exit `1`, `FAIL: T: the chain checker gave ''` (a crash is not a non-owner-only chain) |
+| **K7** | same, with a checker that always answers `1` | exit `1`, `FAIL: T: got …` (the tier is instance, not capability) |
+| **K8** | owner-only chain (run only when this host has one), checker always `0` | exit `1`, `FAIL: T: chain not owner-only, so every row must be instance` |
+| **W1** | non-canonical-`TMPDIR` wrapper over a stand-in suite printing its own chain SKIP line, exit `77` | wrapper exit `77` |
+| **W2** | same, stand-in exits `77` for another cause | wrapper exit `1` (`FAIL:`), never a SKIP |
+| **W3** | same, stand-in exits `0` | wrapper exit `0` |
 | **M1** | mutation runner over stand-in suites (one always 77) | exit `77`, every mutation KILLED, the skipping suite named |
 | **M2** | same, but no suite tells a mutant apart | the mutant SURVIVED — exit `1` (a 77 is not a kill) |
 | **M3** | a control suite exiting `1` | `control mirror is RED`, exit `1` |
