@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-06 |
-| Last modified | 2027-01-01T20:00:00Z |
+| Last modified | 2027-01-01T22:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -37,7 +37,7 @@ cases robust to legitimate data states:
 
 - **Faithful sandbox.** `git clone --shared --no-checkout` of the repository at the
   real tree's HEAD (so `git show HEAD:…` and commit proofs work as on the real tree),
-  then every real ref is fetched into `refs/real/*` (a clone carries no
+  then every real ref is fetched into `refs/real/*` (retried on a count mismatch, see revision 5) (a clone carries no
   `refs/remotes/*`, and the engine's containment test is "some ref contains the
   commit", so a commit reachable only from a remote-tracking ref would otherwise be
   judged unreachable; the unit FAILs when the ref count differs; measured cost about
@@ -69,12 +69,32 @@ Revision 4 (follow-up to the round-1 review of revision 3):
   The D1 exit-code check is load-bearing: an engine that returns 0 on FAIL only when
   the ratchet is empty is killed by it alone.
 
+Revision 5 (follow-up to the round-2 review of revision 4):
+
+- **Ref-count race.** A ref created or deleted in the source repository between the
+  `refs/real/*` fetch and the count no longer fails the unit falsely: on a count
+  mismatch the fetch and the count are retried up to 3 times, and the unit FAILs
+  only when a ref the sandbox lacks (compared by name) still exists in the source
+  after the last try. A partial fetch still FAILs. Verified with a `git` shim that
+  adds one ref right after the first fetch (old unit: `FAIL sandbox: 346 of 347 real
+  refs present`; new unit: 28/0/0), deletes one (28/0/0) or fetches a single ref
+  (FAIL, 353 still missing).
+- **Reviewer mutants M1-M3** (each replaces the final `return EXIT_PASS if not
+  findings else EXIT_FAIL` of `custody_sweep.py` in a scratch copy; the real engine
+  is never edited). Each fails exactly one check:
+  M1 `return EXIT_FAIL` always -> `D2b: exit code agrees with verdict`;
+  M2 `return EXIT_PASS if (not findings or (not growth and not any(c==F_RATCHET_WIDENED for c,_,_ in findings))) else EXIT_FAIL`
+  -> `C1: exit code agrees with verdict`;
+  M3 `return EXIT_PASS if (not findings or all(c==F_RATCHET_WIDENED for c,_,_ in findings)) else EXIT_FAIL`
+  -> `D2a: exit code agrees with verdict`.
+- Header comment of D1 and D2 corrected (`new` = the exited ids that are not ratcheted).
+
 Cases: `control` (exit code, verdict, `CUSTODY:` line and finding set equal the real
 tree's, and a second run is byte-identical), `blind-detect` (engine removed must
 classify BLIND), `D1` (ratchet rows deleted: every non-exited incomplete item
 becomes `RATCHET-GROWTH`, verdict FAIL, exit 1), `D2a` (current growth ids added to
-the ratchet but left uncommitted: no `RATCHET-GROWTH`, `new` = exited re-entries
-only, one `RATCHET-WIDENED-UNCOMMITTED` per id), `D2b` (the same widening committed
+the ratchet but left uncommitted: no `RATCHET-GROWTH`, `new` = the exited ids that are
+not ratcheted, one `RATCHET-WIDENED-UNCOMMITTED` per id), `D2b` (the same widening committed
 in the sandbox repository: no widening finding), `C1` (engine growth computation
 neutralised: growth findings lost), `G1` (gate no longer invokes the engine:
 `VERDICT` line lost). D1, D2 and C1 report `SKIP` with a reason when there is
@@ -117,7 +137,8 @@ bash scripts/gates/cm_status_custody_sweep_mutation_test.sh; echo "rc=$?"
 
 ## Internal behaviour
 
-1. Build `base`: a shared-object git clone at the real HEAD, then the gate,
+1. Build `base`: a shared-object git clone at the real HEAD, every real ref fetched
+   into `refs/real/*` with the bounded retry and count check, then the gate,
    `scripts/custody`, `config/custody*`, both databases and every guard, evidence
    and `evidence_closures` file `docs/custody.db` names (copied with modes).
 2. Run the real gate on the real tree and on `base`; compare (control).

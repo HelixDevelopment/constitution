@@ -18,11 +18,12 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #                 copy is faithful and the run deterministic);
 #   blind-detect  a sandbox with the engine removed must be classified BLIND
 #                 (proves the unit can tell an instrument failure from a kill);
-#   D1            (its exit-code check is load-bearing: an engine that returns 0 on FAIL
-#                 only when the ratchet is empty is killed by it alone) ratchet rows deleted  -> every incomplete item that has not
-#                 permanently exited custody becomes growth, verdict FAIL, exit 1;
+#   D1            ratchet rows deleted -> every incomplete item that has not
+#                 permanently exited custody becomes growth, verdict FAIL, exit 1
+#                 (its exit-code check is load-bearing: an engine that returns 0
+#                 on FAIL only when the ratchet is empty is killed by it alone);
 #   D2            current growth ids added to the ratchet -> no RATCHET-GROWTH
-#                 finding and new = the exited re-entries only. D2a leaves the
+#                 finding and new = the exited ids that are not ratcheted. D2a leaves the
 #                 widening uncommitted (the anti-widening path must report one
 #                 RATCHET-WIDENED-UNCOMMITTED per id); D2b commits it in the
 #                 sandbox repository (no widening finding);
@@ -120,14 +121,30 @@ if [ -n "$HEADSHA" ]; then
   # `git clone` carries no refs/remotes/*; the engine's commit-containment test
   # (for-each-ref --contains) would then fail for a commit reachable only from a
   # remote-tracking ref. Bring EVERY real ref in under refs/real/* (R2).
-  sgit -C "$BASE" fetch -q "$ROOT" "+refs/*:refs/real/*" >/dev/null 2>&1 \
-    || { echo "FAIL sandbox: could not fetch the real refs into the sandbox"; exit 1; }
-  # Positive proof that the refs arrived (a silent partial fetch would otherwise only
-  # show up as a wrong containment answer deep inside a case).
-  REAL_NREFS="$(sgit -C "$ROOT" for-each-ref --format=x | wc -l)"
-  SB_NREFS="$(sgit -C "$BASE" for-each-ref --format=x refs/real | wc -l)"
-  [ "$REAL_NREFS" = "$SB_NREFS" ] \
-    || { echo "FAIL sandbox: $SB_NREFS of $REAL_NREFS real refs present under refs/real/*"; exit 1; }
+  # A ref created or deleted in the source between the fetch and the count is a race, not a
+  # defect: on a count mismatch the fetch and the count are retried (bounded), and the unit
+  # FAILs only when a ref the sandbox lacks still exists in the source after the last try.
+  SB_TRIES=0; SB_OK=0
+  while [ "$SB_TRIES" -lt 3 ]; do
+    SB_TRIES=$((SB_TRIES+1))
+    sgit -C "$BASE" fetch -q "$ROOT" "+refs/*:refs/real/*" >/dev/null 2>&1 \
+      || { echo "FAIL sandbox: could not fetch the real refs into the sandbox"; exit 1; }
+    # Positive proof that the refs arrived (a silent partial fetch would otherwise only
+    # show up as a wrong containment answer deep inside a case).
+    REAL_NREFS="$(sgit -C "$ROOT" for-each-ref --format=x | wc -l)"
+    SB_NREFS="$(sgit -C "$BASE" for-each-ref --format=x refs/real | wc -l)"
+    if [ "$REAL_NREFS" = "$SB_NREFS" ]; then SB_OK=1; break; fi
+  done
+  if [ "$SB_OK" != 1 ]; then
+    SB_MISSING=0
+    while IFS= read -r _rn; do
+      [ -n "$_rn" ] || continue
+      sgit -C "$ROOT" show-ref --verify -q "$_rn" 2>/dev/null && SB_MISSING=$((SB_MISSING+1))
+    done < <(comm -23 <(sgit -C "$ROOT" for-each-ref --format='%(refname)' | sort) \
+                      <(sgit -C "$BASE" for-each-ref --format='%(refname)' refs/real | sed 's,^refs/real/,refs/,' | sort))
+    [ "$SB_MISSING" -eq 0 ] \
+      || { echo "FAIL sandbox: $SB_NREFS of $REAL_NREFS real refs present under refs/real/* ($SB_MISSING still missing after $SB_TRIES tries)"; exit 1; }
+  fi
 else
   [ -d "$BASE" ] && rm -rf -- "${BASE:?}"
   echo "NOTE: $ROOT is not a usable git repository; the sandbox has no git history (anti-widening and evidence-only paths are not faithful)"
