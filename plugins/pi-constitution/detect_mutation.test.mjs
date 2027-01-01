@@ -288,6 +288,11 @@ for (const [mi, [name, edits]] of MUTATIONS.entries()) {
 // suite's self-detection cases still pass and only the scrub can make it fail.
 if (!FIRST) {
   console.log(`\n${total - survivors}/${total} mutations killed (shard ${SHARD_K}/${SHARD_N}; the scrub section runs in shard 1)`)
+  // Final line in the form the full-suite runner's judge recognises (scripts/full_suite/run_full_suite.py): the
+  // per-mutant lines above contain fail-words (failed=[...]) and the "N/N killed" line is not a summary form, so
+  // without this line a successful shard read ERROR unparsed_fail_signal. Printed with the real counts on both paths;
+  // the exit code below still decides a survivor (exit 1 => FAIL).
+  console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
   process.exit(survivors === 0 ? 0 : 1)
 }
 const testSrc = fs.readFileSync(TEST, "utf8")
@@ -347,4 +352,5 @@ for (const [name, text] of SCRUB_MUTANTS) {
 }
 
 console.log(`\n${total - survivors}/${total} mutations killed`)
+console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`) // judge-recognised final line, see the shard branch above
 process.exit(survivors === 0 ? 0 : 1)
