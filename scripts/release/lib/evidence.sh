@@ -45,7 +45,7 @@ _ev_assign_paths() {
 _ev_assign_paths
 # an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it
 if [[ -n ${RUN_START_HEAD+x} ]]; then [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD; fi   # attribute only (a glob over the declare -p text would also read the VALUE); the +x guard keeps it safe under set -u
-EV_GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
+EV_GENERATED_PATH_RE='^(docs/|CHANGELOG\.(md|html|pdf|docx)$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
 EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""
 declare -A _EVF=(); _EVI=(); _EV_CONTENT=""; _EVR_OUT=""; _EVR_REASON=""; _EV_REL=""; _EV_SHA=""
 

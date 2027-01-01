@@ -1070,6 +1070,30 @@ outN5="$(run_full)"; rcN5=$?
 case "$outN5" in *"REFUSING the FULL"*) bad "a GENERATED-doc-only change voided the evidence (it must not)" ;;
                 *) check "a generated-doc-only change keeps the evidence valid (rc)" "$rcN5" "0" ;; esac
 
+# the 4 CHANGELOG twins are generated too: changed ALONE after the retest they keep the evidence valid (real release_all.sh path)
+printf '{"commit":"%s","rc":0,"at":"2026-12-04T02:00:00Z","suite":"run_full_suite.sh --include-heavy"}\n' \
+    "$(cd "$FN" && git rev-parse HEAD)" >"$ev/retest-latest.json"
+printf 'reviewer: operator@example\ncommit: %s\ndate: 2026-12-04T02:00:00Z\nwhat: fixture\n' \
+    "$(cd "$FN" && git rev-parse HEAD)" >"$ev/manual-qa-latest.confirmed"
+for _t in md html pdf docx; do printf 'twin %s\n' "$_t" >>"$FN/CHANGELOG.$_t"; done
+(cd "$FN" && git add -A && git commit -qm "changelog twins only after retest") >/dev/null 2>&1
+outN5b="$(run_full)"; rcN5b=$?
+case "$outN5b" in *"REFUSING the FULL"*) bad "a CHANGELOG-twins-only change voided the evidence (it must not)" ;;
+                *) check "CHANGELOG twins only after the retest keep the evidence valid (rc)" "$rcN5b" "0" ;; esac
+# a twin-lookalike (upper case) voids the evidence
+printf 'x\n' >"$FN/CHANGELOG.HTML"
+(cd "$FN" && git add -A && git commit -qm "lookalike CHANGELOG.HTML") >/dev/null 2>&1
+outN5c="$(run_full)"; rcN5c=$?
+check "CHANGELOG.HTML (upper case, not a twin) voids the evidence (rc)" "$rcN5c" "1"
+case "$outN5c" in *"CHANGELOG.HTML"*) ok "the refusal names CHANGELOG.HTML" ;; *) bad "the refusal did not name CHANGELOG.HTML" ;; esac
+# a twin PLUS code voids it
+(cd "$FN" && git rm -q CHANGELOG.HTML && git commit -qm "rm lookalike") >/dev/null 2>&1
+printf 'twin\n' >>"$FN/CHANGELOG.pdf"; printf '# code\n' >>"$FN/scripts/release/extra_helper.sh"
+(cd "$FN" && git add -A && git commit -qm "twin plus code") >/dev/null 2>&1
+outN5d="$(run_full)"; rcN5d=$?
+check "a CHANGELOG twin plus code voids the evidence (rc)" "$rcN5d" "1"
+case "$outN5d" in *"extra_helper.sh"*) ok "the refusal names the code file, not the twin" ;; *) bad "the refusal did not name the code file" ;; esac
+
 # --prerelease makes no such claim and must never be asked for this evidence
 FP2="$W/fp2"; mkfix "$FP2" helixconstitution-v73.9
 outN6="$(cd "$FP2" && bash scripts/release/release_all.sh --prerelease --yes --no-publish 2>&1)"; rcN6=$?
