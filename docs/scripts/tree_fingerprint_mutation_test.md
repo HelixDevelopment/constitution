@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2027-01-01 |
-| Last modified | 2027-01-01T00:00:00Z |
+| Last modified | 2027-01-01T16:11:27Z (revision 2: mutants M8..M10 added); 2027-01-01T15:19:41Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 
 ## Overview
 
-The paired §1.1 mutation test of `tree_fingerprint_test.sh`. It applies seven catalogued defects one at a time to a copy of `tree_fingerprint.py` and demands the suite FAIL on each: M1 contents ignored, M2 order-dependent, M3 empty tree valid, M4 mtime folded in, M5 symlink silently skipped, M6 names ignored, M7 hidden files skipped. A control run on the unmutated copy must pass.
+The paired §1.1 mutation test of `tree_fingerprint_test.sh`. It applies ten catalogued defects one at a time to a copy of `tree_fingerprint.py` and demands the suite FAIL on each: M1 contents ignored, M2 order-dependent, M3 empty tree valid, M4 mtime folded in, M5 symlink silently skipped, M6 names ignored, M7 hidden files skipped, M8 basename used instead of the relative path (the reviewer's H4), M9 walk errors swallowed, M10 a non-UTF-8 name not refused. A control run on the unmutated copy must pass.
 
 ## Prerequisites
 
@@ -29,8 +29,8 @@ The paired §1.1 mutation test of `tree_fingerprint_test.sh`. It applies seven c
 
 ```bash
 bash scripts/custody/tree_fingerprint_mutation_test.sh
-# -> KILLED M1 ... KILLED M7
-# -> VERDICT: PASS (control green, 7 of 7 mutants killed)
+# -> KILLED M1 ... KILLED M10
+# -> VERDICT: PASS (control green, 10 of 10 mutants killed)
 ```
 
 ## Edge cases
@@ -48,4 +48,4 @@ Mutants are written to a mktemp station and run through `TF_MODULE`. The reposit
 
 ## Last verified
 
-2027-01-01 — control PASS; M1..M7 all KILLED.
+2027-01-01 — control PASS; M1..M7 all KILLED; M8..M10 added in PR 208 round 1, all KILLED.

@@ -5,8 +5,11 @@
 #           The defect is a property of the deployed document bytes, so the guard
 #           hands the artifact to the repository's real docs-lane check
 #           (docs/qa/docs_lane_2026_12_06/check.sh, the con252-* assertions) on a
-#           station and reads that check's own assertion lines. Host-only,
-#           source-class evidence (a Task/doc surface; §11.4.226(1)).
+#           station and reads that check's own assertion lines. The guard
+#           itself runs on the host and reads document bytes; CON-252 is a Bug,
+#           so the custody pair is recorded in the RUNTIME class through the live
+#           target, which deploys the directory and runs this guard against it
+#           (§11.4.226(1), record_custody_pairs.sh --evidence-class runtime).
 # Usage   : con252_mermaid_assets_complete_live.sh [--artifact <path>]
 #           --artifact  the file (or directory) under test; default: this repository's
 #                       docs/optimization/.mermaid_assets.

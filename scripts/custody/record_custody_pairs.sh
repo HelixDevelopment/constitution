@@ -834,7 +834,7 @@ sandbox_subject() { # $1 item, $2 sandbox -> prints the path of the subject file
         CON-256) printf '%s\n' "${sb}/scripts/fastcycle/review/review_record.py" ;;
         CON-260) printf '%s\n' "${sb}/scripts/fastcycle/tokens/dispatch_stamp.sh" ;;
         *)
-            [ -e "${sb}/${ITEM_SUBJECT[$item]}" ] || return 1
+            [ -f "${sb}/${ITEM_SUBJECT[$item]}" ] || return 1
             printf '%s\n' "${sb}/${ITEM_SUBJECT[$item]}"
             ;;
     esac
@@ -1039,6 +1039,16 @@ for item in "${selected[@]}"; do
     fi
     [ -z "$problem" ] && { [ -n "$green_fp" ] || problem="could not fingerprint the current artifact"; }
 
+    # The audit-only working-tree fingerprint of a runtime-class subject: computed
+    # HERE (also under --check) so a subject that cannot honestly be fingerprinted
+    # (an empty or symlinked directory) REFUSES the pair instead of leaving an
+    # empty audit field in the evidence file.
+    swt_fp=""
+    if [ -z "$problem" ] && [ "$DERIVED_CLASS" = runtime ]; then
+        swt_fp="$(fingerprint "${ROOT}/${ITEM_SUBJECT[$item]}" "${ITEM_SUBJECT[$item]}" "")" \
+            || problem="could not fingerprint the working-tree subject ${ITEM_SUBJECT[$item]} (an empty directory, a symlink or an unreadable entry inside it)"
+    fi
+
     if [ -n "$problem" ]; then
         echo "PAIR: ${item} FAIL ${problem}"
         fail=$((fail + 1)); results+=("${item}:FAIL")
@@ -1059,7 +1069,7 @@ for item in "${selected[@]}"; do
     green_rel="${EVID_REL}/${item}/green.txt"
 
     if [ "$CHECK_ONLY" -eq 1 ]; then
-        echo "PAIR: ${item} OK class=${DERIVED_CLASS} red_rc=${red_rc} ctl_rc=${ctl_rc} green_rc=${green_rcs[0]}x${ITERATIONS} red_fp=${red_fp:0:16} green_fp=${green_fp:0:16} (check only, nothing written)"
+        echo "PAIR: ${item} OK class=${DERIVED_CLASS} red_rc=${red_rc} ctl_rc=${ctl_rc} green_rc=${green_rcs[0]}x${ITERATIONS} red_fp=${red_fp:0:16} green_fp=${green_fp:0:16}${swt_fp:+ subject_fp=${swt_fp}} (check only, nothing written)"
         results+=("${item}:CHECK-OK")
         continue
     fi
@@ -1115,7 +1125,7 @@ runtime_probe_phase:   red
 guard_invocation:      ${RT_GUARD_RED}
 ## audit only: the working-tree hash of the subject. It is NOT the recorded
 ## fingerprint in runtime class — that one was read from the target above.
-subject_working_tree_fingerprint: $(fingerprint "${ROOT}/${subject}" "$subject" "")
+subject_working_tree_fingerprint: ${swt_fp}
 ## probe output (verbatim, phase red)
 ${RT_RAW_RED}
 EOF

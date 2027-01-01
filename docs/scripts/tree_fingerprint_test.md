@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2027-01-01 |
-| Last modified | 2027-01-01T00:00:00Z |
+| Last modified | 2027-01-01T16:11:27Z (revision 2: cases F13..F15 added (reviewer H4 and F2/F6 follow-ups)); 2027-01-01T15:19:41Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 
 ## Overview
 
-The suite for `scripts/custody/tree_fingerprint.py`: 13 cases (F1..F12) over real directories — content-, name- and presence-sensitive; order-, mtime- and mode-independent; an empty tree and a symlink are refused; hidden files count.
+The suite for `scripts/custody/tree_fingerprint.py`: 16 cases (F1..F15) over real directories — content-, name- and presence-sensitive; order-, mtime- and mode-independent; an empty tree and a symlink are refused; hidden files count.
 
 ## Prerequisites
 
@@ -48,4 +48,4 @@ One mktemp station, removed through `safe_rm_rf` on exit. Each case builds its o
 
 ## Last verified
 
-2027-01-01 — RED (module absent, exit 2) before the module existed; then 13 of 13 cases PASS.
+2027-01-01 — RED (module absent, exit 2) before the module existed; then 13 of 13 cases PASS; F13 (a file moved between directories), F14 (an unreadable sub-directory is refused) and F15 (a non-UTF-8 name is refused with exit 2) added in PR 208 round 1, 16 of 16 PASS.

@@ -5,7 +5,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # Purpose : prove scripts/custody/tree_fingerprint.py, the directory fingerprint
 #           that lets a custody item whose subject is a DIRECTORY (CON-252, the
 #           image directory docs/optimization/.mermaid_assets) carry a
-#           §11.4.115(F) artifact fingerprint. Cases F1..F12 assert the
+#           §11.4.115(F) artifact fingerprint. Cases F1..F15 assert the
 #           properties a fingerprint must have (content-, name- and
 #           presence-sensitive; order-, mtime- and mode-independent; refuses an
 #           empty tree and symlinks), each against REAL directories built in a
@@ -102,6 +102,24 @@ PY
 python3 -I "$MOD" "${ST}/t1/a" >/dev/null 2>&1; r1=$?
 python3 -I "$MOD" "${ST}/nope" >/dev/null 2>&1; r2=$?
 [ "$r1" -eq 2 ] && [ "$r2" -eq 2 ] && ok "F12 a file or a missing path is refused" || bad F12 "exit ${r1}/${r2}"
+
+# F13: the SAME file name and bytes moved to a different directory -> different (the relative path counts, not the basename)
+cp -R "${ST}/t1" "${ST}/t13"; mv "${ST}/t13/sub/d" "${ST}/t13/sub/deep/d"
+[ "$(fp "${ST}/t13")" != "$F1" ] && [ -n "$(fp "${ST}/t13")" ] && ok "F13 moving a file between directories changes the fingerprint" || bad F13 "unchanged"
+
+# F14: an unreadable sub-directory is REFUSED (exit 2), never a silently partial fingerprint (skipped when root ignores modes)
+cp -R "${ST}/t1" "${ST}/t14"; chmod 000 "${ST}/t14/sub"
+if [ -r "${ST}/t14/sub" ]; then ok "F14 skipped: this user can read a mode-000 directory (root), nothing to prove"
+else
+    python3 -I "$MOD" "${ST}/t14" >/dev/null 2>&1; r=$?
+    [ "$r" -eq 2 ] && ok "F14 an unreadable sub-directory is refused (exit 2)" || bad F14 "exit ${r}"
+fi
+chmod 755 "${ST}/t14/sub"
+
+# F15: a file name that is not valid UTF-8 is REFUSED with the documented exit 2, not a traceback (exit 1)
+cp -R "${ST}/t1" "${ST}/t15"; python3 -I -c 'import os,sys; open(os.path.join(os.fsencode(sys.argv[1]), b"bad-\xff-name"), "w").write("x")' "${ST}/t15" 2>/dev/null
+python3 -I "$MOD" "${ST}/t15" >/dev/null 2>&1; r=$?
+[ "$r" -eq 2 ] && ok "F15 a non-UTF-8 file name is refused (exit 2)" || bad F15 "exit ${r}"
 
 echo ""
 if [ "$fail" -eq 0 ]; then echo "VERDICT: PASS (${pass} cases)"; exit 0; fi

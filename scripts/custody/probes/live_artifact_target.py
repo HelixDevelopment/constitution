@@ -50,7 +50,8 @@ Usage
 Outputs
     on the socket   `target=`, `fingerprint=`, `guard_cmd=` (and `status=` on a
                     refused request)
-    target.identity the same fields, persisted for audit
+    target.identity the same fields, persisted for audit (identity also carries
+                    script_sha256, the content hash of this very file)
     target.log      the target's own log lines
 
 Exit
@@ -59,6 +60,14 @@ Exit
 Side-effects
     writes only inside --root; removes its socket on exit. It never deletes the
     deployment root (§11.4.287: no unguarded recursive delete lives here).
+    Containment is judged on RESOLVED paths: the parent of every write, rename
+    and delete is passed through realpath and must sit under realpath(--root)
+    immediately before the operation, so a symlink inside the root that points
+    outside it makes the deploy refuse (status=deploy-refused) instead of
+    touching the outside tree. Residual risk (honest): a symlink swapped in by
+    another process between the check and the operation is not excluded.
+    Loading tree_fingerprint.py writes no __pycache__ (bytecode is disabled for
+    that import).
 
 Honest boundary (§11.4.6)
     This target proves that a live process was ASKED, at run time, what it had
@@ -99,7 +108,13 @@ def _load_tree_fingerprint():
     if spec is None or spec.loader is None:
         raise ImportError("cannot load tree_fingerprint.py from %s" % path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # never write a __pycache__ next to the module (the Side-effects promise)
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
     return module
 
 
@@ -145,6 +160,9 @@ class Target:
         socket_path: str,
     ) -> None:
         self.root = os.path.abspath(root)
+        # the resolved root: every containment check compares RESOLVED paths, so
+        # a symlinked parent inside the root cannot point a write or a delete out
+        self.real_root = os.path.realpath(self.root)
         self.repo = os.path.abspath(repo) if repo else ""
         self.artifact_rel = artifact_rel
         self.guard_template = guard_template
@@ -186,12 +204,18 @@ class Target:
 
     def _dir_files(self, path: str) -> dict[str, bytes]:
         files: dict[str, bytes] = {}
-        for dirpath, dirnames, filenames in os.walk(path, followlinks=False):
+
+        def walk_failed(exc: OSError) -> None:
+            raise ValueError(f"unreadable directory {exc.filename}: {exc}") from exc
+
+        for dirpath, dirnames, filenames in os.walk(path, followlinks=False, onerror=walk_failed):
             for name in list(dirnames) + list(filenames):
                 if os.path.islink(os.path.join(dirpath, name)):
                     raise ValueError(f"symlink inside {path}: {name}")
             for name in filenames:
                 full = os.path.join(dirpath, name)
+                if not stat.S_ISREG(os.lstat(full).st_mode):
+                    raise ValueError(f"not a regular file inside {path}: {name}")
                 with open(full, "rb") as handle:
                     files[os.path.relpath(full, path).replace(os.sep, "/")] = handle.read()
         if not files:
@@ -227,6 +251,8 @@ class Target:
             path = path if os.path.isabs(path) else os.path.join(self.repo, path)
             if os.path.isdir(path):
                 return self._dir_files(path), f"file:{path}"
+            if not os.path.isfile(path):
+                raise ValueError(f"not a regular file or directory: {path}")
             with open(path, "rb") as handle:
                 return handle.read(), f"file:{path}"
         raise ValueError(
@@ -243,27 +269,39 @@ class Target:
         for src_rel, dst_rel in self.mirrors:
             src = os.path.join(self.repo, src_rel)
             dst = os.path.join(self.root, dst_rel)
+            real_dst = os.path.realpath(dst)
+            if real_dst != self.real_root and not real_dst.startswith(self.real_root + os.sep):
+                raise ValueError(f"refusing to mirror outside the deployment root: {dst}")
             if not os.path.isdir(src):
                 raise ValueError(f"mirror source is not a directory: {src}")
             os.makedirs(os.path.dirname(dst) or self.root, exist_ok=True)
             shutil.copytree(src, dst, dirs_exist_ok=True, symlinks=False)
 
     def _within_root(self, path: str) -> str:
-        """Refuse any path that is not strictly inside the deployment root."""
-        real = os.path.abspath(path)
-        if not real.startswith(self.root + os.sep) or real == self.root:
+        """Return `path` with its PARENT resolved (symlinks followed), after
+        refusing any path that is not strictly inside the RESOLVED deployment
+        root. The last component is not followed: a symlink leaf is removed as
+        a link, never through. Every caller uses the RETURNED path."""
+        real = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
+        if not real.startswith(self.real_root + os.sep) or real == self.real_root:
             raise ValueError(f"refusing to touch a path outside the deployment root: {real}")
         return real
+
+    def _remove_inside_root(self, path: str) -> None:
+        """Delete `path` (a directory tree, a file or a link) only after
+        re-resolving it against the deployment root at the moment of the delete."""
+        real = self._within_root(path)
+        if os.path.isdir(real) and not os.path.islink(real):
+            shutil.rmtree(real)
+        elif os.path.lexists(real):
+            os.unlink(real)
 
     def _deploy_tree(self, files: dict[str, bytes]) -> None:
         target = self._within_root(self.artifact)
         incoming = self._within_root(target + ".incoming")
         retired = self._within_root(target + ".retired")
         for stale in (incoming, retired):
-            if os.path.isdir(stale) and not os.path.islink(stale):
-                shutil.rmtree(stale)
-            elif os.path.lexists(stale):
-                os.unlink(stale)
+            self._remove_inside_root(stale)
         os.makedirs(incoming)
         for rel, data in files.items():
             dest = os.path.normpath(os.path.join(incoming, rel))
@@ -277,12 +315,9 @@ class Target:
         # the incoming tree must itself be fingerprintable before it goes live
         _load_tree_fingerprint().tree_fingerprint(incoming)
         if os.path.lexists(target):
-            os.rename(target, retired)
-        os.rename(incoming, target)
-        if os.path.isdir(retired) and not os.path.islink(retired):
-            shutil.rmtree(retired)
-        elif os.path.lexists(retired):
-            os.unlink(retired)
+            os.rename(self._within_root(target), retired)
+        os.rename(self._within_root(incoming), self._within_root(target))
+        self._remove_inside_root(retired)
 
     def deploy(self, spec: str) -> str:
         blob, described = self._resolve_source(spec)
@@ -290,17 +325,22 @@ class Target:
         if isinstance(blob, dict):
             self._deploy_tree(blob)
             return described
-        os.makedirs(os.path.dirname(self.artifact), exist_ok=True)
-        incoming = f"{self.artifact}.incoming"
-        with open(incoming, "wb") as handle:
-            handle.write(blob)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(incoming, self.artifact)
-        os.chmod(
-            self.artifact,
-            os.stat(self.artifact).st_mode | stat.S_IXUSR | stat.S_IXGRP,
-        )
+        artifact = self._within_root(self.artifact)
+        incoming = self._within_root(artifact + ".incoming")
+        os.makedirs(os.path.dirname(artifact), exist_ok=True)
+        try:
+            with open(incoming, "wb") as handle:
+                handle.write(blob)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(incoming, artifact)
+        except OSError:
+            # a refused swap (for example a directory sitting where the file goes)
+            # must not leave its half-written sibling behind
+            if os.path.lexists(incoming):
+                os.unlink(incoming)
+            raise
+        os.chmod(artifact, os.stat(artifact).st_mode | stat.S_IXUSR | stat.S_IXGRP)
         return described
 
     # ── the report: every field is read from the live target at answer time ──
@@ -315,6 +355,10 @@ class Target:
                 exe_sha = sha256_file(os.path.abspath(__file__))
             except OSError:
                 exe_sha = "unreadable"
+        try:
+            script_sha = sha256_file(os.path.abspath(__file__))
+        except OSError:
+            script_sha = "unreadable"
         host = read_first("/proc/sys/kernel/hostname") or os.uname().nodename
         boot = read_first("/proc/sys/kernel/random/boot_id") or "unknown"
         fields = [
@@ -323,6 +367,7 @@ class Target:
             f"pid={os.getpid()}",
             f"exe={exe_path}",
             f"exe_sha256={exe_sha}",
+            f"script_sha256={script_sha}",
             f"deploy_root={self.root}",
             f"artifact={self.artifact}",
             f"nproc_soft={live_nproc_soft()}",

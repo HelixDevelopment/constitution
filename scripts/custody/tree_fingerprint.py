@@ -17,7 +17,8 @@
 #           inode numbers, traversal order or empty sub-directories, so the
 #           same bytes fingerprint identically wherever and whenever they sit.
 # Exit    : 0 fingerprint printed | 2 refused (not a directory, no regular file
-#           at all, a symlink or special file inside, an unreadable file). An
+#           at all, a symlink or special file inside, an unreadable file or
+#           sub-directory, a file name that is not valid UTF-8). An
 #           empty directory is REFUSED, never a valid (empty) fingerprint, and a
 #           symlink is REFUSED, never silently skipped or followed (§11.4.201).
 # Side-effects: none (read-only).
@@ -48,9 +49,12 @@ def _sha256_file(path):
 
 def fingerprint_entries(entries):
     """Fingerprint an iterable of (relative_path, content_sha256_hex) pairs."""
-    rows = sorted(
-        ((rel.encode("utf-8"), sha) for rel, sha in entries), key=lambda r: r[0]
-    )
+    try:
+        rows = sorted(
+            ((rel.encode("utf-8"), sha) for rel, sha in entries), key=lambda r: r[0]
+        )
+    except UnicodeEncodeError as exc:
+        raise TreeRefused("a file name is not valid UTF-8: %s" % exc)
     if not rows:
         raise TreeRefused("no regular file: an empty tree has no fingerprint")
     digest = hashlib.sha256()
@@ -65,7 +69,13 @@ def tree_fingerprint(root):
     if not os.path.isdir(root) or os.path.islink(root):
         raise TreeRefused("not a real directory: %s" % root)
     entries = []
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+
+    def _walk_failed(exc):
+        # os.walk swallows a listing error by default, which would yield a
+        # silently PARTIAL fingerprint of an unreadable sub-directory.
+        raise TreeRefused("unreadable directory %s: %s" % (exc.filename, exc))
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=_walk_failed):
         for name in list(dirnames) + list(filenames):
             if os.path.islink(os.path.join(dirpath, name)):
                 raise TreeRefused("symlink inside the tree: %s" % os.path.join(dirpath, name))

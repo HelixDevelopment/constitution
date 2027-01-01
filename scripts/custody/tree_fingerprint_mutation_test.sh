@@ -11,7 +11,8 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           that cannot see a passing baseline proves nothing).
 #           Mutants: M1 contents ignored | M2 order-dependent | M3 empty tree
 #           valid | M4 mtime folded in | M5 symlink silently skipped | M6 names
-#           ignored | M7 hidden files skipped.
+#           ignored | M7 hidden files skipped | M8 basename instead of relative path (reviewer H4) |
+#           M9 walk errors swallowed | M10 non-UTF-8 name not refused.
 # Usage   : tree_fingerprint_mutation_test.sh
 # Inputs  : tree_fingerprint.py and tree_fingerprint_test.sh beside this script.
 # Outputs : one `KILLED|SURVIVED Mn` line per mutant, the control line, and a
@@ -44,9 +45,9 @@ PY
 
 cp "$SRC" "${ST}/M0.py"
 mutate M1 'entries.append((rel, _sha256_file(full)))' 'entries.append((rel, "0" * 64))'
-mutate M2 'rows = sorted(
-        ((rel.encode("utf-8"), sha) for rel, sha in entries), key=lambda r: r[0]
-    )' 'rows = [(rel.encode("utf-8"), sha) for rel, sha in entries]'
+mutate M2 '        rows = sorted(
+            ((rel.encode("utf-8"), sha) for rel, sha in entries), key=lambda r: r[0]
+        )' '        rows = [(rel.encode("utf-8"), sha) for rel, sha in entries]'
 mutate M3 '    if not rows:' '    if False:'
 mutate M4 'entries.append((rel, _sha256_file(full)))' 'entries.append((rel, _sha256_file(full) + str(os.stat(full).st_mtime_ns)))'
 mutate M5 '                raise TreeRefused("symlink inside the tree: %s" % os.path.join(dirpath, name))' '                continue'
@@ -56,6 +57,9 @@ mutate M7 '        for name in filenames:
             if not os.path.isfile(full):' '        for name in [n for n in filenames if not n.startswith(".")]:
             full = os.path.join(dirpath, name)
             if not os.path.isfile(full):'
+mutate M8 'rel = os.path.relpath(full, root).replace(os.sep, "/")' 'rel = name'
+mutate M9 'os.walk(root, followlinks=False, onerror=_walk_failed)' 'os.walk(root, followlinks=False)'
+mutate M10 'except UnicodeEncodeError as exc:' 'except ZeroDivisionError as exc:'
 
 rc=0
 if TF_MODULE="${ST}/M0.py" bash "${HERE}/tree_fingerprint_test.sh" >/dev/null 2>&1; then
@@ -63,7 +67,7 @@ if TF_MODULE="${ST}/M0.py" bash "${HERE}/tree_fingerprint_test.sh" >/dev/null 2>
 else
     echo "FAIL control: the unmutated copy does not pass the suite (the harness is blind)"; rc=1
 fi
-for m in M1 M2 M3 M4 M5 M6 M7; do
+for m in M1 M2 M3 M4 M5 M6 M7 M8 M9 M10; do
     if TF_MODULE="${ST}/${m}.py" bash "${HERE}/tree_fingerprint_test.sh" >/dev/null 2>&1; then
         echo "SURVIVED ${m}"; rc=1
     else
@@ -71,5 +75,5 @@ for m in M1 M2 M3 M4 M5 M6 M7; do
     fi
 done
 echo ""
-[ "$rc" -eq 0 ] && echo "VERDICT: PASS (control green, 7 of 7 mutants killed)" || echo "VERDICT: FAIL"
+[ "$rc" -eq 0 ] && echo "VERDICT: PASS (control green, 10 of 10 mutants killed)" || echo "VERDICT: FAIL"
 exit "$rc"

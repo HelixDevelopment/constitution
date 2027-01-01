@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2027-01-01 |
-| Last modified | 2027-01-01T00:00:00Z |
+| Last modified | 2027-01-01T16:11:27Z (revision 2: X4..X8 and mutants XM4, XM5, RM1 added); 2027-01-01T15:19:41Z |
 | Status | active |
 
 ## Table of contents
@@ -48,4 +48,4 @@ Each scenario has a private item table and deployment root (`CUSTODY_LIVE_DATA`)
 
 ## Last verified
 
-2027-01-01 — X0 RED reproduced; X1..X3 PASS; XM1..XM3 KILLED.
+2027-01-01 — X0 RED reproduced; X1..X3 PASS; XM1..XM3 KILLED. PR 208 round 1 adds X4 (a symlinked parent inside the deployment root cannot redirect deletes outside it), X5 (a git tree holding a symlink blob is refused), X6 (the recorder's directory fingerprint, printed as `subject_fp=` on the `--check` line, equals an independent computation), X7 (a FIFO is refused), X8 (no `.incoming` left after a refused deploy) and the mutants XM4 (containment check removed), XM5 (git mode check dropped) and RM1 (recorder directory fingerprint constant); 15 checks and 6 of 6 mutants.

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-06 |
-| Last modified | 2027-01-01T00:00:00Z |
+| Last modified | 2027-01-01T16:11:27Z (revision 6: directory subject: audit fingerprint refuses on failure; sandbox path documented as file-only); 2027-01-01T15:19:41Z |
 | Status | active |
 
 ## Table of contents
@@ -253,7 +253,7 @@ guides.
 
 ## Directory subjects (CON-252)
 
-A declared item's subject may be a DIRECTORY (CON-252: `docs/optimization/.mermaid_assets`, the added image directory). `fingerprint()` then folds `<subject>\ttree:<hex>` (instead of `sha256:<hex>`) into the recorded fingerprint, where `<hex>` comes from `scripts/custody/tree_fingerprint.py` (sorted paths plus file contents; never mtimes or modes). A directory that cannot honestly be fingerprinted (empty, or holding a symlink) yields no fingerprint and the item is refused, never recorded. CON-252 is a Bug, so it is runtime-only: observe it with
+A declared item's subject may be a DIRECTORY (CON-252: `docs/optimization/.mermaid_assets`, the added image directory). `fingerprint()` then folds `<subject>\ttree:<hex>` (instead of `sha256:<hex>`) into the recorded fingerprint, where `<hex>` comes from `scripts/custody/tree_fingerprint.py` (sorted paths plus file contents; never mtimes or modes). A directory that cannot honestly be fingerprinted (empty, or holding a symlink) yields no fingerprint and the item is refused, never recorded; this includes the audit-only `subject_working_tree_fingerprint` of runtime class, which is now computed before the write (and printed as `subject_fp=` on the `--check` line) so a failure refuses the pair instead of leaving the field empty. The source and artifact sandbox path does not support a directory subject (`sandbox_subject` requires a regular file); CON-252 is runtime-only and never takes that path. CON-252 is a Bug, so it is runtime-only: observe it with
 `--check --item CON-252 --evidence-class runtime --runtime-probe "env CUSTODY_LIVE_ITEM=CON-252 bash $PWD/scripts/custody/probes/live_artifact_probe.sh"`
 (the live target deploys the directory; see `live_artifact_target.md`). End-to-end proof: `record_custody_pairs_tree_subject_test.sh`.
 

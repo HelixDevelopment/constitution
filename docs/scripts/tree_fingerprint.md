@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2027-01-01 |
-| Last modified | 2027-01-01T00:00:00Z |
+| Last modified | 2027-01-01T16:11:27Z (revision 2: unreadable sub-directory and non-UTF-8 name refusals); 2027-01-01T15:19:41Z |
 | Status | active |
 
 ## Table of contents
@@ -37,6 +37,7 @@ python3 -I scripts/custody/tree_fingerprint.py /an/empty/dir                    
 - An **empty** directory (or one holding only empty directories) is refused with exit 2, never given a valid empty fingerprint.
 - A **symlink** or special file anywhere inside is refused with exit 2, never skipped or followed.
 - A file or missing path is refused with exit 2.
+- An unreadable sub-directory and a file name that is not valid UTF-8 are refused with exit 2 (never a partial fingerprint, never a traceback).
 - Hidden files count. mtimes, modes and the order files were created in do not.
 
 ## Internal behaviour
