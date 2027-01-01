@@ -1764,6 +1764,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [con071_sessions_dash_noargs_live](con071_sessions_dash_noargs_live.md)
 - [con116_review_record_genuine_dash_live](con116_review_record_genuine_dash_live.md)
 - [cm_status_custody_sweep_mutation_test](cm_status_custody_sweep_mutation_test.md)
+- [cm_status_custody_sweep_sandbox_refs_test](cm_status_custody_sweep_sandbox_refs_test.md)
 - [test_replica_for_symlink_guard](test_replica_for_symlink_guard.md)
 - [test_multitrack_supervisor_watch_orphan](test_multitrack_supervisor_watch_orphan.md)
 - [test_gate_env_census_shell_child](test_gate_env_census_shell_child.md)
