@@ -219,6 +219,40 @@ G "$R" rm -q CHANGELOG.HTML; G "$R" commit -qm rm2
 # a twin PLUS code in one commit voids it
 echo "twin3" >>"$R/CHANGELOG.pdf"; echo code2 >"$R/code2.txt"; commit_all "$R" twinplus
 o="$(ec "$R" 'pr retest x')"; want "retest: a twin plus code -> INVALID stale" "$o" INVALID "stale"
+# CON-PENDING-V74-EVIDENCE-SH-COMMIT-CHECKS-WEAKER: the staleness rule is the engine's non_generated_changes (release_all.sh):
+# a generated-class path still voids the evidence when its NEW mode is 120000 / 160000 or an existing file changed mode to
+# other than 100644, a gitlink counts even under diff.ignoreSubmodules=all, and a path with a quote / backslash / tab / newline
+# is compared as it is (git diff -z, never a quoted name). Each case: fresh repo, record, ONE change commit, probe.
+stc() { # NAME WANT(INVALID|VALID) SETUP-SNIPPET CHANGE-SNIPPET (snippets run inside the repo; SETUP is committed before the record)
+    R="$(mkrepo "st_$1")"; ( cd "$R" && mkdir -p docs && eval "$3" ) || { bad "stc $1: setup failed"; return; }
+    commit_all "$R" setup >/dev/null; CR="$(sha "$R")"; j 0
+    ( cd "$R" && eval "$4" ) || { bad "stc $1: change failed"; return; }
+    G "$R" add -A >/dev/null; G "$R" -c core.quotepath=false commit -qm change
+    o="$(ec "$R" 'pr retest x')"; want "retest staleness parity: $1" "$o" "$2" "$([ "$2" = INVALID ] && echo stale)"
+    # parity with the ENGINE itself: the real non_generated_changes + GENERATED_PATH_RE are extracted from release_all.sh (never copied)
+    local eng="$ROOT/scripts/release/release_all.sh" fn re e
+    fn="$(sed -n '/^non_generated_changes() {/,/^}/p' "$eng")"; re="$(grep -m1 '^GENERATED_PATH_RE=' "$eng")"
+    if [ -z "$fn" ] || [ -z "$re" ]; then bad "stc $1: engine function not found in release_all.sh"; return; fi
+    e="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" FN="$fn" RE="$re" bash -c 'eval "$RE"; eval "$FN"; non_generated_changes '"$CR"' | head -c1' 2>&1 </dev/null)"
+    if { [ -n "$e" ] && [ "$2" != VALID ]; } || { [ -z "$e" ] && [ "$2" = VALID ]; }; then ok "engine parity: $1 ($2 in both; the engine treats an unreadable diff as STALE, the module as UNREADABLE: both refuse)"; else bad "engine parity: $1: module says $2, engine output '${e:-<none>}'"; fi; }
+stc gitlink-ignoresub-all INVALID ':' 'git config diff.ignoreSubmodules all; git config advice.addEmbeddedRepo false; git init -q docs/gl; git -C docs/gl -c user.email=t@t -c user.name=t commit -q --allow-empty -m n'
+stc rename-docs-file-into-code INVALID 'printf "doc\n" >docs/twin.md' 'mkdir -p scripts; git mv docs/twin.md scripts/twin.sh'
+stc rename-code-into-docs INVALID 'mkdir -p scripts; printf "#!/bin/sh\n" >scripts/g.sh' 'git mv scripts/g.sh docs/g.md'
+stc git-diff-fails-is-not-clean UNREADABLE ':' 'git config diff.context notanumber; printf "m\n" >>base.txt'
+stc symlink-added-in-docs INVALID ':' 'ln -s ../base.txt docs/link.md'
+stc symlink-retargeted INVALID 'ln -s ../base.txt docs/link.md' 'rm docs/link.md; ln -s ../other docs/link.md'
+stc docs-file-turned-symlink INVALID 'printf "plain\n" >docs/twin.md' 'rm docs/twin.md; ln -s ../base.txt docs/twin.md'
+stc readme-chmod-x INVALID 'printf "r\n" >README.md' 'chmod +x README.md'
+stc docs-chmod-x-existing INVALID 'printf "p\n" >docs/twin.md' 'chmod +x docs/twin.md'
+stc path-with-quote VALID ':' 'printf "x\n" >'"'"'docs/a"b.md'"'"
+stc path-with-backslash VALID ':' 'printf "x\n" >'"'"'docs/a\b.md'"'"
+stc path-with-tab VALID ':' 'printf "x\n" >"docs/a	b.md"'
+stc path-with-newline VALID ':' 'printf "x\n" >"docs/a
+b.md"'
+stc new-exec-docs-file VALID ':' 'printf "#!/bin/sh\n" >docs/e.sh; chmod +x docs/e.sh'
+stc edit-existing-exec-docs VALID 'printf "#!/bin/sh\n" >docs/e.sh; chmod +x docs/e.sh' 'printf "more\n" >>docs/e.sh'
+stc delete-docs-file VALID 'printf "p\n" >docs/twin.md' 'rm docs/twin.md'
+stc move-exec-docs-file VALID 'printf "#!/bin/sh\n" >docs/e.sh; chmod +x docs/e.sh' 'mkdir docs/s; git mv docs/e.sh docs/s/e.sh'
 rm -f "${R:?}/$REL/retest-latest.json"; o="$(ec "$R" 'pr retest x')"; want "retest absent" "$o" ABSENT
 
 # ================================ changelog-entry
