@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2027-01-01T01:50:00Z |
+| Last modified | 2027-01-01T02:17:37Z |
 | Status | active |
 
 ## Table of contents
@@ -63,12 +63,14 @@ value the produced docx/pdf are not comparable run to run.
 **The PDF never carries a `file://` link target (CON-PENDING-PDF-FILE-LINKS).** WeasyPrint resolves a relative
 `href` against the directory of the HTML it renders, so `[x](docs/y.md)` used to become a
 `file://<render directory>/docs/y.md` annotation: it leaked the rendering machine's path and was dead for every
-reader (measured 2027-01-01: 1636 such targets across the seven governance PDFs, 0 raw-byte hits because the
+reader (measured 2026-12-31: 1636 such targets across the seven governance PDFs, 0 raw-byte hits because the
 annotations sit in compressed object streams). The PDF step now renders a copy of the HTML rewritten by
 `scripts/render/rebase_pdf_links.py`: relative links become `<repo>/blob/main/<path>` URLs (repository taken from
 `PDF_LINK_BASE`, else the `github`/`origin` remote), and a link that cannot be resolved loses its `href`. The
 `.html` sibling keeps its relative links. Check any PDF with `bash scripts/gates/cm_pdf_no_file_links.sh FILE.pdf`
-(0 pass, 1 file: target found, 2 blind). Existing PDFs stay as they are until the next release PREPARE render.
+(0 pass, 1 file: target found, 2 blind). After rendering, the script reads each PDF back with
+`scripts/render/pdf_link_targets.py` and refuses to install one that still carries a `file:` target or cannot be read
+(the PDF is rendered to `<X>.pdf.partial` and moved into place only after that check). Existing PDFs stay as they are until the next release PREPARE render.
 
 ## Internal behaviour
 

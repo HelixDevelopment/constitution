@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-04 |
-| Last modified | 2027-01-01T01:50:00Z |
+| Last modified | 2027-01-01T02:17:43Z |
 | Status | active |
 
 ## Table of contents
@@ -102,7 +102,9 @@ missing.
 PDF from a copy of the sanitized HTML whose relative links were rewritten by `scripts/render/rebase_pdf_links.py`
 (base from `PDF_LINK_BASE`, else the `github`/`origin` remote; unresolvable links lose their `href`); the `.html`
 sibling keeps its relative links. `scripts/gates/cm_pdf_no_file_links.sh` inspects PDFs, and
-`tests/test_pdf_no_file_links.sh` proves the fix (a plain render carries `file:` targets, the exporter's does not).
+`tests/test_pdf_no_file_links.sh` proves the fix (a plain render carries `file:` targets, the exporter's does not). Fail closed: after rendering,
+the exporter reads the PDF back with `scripts/render/pdf_link_targets.py`; a `file:` target or an unreadable PDF fails
+the export of that document and no PDF is installed.
 
 ## Internal behaviour
 

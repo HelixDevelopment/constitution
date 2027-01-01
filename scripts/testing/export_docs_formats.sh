@@ -249,6 +249,11 @@ export_one() { # <md> -- export html+pdf atomically and verify both
         err "weasyprint failed for $md: $(tr '\n' ' ' <"${tmpd}/weasy.err" | cut -c1-300)"
         rm -rf "$tmpd"; return 1
     fi
+    # fail closed: read the PDF back; a file: link target, or a PDF the reader cannot read, refuses the export
+    if ! fl="$(python3 -I "${SCRIPT_DIR}/../render/pdf_link_targets.py" --scheme file "${tmpd}/out.pdf" 2>&1)" || [ -n "$fl" ]; then
+        err "pdf link check FAILED for $md (file: link target or unreadable PDF): $(printf '%s' "$fl" | head -2 | tr '\n' ' ' | cut -c1-300)"
+        rm -rf "$tmpd"; return 1
+    fi
     if ! verify_pdf "${tmpd}/out.pdf"; then
         err "pdf verification FAILED for $md (no %PDF- header or too small)"
         rm -rf "$tmpd"; return 1
