@@ -440,10 +440,34 @@ RETEST_HEAD_MIN_LEN=12
 head_commit() { git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 
 # non_generated_changes SINCE_COMMIT -> prints the changed paths that are NOT generated docs
+# (one `git diff --raw -z ...` call: with -z git never quotes a path, so a non-ASCII docs path is compared as it is)
+# A path is listed when (1) it is outside GENERATED_PATH_RE, or (2) its NEW mode is 120000 (symlink) or 160000
+# (gitlink), including a NEW symlink or gitlink and an already-existing one that was edited or retargeted, or
+# (3) an EXISTING file (old and new mode both non-000000) changed its mode to something other than 100644
+# (made executable, or a file turned into a symlink/gitlink). A NEWLY ADDED file (old mode 000000) with mode
+# 100644 or 100755 is NOT a mode change, so a new or moved executable docs file does not void the evidence;
+# a deleted file (new mode 000000) is not a mode change either. A failing `git diff` is never read as "nothing
+# changed": the first output line then names the failure and the caller refuses (STALE), fail closed.
+# --no-renames: with git's default rename detection a pure rename lists only the DESTINATION, so code moved
+# from scripts/ into docs/ (or renamed to README.html) left the source path out of the list.
 non_generated_changes() {
-    local since="$1"
-    git -C "$PROJECT_ROOT" diff --name-only "$since"..HEAD 2>/dev/null \
-        | grep -vE "$GENERATED_PATH_RE" || true
+    local since="$1" tmp meta p om nm out=""
+    tmp="$(mktemp "${TMPDIR:-/tmp}/ngc.XXXXXX")" || { printf '%s\n' "(cannot read the diff since $since: no temp file)"; return 0; }
+    if ! git -C "$PROJECT_ROOT" diff --raw -z --no-renames --ignore-submodules=none "$since"..HEAD >"$tmp" 2>/dev/null; then
+        rm -f -- "${tmp:?}"
+        printf '%s\n' "(git diff since $since failed: the evidence cannot be judged, treated as STALE)"
+        return 0
+    fi
+    while IFS= read -r -d '' meta && IFS= read -r -d '' p; do
+        om="${meta#:}"; om="${om%% *}"; nm="${meta#:* }"; nm="${nm%% *}"
+        if [[ ! "$p" =~ $GENERATED_PATH_RE ]]; then out+="$p"$'\n'
+        elif [ "$nm" = 120000 ] || [ "$nm" = 160000 ]; then out+="$p"$'\n'
+        elif [ "$om" != 000000 ] && [ "$nm" != 000000 ] && [ "$nm" != 100644 ] && [ "$om" != "$nm" ]; then out+="$p"$'\n'
+        fi
+    done <"$tmp"
+    rm -f -- "${tmp:?}"
+    [ -n "$out" ] && printf '%s' "$out" | sort -u
+    return 0
 }
 
 # evidence_commit FILE KEY -> prints the commit recorded in FILE, or nothing

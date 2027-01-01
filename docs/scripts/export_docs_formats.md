@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 7 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T14:04:05Z |
+| Last modified | 2027-01-01T03:00:00Z (revision 7: PR 196 round 3: links to the three PDF link guides); 2027-01-01T02:17:43Z |
 | Status | active |
 
 ## Table of contents
@@ -98,6 +98,14 @@ missing.
 * **Concurrency.** Outputs are written to a temp file and renamed, so a reader
   never observes a half-written sibling.
 
+**PDF link targets are repository URLs, never `file://` (CON-PENDING-PDF-FILE-LINKS).** The exporter renders the
+PDF from a copy of the sanitized HTML whose relative links were rewritten by `scripts/render/rebase_pdf_links.py`
+(base from `PDF_LINK_BASE`, else the `github`/`origin` remote; unresolvable links lose their `href`); the `.html`
+sibling keeps its relative links. `scripts/gates/cm_pdf_no_file_links.sh` inspects PDFs, and
+`tests/test_pdf_no_file_links.sh` proves the fix (a plain render carries `file:` targets, the exporter's does not). Fail closed: after rendering,
+the exporter reads the PDF back with `scripts/render/pdf_link_targets.py`; a `file:` target or an unreadable PDF fails
+the export of that document and no PDF is installed.
+
 ## Internal behaviour
 
 1. Resolve the root (`--root`, else the git toplevel, else the constitution root).
@@ -131,6 +139,9 @@ command are recorded in `docs/notes/export-toolchain.md`.
   two independent HTML oracles: `validate_export_html.py` and `xmllint`).
 * `docs/notes/export-toolchain.md` — measured toolchain availability, the
   before/after validator counts, and what remains owed.
+* [rebase_pdf_links.md](rebase_pdf_links.md), [pdf_link_targets.md](pdf_link_targets.md),
+  [cm_pdf_no_file_links.md](cm_pdf_no_file_links.md) — the PDF link rewriter, the reader that checks the finished PDF,
+  and the gate over the PDFs.
 
 ## Last verified
 
