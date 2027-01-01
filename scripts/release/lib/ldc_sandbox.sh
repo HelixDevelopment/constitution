@@ -65,6 +65,7 @@ p=""; for x in /proc/[0-9]*; do p="$p ${x##*/}"; done; echo "pids=$p"
 for w in "$C/.ldc_probe_w" "$S/.ldc_probe_w" "$C/.git/.ldc_probe_w"; do if ( : > "$w" ) 2>/dev/null; then echo "write=yes:$w"; else echo "write=no"; fi; done
 echo "gcfg=$(sha256sum "$C/.git/config" 2>/dev/null | cut -d" " -f1)"
 echo "home=$(stat -f -c %T /home) [$(ls -A /home | tr "\n" " ")]"
+echo "sbx=$(stat -f -c %T /home/sandbox) [$(ls -A /home/sandbox | tr "\n" " ")]"
 echo "tmp=$(stat -f -c "%b %S" /tmp) home=$(stat -f -c "%b %S" /home)"
 shopt -s dotglob nullglob
 for x in /home/*; do echo "hwe=/home|${x##*/}"; done
@@ -86,7 +87,7 @@ SB_WHY="" SB_WHYS=""
 SB_C="" SB_L="" SB_G="" SB_MEM=0 SB_TASKS=0 SB_TMP_BYTES=0 SB_HOME_BYTES=0 SB_SCOPE_MODE="" SB_BWRAP="" SB_PY="" SB_UID=""
 SB_OBJDIRS=() SB_BIND_SOURCES=() SB_JFILE="" SB_SEQ=0 SB_BW=()
 SB_RC=0 SB_CAPPED=0 SB_LOGBYTES=0 SB_LOGSHA="" SB_RESLIMIT=0 SB_NEVER_STARTED=0
-SB_BWRAP_SHA="" SB_BWRAP_VERSION="" SB_INPUTS="" SB_PROBE_S="" SB_HOME_ANC=""
+SB_BWRAP_SHA="" SB_BWRAP_VERSION="" SB_INPUTS="" SB_PROBE_S="" SB_HOME_ANC="" SB_CUR_S=""
 
 ldc_sb_fail() { SB_WHY=$*; return 1; }
 
@@ -153,6 +154,74 @@ ldc_sb_alternates() { # ldc_sb_alternates <objects dir> <depth>: print every obj
   done < "$f"
 }
 
+# ldc_sb_covers <a> <b>: 0 when a equals b or is an ancestor of b (both absolute, normalised strings; "/" covers everything)
+ldc_sb_covers() {
+  local a=${1%/} b=${2%/}
+  [ -n "$a" ] || return 0
+  [ "$a" = "$b" ] && return 0
+  case "$b" in "$a"/*) return 0 ;; esac
+  return 1
+}
+
+# ldc_sb_home_dirs: print the real home directories of this uid (raw and resolved $HOME, the passwd entry), one per line
+ldc_sb_home_dirs() {
+  local h r
+  for h in "${HOME:-}" "$(PATH=$LDC_SB_PATH getent passwd "$SB_UID" 2>/dev/null | cut -d: -f6)"; do
+    case "$h" in /*) : ;; *) continue ;; esac
+    printf '%s\n' "${h%/}"
+    r=$(cd "$h" 2>/dev/null && pwd -P) && printf '%s\n' "$r"
+  done
+}
+
+# ldc_sb_objdir_check <dir>: the directory is shaped like a git object directory and exposes no real home. Refused: a name other than objects, a
+# symlink, any entry that is not a 2-hex dir, pack, info (holding only alternates, packs, commit-graph, commit-graphs), incoming-*, tmp_*, an
+# object dir equal to or an ancestor of a home directory of this uid, of C, or of the current staging dir (SB_CUR_S). CON-PENDING-V74-LDC-SANDBOX-HOME-BLIND review F1.
+ldc_sb_objdir_check() {
+  local d=$1 t n ty h
+  case "$d" in /*) : ;; *) ldc_sb_fail "object dir '$d' is not absolute"; return 1 ;; esac
+  case "$d" in *$'\n'*|*//*|*/./*|*/../*|*/.|*/..) ldc_sb_fail "object dir '$d' is not normalised"; return 1 ;; esac
+  [ "${d##*/}" = objects ] || { ldc_sb_fail "object dir '$d' is not named objects (an alternate must be a git object directory)"; return 1; }
+  [ -d "$d" ] && [ ! -L "$d" ] || { ldc_sb_fail "object dir '$d' is not a real directory"; return 1; }
+  while IFS= read -r h; do
+    ldc_sb_covers "$d" "$h" && { ldc_sb_fail "object dir '$d' is, or contains, a home directory of this user: refused"; return 1; }
+  done < <(ldc_sb_home_dirs)
+  ldc_sb_covers "$d" "$SB_C" && { ldc_sb_fail "object dir '$d' is, or contains, the candidate clone: refused"; return 1; }
+  if [ -n "$SB_CUR_S" ]; then ldc_sb_covers "$d" "$SB_CUR_S" && { ldc_sb_fail "object dir '$d' is, or contains, the staging dir: refused"; return 1; }; fi
+  while IFS= read -r -d '' t; do
+    ty=${t:0:1}; n=${t:1}
+    case "$ty:$n" in
+      d:[0-9a-f][0-9a-f]|d:pack|d:info) : ;;
+      d:incoming-*|f:incoming-*|d:tmp_*|f:tmp_*) : ;;
+      *) ldc_sb_fail "object dir '$d' holds '$n' ($ty), which a git object directory does not: refused"; return 1 ;;
+    esac
+  done < <(PATH=$LDC_SB_PATH find "$d" -mindepth 1 -maxdepth 1 -printf '%y%f\0' 2>/dev/null)
+  if [ -d "$d/info" ]; then
+    [ ! -L "$d/info" ] || { ldc_sb_fail "object dir '$d' has a symlinked info: refused"; return 1; }
+    while IFS= read -r -d '' t; do
+      ty=${t:0:1}; n=${t:1}
+      case "$ty:$n" in f:alternates|f:packs|f:commit-graph|d:commit-graphs) : ;; *) ldc_sb_fail "object dir '$d' info holds '$n' ($ty): refused"; return 1 ;; esac
+    done < <(PATH=$LDC_SB_PATH find "$d/info" -mindepth 1 -maxdepth 1 -printf '%y%f\0' 2>/dev/null)
+  fi
+  return 0
+}
+
+# ldc_sb_objdirs_recheck: re-run the shape check and the resolved-path equality on every recorded object dir. Called by ldc_sb_build_gitdir and again by
+# ldc_sb_launch just before every launch (review F1: a directory swapped for a symlink or for other content between init and launch is caught here).
+# Remaining race, stated honestly: a swap that happens after this re-check and before bwrap's own bind is NOT detected; closing it needs bwrap to bind a
+# descriptor, which it cannot. The caller owns the candidate clone (the judge builds it privately), so an attacker would need write access to it.
+ldc_sb_objdirs_recheck() {
+  local i o r
+  for ((i = 0; i < ${#SB_OBJDIRS[@]}; i++)); do
+    o=${SB_OBJDIRS[i]}
+    ldc_sb_objdir_check "$o" || return 1
+    if [ "$i" -gt 0 ]; then
+      r=$(cd "$o" 2>/dev/null && pwd -P) || { ldc_sb_fail "object dir '$o' is unreadable"; return 1; }
+      [ "$r" = "$o" ] || { ldc_sb_fail "object dir '$o' now resolves to '$r': refused"; return 1; }
+    fi
+  done
+  return 0
+}
+
 # ldc_sb_build_gitdir <C> <G>: the purpose-built git dir mounted over C/.git. G holds a detached HEAD at C's actual HEAD, a minimal config (no
 # remotes, no credential helpers, no includes), a read-only copy of C's index, an empty objects/ mount point, NO refs, NO packed-refs, NO logs,
 # NO replace refs, NO grafts. C's own object dir and its alternates chain are bound read-only at their own paths.
@@ -176,6 +245,7 @@ ldc_sb_build_gitdir() {
   for od in "${SB_OBJDIRS[@]}"; do
     [ ! -e "${od%/objects}/info/grafts" ] || { ldc_sb_fail "an info/grafts file exists next to $od; refused"; return 1; }
   done
+  ldc_sb_objdirs_recheck || return 1
   return 0
 }
 
@@ -194,6 +264,7 @@ ldc_sb_release() { if [ -n "$SB_JFILE" ]; then rm -f -- "$SB_JFILE"; fi; SB_JFIL
 # ldc_sb_bwrap_args <S>: fills SB_BW with the bubblewrap arguments (everything after the executable)
 ldc_sb_bwrap_args() {
   local s=$1 d o
+  SB_CUR_S=$s
   SB_BW=(--unshare-all --die-with-parent --new-session --json-status-fd 3)
   for d in bin lib lib64 sbin; do
     if [ -L "/$d" ]; then SB_BW+=(--symlink "$(readlink "/$d")" "/$d"); elif [ -d "/$d" ]; then SB_BW+=(--ro-bind "/$d" "/$d"); fi
@@ -218,6 +289,7 @@ ldc_sb_bwrap_args() {
 # ldc_sb_launch <side> <status> <timeout> <inner argv...>: scope -> wrapper -> timeout -> fd wrapper -> bwrap <SB_BW> <inner argv>; output of the chain on fd 1
 ldc_sb_launch() {
   local side=$1 status=$2 to=$3; shift 3
+  ldc_sb_objdirs_recheck || { echo "ldc sandbox: launch refused: $SB_WHY"; return 98; }
   local -a chain=(timeout -s KILL "$to" "$SB_PY" -I -S -c "$LDC_SB_FD_PY" "$SB_BWRAP" "${SB_BW[@]}" "$@")
   local -a lim
   case "$SB_SCOPE_MODE" in
@@ -319,12 +391,13 @@ except Exception:
 #   E|<dir>|<name>   the one entry <dir> may hold: the next component toward a bound path, or sandbox in /home
 # A path that is not absolute, is not normalised, or has a name with a newline is refused (fail closed, SB_WHY set).
 ldc_sb_home_expect() {
-  local s=$1 p d rest comp q inb parts i stop
+  local s=$1 p d comp q parts i stop
   local -a bound=("$SB_C" "$SB_C/.git" "${SB_OBJDIRS[@]}" "$s")
   local -A edges=() anc=()
   edges["/home|sandbox"]=1
   for p in "${bound[@]}"; do
     case "$p" in /home/*) : ;; *) continue ;; esac
+    case "$p" in /home/sandbox|/home/sandbox/*) ldc_sb_fail "a bound path is under /home/sandbox: '$p'"; return 1 ;; esac
     case "$p" in *$'\n'*|*//*|*/./*|*/../*|*/.|*/..) ldc_sb_fail "a bound path is not normalised: '$p'"; return 1 ;; esac
     p=${p%/}
     IFS=/ read -r -a parts <<< "${p#/}"
@@ -351,7 +424,10 @@ ldc_sb_home_check() {
   local out=$1 s=$2 v exp act t
   v=$(ldc_sb_pv "$out" home)
   case "$v" in "tmpfs ["*) : ;; *) ldc_sb_fail "/home inside the sandbox is '$v', not a tmpfs"; return 1 ;; esac
-  exp=$(ldc_sb_home_expect "$s") || return 1
+  ldc_sb_home_expect "$s" > /dev/null || return 1   # not in a command substitution: SB_WHY must survive
+  exp=$(ldc_sb_home_expect "$s")
+  v=$(ldc_sb_pv "$out" sbx)
+  [ "$v" = "tmpfs []" ] || { ldc_sb_fail "/home/sandbox inside the sandbox is '$v', not an empty tmpfs directory"; return 1; }
   # expected entries, as dir|name
   act=$(sed -n 's/^hwe=//p' "$out" | LC_ALL=C sort)
   [ "$act" = "$(printf '%s\n' "$exp" | sed -n 's/^E|//p' | LC_ALL=C sort)" ] || { ldc_sb_fail "/home inside the sandbox holds '$(printf '%s' "$act" | tr '\n' ' ')', not only sandbox and the empty ancestor stubs of the bound paths"; return 1; }

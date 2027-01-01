@@ -2,10 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-21 |
-| Last modified | 2027-01-01T12:00:00Z |
+| Last modified | 2027-01-01T17:00:00Z |
 | Status | active |
+
+## Revision history
+
+- 4 (2027-01-01): alternates object dirs shape-checked and re-checked at launch, `/home/sandbox` asserted empty tmpfs, stated TOCTOU remainder (PR 206 round 1).
+- 3 (2027-01-01): `/home` stub layout check (CON-PENDING-V74-LDC-SANDBOX-HOME-BLIND).
+- 2 and earlier: see git history.
 
 ## Table of contents
 
@@ -30,7 +36,11 @@ index copy, no refs) mounted read-only over `C/.git`, C's object dirs (and the a
 (never acceptable); a bwrap setup failure or a child that never started is BLIND.
 
 Before use `ldc_sb_probe` runs a property probe through the real chain: NoNewPrivs, only fds 0-2, a non-identity uid map, only `lo`, a refused connect to a judge-side listener, a private pid
-namespace, read-only C/S/C-git, `C/.git/config` equal to G's, `/home` a tmpfs holding only `sandbox` and, when C, an object dir or S lives under `/home`, the empty ancestor directory stubs bwrap creates on the way to those paths (CON-PENDING-V74-LDC-SANDBOX-HOME-BLIND: the probe lists `/home` and every stub from inside and compares with the layout computed from the bound paths; host home content, a non-tmpfs stub or a file in a stub still fails), tmp size, cwd = / (review F3), a small environment, and the cgroup limits read host-side. Any failed property is BLIND.
+namespace, read-only C/S/C-git, `C/.git/config` equal to G's, `/home` a tmpfs holding only `sandbox` (itself an empty tmpfs dir) and, when C, an object dir or S lives under `/home`, the empty ancestor directory stubs bwrap creates on the way to those paths (CON-PENDING-V74-LDC-SANDBOX-HOME-BLIND: the probe lists `/home` and every stub from inside and compares with the layout computed from the bound paths; host home content, a non-tmpfs stub or a file in a stub still fails; this covers content that is NOT bound by an object dir of the alternates chain, see below), tmp size, cwd = / (review F3), a small environment, and the cgroup limits read host-side. Any failed property is BLIND.
+
+### Object dirs and the alternates chain (review round 1, F1)
+
+The expected `/home` layout is computed from the paths the sandbox binds, and the object dirs of C's alternates chain are among them, so the layout check alone cannot notice an alternate that itself points at real home content (the entry would be "expected"). Therefore every object dir is refused unless it is shaped like a git object directory (`ldc_sb_objdir_check`): absolute and normalised, named `objects`, a real directory (not a symlink), holding only 2-hex dirs, `pack`, `info` (which may hold only `alternates`, `packs`, `commit-graph`, `commit-graphs`), `incoming-*` and `tmp_*`; it must not equal or contain a home directory of the uid (`$HOME` raw and resolved, the passwd entry), the candidate clone or the staging dir. The check runs in `ldc_sb_build_gitdir` and again, with a resolved-path equality test, in `ldc_sb_launch` immediately before every launch (`ldc_sb_objdirs_recheck`), so a swap to a symlink or foreign content between init and launch is refused. A swap in the few microseconds between that re-check and bubblewrap's own bind is NOT detected (bwrap binds by path, not by descriptor); the candidate clone is created privately by the judge, so this needs write access to it, and it is the remaining stated race. Tests: `tests/release/test_ldc_sandbox_home.sh` cases O (shape check), A (alternates through the real chain, including the swap cases) and R (an extra bind under `/home` must make the real probe BLIND). Callers pass canonical paths (`pwd -P`); a path that is not normalised is refused, never rewritten (review F8).
 
 ## Usage
 
@@ -53,4 +63,4 @@ Missing bubblewrap means BLIND; there is no weaker mode.
 
 ## Last verified date
 
-2027-01-01 (`tests/release/test_ldc_sandbox_home.sh`: the /home check, real bwrap chain under /home and /tmp plus checker negative controls; earlier: `tests/release/test_con446_structural.sh`, 33 cases, host-only gate-logic evidence).
+2027-01-01 (`tests/release/test_ldc_sandbox_home.sh` 51 cases: the /home check, alternates-chain refusals, swap-after-init, extra-bind through the real chain, probe script on the host; earlier: `tests/release/test_con446_structural.sh`, 33 cases, host-only gate-logic evidence).
