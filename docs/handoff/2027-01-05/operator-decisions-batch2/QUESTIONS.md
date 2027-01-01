@@ -27,7 +27,7 @@ Priority: P1 = blocks the next phase of that product; P2 = shapes design; P3 = c
 - **LC-8 (P3) cosign.** A) Key-based, key encrypted in the private submodule (default). B) Keyless (needs network/OIDC).
 - **LC-9 (P2) Telemetry default.** A) Opt-in (default, GDPR). B) Opt-out.
 - **LC-10 (P3) Counsel review** of EU data law and metadata copyright. A) Yes before public release (default). B) Skip.
-- **LC-11 (P1) Rotation of TMDB credentials found in git history.** A) You rotate now at the provider (default, security-urgent). B) Agent prepares steps, you execute.
+- **LC-11 (P1) TMDB credential rotation: operator-only, urgent.** A) You rotate now at the provider (default). B) Agent prepares steps, you execute.
 - **LC-12 (P2) Is LLM Catalog the movie catalog** (/mnt/DATA1TB/projects/llm_catalog) or a model registry? Default: movie catalog.
 - **LC-13 (P2) Repos/visibility.** Create missing repos and the private config submodule? Default: yes, private.
 - **LC-14 (P1) Phase 2 start.** A) Start on v74-pre-2 now (default). B) Wait for the V74 tag.

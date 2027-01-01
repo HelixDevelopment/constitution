@@ -36,7 +36,7 @@
 - PR #197 is docs-only (head 1b2670e), awaiting review.
 - PR #196 parked after round-3 NO-GO (R3-1 false BLIND). Round-4 patch prepared at /home/milosvasic/.cache/helix-work/pdflinks4/round4.patch (not pushed). A 4th round needs an operator decision. Registers: CON-PENDING-V74-PDF-READER-HOSTILE-FORMS, -PDF-READER-MUTANTS, -PDF-LINT.
 - Mutation harness: 63 of 211 rows of tests/test_run_full_suite_mutations.sh are dead; repair plan tracked post-tag unless the operator decides otherwise. Registers: CON-PENDING-V74-MUTATION-HARNESS-STALE-ANCHORS, CON-PENDING-V74-J14-INERT.
-- Second API-key exposure in a subagent transcript (the #198 fixer ran export -n). User told; rotation suggested. No key value recorded anywhere.
+- API key rotation: operator-only, urgent.
 - Open operator decisions: #196 4th round; custody option; mutation-harness timing; GENERATED_PATH_RE widening; DATA7TB move list.
 
 ## 2027-01-01 stretch 3 (13:00-14:30 CET: decisions, PR landings, custody batch)

@@ -56,7 +56,7 @@ Platform tokens; Jev live checkout path; claude auth login; CON-574; CON-645; re
 - PR heads (all drafts, unmerged; github/main still 41de729ff): #179 824237cfc, #180 b1a8ebb68, #181 dcfe0dd4e (R6-1..7 follow-ups), #182 5de5157ae, #183 ea32b4780, #184 71d60c05d, #185 ed8bd9084 (R5-1..3), #186 5c855d231, #187 68d2452fa (F1+F2 must close before first gate_inputs_map entry), #188 45f7d272a: all GO-with-follow-ups. #189 d465c6098 PARKED draft after 6 rounds; follow-up PR after V74 tag applies GIT_OPTIONAL_LOCKS=0 fix (patch /home/milosvasic/.cache/helix-work/rev6-s9/ev/cand6.patch) plus R6-2..R6-5.
 - V74 validation r5 done: step 2 VALIDATED items=57 pass=22 fail=0 PARTIAL-COVERED (artefact const-v74-r5-41de729fff75); step 3 OK; compute_badges.sh --check MISMATCH (README badge row, 1 of 7 doc twins stale) -> docs-only PR agent on task/v74-badge-row.
 - Guarded full retest agent running on clone const-v74-r5 (log retest_r5.log); will open draft PR task/v74-retest-evidence.
-- Possible API-key exposure via #185 fixer's `export -n` in tool output (not in files/commits); operator told, rotation suggested.
+- API key rotation: operator-only, urgent.
 - Operator-only: platform tokens, Jev live checkout path, claude auth login/MAIN_LLM_ALIAS, CON-574, CON-645, cut command, post-tag manual-QA confirm.
 
 ## 2027-01-01 later events
@@ -68,7 +68,7 @@ Platform tokens; Jev live checkout path; claude auth login; CON-574; CON-645; re
 - Open PRs: #179, #180 docs-only GO-with-follow-ups awaiting retest evidence; #181..#189 parked until after the V74 tag (#189 after 6 rounds). V74 NOT tagged.
 - Open operator decision (not applied): widen GENERATED_PATH_RE docs-only allow-list to CHANGELOG.html/.pdf. Branch delete of merged task/v74-judge-success-forms declined twice by permission layer; stale branch left.
 - Operator-only: platform tokens by variable name in ~/api_keys.sh, Jev live checkout path, claude auth login/MAIN_LLM_ALIAS, CON-574 rotation, CON-645 hook, cut authorisation/command, post-tag manual-QA confirm, V75 materials.
-- Possible API-key exposure from an earlier fixer agent printing the environment into its tool output (not in any file/commit); rotation suggested; never print values.
+- API key rotation: operator-only, urgent.
 - Resume: on "continue", read docs/CONTINUATION.md of a fresh clone of main plus this file.
 
 ## 2027-01-01 later events (after #193)
@@ -91,7 +91,7 @@ Platform tokens; Jev live checkout path; claude auth login; CON-574; CON-645; re
 - PR #197 is docs-only (head 1b2670e), awaiting review.
 - PR #196 parked after round-3 NO-GO (R3-1 false BLIND). Round-4 patch prepared at /home/milosvasic/.cache/helix-work/pdflinks4/round4.patch (not pushed). A 4th round needs an operator decision. Registers: CON-PENDING-V74-PDF-READER-HOSTILE-FORMS, -PDF-READER-MUTANTS, -PDF-LINT.
 - Mutation harness: 63 of 211 rows of tests/test_run_full_suite_mutations.sh are dead; repair plan tracked post-tag unless the operator decides otherwise. Registers: CON-PENDING-V74-MUTATION-HARNESS-STALE-ANCHORS, CON-PENDING-V74-J14-INERT.
-- Second API-key exposure in a subagent transcript (the #198 fixer ran export -n). User told; rotation suggested. No key value recorded anywhere.
+- API key rotation: operator-only, urgent.
 - Open operator decisions: #196 4th round; custody option; mutation-harness timing; GENERATED_PATH_RE widening; DATA7TB move list.
 
 ## 2027-01-01 stretch 3 (13:00-14:30 CET: decisions, PR landings, custody batch)

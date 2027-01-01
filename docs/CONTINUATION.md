@@ -59,7 +59,7 @@
 
 The conductor's subscription ends 2027-01-05. A clean clone plus the prompt `continue` resumes from [`handoff/2027-01-05/README.md`](handoff/2027-01-05/README.md), which holds the exact resume procedure, the operator-only list (variable NAMES only), the live PR table, the custody batch plan B1 to B7, the mutation-harness plan, the follow-up register, a scrubbed copy of the overnight work log and decisions, the two side-project plans (LLM Catalog, Helix Terminator) and a snapshot of the conductor's memory notes. The header of this file is revision 30 (written by the bump tool). The open PR #179 also claims revision 30 for its own note; whichever lands second merges keeping both notes and bumps once more.
 
-**State at writing:** remote `main` was `4613f6ccbd707850267da325e7279c0747020705` (merge of PR #199), read with `git ls-remote` on 2027-01-01. V74 is **NOT tagged** (only `helixconstitution-v74-pre-1` and `-pre-2` exist). The recent-work validation and the guarded retest must be re-run on the final head (non-docs merges void earlier evidence). The release cut and the manual-QA confirm are operator-only. Re-read everything live before acting.
+**State at writing:** remote `main` was `dbd0f594ef69a2c986cd9a721e25e8844d1ab233` (merge of PR #208), read with `git ls-remote origin refs/heads/main` on 2027-01-01. V74 is **NOT tagged** (only `helixconstitution-v74-pre-1` and `-pre-2` exist). The recent-work validation and the guarded retest must be re-run on the final head (non-docs merges void earlier evidence). The release cut and the manual-QA confirm are operator-only. Re-read everything live before acting.
 
 ## REV 28 note — 2026-12-30 (final resume point, wins over the REV 27 text and older)
 

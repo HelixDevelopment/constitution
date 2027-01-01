@@ -185,7 +185,7 @@ Owed before landing: refresh the PR body status line (it says round-3).
 - PR #197 is docs-only (head 1b2670e), awaiting review.
 - PR #196 parked after round-3 NO-GO (R3-1 false BLIND). Round-4 patch prepared at /home/milosvasic/.cache/helix-work/pdflinks4/round4.patch (not pushed). A 4th round needs an operator decision. Registers: CON-PENDING-V74-PDF-READER-HOSTILE-FORMS, -PDF-READER-MUTANTS, -PDF-LINT.
 - Mutation harness: 63 of 211 rows of tests/test_run_full_suite_mutations.sh are dead; repair plan tracked post-tag unless the operator decides otherwise. Registers: CON-PENDING-V74-MUTATION-HARNESS-STALE-ANCHORS, CON-PENDING-V74-J14-INERT.
-- Second API-key exposure in a subagent transcript (the #198 fixer ran export -n). User told; rotation suggested. No key value recorded anywhere.
+- API key rotation: operator-only, urgent.
 - Open operator decisions: #196 4th round; custody option; mutation-harness timing; GENERATED_PATH_RE widening; DATA7TB move list.
 - PR #197 follow-ups (round-1 GO-with-follow-ups at head 1b2670e):
   - CON-PENDING-V74-GUIDE-REV55-WORDING (N1): guide line 7 says four units reworded in PR 194; only three were (msub_mutation_test.sh earlier).

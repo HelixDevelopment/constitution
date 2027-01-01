@@ -42,7 +42,7 @@ Operator answers (AskUserQuestion, 2026-12-18):
 
 - 2026-12-18 late: allocator after round-1 NO-GO: fail closed on any doubt (any ambiguity -> BLIND with advice, never hand out an id unless every source is clearly readable).
 
-- 2026-12-18 late: all full LIVE testing against a project that incorporates the Constitution uses the existing LLM Catalog project (/mnt/DATA7TB/projects/llm_catalog) on this host. External macOS host mistborn.local may also be used for testing. Credentials were given in chat; NOT stored (variable names only, §11.4.10/§11.4.303); operator to provide them via env/key file when a run needs them.
+- 2026-12-18 late: all full LIVE testing against a project that incorporates the Constitution uses the existing LLM Catalog project (/mnt/DATA7TB/projects/llm_catalog) on this host. An external macOS test host may also be used; credentials by variable name only (§11.4.10/§11.4.303).
 
 - 2026-12-18 late: full LIVE exhaustive testing also covers a second consumer, Helix Terminator at /mnt/DATA7TB/projects/helix_terminator (cloned recursively): after release, do a full install and update of the Constitution submodule on BOTH LLM Catalog and Helix Terminator, with exhaustive live, deterministic validation and verification (no bluff). Part of Phase 7.
 

@@ -6,7 +6,7 @@
 Rules: all work by agents; PR mode per §11.4.297 once declared; ff-only, no force; creds by variable name only.
 ## Phase 0 Decide (operator): Q1-Q8 in OPEN-QUESTIONS.md. Gate for everything else.
 ## Phase 1 Secure + hygiene (parallel stream A)
-- CON-PENDING-LC-01 rotate TMDB creds, scan history by NAME (control-needled), move config to PRIVATE submodule (visibility read back). Test: gate fails closed when submodule absent (§11.4.303(C)).
+- CON-PENDING-LC-01 TMDB credential rotation: operator-only, urgent. Move secrets config to a PRIVATE submodule (visibility read back). Test: gate fails closed when submodule absent (§11.4.303(C)).
 - -02 remove stray artefacts, .gitignore audit; -03 Codeberg removal + constitution URL repoint via PR.
 ## Phase 2 Constitution v74 install/update (stream B; starts after v74 tag)
 - -04 update.sh/install per canon; finalize helix-deps.yaml (simkl-service, superspec, constitution hub); run verify_helix_deps_manifests.sh; -05 add CONTINUATION, request ledger, Status/Fixed, tracker DB, badge row computed.

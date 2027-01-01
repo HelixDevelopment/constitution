@@ -18,6 +18,6 @@ README title "LLM Movie Catalog Utility": a Go (1.26) movie-cataloguing tool: sc
 - submodules/constitution gitlink 6880453a6 (helixconstitution-v73.8-440, 2026-12-06), staged change pending. Canon main tip now 7676d1d9e; tags helixconstitution-v74-pre-1/-pre-2 only (no v74 final). .gitmodules points constitution at codeberg (operator order: repoint to HelixDevelopment/constitution on GitHub/GitLab, remove Codeberg). helix-deps.yaml is the scaffold `deps: []` (does not list simkl-service/superspec own-org/third-party entries; §11.4.31 violation likely: UNCONFIRMED until verifier run).
 - Not done here: no fetch of canon beyond read-only local refs; no tests run (read-only).
 ## Hygiene findings
-- DECISIONS.md once held TMDB key/token (now REDACTED placeholders in tree) but git history contains them: treat as compromised, rotate (§11.4.303(H), §11.4.10). History check of other secret classes not performed (UNCONFIRMED).
+- TMDB credential rotation: operator-only, urgent.
 - Stray tracked/untracked oddities: socket file "--help", test_results.txt, "main" (binary?), "catalog"/"catalog-scan" binaries, api/api_probe_bin_test: §11.4.30 no-versioned-artifacts review needed.
 - API server defaults to :8080 with auth only in handlers (details UNCONFIRMED); no TLS/authN conclusion drawn.

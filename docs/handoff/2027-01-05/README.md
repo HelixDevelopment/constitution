@@ -26,7 +26,7 @@ scripts/sync/verify_upstream_parity.sh                     # exit 0 = every upst
 
 ## 2. State of V74 at time of writing
 
-- Remote `main` at time of writing: `4613f6ccbd707850267da325e7279c0747020705` (merge of PR #199), read with `git ls-remote github refs/heads/main` on 2027-01-01. It moves; re-read it.
+- Remote `main` at time of writing: `dbd0f594ef69a2c986cd9a721e25e8844d1ab233` (merge of PR #208), read with `git ls-remote origin refs/heads/main` on 2027-01-01 (agents' scratch clones call that remote `github`). It moves; re-read it.
 - Tags: only `helixconstitution-v74-pre-1` and `helixconstitution-v74-pre-2` exist. `helixconstitution-v74` is **NOT tagged**. The cut is operator-only (section 4).
 - Evidence on older heads (`b28c3ff1b`: recent-work validation VALIDATED items=57 pass=22 fail=0 PARTIAL-COVERED; guarded retest stopped early, early failures triaged) is **void** for the final head: any non-docs merge voids it. Re-run on the final head.
 - Standing orders: after V74 is released STOP and wait for the operator's V75 materials; speed waves S1a to S14 continue after the tag (plan `docs/superpowers/plans/2026-12-30-speed-waves-post-v74.md`); tell the operator when V74 is released.
@@ -48,7 +48,7 @@ scripts/sync/verify_upstream_parity.sh                     # exit 0 = every upst
 - Jev live checkout path and the fast-forward of the Jev live checkout (an earlier attempt was denied by auto mode; needs a fresh operator approval or the operator doing it).
 - `claude auth login` / `MAIN_LLM_ALIAS`.
 - CON-574 (credential rotation) and CON-645 (hook registration).
-- Rotation of API keys that a subagent printed into its tool output twice during 2027-01-01 (suggested to the operator; no value is recorded in any file), and the TMDB key rotation.
+- API key rotation and TMDB credential rotation: operator-only, urgent.
 - **Cut command** (operator authorisation required): `bash scripts/release/release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"`. Message the operator at tag time.
 - **Manual-QA confirm command** (run by the operator from a terminal after the tag): `bash scripts/release/release_all.sh --confirm-manual-qa helixconstitution-v74 --reviewer <id> --what <text>`. It is the only writer of `docs/qa/release-evidence/engine-written-qa-approval.txt` with real `approved-by:` and `decision:` lines.
 - V75 materials (after V74).
@@ -56,25 +56,26 @@ scripts/sync/verify_upstream_parity.sh                     # exit 0 = every upst
 
 ## 5. Open operator decisions (not yet decided)
 
-- CON-252 route (extend the recorder for directory subjects; PR #208 is a draft for it) versus a floor decision.
-- `test_check_deps.sh` rm-guard shim question (PR #207 is a draft).
+- Repositories `llm_catalog` and `HelixDevelopment/terminator` are PUBLIC although the notes say Helix Terminator must be PRIVATE: operator decision needed.
+- CON-252: DECIDED (recorder extended for directory subjects; PR #208 merged).
+- `test_check_deps.sh` rm-guard shim question: DECIDED (PR #207 merged).
 - Widening `GENERATED_PATH_RE` (allow-list) to `CHANGELOG.html/.pdf/.docx` (PR #200 touches it; widening is operator-owned).
 - About 125 GB of skipped clones and a 112 GB scratch item; the DATA7TB to DATA1TB move list (see [`storage_notes/`](storage_notes/INVENTORY.md)); tag date.
 - A 4th/5th review round for #196 was granted a 5th round; #189 is parked after 6 rounds.
 
 ## 6. Preserved branches
 
-**Updated (later on 2027-01-01).** The earlier "zero refs" statement is obsolete: `git ls-remote github 'refs/heads/preserve/*'` now returns **132** refs (full list, sha and name only: [`preservation/INVENTORY.md`](preservation/INVENTORY.md)). Priority refs: `preserve/task/v74-custody-b1` to `preserve/task/v74-custody-b6` (including `b2b`), `preserve/b7/merge-dry`, `preserve/task/v74-custody-unit2-followups`, `preserve/task/v74-tmpchain-n1`. Bundles of 4 deleted clones are under `/home/milosvasic/.cache/helix-work/storage/bundles/` (`3d238ae2`, `74ce2b36`, `ea8542ec`, `s_227234861411`, with `MANIFEST_SHA256.txt`); they are LOCAL ONLY and NOT preserved on github. Re-run the command in section 1 to confirm.
+**Updated (later on 2027-01-01).** The earlier "zero refs" statement is obsolete: `git ls-remote origin 'refs/heads/preserve/*'` now returns **132** refs (full list, sha and name only: [`preservation/INVENTORY.md`](preservation/INVENTORY.md)). Priority refs: `preserve/task/v74-custody-b1` to `preserve/task/v74-custody-b6` (including `b2b`), `preserve/b7/merge-dry`, `preserve/task/v74-custody-unit2-followups`, `preserve/task/v74-tmpchain-n1`. Bundles of 4 deleted clones are under `/home/milosvasic/.cache/helix-work/storage/bundles/` (`3d238ae2`, `74ce2b36`, `ea8542ec`, `s_227234861411`, with `MANIFEST_SHA256.txt`); they are LOCAL ONLY and NOT preserved on github. Re-run the command in section 1 to confirm.
 
 **State update (later on 2027-01-01).** MERGED: PR #199 (`4613f6ccb`) and PR #200 (`967f05131`). In flight: #205 in review round 5 (fix for R4-1, a 5th round granted by the operator); #206 round 2 fixing (NO-GO, finding F1 security); #207 GO-with-follow-ups; #208 round 2 fixing (NO-GO, finding F1); #203 review pending; #196 being landed; a mutation-harness batch B1 PR in progress; a gate-env-allowlist drift PR in progress. Operator decisions of 2027-01-01: custody for both units plus a green harness before the tag; CON-252 extends the recorder; tag within 2027-01-15; #205 gets its 5th round. Follow-up CON-PENDING-V74-README-CONTINUATION-ROW-STALE (README row shows CONTINUATION rev 25 vs 30) is registered.
 
 **FINAL STATE (written late on 2027-01-01, host time; supersedes the two updates above where they differ).**
 
-- `main` at `2c7a190fa025b4d611d13bc5920ba336f4ffd205` (merge of PR #203), read live with `git ls-remote github refs/heads/main`; it moves, re-read it.
-- MERGED PRs: #190 to #195, #197 to #200, #202, #203, #204, #205, #196, #207, #210 (each after a positive independent review).
-- OPEN PRs (all drafts except #179 and #180): #206 (ldc sandbox HOME, round 4) and #208 (CON-252 recorder for directories, round 4) are being fixed; #209, #211, #212 are mutation-harness batches (B1, B4, B3, anchor repairs); B2 is pending (not yet opened); #201 is the custody waiver FALLBACK only (the seam refuses waivers for a production tag); #179 (CONTINUATION note) and #180 (changelog fill) are docs-only and land after the retest; #181 to #189 are speed waves and land only AFTER the V74 tag (#189 is parked after 6 rounds).
+- `main` at `dbd0f594ef69a2c986cd9a721e25e8844d1ab233` (merge of PR #208), read live with `git ls-remote origin refs/heads/main` (in agents' scratch clones the same remote is named `github`); it moves, re-read it.
+- MERGED PRs: #190 to #195, #197 to #200, #202, #203, #204, #205, #196, #207, #208, #210 (each after a positive independent review).
+- OPEN PRs (all drafts except #179 and #180): #206 (ldc sandbox HOME, round 4) is being fixed; #213 (gate env allowlist fix) and #214 (this handoff PR) are open; fixer PRs for the evidence.sh commit checks and the README row revision of CONTINUATION were not yet opened at this writing (check `gh pr list`); #209, #211, #212 are mutation-harness batches (B1, B4, B3, anchor repairs); B2 is pending (not yet opened); #201 is the custody waiver FALLBACK only (the seam refuses waivers for a production tag); #179 (CONTINUATION note) and #180 (changelog fill) are docs-only and land after the retest; #181 to #189 are speed waves and land only AFTER the V74 tag (#189 is parked after 6 rounds).
 - `helixconstitution-v74` is NOT tagged (only `-pre-1` and `-pre-2`). Cut and manual-QA confirmation are operator-only (section 4).
-- Preserve refs: **132** `preserve/*` branches on `github` (re-count with `git ls-remote github 'refs/heads/preserve/*' | wc -l`; list in [`preservation/INVENTORY.md`](preservation/INVENTORY.md)).
+- Preserve refs: **132** `preserve/*` branches on `github` (re-count with `git ls-remote origin 'refs/heads/preserve/*' | wc -l`; list in [`preservation/INVENTORY.md`](preservation/INVENTORY.md)).
 - Operator-only items: tokens by variable name, the Jev live checkout fast-forward, `claude auth login` / `MAIN_LLM_ALIAS`, CON-574, CON-645, key rotations, the cut command and the manual-QA confirm command (all in section 4), V75 materials, and the open decisions of section 5.
 - Resume instruction: in a clean clone of `HelixDevelopment/constitution` type `continue`; read this file, then [`../../CONTINUATION.md`](../../CONTINUATION.md), then run the live re-check commands of section 1 before trusting any number here.
 
@@ -82,17 +83,17 @@ Other branches on `github` that look like preservation: `task/v74-jev-wp9-preser
 
 ## 7. Custody batch plan B1 to B7
 
-Goal: real regression guards (registered guard, RED/GREEN verdict pair, class-matched evidence) for the 36 new done-claims so the custody ratchet unit `scripts/custody/custody_sweep_mutation_test.sh` passes, recorded serially (the recorder is not parallel-safe). Status per the log (agent claims):
+Goal: real regression guards (registered guard, RED/GREEN verdict pair, class-matched evidence) for the 36 new done-claims so the custody ratchet unit `scripts/custody/custody_sweep_mutation_test.sh` passes, recorded serially (the recorder is not parallel-safe). Status per the log (agent claims); the B1 to B6 branches are pushed as `preserve/task/v74-custody-b1` .. `-b6` (plus `b2b`), verify with `git ls-remote origin 'refs/heads/preserve/task/v74-custody-b*'`. Helper scripts that existed only locally are kept in [`tools/`](tools/) (`plan_custody_items.py`; `pr189_cand6.patch`, the PR #189 `GIT_OPTIONAL_LOCKS=0` follow-up patch). The old PR #196 round-4 patch is superseded because #196 has merged.
 
 | Batch | Items | State at writing |
 | --- | --- | --- |
-| B1 | 7 items | all 7 guards ok, local branch `task/v74-custody-b1` |
-| B2 / B2b | CON-450, 171, 313, 176, 647, 009 done; CON-443 partial (blocked by the ldc sandbox `/home` defect, PR #206); CON-539 NO-RED, moved to In progress (decision D3) | local |
-| B3 | CON-008, 271, 399, 496 ok; CON-252 BLOCKED (recorder cannot fingerprint an added image directory; PR #208 draft); CON-624 evidence-only (decision D2: SQL insert after schema apply) | local |
-| B4 | CON-158, 402, 653 ok; CON-046, 096, 638 NO-RED (move to In progress via the engine, D3); CON-653 whole-tree census still FAILs on main (49 unscrubbed) | local |
-| B5 | CON-446, 516, 517 ok (sandbox BLIND when `TMPDIR` is under `/home`; fixed by PR #206) | local |
-| B6 | running at writing | local |
-| B7 | no record in the logs: UNKNOWN. Re-derive from `plan-custody/items.py` logic and the custody sweep output | none |
+| B1 | 7 items | all 7 guards ok, preserved as `preserve/task/v74-custody-b1` |
+| B2 / B2b | CON-450, 171, 313, 176, 647, 009 done; CON-443 partial (blocked by the ldc sandbox `/home` defect, PR #206); CON-539 NO-RED, moved to In progress (decision D3) | pushed as preserve ref `preserve/task/v74-custody-b2` and `b2b` (not only local) |
+| B3 | CON-008, 271, 399, 496 ok; CON-252 BLOCKED (recorder cannot fingerprint an added image directory; PR #208 draft); CON-624 evidence-only (decision D2: SQL insert after schema apply) | pushed as preserve ref `preserve/task/v74-custody-b3` (not only local) |
+| B4 | CON-158, 402, 653 ok; CON-046, 096, 638 NO-RED (move to In progress via the engine, D3); CON-653 whole-tree census still FAILs on main (49 unscrubbed) | pushed as preserve ref `preserve/task/v74-custody-b4` (not only local) |
+| B5 | CON-446, 516, 517 ok (sandbox BLIND when `TMPDIR` is under `/home`; fixed by PR #206) | pushed as preserve ref `preserve/task/v74-custody-b5` (not only local) |
+| B6 | state at writing unknown | preserve ref `preserve/task/v74-custody-b6` |
+| B7 | no batch record; a dry merge note is at `WORK_LOG.md` line 106 (table unions only; needs 6 guides + 9 README rows + 1 manifest row for con158, then recording). Re-derive with [`tools/plan_custody_items.py`](tools/plan_custody_items.py) (read-only query of the workable-items DB) and the custody sweep output | none |
 
 Custody schema apply (adds `evidence_closures`, schema v2) is idempotent. Unit 1 failed only in 2 REAL-TREE checks (pass=107 fail=2) at the time. Fallback drafted: PR #201 (waiver W-v74-01); the gate honestly refuses it (placeholder ids) and the release seam refuses waivers and known-failures for a production tag, so it is a fallback only.
 

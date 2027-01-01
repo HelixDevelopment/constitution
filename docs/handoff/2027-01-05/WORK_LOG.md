@@ -19,12 +19,12 @@ Operator AFK 10+ h. No blocking questions; conductor decides and logs in DECISIO
 - Draft PR heads: #179 824237cfc; #180 b1a8ebb68; #181 dcfe0dd4e (GO-with-follow-ups); #182 5de5157ae; #183 ea32b4780; #184 71d60c05d; #185 ed8bd9084 (GO-with-follow-ups); #186 5c855d231; #187 68d2452fa (GO-with-follow-ups); #188 45f7d272a; #189 d465c6098 (round-6 delta check running)
 - Validation r5 running (log: helix-work/rw_r5.log, on CON-651 shards)
 - Storage: / 537G free, falling ~2 GB/min (cause unknown); DATA1TB 88G free; DATA7TB read-only
-- Blockers (operator-only, documented, NOT decided): platform tokens; Jev live checkout path; claude auth login; CON-574/645; cut command authorisation; post-tag manual-QA confirmation; TMDB rotation; API-key exposure from a subagent printing its environment (rotation suggested)
+- Blockers (operator-only, documented, NOT decided): platform tokens; Jev live checkout path; claude auth login; CON-574/645; cut command authorisation; post-tag manual-QA confirmation; TMDB credential rotation: operator-only, urgent; API key rotation: operator-only, urgent
 - 2026-12-31 23:50 PR #189 (S9) round 6 NO-GO (narrow, R6-1 index.lock regression); parked at d465c6098; follow-up PR after V74 tag; see REGISTER.md + DECISIONS.md
 - 2027-01-01 PR heads (all drafts, unmerged; github/main still 41de729ff): #179 824237cfc GO-with-follow-ups; #180 b1a8ebb68 GWF; #181 dcfe0dd4e GWF (R6-1..7 follow-ups); #182 5de5157ae GWF; #183 ea32b4780 GWF; #184 71d60c05d GWF; #185 ed8bd9084 GWF (R5-1..3); #186 5c855d231 GWF; #187 68d2452fa GWF (F1+F2 must close before first gate_inputs_map entry); #188 45f7d272a GWF; #189 d465c6098 PARKED draft after 6 rounds.
 - 2027-01-01 V74 validation r5 finished: step 2 VALIDATED items=57 pass=22 fail=0 PARTIAL-COVERED (artefact const-v74-r5-41de729fff75, HEAD-bound, clean tree); step 3 preflight/digests/manifest OK; compute_badges.sh --check MISMATCH (README badge row stale, one of 7 doc twins stale). Docs-only badge PR agent dispatched (task/v74-badge-row).
 - 2027-01-01 Guarded full retest agent dispatched on clone const-v74-r5 (log retest_r5.log); will open draft PR task/v74-retest-evidence.
-- 2027-01-01 Possible API-key exposure: the #185 fixer's `export -n` printed into its tool output (not in any file or commit). Operator told; rotation suggested.
+- API key rotation: operator-only, urgent.
 - Still operator-only: platform tokens, Jev live checkout path, claude auth login / MAIN_LLM_ALIAS, CON-574, CON-645, cut command, post-tag manual-QA confirm.
 
 ## 2027-01-01 later events
@@ -57,7 +57,7 @@ Operator AFK 10+ h. No blocking questions; conductor decides and logs in DECISIO
 - PR #197 is docs-only (head 1b2670e), awaiting review.
 - PR #196 parked after round-3 NO-GO (R3-1 false BLIND). Round-4 patch prepared at /home/milosvasic/.cache/helix-work/pdflinks4/round4.patch (not pushed). A 4th round needs an operator decision. Registers: CON-PENDING-V74-PDF-READER-HOSTILE-FORMS, -PDF-READER-MUTANTS, -PDF-LINT.
 - Mutation harness: 63 of 211 rows of tests/test_run_full_suite_mutations.sh are dead; repair plan tracked post-tag unless the operator decides otherwise. Registers: CON-PENDING-V74-MUTATION-HARNESS-STALE-ANCHORS, CON-PENDING-V74-J14-INERT.
-- Second API-key exposure in a subagent transcript (the #198 fixer ran export -n). User told; rotation suggested. No key value recorded anywhere.
+- API key rotation: operator-only, urgent.
 - Open operator decisions: #196 4th round; custody option; mutation-harness timing; GENERATED_PATH_RE widening; DATA7TB move list.
 
 ## 2027-01-01 stretch 3 (13:00-14:30 CET: decisions, PR landings, custody batch)

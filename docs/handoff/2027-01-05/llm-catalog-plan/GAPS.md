@@ -5,7 +5,7 @@
 
 Evidence status: all items below are from inventory, not yet RED-reproduced (§11.4.292).
 ## P0 blockers
-1. G1 Secrets: TMDB credentials in git history + local config.yaml/llm.yaml hold real SMB/provider creds. Rotate; move config to PRIVATE nested submodule (§11.4.303); history not rewritten on pushed remotes (§11.4.113/.303(H)).
+1. G1 Secrets: TMDB credential rotation: operator-only, urgent. Other credential classes: no check done (UNCONFIRMED); storage rule §11.4.303.
 2. G2 Constitution integration stale/mis-wired: pin v73.8-440 vs canon 7676d1d9e; .gitmodules URL codeberg (to be removed); staged half-update; helix-deps.yaml scaffold; no CONTINUATION, request ledger, Status/Fixed docs, §11.4.259 badge row (README has 3 static badges, not machine-derived). Needs install/update from released v74 (blocked: v74 final not tagged).
 3. G3 Release gate §11.4.298: no deployable-product definition, no connected-hardware live-run record, no baseline, no §11.4.293 comparison; for a non-hardware server product declare product class/N-A by operator decision; otherwise BLOCKED-NO-BASELINE.
 4. G4 Live evidence: all prior "verified" claims rely on a local SMB fixture/host data (scan processed=872) and TMDB etc. live calls; no machine-written verdict pairs (§11.4.115(F)), no candidate-fingerprinted verdict (§11.4.236), no manual-QA record (§11.4.185).
