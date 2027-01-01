@@ -172,3 +172,6 @@ CON-043	scripts/gates/cm_oracle_strategy_named_and_independent.sh	scripts/custod
 CON-269	docs/scripts/README.md	scripts/custody/guards/con269_doc_reachability_index_live.sh	94770bb6	/tmp/constitution-custody-live/CON-269
 CON-144	scripts/gates/cm_release_gate_anchor_wired.sh	scripts/custody/guards/con144_env_census_blk_read_order_live.sh	77553d02	/tmp/constitution-custody-live/CON-144
 CON-631	scripts/gates/cm_issues_sync_pipeline_proof.sh	scripts/custody/guards/con631_env_census_ambient_read_live.sh	e324a532	/tmp/constitution-custody-live/CON-631
+CON-158	scripts/validation/meta_test_verification.sh	scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh	5b34751b0	/tmp/constitution-custody-live/CON-158
+CON-402	scripts/release_tag.sh	scripts/custody/guards/con402_release_tag_git_env_live.sh	3281d92ef	/tmp/constitution-custody-live/CON-402
+CON-653	scripts/release/lib/evidence_census.py	scripts/custody/guards/con653_git_env_census_member_live.sh	5996ae61e	/tmp/constitution-custody-live/CON-653

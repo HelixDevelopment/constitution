@@ -254,6 +254,9 @@ declare -A ITEM_SUBJECT=(
     [CON-269]="docs/scripts/README.md"
     [CON-144]="scripts/gates/cm_release_gate_anchor_wired.sh"
     [CON-631]="scripts/gates/cm_issues_sync_pipeline_proof.sh"
+    [CON-158]="scripts/validation/meta_test_verification.sh"
+    [CON-402]="scripts/release_tag.sh"
+    [CON-653]="scripts/release/lib/evidence_census.py"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -308,6 +311,9 @@ declare -A ITEM_GUARD=(
     [CON-269]="scripts/custody/guards/con269_doc_reachability_index_live.sh"
     [CON-144]="scripts/custody/guards/con144_env_census_blk_read_order_live.sh"
     [CON-631]="scripts/custody/guards/con631_env_census_ambient_read_live.sh"
+    [CON-158]="scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh"
+    [CON-402]="scripts/custody/guards/con402_release_tag_git_env_live.sh"
+    [CON-653]="scripts/custody/guards/con653_git_env_census_member_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -362,6 +368,9 @@ declare -A ITEM_ORIGIN=(
     [CON-269]="prefix_ref:94770bb6"
     [CON-144]="prefix_ref:77553d02"
     [CON-631]="prefix_ref:e324a532"
+    [CON-158]="prefix_ref:5b34751b0"
+    [CON-402]="prefix_ref:3281d92ef"
+    [CON-653]="prefix_ref:5996ae61e"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -420,6 +429,9 @@ declare -A ITEM_RUNTIME_ONLY=(
     [CON-043]=1
     [CON-144]=1
     [CON-631]=1
+    [CON-158]=1
+    [CON-402]=1
+    [CON-653]=1
 )
 DEFAULT_DECLARED=(CON-220 CON-236 CON-256 CON-260)
 
