@@ -1,7 +1,7 @@
 # DECISIONS (overnight autonomous mode)
 
-**Revision:** 1
-**Last modified:** 2027-01-01T15:36:14Z
+**Revision:** 2
+**Last modified:** 2027-01-01T17:46:13Z
 
 ## Decision rules
 - Pick the cheapest safe reversible option.
@@ -78,3 +78,13 @@ Resume on "continue": check PR states (#199, #200, #202, #196 r5, #201, evidence
 - CON-539 NO-RED -> In progress per D3. CON-443 stays partial until the ldc sandbox /home defect is fixed.
 - #201 stays draft fallback only. Final validation + retest on the FINAL head only.
 - Operator questions still to ask (not yet asked): CON-252 route, test_check_deps rm-guard shim, ~125 GB skipped clones, DATA7TB->DATA1TB move list, tag date.
+
+## 2027-01-01 stretch 5 operator decisions (15:40-17:05 CET)
+- CON-252: extend the recorder (PR #208).
+- rm-wrapper test_check_deps: narrow test-only change (PR #207).
+- Skipped ~125 GB clones: bundle, then delete (done; ~149 GB freed).
+- Tag date: within 2027-01-15.
+- #205: 4th and 5th review rounds approved.
+- Handoff docs: "publish everything".
+- CRITICAL: subscription ends 2027-01-05; preserve all work on upstreams; a clean clone + "continue" must resume.
+- UNCONFIRMED: DATA7TB->DATA1TB move list still not asked.

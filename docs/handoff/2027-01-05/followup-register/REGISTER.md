@@ -1,7 +1,7 @@
 # Consolidated follow-up register — constitution PRs #179–#189
 
-**Revision:** 1
-**Last modified:** 2027-01-01T15:36:14Z
+**Revision:** 2
+**Last modified:** 2027-01-01T17:46:13Z
 
 Source: PR bodies only (gh read-only). No CON ids minted; placeholders as written in the bodies. Effort level: not readable by the author.
 Severity / finding_layer are NOT recorded in the bodies except where noted; "n/r" = not recorded (UNCONFIRMED, not guessed).
@@ -231,11 +231,34 @@ Owed before landing: refresh the PR body status line (it says round-3).
 - CON-PENDING-V74-PDF-FILE-LINKS-N5-4 (nit): comment nit.
 - FACT: scripts/release/lib/ldc_sandbox.sh probe (~l.326) fails when bound paths live under /home; fixer on branch task/v74-ldc-sandbox-home; blocks CON-443.
 - CON-PENDING-V74-ALLOWLIST-README-TWINS already listed above (PR 200 round 3).
-- CON-PENDING-V74-CUSTODY-UNIT2-R3-2 (minor): no committed test for the sandbox ref retry logic (PR 205 round 4); ship the git shim cases (partial fetch, failing for-each-ref, show-ref rc 128, race add/delete) as a committed test.
+- CON-PENDING-V74-CUSTODY-UNIT2-R3-2 (minor; CLOSED: covered by the committed 14-case test sandbox_refs_test, PR 205 round 6): no committed test for the sandbox ref retry logic (PR 205 round 4); ship the git shim cases (partial fetch, failing for-each-ref, show-ref rc 128, race add/delete) as a committed test.
 - CON-PENDING-V74-CUSTODY-UNIT2-R3-3 (minor): PR 205 round-3 finding R3-3 left as follow-up; also `comm: input is not in sorted order` noise when the sandbox ref list is partial (locale sort mismatch).
 - CON-PENDING-V74-JUDGE-MUTANT-CAUGHT-N2 (minor, test-instrumentation): PR 199 round-3 N2: 3 missing self-test rows + 3 mutation rows (W6 strip on final line, W7 `>=` vs `==`, W4 CAUGHT-family scope).
 - CON-PENDING-V74-JUDGE-MUTANT-CAUGHT-N3 (minor, process-doc): PR 199 N3: guide bullet 'Checker-mutation final line' in docs/guides/full_suite_runner_guide.md is incomplete.
 - CON-PENDING-V74-JUDGE-MUTANT-CAUGHT-N4 (minor, process-doc): PR 199 N4: commits ac2812d55 and 0dfadb823 lack the Roadmap-Item/Co-Authored-By trailers (disclosed in the landing merge message).
 - CON-PENDING-V74-JUDGE-MUTANT-CAUGHT-N5 (minor, process-doc): PR 199 N5: guide history rev-57 timestamp 13:38:51Z is listed above rev-56 (14:00Z).
+- CON-PENDING-V74-ALLOWLIST-README-TWINS (minor, process-doc; owner=conductor; deadline=before V74 tag): PR 200 F1: main README.md R35 summary still says CHANGELOG.html/pdf are outside the docs-only allow-list, false once #200 landed (merge 967f05131); needs a real tracked item and a README.md+html+pdf edit together.
+- CON-PENDING-V74-ALLOWLIST-CITATIONS (nit, process-doc; owner=conductor; deadline=before V74 tag): PR 200 F2: release_pipeline.md function range :443-448 should be :443-447; cite by function name. (F3: no action.)
+- CON-PENDING-V74-README-CONTINUATION-ROW-STALE (minor, process-doc; owner=conductor; deadline=before V74 tag): cm_readme_doc_link_freshness fails on main, pre-existing: README CONTINUATION row says rev 25, CONTINUATION is rev 30.
+- CON-PENDING-V74-GATE-ENV-ALLOWLIST-DRIFT (minor, test-instrumentation; owner=conductor; deadline=before V74 tag): cm_gate_env_reads_allowlisted fails on main for cm_context_delivery.sh / cm_context_router.sh lines 21-22; fix PR in progress (2027-01-01 stretch 5).
+- CON-PENDING-V74-CHECKDEPS-RMWRAPPER-N1 (minor; owner=conductor; deadline=before V74 tag): PR 207 round-1: same defect in sibling scripts/fastcycle/tests/fixtures/triple_harness/f5_check.sh:7-13 (leaks 9 scratch dirs under wrapper-first PATH); fix = same skip or a shared builder.
+- CON-PENDING-V74-CHECKDEPS-RMWRAPPER-N2 (minor; owner=conductor; deadline=before V74 tag): PR 207 round-1: false failure when the only `rm` on PATH is a script; fall back to the first script rm.
+- CON-PENDING-V74-CHECKDEPS-RMWRAPPER-N3 (nit; owner=conductor; deadline=before V74 tag): PR 207 round-1: template check at line 41 should include rm.
+- CON-PENDING-V74-CHECKDEPS-RMWRAPPER-N4 (nit, process-doc; owner=conductor; deadline=before V74 tag): PR 207 round-1: placeholder id needs a real id at intake.
+- CON-PENDING-V74-EVIDENCE-SH-COMMIT-CHECKS-WEAKER (important; owner=conductor; deadline=before V74 tag): PR 203 round-2 R2-3: `_ev_commit_checks` in scripts/release/lib/evidence.sh is weaker than the engine (release_all.sh non_generated_changes): a gitlink bump under ignoreSubmodules=all, a symlink add/retarget in docs/, a regular docs file turned into a symlink and chmod +x on README.md are reported VALID; quote/backslash/tab/newline docs paths give a false stale. No production script sources it today; fix before wiring it, with one shared function used by both.
+- CON-PENDING-V74-RELEASE-ALL-TEST-RELATIVE-PATH (nit; owner=conductor; deadline=before V74 tag): PR 203 round-2 R2-4: seven GitFlic/GitVerse assertions in tests/release/test_release_all.sh grep the relative path scripts/release/release_all.sh and fail when the suite starts outside the repo root; use an absolute path derived from the test's own location.
+- CON-PENDING-V74-CUSTODY-UNIT2-R6-F1 (test-instrumentation, minor; owner=conductor; deadline=before V74 tag): PR 205 round-6: double silent fault (for-each-ref truncates rc0 AND fetch drops the same refs rc0) is accepted with symbolic HEAD; the guide Honest limit must name it.
+- CON-PENDING-V74-CUSTODY-UNIT2-R6-F2 (process-doc, minor; owner=conductor; deadline=before V74 tag): PR 205 round-6: cm_status_custody_sweep_sandbox_refs_test.md rev 2 only bumps the number; Overview omits the two HEAD-switch cases and the detached-HEAD rc128 case; Last modified unchanged in both guides.
+- CON-PENDING-V74-CUSTODY-UNIT2-R6-F3 (test-instrumentation, nit; owner=conductor; deadline=before V74 tag): PR 205 round-6: retry bound 2 vs 3 not pinned; no case leaves the HEAD ref unlisted after the last try.
+- CON-PENDING-V74-CUSTODY-UNIT2-R6-F4 (process-doc, nit; owner=conductor; deadline=before V74 tag): PR 205 round-6: "retried" wording wrong when the switch happens right after enumeration and counts match.
+- CON-PENDING-V74-CUSTODY-UNIT2-R6-F5 (nit, pre-existing; owner=conductor; deadline=before V74 tag): PR 205 round-6: zero-ref detached repo with checkout -b right after enumeration is still refused.
 
-- CON-PENDING-V74-README-CONTINUATION-ROW-STALE: cm_readme_doc_link_freshness fails, README row shows CONTINUATION rev 25 vs 30 (pre-existing).
+## PR 210 (task/v74-tmpchain-n1, head 27574ed2) — Opus round-1 GO-with-follow-ups (registered at landing; owner=conductor; deadline=before V74 tag)
+- CON-PENDING-V74-TMPCHAIN-N1-SUBCLAUSE (F1, test-instrumentation, minor; DO FIRST; owner=conductor; deadline=before V74 tag): scripts/fastcycle/tests/test_review_record_subclause_cases.sh lines ~505 and ~663 still `elif [ "$CHAIN_OK" != 1 ]; then skip` for tier-internals and G-T-DOTDOT#1: a crashed chain checker is still read as SKIP, ten checks vanish with rc=77. Fix: exact 0/1 rule at both sites, crash/junk case in the status suite, ledger re-sweep (~3.5 h).
+- CON-PENDING-V74-TMPCHAIN-N1-RC (F2, test-instrumentation, minor; owner=conductor; deadline=before V74 tag): checker exit status ignored; `echo 0; exit 1` still SKIP; require rc=0 in all three suites.
+- CON-PENDING-V74-TMPCHAIN-N1-TIERCRASH (F3, test-instrumentation, minor; owner=conductor; deadline=before V74 tag): a crash of the 4-argument tier() call on a non-owner-only chain still SKIPs; skip only when tier is really `instance` because of the chain, as r2 case K5 does.
+- CON-PENDING-V74-TMPCHAIN-N1-S4 (F4, test-instrumentation, minor; owner=conductor; deadline=before V74 tag): S1-S3 do not cover the `1` branch; mutant turning "checker says 1, wrong tier" FAIL into exit 77 survives; add always-1 case using existing pyshim_one.
+- CON-PENDING-V74-TMPCHAIN-N1-HEADER (F5, process-doc, nit; owner=conductor; deadline=before V74 tag): store-tier suite header stale (says not hashed by the kill ledger and 'never skips silently', omits exit 77); changes the suite hash, so batch with SUBCLAUSE/RC/TIERCRASH/S4 with ONE ledger re-sweep.
+- CON-PENDING-V74-TMPCHAIN-N1-PRMETA (F6, process-doc, nit; owner=conductor; deadline=before V74 tag): PR 210 had no reviewer request/assignee/self-review per §11.4.297 config; the author's '2 listed EQUIVALENT' claim is wrong: ledger has 321 KILLED and 24 SURVIVED, review_record_equivalent_subclauses.tsv has 24 non-comment lines.
+- CON-PENDING-V74-EVIDENCE-NO-RENAMES-R3-2 (nit, process-doc; owner=conductor; deadline=before V74 tag): PR 203 round-3 R3-2: the evidence text of the tests/release/test_release_all.sh row in config/full_suite_unit_timeouts.tsv says the reviewer's 2427 s run was "of the same tree"; it was the round-2 head f3c732734. Reword the row evidence (value 3700 s stays).
+- CON-PENDING-V74-FOLLOWUP-REGISTER-NOT-TRACKED (nit, process-doc; owner=conductor; deadline=before V74 tag): follow-up ids live only in the host-local REGISTER.md; `git grep` finds none of them. Import into the tracked store so they survive loss of the host. The handoff docs PR copies this register into docs/handoff/2027-01-05/.

@@ -1,7 +1,7 @@
 # WORK_LOG (overnight autonomous mode)
 
-**Revision:** 1
-**Last modified:** 2027-01-01T15:36:14Z
+**Revision:** 2
+**Last modified:** 2027-01-01T17:46:13Z
 
 Operator AFK 10+ h. No blocking questions; conductor decides and logs in DECISIONS.md. Update at every milestone.
 
@@ -99,3 +99,18 @@ Resume on "continue": check PR states (#199, #200, #202, #196 r5, #201, evidence
 - New agents: ldc sandbox /home BLIND fixer (branch task/v74-ldc-sandbox-home; FACT: scripts/release/lib/ldc_sandbox.sh probe ~l.326 fails when bound paths live under /home); N1 fixer (TMPCHAIN-N1); custody B6 running; B2/B2b: CON-450,171,313,176,647,009 done; CON-443 partial, blocked by ldc defect; CON-539 NO-RED -> In progress per D3.
 - Landing order recommended by read-only audit: #205, #200, #203, #199, #196, #201; speed PRs only after the V74 tag (#187,#188,#181,#184,#183,#186,#189,#182,#185; #185 last); docs-only #179/#180 last.
 - Pending operator questions (not yet asked): CON-252 route, test_check_deps rm-guard shim, ~125 GB skipped clones, DATA7TB->DATA1TB list, tag date.
+
+## 2027-01-01 stretch 5 (15:40-17:05 CET)
+- main is 967f05131. PR #199 merged as 4613f6ccb, PR #200 merged as 967f05131; both reported 8-upstream parity OK, MANIFEST-OK 1734.
+- Preservation: 132 preserve/* branches pushed to github (custody B1-B6, b7/merge-dry, etc.). INVENTORY: /home/milosvasic/.cache/helix-work/preservation/INVENTORY.md. About 24 scratch clones hold uncommitted work that is NOT preserved.
+- B7 dry merge: conflicts are table unions only. Needs 6 guides + 9 README rows + 1 manifest row for con158 + recording; sweep shows new=36 before recording.
+- Disk: skipped ~125 GB clones bundled then deleted (done, ~149 GB freed). Bundles in /home/milosvasic/.cache/helix-work/storage/bundles (4 clones); helix-reader was empty; one partial tarball fix227_r9.
+- #205: round 4 NO-GO (R4-1 zero-ref regression: SHA checkout with zero refs refused as "could not enumerate refs"); round-5 fixer running.
+- #206: round 1 NO-GO (F1 important real-HOME exposure via alternates; F2 wiring mutant survives; F3 manifest gate red); fixer running.
+- #207 (rm-wrapper test_check_deps, narrow test-only): GO-with-follow-ups; N1-N4 being registered; lander running.
+- #208 (CON-252 recorder dirs): round 1 NO-GO (F1 important: rmtree not confined, abspath vs realpath; F3 4 surviving mutants); fixer running.
+- #203: review pending; must re-bump release_all.md to 37; conflicts with #200 (evidence README rev 7+, test_evidence_validator.sh).
+- #196 being landed (guide rev 58). Mutation harness batches B1-B4 PRs in progress (B1 = task/v74-mutharness-anchors-b1 etc.).
+- Gate-env-allowlist drift on main: cm_gate_env_reads_allowlisted fails (cm_context_delivery.sh / cm_context_router.sh lines 21-22); PR in progress.
+- Handoff docs PR in progress (branch task/handoff-2027-01-05).
+- cm_readme_doc_link_freshness fails, pre-existing (README CONTINUATION row rev 25 vs 30; CON-PENDING-V74-README-CONTINUATION-ROW-STALE).

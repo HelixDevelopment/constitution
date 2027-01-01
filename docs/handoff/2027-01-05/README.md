@@ -68,6 +68,16 @@ scripts/sync/verify_upstream_parity.sh                     # exit 0 = every upst
 
 **State update (later on 2027-01-01).** MERGED: PR #199 (`4613f6ccb`) and PR #200 (`967f05131`). In flight: #205 in review round 5 (fix for R4-1, a 5th round granted by the operator); #206 round 2 fixing (NO-GO, finding F1 security); #207 GO-with-follow-ups; #208 round 2 fixing (NO-GO, finding F1); #203 review pending; #196 being landed; a mutation-harness batch B1 PR in progress; a gate-env-allowlist drift PR in progress. Operator decisions of 2027-01-01: custody for both units plus a green harness before the tag; CON-252 extends the recorder; tag within 2027-01-15; #205 gets its 5th round. Follow-up CON-PENDING-V74-README-CONTINUATION-ROW-STALE (README row shows CONTINUATION rev 25 vs 30) is registered.
 
+**FINAL STATE (written late on 2027-01-01, host time; supersedes the two updates above where they differ).**
+
+- `main` at `2c7a190fa025b4d611d13bc5920ba336f4ffd205` (merge of PR #203), read live with `git ls-remote github refs/heads/main`; it moves, re-read it.
+- MERGED PRs: #190 to #195, #197 to #200, #202, #203, #204, #205, #196, #207, #210 (each after a positive independent review).
+- OPEN PRs (all drafts except #179 and #180): #206 (ldc sandbox HOME, round 4) and #208 (CON-252 recorder for directories, round 4) are being fixed; #209, #211, #212 are mutation-harness batches (B1, B4, B3, anchor repairs); B2 is pending (not yet opened); #201 is the custody waiver FALLBACK only (the seam refuses waivers for a production tag); #179 (CONTINUATION note) and #180 (changelog fill) are docs-only and land after the retest; #181 to #189 are speed waves and land only AFTER the V74 tag (#189 is parked after 6 rounds).
+- `helixconstitution-v74` is NOT tagged (only `-pre-1` and `-pre-2`). Cut and manual-QA confirmation are operator-only (section 4).
+- Preserve refs: **132** `preserve/*` branches on `github` (re-count with `git ls-remote github 'refs/heads/preserve/*' | wc -l`; list in [`preservation/INVENTORY.md`](preservation/INVENTORY.md)).
+- Operator-only items: tokens by variable name, the Jev live checkout fast-forward, `claude auth login` / `MAIN_LLM_ALIAS`, CON-574, CON-645, key rotations, the cut command and the manual-QA confirm command (all in section 4), V75 materials, and the open decisions of section 5.
+- Resume instruction: in a clean clone of `HelixDevelopment/constitution` type `continue`; read this file, then [`../../CONTINUATION.md`](../../CONTINUATION.md), then run the live re-check commands of section 1 before trusting any number here.
+
 Other branches on `github` that look like preservation: `task/v74-jev-wp9-preserve`, `wip/preserve-20261115/agentlabel_r7`, `wip/preserve-20261115/issuerule_r7`, `wip/preserve-20261115/stash2_anchors_11_4_205_206`.
 
 ## 7. Custody batch plan B1 to B7

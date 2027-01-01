@@ -1,7 +1,7 @@
 # PR #181 (WP-S11 next-action printer): independent review findings, re-derived 2026-12-31
 
-**Revision:** 1
-**Last modified:** 2027-01-01T15:36:14Z
+**Revision:** 2
+**Last modified:** 2027-01-01T17:46:13Z
 
 - Reviewed head: `5f428c1b394d616e6bb0a01503e72819b75f08ea` (branch `task/speed-s11-next-action`, read from remote `github` before and after the review; no newer fixer commit).
 - Base: `41de729fff7565c6ad45bcd2a34e1a5bccc3be12` (github/main = merge base; no conflict).
