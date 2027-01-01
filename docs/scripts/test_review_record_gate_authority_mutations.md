@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2027-01-01T13:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -36,6 +36,9 @@ reviewer's R4-A..R4-I verbatim (except R4-C, re-expressed because its target lin
 whole-store walk), the data-flow guards `G-T-LINK-EDGE-off` / `G-E-NONBLOCK-off`, the store-tier ledger
 mutants RVR1/RVR3b, and the CON-033 round-4 structural `RF-chain-*` rewrites of `_resolution_chain`.
 
+The file carries `# fastcycle-timeout-s: 1500` in its header: measured 914 s alone (nice -n 15, load 22 rising to 33),
+times 1.5, rounded up; the `run_all.sh` 240 s default cannot fit it.
+
 ## Prerequisites
 
 - `bash`, `python3`, `git`-free operation (mutations are plain text edits), and a writable temp dir.
@@ -57,7 +60,7 @@ filtering is not offered.
 | --- | --- |
 | `0` | Control GREEN and every mutant KILLED. |
 | `1` | A mutant SURVIVED, a mutation's anchor text did not match exactly once (ERROR), or the control mirror was not green. |
-| `2` | Scratch dir unusable. |
+| `2` | Scratch dir unusable, or `run_suites` refused because `control.rc` was missing or empty (guarded by `test_review_record_gate_authority_mutations_control_rc_red.sh`). |
 | `77` | Every mutant was killed, but the control skipped proof legs (`CONTROL_SKIP` named, `SKIP reason=control_proof_legs_skipped`): SKIP, never PASS. |
 
 The `77` row is load-bearing: a 77 from a *mutant* run is NOT a kill (that is exactly the R2-F3 defect
