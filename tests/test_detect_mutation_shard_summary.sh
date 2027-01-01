@@ -13,13 +13,16 @@
 set -u
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 MJS=${DMS_MJS:-$HERE/plugins/pi-constitution/detect_mutation.test.mjs}
+# A SUMMARY print is only a print when the line STARTS (after indentation) with console.log(`SUMMARY: -- a commented-out line,
+# a trailing comment, a string literal or an `if (...) console.log(...)` one-liner never counts (CON-PENDING-V74-SHARD-SUMMARY-N1).
+PAT='^ *console\.log\(`SUMMARY:'
 pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "ok   $1"; }
 ko(){ fail=$((fail+1)); echo "FAIL $1"; }
 chk(){ if [ "$2" = "$3" ]; then ok "$1"; else ko "$1 (want '$3' got '$2')"; fi; }
 # lines of the mjs that print the SUMMARY line, evaluated for given total/survivors
 emit(){ TOTAL="$1" SURV="$2" MJS="$MJS" node -e '
-const fs=require("fs");const out=[];const lines=fs.readFileSync(process.env.MJS,"utf8").split("\n").filter(l=>/console\.log\(`SUMMARY:/.test(l));
+const fs=require("fs");const out=[];const lines=fs.readFileSync(process.env.MJS,"utf8").split("\n").filter(l=>/^ *console\.log\(`SUMMARY:/.test(l));
 const total=+process.env.TOTAL,survivors=+process.env.SURV;
 for(const l of lines){const m=/console\.log\((`SUMMARY:[^`]*`)\)/.exec(l);if(m)out.push(eval(m[1]))}
 process.stdout.write(out.join("\n")+(out.length?"\n":""))'; }
@@ -53,13 +56,18 @@ Z=$(emit 0 0 | head -1)
 chk "T4 zero-total summary => not PASS" "$(printf '%s\n%s\n' "$BODY" "$Z" | judge 0 | cut -d'|' -f1)" "ERROR"
 # T4b placement: each SUMMARY line comes after the mutant loop and directly before its exit
 LOOP=$(grep -n 'for (const \[mi, \[name, edits\]\] of MUTATIONS.entries())' "$MJS" | head -1 | cut -d: -f1)
-chk "T4b1 exactly two SUMMARY lines" "$(grep -c 'console\.log(`SUMMARY:' "$MJS")" "2"
-for n in $(grep -n 'console\.log(`SUMMARY:' "$MJS" | cut -d: -f1); do
+chk "T4b1 exactly two SUMMARY lines" "$(grep -cE "$PAT" "$MJS")" "2"
+for n in $(grep -nE "$PAT" "$MJS" | cut -d: -f1); do
   chk "T4b2 SUMMARY line $n is after the mutant loop" "$([ -n "$LOOP" ] && [ "$n" -gt "$LOOP" ] && echo after || echo before)" "after"
   chk "T4b3 SUMMARY line $n is directly followed by the survivor exit" "$(sed -n "$((n+1))p" "$MJS" | sed 's/^ *//')" "process.exit(survivors === 0 ? 0 : 1)"
+  # T4b2b reachable: the previous code line (comments and blanks skipped) neither opens a block nor is a conditional, so the print
+  # is not inside an `if (false) {` / dead branch
+  PREV=$(sed -n "1,$((n-1))p" "$MJS" | sed 's/^ *//' | grep -vE '^(//|$)' | tail -1)
+  chk "T4b2b SUMMARY line $n is not the first statement of a block or conditional" \
+    "$(printf '%s' "$PREV" | grep -qE '(\{|=>|&&|\|\||\?|:)$|^(if|else|while|for)\b' && echo guarded || echo straight)" "straight"
 done
 SHL=$(grep -n 'mutations killed (shard' "$MJS" | head -1 | cut -d: -f1)
-FIRSTS=$(grep -n 'console\.log(`SUMMARY:' "$MJS" | head -1 | cut -d: -f1)
+FIRSTS=$(grep -nE "$PAT" "$MJS" | head -1 | cut -d: -f1)
 chk "T4b4 shard SUMMARY is after the shard N/N killed line" "$([ -n "$SHL" ] && [ "$FIRSTS" -gt "$SHL" ] && echo after || echo before)" "after"
 # T5 unchanged behaviour: no summary and no fail-words => PASS exit-code-only; fail-words, no summary => ERROR
 chk "T5a quiet log, exit 0 unchanged" "$(printf 'all good\nrun complete\n' | judge 0)" "PASS|"

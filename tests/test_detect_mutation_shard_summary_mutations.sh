@@ -30,5 +30,20 @@ for (const [mi, [name, edits]] of MUTATIONS.entries()) {'
 mut shard-exit-before-summary '  console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
   process.exit(survivors === 0 ? 0 : 1)' '  process.exit(survivors === 0 ? 0 : 1)
   console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)'
+# R1-R3 (CON-PENDING-V74-SHARD-SUMMARY-N1): mutants the old unanchored match could not see
+mut R1-commented-out-print '  console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
+  process.exit' '  // console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
+  process.exit'
+mut R2-print-in-dead-branch '  console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
+  process.exit(survivors === 0 ? 0 : 1)
+}' '  if (false) {
+  console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
+  }
+  process.exit(survivors === 0 ? 0 : 1)
+}'
+mut R2b-print-in-dead-oneliner '  console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
+  process.exit' '  if (false) console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
+  process.exit'
+mut R3-unsharded-path-print-removed 'console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`) // judge-recognised final line, see the shard branch above' '// judge-recognised final line removed'
 mut both-exits-zero 'process.exit(survivors === 0 ? 0 : 1)' 'process.exit(0)'
 exit $fail
