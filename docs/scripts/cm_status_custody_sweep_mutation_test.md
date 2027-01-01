@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T10:48:16Z |
+| Last modified | 2027-01-01T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -24,17 +24,22 @@ without a paired mutation: a gate that cannot be made to FAIL is not evidence of
 anything, so this test exists to prove the sweep gate is load-bearing rather
 than decorative.
 
-The gate under test has two distinct behaviours, and this test mutates **both**:
+Revision 2 fixes a vacuity defect: revision 1 wrote mutant gate copies into a
+temp directory where the gate's `ROOT` resolved outside the repo, so every run was
+BLIND (rc 2, no `VERDICT: PASS`) and its "kill" checks passed for free; its first
+mutation's `sed` matched nothing and produced a byte-identical copy. Now every
+mutant runs the **real gate** on a sandbox copy of the tree it reads
+(`--root`/`--config` point into the sandbox) and is asserted to change bytes and to
+apply exactly once. A BLIND run of a mutant is an instrument failure, never a kill.
 
-1. **Brownfield ratchet** — the pre-existing done-claiming items are accepted as
-   a frozen baseline, so adopting the rule does not block the project.
-2. **New-work refusal** — an item whose done-claim appears *after* the ratchet
-   snapshot, carrying no custody chain, MUST fail the gate.
-
-Mutating (1) by emptying the ratchet must flip the gate to FAIL on the real tree.
-Mutating (2) by allowing a new uncustodied item must flip it to FAIL as well. If
-either mutation leaves the gate green, the gate is decoration and this test says
-so.
+Cases: `control` (sandbox verdict, `CUSTODY:` line and finding set equal the real
+tree's, and a second run is byte-identical), `blind-detect` (engine removed must
+classify BLIND), `D1` (ratchet rows deleted: every incomplete item becomes
+`RATCHET-GROWTH`), `D2` (current growth ids added to the ratchet: `new=0`), `C1`
+(engine growth computation neutralised: growth findings lost), `G1` (gate no longer
+invokes the engine: `VERDICT` line lost). D2 and C1 report `SKIP` with a reason when
+the control has no growth to hide. The baseline verdict is compared with the real
+tree, never assumed PASS.
 
 ## Prerequisites
 
@@ -54,29 +59,31 @@ bash scripts/gates/cm_status_custody_sweep_mutation_test.sh; echo "rc=$?"
 
 ## Edge cases
 
-- **A mutation that leaves the gate green** → that case FAILs; the mutation was
-  not killed and the gate is unvalidated instrumentation (§11.4.115(F)).
-- **The gate cannot run at all** (missing engine or `python3`) → the case FAILs
-  rather than being skipped: an unrunnable gate cannot be proven load-bearing.
-- **No fixtures are needed** — everything is built in a `mktemp` sandbox, so the
-  test is safe on a bare checkout and needs no consumer data.
-- The test never reassigns `HOME` and never writes outside its sandbox
-  (§11.4.287).
+- **A BLIND mutant run** (rc 2 / `VERDICT: BLIND`) → that case FAILs as an
+  instrument failure.
+- **A mutation pattern that no longer applies exactly once** (engine or gate source
+  changed) → FAIL telling the maintainer to update the unit; never a silent no-op.
+- **Control differs from the real tree** → FAIL: the sandbox copy is unfaithful, so
+  no mutant result can be trusted.
+- **Known limit**: a synthetic new done-claim (fresh tracker row) is not built;
+  owed (needs a faithful tracker-row writer).
+- Hermetic: no network, no tracker write; the sandbox is a `mktemp` directory
+  removed on exit; never reassigns `HOME` (§11.4.287).
 
 ## Internal behaviour
 
-1. Create a `mktemp -d` sandbox and register its removal on exit.
-2. For the **ratchet** behaviour: build a fixture store in which the ratchet is
-   emptied, run the gate against it, and assert the gate's verdict becomes FAIL.
-3. For the **new-work refusal** behaviour: build a fixture store containing a
-   post-snapshot item with no custody chain, run the gate, and assert FAIL.
-4. Print one `PASS <case>` / `FAIL <case>` line per case, then a summary line.
+1. Build `base`: the gate, `scripts/custody`, `config/custody*`, both databases and
+   every guard/evidence file `docs/custody.db` names (copied with modes).
+2. Run the real gate on the real tree and on `base`; compare (control).
+3. Copy `base` per mutant, apply one mutation, assert bytes changed, run the real
+   gate with `--root`/`--config` in the sandbox, assert the guilty-direction change.
+4. Print `PASS`/`FAIL`/`SKIP` per case and a summary line.
 
 ### Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | every case passed — both mutations were killed |
+| 0 | no case failed (SKIPs are listed and counted, never passes) |
 | 1 | at least one case failed |
 
 ## Related scripts

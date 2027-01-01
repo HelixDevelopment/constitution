@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# fastcycle-timeout-s: 600
+# (measured serial 194 s at load ~20; the 240 s default times out at retest load 25-35. 600 s = ~3x, operator-tunable, not a data-derived bound)
 # =============================================================================
 # test_fc_supervisor_v4r5_findings.sh -- permanent regression guard for the
 # independent line-by-line review of committed b61583e (T048 V4, round 5:

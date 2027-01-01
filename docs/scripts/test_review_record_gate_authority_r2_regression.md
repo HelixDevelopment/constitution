@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2027-01-01T10:32:29Z |
 | Status | active |
 
 ## Table of contents
@@ -47,6 +47,11 @@ producer passing a foreign uid obtained capability.
 
 - `bash`, `python3`, the real `review/review_record.py`, `lib/review_record_genuine.sh`.
 - `setfacl` for the ACL legs; without it those legs SKIP and the suite exits `77`.
+- An owner-only `TMPDIR` ancestor chain for the tier legs `T` and `T-ACL`: when the chain above the scratch dir has a
+  group/other-writable ancestor (checked by an independent chain checker that must answer exactly `0` or `1`;
+  anything else, for example a crash, is a FAIL), leg `T` still requires the tier result to be `instance` in all eight
+  rows (a fail-open result is a FAIL) and only its capability control is the SKIP, and `T-ACL` is a SKIP
+  (`reason=topology_unsupported`, suite exit `77`).
 - Real file ownership matters: the tier cases call the real module's own `_path_tier` in-process on real
   files with real modes and owners — no `os.geteuid` substitution and no re-implemented logic.
 
@@ -63,7 +68,7 @@ bash scripts/fastcycle/tests/test_review_record_gate_authority_r2_regression.sh
 | `0` | All checks pass and nothing skipped. |
 | `1` | Any check failed. |
 | `2` | Scratch dir unusable. |
-| `77` | Every check that ran passed, but ≥ 1 proof leg SKIPPED (named on its `SKIP:` line): SKIP, never PASS. |
+| `77` | Every check that ran passed, but ≥ 1 proof leg SKIPPED (named on its `SKIP:` line): SKIP, never PASS. Causes: no `setfacl`, no `nobody`/`daemon` account, running as root, or a non-owner-only `TMPDIR` chain (legs `T`, `T-ACL`). |
 
 Ordering detail that matters: the suite tests `FAIL` **before** `SKIPPED`
 (`[ "$FAIL" -eq 0 ] || exit 1` then `if [ "$SKIPPED" -gt 0 ]; then … exit 77`). A suite with both a real
