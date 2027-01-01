@@ -179,9 +179,9 @@ questions, in this order, and each has its own failure state:
 1. the evidence file exists (`:373`, `:397`);
 2. for the retest half only, it records `"rc":0` (`:374`);
 3. it names a commit (`evidence_commit`, `:353-357`) that is an **ancestor of HEAD** (`:378`, `:402`);
-4. **nothing but generated documents has changed since that commit** (`non_generated_changes`, `:346-351`;
+4. **nothing but generated documents has changed since that commit** (`non_generated_changes`, `:443-448`;
    ruled at `:382-388`, `:406-412`). The generated-path allow-list is `docs/`, `CHANGELOG.(md|html|pdf|docx)`,
-   `README.(md|html|pdf)`, `VERSION`, `Stats.*`, `LICENSE` (`:340`).
+   `README.(md|html|pdf)`, `VERSION`, `Stats.*`, `LICENSE` (`:437`).
 
 ```mermaid
 stateDiagram-v2

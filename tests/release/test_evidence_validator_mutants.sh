@@ -51,7 +51,7 @@ MUTANTS=(
 'ev_init-readonly-assign-failure-returns-0|        if ! readonly RUN_START_HEAD="$h" 2>/dev/null; then\n            if declare -F die >/dev/null 2>&1; then die 2 "evidence: RUN_START_HEAD is readonly and has no usable value in $PROJECT_ROOT"; fi\n            echo "evidence: RUN_START_HEAD is readonly and has no usable value in $PROJECT_ROOT" >&2; exit 2\n        fi\n        return 0\n|        readonly RUN_START_HEAD="$h"; return 0\n'
 # round 2 (PR 200 review F1/F2): the docs-only allow-list is consumed through the variable, anchored and dot-escaped
 'allowlist-consumer-ignores-variable|! "$p" =~ $EV_GENERATED_PATH_RE ]]|! "$p" =~ ^docs/ && "$p" != CHANGELOG.md && "$p" != README.md ]]'
-'allowlist-variable-reassigned-later|EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"|EV_GENERATED_PATH_RE='"'"'^(docs/)'"'"'; EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"'
+'allowlist-variable-reassigned-later|EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""\ndeclare -A _EVF|EV_GENERATED_PATH_RE='"'"'^(docs/)'"'"'; EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""\ndeclare -A _EVF'
 'allowlist-twin-dot-unescaped|CHANGELOG\.(md|CHANGELOG.(md'
 )
 if [ -n "${MUT_SHARD:-}" ]; then si="${MUT_SHARD%/*}"; sn="${MUT_SHARD#*/}"; else si=0; sn=1; fi
