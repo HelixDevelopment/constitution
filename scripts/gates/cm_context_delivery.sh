@@ -11,15 +11,18 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #               see) and a read-only command is allowed with no output (it does not block everything).
 #           Verdicts: 0 PASS   1 FAIL   2 BLIND (hook, tables or suite unreadable or crashing: the hook was NOT checked).
 # Usage   : cm_context_delivery.sh [PROJECT_ROOT]      (default: the repository root)
-# Env     : CM_CONTEXT_DELIVERY_RUNS (default 3); CM_CONTEXT_DELIVERY_ENGINE overrides the hook path (needles and --check-data).
+# Env     : CM_CONTEXT_DELIVERY_RUNS (default 3); CM_CONTEXT_DELIVERY_ENGINE overrides the hook path (needles and --check-data). Both are honoured only under HELIX_TEST_MODE=1 (engine path also only under the temp root); otherwise ignored with a note.
 # Output  : the checks' reports, then one `VERDICT<TAB><word>` line.
 # Side-effects: none outside a mktemp directory it removes (fake HOME and state directory; nothing real is read or written).
 # See also: docs/scripts/cm_context_delivery.md, cm_context_delivery_mutation_test.sh, scripts/context/context_hook.py
 set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${1:-$(cd "$G/../.." && pwd)}"
-ENGINE="${CM_CONTEXT_DELIVERY_ENGINE:-$ROOT/scripts/context/context_hook.py}"
-RUNS="${CM_CONTEXT_DELIVERY_RUNS:-3}"
+_ge_lib="$G/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set ENGINE CM_CONTEXT_DELIVERY_ENGINE "$ROOT/scripts/context/context_hook.py" path
+cm_gate_env_set RUNS CM_CONTEXT_DELIVERY_RUNS 3 value
 blind() { echo "CM-CONTEXT-DELIVERY: $1" >&2; printf 'VERDICT\tBLIND\n'; exit 2; }
 [ -r "$ENGINE" ] || blind "hook not readable: $ENGINE"
 [ -r "$ROOT/tests/context/hook_cases.py" ] || blind "behaviour suite missing"

@@ -21,6 +21,16 @@ MUTANTS=(
 'skip-EV_F-reset|for v in "${!EV_F_@}"; do unset "$v"; done;|'
 'read-HEAD-not-RUN_START_HEAD|rsh="${RUN_START_HEAD:-}" e h mode|rsh="HEAD" e h mode'
 'drop-HEAD-entry-change-check|if [ "$h" != "$e" ]; then _EVR_OUT=INVALID|if false; then _EVR_OUT=INVALID'
+# staleness diff of the hand records: a pure rename must list its source path, a non-ASCII docs path must not be quoted into a false stale
+# (the staleness diff is the engine's rule: --raw -z --no-renames --ignore-submodules=none + the mode rules; CON-PENDING-V74-EVIDENCE-SH-COMMIT-CHECKS-WEAKER)
+'stale-diff-renames-detected-again|diff --raw -z --no-renames --ignore-submodules=none "$_EV_SHA|diff --raw -z --ignore-submodules=none "$_EV_SHA'
+'stale-diff-submodules-ignored-again|diff --raw -z --no-renames --ignore-submodules=none "$_EV_SHA|diff --raw -z --no-renames "$_EV_SHA'
+'stale-diff-not-z-again|diff --raw -z --no-renames --ignore-submodules=none "$_EV_SHA|diff --raw --no-renames --ignore-submodules=none "$_EV_SHA'
+'stale-symlink-mode-ignored|elif [ "$nm" = 120000 ] || [ "$nm" = 160000 ]; then hit=1|elif [ "$nm" = 160000 ]; then hit=1'
+'stale-gitlink-mode-ignored|elif [ "$nm" = 120000 ] || [ "$nm" = 160000 ]; then hit=1|elif [ "$nm" = 120000 ]; then hit=1'
+'stale-mode-change-ignored|elif [ "$om" != 000000 ] && [ "$nm" != 000000 ] && [ "$nm" != 100644 ] && [ "$om" != "$nm" ]; then hit=1|elif false; then hit=1'
+'stale-new-file-mode-counts|elif [ "$om" != 000000 ] && [ "$nm" != 000000 ] && [ "$nm" != 100644 ] && [ "$om" != "$nm" ]; then hit=1|elif [ "$nm" != 000000 ] && [ "$nm" != 100644 ] && [ "$om" != "$nm" ]; then hit=1'
+'stale-diff-failure-read-as-clean|rm -f -- "${tmp:?}"; _ev_set UNREADABLE "git diff failed"; return 1|rm -f -- "${tmp:?}"'
 'drop-worktree-diff-check|if [ "$hs" -eq 1 ]; then _EVR_OUT=INVALID|if [ "$hs" -eq 99 ]; then _EVR_OUT=INVALID'
 'parity-accept-RESULT-only|    if cur < 1: bad("no CURRENT or AHEAD line carries the sha")|    pass'
 'parity-accept-BEHIND|if v in FAILW: bad("upstream line %d reports %s" % (i, v))|if v in FAILW: cur += 0'
@@ -49,6 +59,10 @@ MUTANTS=(
 'rsh-source-site-unguarded-under-set-u|\n# an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it\nif [[ -n ${RUN_START_HEAD+x} ]]; then [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD; fi   # attribute only (a glob over the declare -p text would also read the VALUE); the +x guard keeps it safe under set -u\n|\n# an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it\n[[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD   # attribute only: a glob over the declare -p text would also read the VALUE\n'
 'rsh-ev_init-site-unguarded-under-set-u|    _ev_assign_paths\n    if [[ -n ${RUN_START_HEAD+x} ]]; then [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD; fi   # attribute only (a glob over the declare -p text would also read the VALUE); the +x guard keeps it safe under set -u\n|    _ev_assign_paths\n    [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD   # attribute only: a glob over the declare -p text would also read the VALUE\n'
 'ev_init-readonly-assign-failure-returns-0|        if ! readonly RUN_START_HEAD="$h" 2>/dev/null; then\n            if declare -F die >/dev/null 2>&1; then die 2 "evidence: RUN_START_HEAD is readonly and has no usable value in $PROJECT_ROOT"; fi\n            echo "evidence: RUN_START_HEAD is readonly and has no usable value in $PROJECT_ROOT" >&2; exit 2\n        fi\n        return 0\n|        readonly RUN_START_HEAD="$h"; return 0\n'
+# round 2 (PR 200 review F1/F2): the docs-only allow-list is consumed through the variable, anchored and dot-escaped
+'allowlist-consumer-ignores-variable|! "$p" =~ $EV_GENERATED_PATH_RE ]]|! "$p" =~ ^docs/ && "$p" != CHANGELOG.md && "$p" != README.md ]]'
+'allowlist-variable-reassigned-later|EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""\ndeclare -A _EVF|EV_GENERATED_PATH_RE='"'"'^(docs/)'"'"'; EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""\ndeclare -A _EVF'
+'allowlist-twin-dot-unescaped|CHANGELOG\.(md|CHANGELOG.(md'
 )
 if [ -n "${MUT_SHARD:-}" ]; then si="${MUT_SHARD%/*}"; sn="${MUT_SHARD#*/}"; else si=0; sn=1; fi
 idx=0

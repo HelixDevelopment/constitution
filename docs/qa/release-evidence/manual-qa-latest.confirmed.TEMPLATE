@@ -29,7 +29,7 @@ what: UNCONFIRMED — replace with the build identity and the flows you exercise
 #   4. a record with an `engine-written:` line needs engine-written-qa-approval.txt (approved-by + decision)
 #   5. that commit must be an ancestor of HEAD (git merge-base --is-ancestor)
 #   6. no non-generated path may have changed since it (non_generated_changes). Allowed to change: docs/,
-#      CHANGELOG.md, README.(md|html|pdf), VERSION, Stats.(md|html|pdf), LICENSE. Anything else makes it STALE.
+#      CHANGELOG.(md|html|pdf|docx), README.(md|html|pdf), VERSION, Stats.(md|html|pdf), LICENSE. Anything else makes it STALE.
 #
 # Facts measured when this template was written (2026-12-06T09:45:24Z):
 #   head_at_template_creation: 8a34f1e38a9b1e47d08c6daa08e49dbcfbe1a800

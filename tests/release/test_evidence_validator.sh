@@ -198,6 +198,61 @@ o="$(ec "$R" 'pr retest x')"; want "retest stale: non-generated change since the
 o="$(ec "$R" 'pr retest x '"$CR"' no-stale')"; want "retest with staleness off (structure + commit only)" "$o" VALID
 G "$R" rm -q code.txt; G "$R" commit -qm rmcode; G "$R" reset -q --hard HEAD~2; j 0; echo 'x' >"$R/docs/qa/notes.md"; commit_all "$R" docs
 o="$(ec "$R" 'pr retest x')"; want "retest: only generated paths changed since -> VALID" "$o" VALID
+# a PURE RENAME of code into a generated-class path must void the evidence (git diff --name-only with rename detection lists only the destination)
+R="$(mkrepo rn)"; printf '#!/bin/sh\necho gate\n' >"$R/gate.sh"; commit_all "$R" gate; CR="$(sha "$R")"; j 0
+mkdir -p "$R/docs"; G "$R" mv gate.sh docs/gate.md; G "$R" commit -qm "move code into docs"
+o="$(ec "$R" 'pr retest x')"; want "retest stale: code renamed into docs/ (the source path is listed, --no-renames)" "$o" INVALID "stale"
+# a non-ASCII docs path is a generated path, not a false stale (core.quotepath off)
+R="$(mkrepo na)"; CR="$(sha "$R")"; j 0; mkdir -p "$R/docs"; printf 'x\n' >"$R/docs/ünï-ç.md"; commit_all "$R" "non-ascii doc"
+o="$(ec "$R" 'pr retest x')"; want "retest: a non-ASCII docs path is a generated path -> VALID" "$o" VALID
+# the four CHANGELOG twins are generated paths: REAL ev_probe must keep the retest VALID (not a copy of the regex, review F1)
+for _t in md html pdf docx; do echo "twin $_t" >"$R/CHANGELOG.$_t"; done; commit_all "$R" twins
+o="$(ec "$R" 'pr retest x')"; want "retest: only the 4 CHANGELOG twins changed since -> VALID" "$o" VALID
+for _t in html pdf docx; do echo "twin2 $_t" >>"$R/CHANGELOG.$_t"; commit_all "$R" "twin-$_t"; o="$(ec "$R" 'pr retest x')"; want "retest: CHANGELOG.$_t edit alone -> VALID" "$o" VALID; done
+# a non-twin lookalike voids the evidence (unescaped dot / case-insensitive mutants)
+echo x >"$R/CHANGELOGxhtml"; commit_all "$R" lookalike1
+o="$(ec "$R" 'pr retest x')"; want "retest: CHANGELOGxhtml (no dot) voids -> INVALID" "$o" INVALID "stale"
+G "$R" rm -q CHANGELOGxhtml; G "$R" commit -qm rm1
+echo x >"$R/CHANGELOG.HTML"; commit_all "$R" lookalike2
+o="$(ec "$R" 'pr retest x')"; want "retest: CHANGELOG.HTML (upper case) voids -> INVALID" "$o" INVALID "stale"
+G "$R" rm -q CHANGELOG.HTML; G "$R" commit -qm rm2
+# a twin PLUS code in one commit voids it
+echo "twin3" >>"$R/CHANGELOG.pdf"; echo code2 >"$R/code2.txt"; commit_all "$R" twinplus
+o="$(ec "$R" 'pr retest x')"; want "retest: a twin plus code -> INVALID stale" "$o" INVALID "stale"
+# CON-PENDING-V74-EVIDENCE-SH-COMMIT-CHECKS-WEAKER: the staleness rule is the engine's non_generated_changes (release_all.sh):
+# a generated-class path still voids the evidence when its NEW mode is 120000 / 160000 or an existing file changed mode to
+# other than 100644, a gitlink counts even under diff.ignoreSubmodules=all, and a path with a quote / backslash / tab / newline
+# is compared as it is (git diff -z, never a quoted name). Each case: fresh repo, record, ONE change commit, probe.
+stc() { # NAME WANT(INVALID|VALID) SETUP-SNIPPET CHANGE-SNIPPET (snippets run inside the repo; SETUP is committed before the record)
+    R="$(mkrepo "st_$1")"; ( cd "$R" && mkdir -p docs && eval "$3" ) || { bad "stc $1: setup failed"; return; }
+    commit_all "$R" setup >/dev/null; CR="$(sha "$R")"; j 0
+    ( cd "$R" && eval "$4" ) || { bad "stc $1: change failed"; return; }
+    G "$R" add -A >/dev/null; G "$R" -c core.quotepath=false commit -qm change
+    o="$(ec "$R" 'pr retest x')"; want "retest staleness parity: $1" "$o" "$2" "$([ "$2" = INVALID ] && echo stale)"
+    # parity with the ENGINE itself: the real non_generated_changes + GENERATED_PATH_RE are extracted from release_all.sh (never copied)
+    local eng="$ROOT/scripts/release/release_all.sh" fn re e
+    fn="$(sed -n '/^non_generated_changes() {/,/^}/p' "$eng")"; re="$(grep -m1 '^GENERATED_PATH_RE=' "$eng")"
+    if [ -z "$fn" ] || [ -z "$re" ]; then bad "stc $1: engine function not found in release_all.sh"; return; fi
+    e="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" FN="$fn" RE="$re" bash -c 'eval "$RE"; eval "$FN"; non_generated_changes '"$CR"' | head -c1' 2>&1 </dev/null)"
+    if { [ -n "$e" ] && [ "$2" != VALID ]; } || { [ -z "$e" ] && [ "$2" = VALID ]; }; then ok "engine parity: $1 ($2 in both; the engine treats an unreadable diff as STALE, the module as UNREADABLE: both refuse)"; else bad "engine parity: $1: module says $2, engine output '${e:-<none>}'"; fi; }
+stc gitlink-ignoresub-all INVALID ':' 'git config diff.ignoreSubmodules all; git config advice.addEmbeddedRepo false; git init -q docs/gl; git -C docs/gl -c user.email=t@t -c user.name=t commit -q --allow-empty -m n'
+stc rename-docs-file-into-code INVALID 'printf "doc\n" >docs/twin.md' 'mkdir -p scripts; git mv docs/twin.md scripts/twin.sh'
+stc rename-code-into-docs INVALID 'mkdir -p scripts; printf "#!/bin/sh\n" >scripts/g.sh' 'git mv scripts/g.sh docs/g.md'
+stc git-diff-fails-is-not-clean UNREADABLE ':' 'git config diff.context notanumber; printf "m\n" >>base.txt'
+stc symlink-added-in-docs INVALID ':' 'ln -s ../base.txt docs/link.md'
+stc symlink-retargeted INVALID 'ln -s ../base.txt docs/link.md' 'rm docs/link.md; ln -s ../other docs/link.md'
+stc docs-file-turned-symlink INVALID 'printf "plain\n" >docs/twin.md' 'rm docs/twin.md; ln -s ../base.txt docs/twin.md'
+stc readme-chmod-x INVALID 'printf "r\n" >README.md' 'chmod +x README.md'
+stc docs-chmod-x-existing INVALID 'printf "p\n" >docs/twin.md' 'chmod +x docs/twin.md'
+stc path-with-quote VALID ':' 'printf "x\n" >'"'"'docs/a"b.md'"'"
+stc path-with-backslash VALID ':' 'printf "x\n" >'"'"'docs/a\b.md'"'"
+stc path-with-tab VALID ':' 'printf "x\n" >"docs/a	b.md"'
+stc path-with-newline VALID ':' 'printf "x\n" >"docs/a
+b.md"'
+stc new-exec-docs-file VALID ':' 'printf "#!/bin/sh\n" >docs/e.sh; chmod +x docs/e.sh'
+stc edit-existing-exec-docs VALID 'printf "#!/bin/sh\n" >docs/e.sh; chmod +x docs/e.sh' 'printf "more\n" >>docs/e.sh'
+stc delete-docs-file VALID 'printf "p\n" >docs/twin.md' 'rm docs/twin.md'
+stc move-exec-docs-file VALID 'printf "#!/bin/sh\n" >docs/e.sh; chmod +x docs/e.sh' 'mkdir docs/s; git mv docs/e.sh docs/s/e.sh'
 rm -f "${R:?}/$REL/retest-latest.json"; o="$(ec "$R" 'pr retest x')"; want "retest absent" "$o" ABSENT
 
 # ================================ changelog-entry
@@ -375,6 +430,23 @@ o="$(ec "$RC" 'ev__after_write_hook(){ : >"$1"; }; ev_write qa-record v1 '"$(sha
 RU2="$(mkrepo unr)"; CU="$(sha "$RU2")"; rec "$RU2/$REL/manual-qa-latest.confirmed" "$CU" alice ""; chmod 000 "$RU2/$REL/manual-qa-latest.confirmed"
 if [ "$(id -u)" != 0 ]; then o="$(ec "$RU2" 'pr qa-record-latest x')"; want "an unreadable (chmod 000) record" "$o" UNREADABLE; else ok "chmod-000 case skipped honestly (running as root)"; fi
 chmod 644 "$RU2/$REL/manual-qa-latest.confirmed"
+
+# ================================ docs-only allow-list (EV_GENERATED_PATH_RE of the module, GENERATED_PATH_RE of release_all.sh)
+# Both copies are read from the REAL sources and must be identical; each is then applied to allowed and void-the-evidence paths.
+# The module copy is read from $MOD (so the mutant runner sees a mutated copy); release_all.sh is always the real file.
+_re_ev="$(sed -n "s/^EV_GENERATED_PATH_RE='\(.*\)'\$/\1/p" "$MOD" | head -1)"
+_re_ra="$(sed -n "s/^GENERATED_PATH_RE='\(.*\)'\$/\1/p" "$ROOT/scripts/release/release_all.sh" | head -1)"
+[ -n "$_re_ev" ] && [ -n "$_re_ra" ] && ok "allow-list: both regex copies were read (non-empty control)" || bad "allow-list: could not read a regex copy (ev='${_re_ev:-}' ra='${_re_ra:-}')"
+[ "$_re_ev" = "$_re_ra" ] && ok "allow-list: the two copies are identical" || bad "allow-list: the copies differ: [$_re_ev] vs [$_re_ra]"
+for _c in ev ra; do
+    eval "_re=\$_re_$_c"
+    for _p in CHANGELOG.md CHANGELOG.html CHANGELOG.pdf CHANGELOG.docx docs/x/y.md README.md README.pdf VERSION Stats.html LICENSE; do
+        [[ "$_p" =~ $_re ]] && ok "allow-list[$_c]: $_p is a generated path" || bad "allow-list[$_c]: $_p should be allowed"
+    done
+    for _p in CHANGELOG.txt CHANGELOG.md.bak CHANGELOG.htmlx xCHANGELOG.html CHANGELOG.html/x docs scripts/a.sh docsx/a.md Xdocs/a.md scripts/docs/a.md CHANGELOG.HTML CHANGELOGxhtml CHANGELOGxdocx; do
+        [[ "$_p" =~ $_re ]] && bad "allow-list[$_c]: $_p must void the evidence" || ok "allow-list[$_c]: $_p voids the evidence"
+    done
+done
 
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

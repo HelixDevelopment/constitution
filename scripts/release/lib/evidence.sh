@@ -45,7 +45,7 @@ _ev_assign_paths() {
 _ev_assign_paths
 # an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it
 if [[ -n ${RUN_START_HEAD+x} ]]; then [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD; fi   # attribute only (a glob over the declare -p text would also read the VALUE); the +x guard keeps it safe under set -u
-EV_GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
+EV_GENERATED_PATH_RE='^(docs/|CHANGELOG\.(md|html|pdf|docx)$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
 EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""
 declare -A _EVF=(); _EVI=(); _EV_CONTENT=""; _EVR_OUT=""; _EVR_REASON=""; _EV_REL=""; _EV_SHA=""
 
@@ -369,7 +369,7 @@ _ev_parsed_result() { # after _ev_parse: translate its code into the outcome; re
 _ev_fail_read() { _ev_set "$_EVR_OUT" "$_EVR_REASON"; }
 # commit freshness for hand records: resolves the commit field, ancestor of HEAD, not stale.
 _ev_commit_checks() { # COMMITTEXT NOSTALE(0|1) LABEL -> 0 ok (_EV_SHA set) ; else outcome set, return 1
-    local c="$1" nostale="$2" label="$3" rc a names p changed="" cnt=0
+    local c="$1" nostale="$2" label="$3" rc a tmp meta p om nm hit changed="" cnt=0
     _ev_resolve "$c"; rc=$?
     case "$rc" in
         0) ;; 1) _ev_set INVALID "the $label names no commit in this repository ($c)"; return 1 ;;
@@ -380,11 +380,23 @@ _ev_commit_checks() { # COMMITTEXT NOSTALE(0|1) LABEL -> 0 ok (_EV_SHA set) ; el
     git -C "$PROJECT_ROOT" merge-base --is-ancestor "$_EV_SHA" HEAD 2>/dev/null; a=$?
     if [ "$a" -eq 1 ]; then _ev_set INVALID "the $label names ${_EV_SHA:0:12}, which is not an ancestor of HEAD"; return 1; fi
     if [ "$a" -ne 0 ]; then _ev_set UNREADABLE "git merge-base failed"; return 1; fi
-    names="$(git -C "$PROJECT_ROOT" diff --name-only "$_EV_SHA..HEAD" 2>/dev/null)" || { _ev_set UNREADABLE "git diff failed"; return 1; }
-    while IFS= read -r p; do
-        [ -n "$p" ] || continue
-        if [[ ! "$p" =~ $EV_GENERATED_PATH_RE ]]; then cnt=$((cnt+1)); [ "$cnt" -le 3 ] && changed="$changed ${p}"; fi
-    done <<<"$names"
+    # the SAME rule as release_all.sh non_generated_changes (CON-PENDING-V74-EVIDENCE-SH-COMMIT-CHECKS-WEAKER; a parity suite runs both):
+    # `git diff --raw -z --no-renames --ignore-submodules=none` (-z: a path is compared as it is, never quoted). A path counts when
+    # (1) it is outside EV_GENERATED_PATH_RE, or (2) its NEW mode is 120000 / 160000, or (3) an EXISTING file (old and new mode both
+    # non-000000) changed its mode to something other than 100644. A failing diff is UNREADABLE, never "nothing changed".
+    tmp="$(mktemp "${RUN_TMP:-${TMPDIR:-/tmp}}/evstale.XXXXXX")" || { _ev_set UNREADABLE "no temp file for the staleness diff"; return 1; }
+    if ! git -C "$PROJECT_ROOT" diff --raw -z --no-renames --ignore-submodules=none "$_EV_SHA..HEAD" >"$tmp" 2>/dev/null; then
+        rm -f -- "${tmp:?}"; _ev_set UNREADABLE "git diff failed"; return 1
+    fi
+    while IFS= read -r -d '' meta && IFS= read -r -d '' p; do
+        om="${meta#:}"; om="${om%% *}"; nm="${meta#:* }"; nm="${nm%% *}"; hit=0
+        if [[ ! "$p" =~ $EV_GENERATED_PATH_RE ]]; then hit=1
+        elif [ "$nm" = 120000 ] || [ "$nm" = 160000 ]; then hit=1
+        elif [ "$om" != 000000 ] && [ "$nm" != 000000 ] && [ "$nm" != 100644 ] && [ "$om" != "$nm" ]; then hit=1
+        fi
+        if [ "$hit" = 1 ]; then cnt=$((cnt+1)); [ "$cnt" -le 3 ] && changed="$changed ${p//[$'\n\t']/?}"; fi
+    done <"$tmp"
+    rm -f -- "${tmp:?}"
     if [ "$cnt" -gt 0 ]; then _ev_set INVALID "the $label is stale: the code changed since ${_EV_SHA:0:12} ($cnt path(s):$changed)"; return 1; fi
     return 0
 }
