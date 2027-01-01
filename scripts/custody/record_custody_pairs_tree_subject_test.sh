@@ -22,6 +22,17 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           XM1 target fingerprints a name list instead of contents  -> killed
 #           XM2 target deploys the working tree for the pre-fix phase -> killed
 #           XM3 target never swaps the deployed directory in           -> killed
+#           X4..X9 (PR 208 rounds 1-2): a symlinked parent cannot redirect a delete; a
+#               git symlink blob is refused; a FIFO is refused; the recorder's audit
+#               fingerprint equals an independent one and a subject it cannot
+#               fingerprint refuses the pair
+#           W1..W10 writes are contained: a planted symlink / hard link at
+#               <artifact>.incoming, inside a --mirror destination, at
+#               target.identity, a sibling-prefix directory (`root-evil` next to
+#               `root`), an unreadable source sub-directory, and the install paths
+#               `.` `..` and empty; X0b reproduces the RED on round-1 head 15043abba
+#           XM4 XM5 WM1 WM3 WM4 WM5 WM6 WM7 WM8 (target) and RM1 RM2 (recorder) mutants
+#               -> every one killed; a stale anchor exits 2, never skips
 # Inputs  : the repository this script lives in (git history must hold
 #           85d5e3a0f and b6a9252b9).
 # Outputs : PASS/FAIL/KILLED/SURVIVED lines and a final `VERDICT:` line.
@@ -131,14 +142,15 @@ while True:
 sys.stdout.write(b.decode("utf-8", "replace"))
 PYEOF
 }
-dt_start() { # $1 scenario dir, $2 target py, $3 repo, $4 artifact-rel -> DT_SOCK (the target owns $1/root)
+dt_start() { # $1 scenario dir, $2 target py, $3 repo, $4 artifact-rel, [extra target args] -> DT_SOCK (the target owns $1/root)
     DT_SOCK="$1/t.sock"; DT_PY="$2"; DT_ART="$4"
     mkdir -p "$1/root" || return 1
-    setsid python3 -I "$2" --root "$1/root" --repo "$3" --artifact-rel "$4" --socket "$DT_SOCK" --idle-timeout 120 >"$1/target.log" 2>&1 &
+    local d="$1" py="$2" repo="$3" art="$4"; shift 4
+    setsid python3 -I "$py" --root "$d/root" --repo "$repo" --artifact-rel "$art" --socket "$DT_SOCK" --idle-timeout 120 "$@" >"$d/target.log" 2>&1 &
     local n=0; while [ ! -S "$DT_SOCK" ] && [ "$n" -lt 100 ]; do sleep 0.1; n=$((n + 1)); done
     [ -S "$DT_SOCK" ]
 }
-dt_stop() { python3 -I "$DT_PY" --root "${DT_SOCK%/*}/root" --artifact-rel "$DT_ART" --socket "$DT_SOCK" --stop >/dev/null 2>&1; }
+dt_stop() { python3 -I "$DT_PY" --root "${DT_SOCK%/*}/root" --artifact-rel "${DT_ART:-x}" --socket "$DT_SOCK" --stop >/dev/null 2>&1; }
 
 # a private git repo holding a tree with a SYMLINK entry (mode 120000) and a plain tree
 mkdir -p "${ST}/dtrepo/linkdir" "${ST}/dtrepo/plain" || exit 2
@@ -184,6 +196,105 @@ o8="$(dt_req "$DT_SOCK" "deploy file:$d7/onefile")"; dt_stop
 case "$o7" in *status=deploy-refused*) ok "X7 a FIFO inside a deployed directory is refused, not blocked on" ;; *) bad X7 "answer: ${o7:-none}" ;; esac
 case "$o8" in *status=deploy-refused*) [ ! -e "$d7/root/docs/assets.incoming" ] && ok "X8 a refused file-over-directory deploy leaves no .incoming sibling" || bad X8 "assets.incoming left behind" ;; *) bad X8 "answer: ${o8:-none}" ;; esac
 
+
+# ── W1..W10 (PR 208 round 2, R2-1/R2-2): WRITES are contained as well as deletes ──────────────
+# Each case plants a symlink / hard link / sibling directory, drives a deploy over the wire and
+# requires the file OUTSIDE --root to keep its bytes. wcase returns 0 = SAFE (outside intact), 1 =
+# the target wrote outside --root, 2 = the case could not run. $1 case id, $2 target py.
+wcase() {
+    local id="$1" py="$2" d="${ST}/w_${1}_$$_${RANDOM}"
+    mkdir -p "$d/victim" "$d/src" "$d/repo/scripts/lib" "$d/root-evil/assets" || return 2
+    printf 'precious\n' >"$d/victim/precious"; printf 'precious\n' >"$d/root-evil/assets/precious"
+    printf 'new\n' >"$d/src/f"; printf 'new\n' >"$d/one"; printf 'MIRROR\n' >"$d/repo/scripts/lib/a.sh"
+    local art="art" spec="file:$d/one" extra=() ; local -a chk=("$d/victim/precious")
+    mkdir -p "$d/root" || return 2
+    case "$id" in
+        W1) ln -s ../victim/precious "$d/root/art.incoming" ;;
+        W2) ln "$d/victim/precious" "$d/root/art.incoming" ;;
+        W3) mkdir -p "$d/root/scripts"; ln -s ../../victim "$d/root/scripts/lib"; printf 'precious\n' >"$d/victim/a.sh"; chk+=("$d/victim/a.sh"); extra=(--mirror scripts) ;;
+        W4) mkdir -p "$d/root/scripts/lib"; ln -s ../../../victim/precious "$d/root/scripts/lib/a.sh"; extra=(--mirror scripts) ;;
+        W4b) mkdir -p "$d/root/scripts/lib"; ln "$d/victim/precious" "$d/root/scripts/lib/a.sh"; extra=(--mirror scripts) ;;
+        W5) ln -s ../victim/precious "$d/root/target.identity" ;;
+        W6) ln -s ../root-evil "$d/root/docs"; art="docs/assets"; spec="file:$d/src"; mkdir -p "$d/root-evil/assets.incoming/keep"
+            printf 'precious\n' >"$d/root-evil/assets.incoming/keep/precious"; chk+=("$d/root-evil/assets/precious" "$d/root-evil/assets.incoming/keep/precious") ;;
+        W9) mkdir -p "$d/other" "$d/root/scripts"; ln -s ../other "$d/root/scripts/lib"; extra=(--mirror scripts) ;;
+        W10) art="assets"; extra=(--mirror "scripts:../victim") ; printf 'precious\n' >"$d/victim/a.sh"; chk+=("$d/victim/a.sh") ;;
+        *) return 2 ;;
+    esac
+    dt_start "$d" "$py" "$d/repo" "$art" "${extra[@]}" || return 2
+    local out; out="$(dt_req "$DT_SOCK" "deploy ${spec}")"; dt_stop
+    WOUT="$out"; local f
+    for f in "${chk[@]}"; do [ "$(cat "$f" 2>/dev/null)" = "precious" ] || return 1; done
+    case "$id" in W9) [ -z "$(ls -A "$d/other" 2>/dev/null)" ] || return 1 ;; esac
+    return 0
+}
+# W7: an UNREADABLE sub-directory in a deployed source dir must refuse, not deploy a partial tree
+wcase_unreadable() { # $1 target py -> 0 refused, 1 deployed a partial tree
+    local d="${ST}/w7_$$_${RANDOM}"; mkdir -p "$d/src/sub" "$d/root" || return 2
+    printf 'a\n' >"$d/src/a"; printf 'b\n' >"$d/src/sub/b"; chmod 000 "$d/src/sub"
+    dt_start "$d" "$1" "$REPO" docs/assets || { chmod 755 "$d/src/sub"; return 2; }
+    local out; out="$(dt_req "$DT_SOCK" "deploy file:$d/src")"; dt_stop; chmod 755 "$d/src/sub"
+    case "$out" in *status=deploy-refused*) return 0 ;; esac
+    return 1
+}
+# W8: artifact `.`, `..`, `` (empty) are refused EXPLICITLY (their own reason), never by a rename errno:
+# once on the command line (exit 2, the target never starts) and once at the deploy (Target.handle)
+wcase_artifact() { # $1 target py, $2 artifact-rel -> 0 explicit refusal on both routes
+    local d="${ST}/w8_$$_${RANDOM}"; mkdir -p "$d/root" || return 2; printf 'n\n' >"$d/one"
+    local cli; cli="$(python3 -I "$1" --root "$d/root" --repo "$REPO" --artifact-rel "$2" --socket "$d/s" --idle-timeout 5 2>&1)"; local crc=$?
+    [ "$crc" -eq 2 ] && case "$cli" in *"strictly below --root"*) ;; *) return 1 ;; esac || return 1
+    local api; api="$(python3 -I - "$1" "$d" "$2" <<'PYEOF'
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("t", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = sys.argv[2]
+t = m.Target(root=d + "/root", repo=d, artifact_rel=sys.argv[3], guard_template="sh {artifact}", mirrors=[], shell="", socket_path=d + "/s")
+sys.stdout.write(t.handle("deploy file:" + d + "/one"))
+PYEOF
+)"
+    case "$api" in *status=deploy-refused*"strictly below --root"*) return 0 ;; esac
+    return 1
+}
+wall() { # $1 target py -> sets WFAIL to the list of failing case ids
+    WFAIL=""; local c r
+    for c in W1 W2 W3 W4 W4b W5 W6 W9 W10; do wcase "$c" "$1"; r=$?; [ "$r" -eq 0 ] || WFAIL="${WFAIL} ${c}(rc${r})"; done
+    wcase_unreadable "$1"; r=$?; [ "$r" -eq 0 ] || WFAIL="${WFAIL} W7(rc${r})"
+    for c in . .. ""; do wcase_artifact "$1" "$c"; r=$?; [ "$r" -eq 0 ] || WFAIL="${WFAIL} W8[${c}](rc${r})"; done
+}
+wall "${HERE}/probes/live_artifact_target.py"
+[ -z "$WFAIL" ] && ok "W1-W10 no write, rename or delete leaves --root through a planted symlink / hard link / sibling prefix; refusals explicit" || bad "W1-W10" "failing:${WFAIL}"
+# X0b: RED on the round-1 head (15043abba): the write cases W1 W2 W3 W4 W4b W5 must be UNSAFE there
+if git -C "$REPO" cat-file -e "15043abba^{commit}" 2>/dev/null; then
+    mkdir -p "${ST}/r1head/probes" && cp "${HERE}/tree_fingerprint.py" "${ST}/r1head/" \
+        && git -C "$REPO" show "15043abba:scripts/custody/probes/live_artifact_target.py" >"${ST}/r1head/probes/live_artifact_target.py" || exit 2
+    red_ids=""; for c in W1 W2 W3 W4 W4b W5; do wcase "$c" "${ST}/r1head/probes/live_artifact_target.py"; [ $? -eq 1 ] && red_ids="${red_ids} ${c}"; done
+    [ "$red_ids" = " W1 W2 W3 W4 W4b W5" ] && ok "X0b the round-1 head (15043abba) wrote outside --root in W1 W2 W3 W4 W4b W5 (RED reproduced)" || bad X0b "RED on:${red_ids}"
+else echo "SKIP X0b: 15043abba is not in this history"; fi
+
+# X9 (R2-2 V6): a working-tree subject the recorder cannot fingerprint (here: a symlink inside the image
+# directory of a FIXTURE root) REFUSES the pair; an ignored audit-fingerprint failure would record it.
+# $1 recorder script (its directory holds tree_fingerprint.py) -> 0 refused with the reason, 1 accepted
+audit_fp_refusal() {
+    local rec="$1" fr="${ST}/x9_$$_${RANDOM}"
+    mkdir -p "$fr/docs/optimization/.mermaid_assets" "$fr/scripts/custody/guards" "$fr/run/root" || return 2
+    cp -a "${REPO}/scripts/lib" "$fr/scripts/" && cp -a "${REPO}/config" "$fr/" \
+        && cp "${REPO}/${GUARD}" "$fr/${GUARD}" || return 2
+    printf 'x\n' >"$fr/docs/optimization/.mermaid_assets/a"; ln -s a "$fr/docs/optimization/.mermaid_assets/ln"
+    python3 -I - "$fr/docs/custody.db" "${REPO}/scripts/custody/custody_schema.sql" <<'PYEOF' || return 2
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1]); c.executescript(open(sys.argv[2], encoding="utf-8").read()); c.commit(); c.close()
+PYEOF
+    printf 'CON-252\t%s\t%s\t85d5e3a0f\t%s\n' "$SUBJ" "$GUARD" "$fr/run/root" >"$fr/items.tsv"
+    local tenv="env CUSTODY_LIVE_ITEM=CON-252 CUSTODY_LIVE_DATA=$fr/items.tsv CUSTODY_LIVE_TARGET_TIMEOUT=30" out
+    out="$(CUSTODY_ROOT="$fr" nice -n 15 bash "$rec" --check --item CON-252 --evidence-class runtime \
+        --runtime-probe "${tenv} bash ${PROBE}" 2>&1)"
+    bash -c "${tenv} bash ${PROBE} --stop" >/dev/null 2>&1
+    case "$out" in *"could not fingerprint the working-tree subject"*) return 0 ;; esac
+    return 1
+}
+audit_fp_refusal "${REPO}/scripts/custody/record_custody_pairs.sh"; r9=$?
+[ "$r9" -eq 0 ] && ok "X9 the recorder refuses a working-tree subject it cannot fingerprint" || bad X9 "rc=${r9}"
+
 # X6 (F3/H1): the recorder's own directory fingerprint (the audit field) equals an independent computation
 AUDIT_FP="$(printf '%s\n' "$REAL_REC_OUT" | sed -n 's/.* subject_fp=\([0-9a-f]\{64\}\).*/\1/p' | head -1)"
 WANT_AUDIT="$(python3 -I - "$SUBJ" "$WANT_GREEN" <<'PYEOF'
@@ -227,16 +338,22 @@ if src.count(sys.argv[3]) != 1:
 open(sys.argv[2], "w", encoding="utf-8").write(src.replace(sys.argv[3], sys.argv[4], 1))
 PYEOF
 }
-# direct mutants: the mutated target must FAIL X4 or X5 (the reviewer's H2 and H3)
-direct_mutant() { # $1 id, $2 old, $3 new
-    local id="$1" rc4 rc5
+# direct mutants: the mutated target must FAIL X4, X5 or one of W1-W10. $1 id, then old/new pairs (1 or 2);
+# EVERY anchor must occur exactly once in the real target or the whole suite exits 2 (a stale anchor never skips).
+direct_mutant() {
+    local id="$1" rc4 rc5; shift
+    local dst="${ST}/${id}/probes/live_artifact_target.py"
     mkdir -p "${ST}/${id}/probes" || return 2
     cp "${HERE}/tree_fingerprint.py" "${ST}/${id}/tree_fingerprint.py"
-    mutate_file "${HERE}/probes/live_artifact_target.py" "${ST}/${id}/probes/live_artifact_target.py" "$2" "$3" \
-        || { echo "VERDICT: FAIL mutant ${id} anchor count != 1"; exit 2; }
-    direct_x4 "${ST}/${id}/probes/live_artifact_target.py"; rc4=$?
-    direct_x5 "${ST}/${id}/probes/live_artifact_target.py"; rc5=$?
-    if [ "$rc4" -eq 0 ] && [ "$rc5" -eq 0 ]; then echo "SURVIVED ${id}"; fail=$((fail + 1)); else echo "KILLED ${id}"; pass=$((pass + 1)); fi
+    cp "${HERE}/probes/live_artifact_target.py" "$dst"
+    while [ "$#" -ge 2 ]; do
+        mutate_file "$dst" "$dst" "$1" "$2" || { echo "VERDICT: FAIL mutant ${id} anchor count != 1"; exit 2; }
+        shift 2
+    done
+    direct_x4 "$dst"; rc4=$?
+    direct_x5 "$dst"; rc5=$?
+    wall "$dst"
+    if [ "$rc4" -eq 0 ] && [ "$rc5" -eq 0 ] && [ -z "$WFAIL" ]; then echo "SURVIVED ${id}"; fail=$((fail + 1)); else echo "KILLED ${id} (x4=${rc4} x5=${rc5}${WFAIL:+ w:${WFAIL}})"; pass=$((pass + 1)); fi
 }
 # recorder mutant (the reviewer's H1): the directory branch of fingerprint() returns a constant
 recorder_mutant() { # $1 id, $2 old, $3 new
@@ -260,10 +377,36 @@ mutant XM3 '        os.rename(self._within_root(incoming), self._within_root(tar
 ' '        pass
 '
 
-direct_mutant XM4 'if not real.startswith(self.real_root + os.sep) or real == self.real_root:' 'if False:'
+direct_mutant XM4 'if not self._is_inside(real):' 'if False:'
 direct_mutant XM5 'if kind != "blob" or mode not in ("100644", "100755"):' 'if kind != "blob":'
+# round-2 hostile mutants (R2-2): the containment layers one by one
+direct_mutant WM1 'return real.startswith(self.real_root + os.sep)' 'return real.startswith(self.real_root)'
+direct_mutant WM3 'os.unlink(real)
+        flags = ' 'pass
+        flags = ' 'flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)' 'flags = os.O_WRONLY | os.O_CREAT'
+direct_mutant WM4 '        real = self._within_root(path)
+        if os.path.lexists(real):
+            if os.path.isdir(real)' '        real = path
+        if os.path.lexists(real):
+            if os.path.isdir(real)' 'if os.path.islink(real) or not os.path.isdir(real):' 'if not os.path.isdir(real):'
+direct_mutant WM5 'self._write_file(temp_path, body.encode("utf-8"))
+            os.replace(temp_path, self._within_root(identity_path))' 'with open(identity_path, "wb") as handle:
+                handle.write(body.encode("utf-8"))'
+direct_mutant WM6 'for dirpath, dirnames, filenames in os.walk(path, followlinks=False, onerror=walk_failed):' 'for dirpath, dirnames, filenames in os.walk(path, followlinks=False):'
+direct_mutant WM7 '        check_artifact_rel(self.artifact_rel)
+' ''
+direct_mutant WM8 '        check_artifact_rel(args.artifact_rel)
+' '        pass
+'
 recorder_mutant RM1 'tree_hex="$(python3 -I "${HERE}/tree_fingerprint.py" "$1" 2>/dev/null)" || return 1' 'tree_hex="deadbeef"'
+# recorder mutant RM2 (R2-2 V6): the recorder ignores a failed audit fingerprint
+mkdir -p "${ST}/RM2" && cp "${HERE}/tree_fingerprint.py" "${ST}/RM2/" \
+    && mutate_file "${HERE}/record_custody_pairs.sh" "${ST}/RM2/record_custody_pairs.sh" \
+        '|| problem="could not fingerprint the working-tree subject ${ITEM_SUBJECT[$item]} (an empty directory, a symlink or an unreadable entry inside it)"' '|| true' \
+    || { echo "VERDICT: FAIL mutant RM2 anchor count != 1"; exit 2; }
+audit_fp_refusal "${ST}/RM2/record_custody_pairs.sh"; rm2=$?
+if [ "$rm2" -eq 1 ]; then echo "KILLED RM2"; pass=$((pass + 1)); else echo "SURVIVED RM2 (rc=${rm2})"; fail=$((fail + 1)); fi
 
 echo ""
-if [ "$fail" -eq 0 ]; then echo "VERDICT: PASS (${pass} checks, 6 of 6 mutants killed: 3 target, 2 direct, 1 recorder)"; exit 0; fi
+if [ "$fail" -eq 0 ]; then echo "VERDICT: PASS (${pass} checks, 14 of 14 mutants killed: 3 target, 9 direct, 2 recorder)"; exit 0; fi
 echo "VERDICT: FAIL (${fail} failed, ${pass} passed)"; exit 1
