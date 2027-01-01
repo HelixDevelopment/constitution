@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-05T01:24:33Z |
+| Last modified | 2027-01-01T13:11:00Z (revision 2: allow-list names the CHANGELOG twins); 2026-12-05T01:24:33Z |
 | Status | draft |
 | Scope | The executed release pipeline: the eight phases of `scripts/release/release_all.sh`, every abort and skip edge between them, the FULL-versus-PROVISIONAL evidence gate, the publish read-back and its three verdicts, and the final verdict/exit-code tree. |
 | Authority | Documentation only; no new anchor. §11.4.258 (the four diagram classes) governs; the release *state* vocabulary and the id lattice are drawn in [lifecycles.md](lifecycles.md) §4 and are not repeated here. |
@@ -180,7 +180,7 @@ questions, in this order, and each has its own failure state:
 2. for the retest half only, it records `"rc":0` (`:374`);
 3. it names a commit (`evidence_commit`, `:353-357`) that is an **ancestor of HEAD** (`:378`, `:402`);
 4. **nothing but generated documents has changed since that commit** (`non_generated_changes`, `:346-351`;
-   ruled at `:382-388`, `:406-412`). The generated-path allow-list is `docs/`, `CHANGELOG.md`,
+   ruled at `:382-388`, `:406-412`). The generated-path allow-list is `docs/`, `CHANGELOG.(md|html|pdf|docx)`,
    `README.(md|html|pdf)`, `VERSION`, `Stats.*`, `LICENSE` (`:340`).
 
 ```mermaid
@@ -250,7 +250,7 @@ the run, while a commit id does (`:333-339`).
   but for an older commit (`:376`).
 - **A FULL label with a half that is STALE** — present, naming an ancestor, but the code changed since. A
   change under any non-generated path voids the evidence (`:382-388`, `:406-412`). Changing only `docs/`,
-  `CHANGELOG.md`, `README`, `VERSION`, `Stats` or `LICENSE` does **not** void it; that is the deliberate
+  `CHANGELOG.md` (or its `.html`/`.pdf`/`.docx` twins), `README`, `VERSION`, `Stats` or `LICENSE` does **not** void it; that is the deliberate
   narrow allowance that lets phase 3's own document writes coexist with the evidence.
 - **A recorded evidence file that is not a real PASS on the current commit.** `--record-retest-evidence`
   refuses, each with its own message: no such log (`:441`), a log with **no `RESULT:` line** — "so it proves

@@ -704,7 +704,7 @@ triage</a>.</p>
 <tbody>
 <tr>
 <td>Revision</td>
-<td>39</td>
+<td>40</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -712,7 +712,7 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-31T23:38:25Z</td>
+<td>2027-01-01T13:11:00Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -720,12 +720,15 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Status summary</td>
-<td>R35 2027-01-01 (unreleased): badge row recomputed with
+<td>R36 2027-01-01 (unreleased): the docs-only allow-list
+(GENERATED_PATH_RE / EV_GENERATED_PATH_RE) now also covers the
+CHANGELOG.html/pdf/docx twins (PR 200), so the twins-stale note of R35 is
+no longer an open allow-list decision (regenerate the twins with the
+exporter named there); R35 2027-01-01 (unreleased): badge row recomputed with
 <code>scripts/badges/compute_badges.sh --print</code> at main 41de729ff
 (version v74, gates 367/367, mutation tests 382; Twins 6/7 because the
-CHANGELOG twins are stale: CHANGELOG.html and CHANGELOG.pdf are outside
-the docs-only allow-list (GENERATED_PATH_RE) and are a separate open
-decision (exporter:
+CHANGELOG twins are stale: CHANGELOG.html and CHANGELOG.pdf were outside
+the docs-only allow-list at that time, since widened by R36 (exporter:
 <code>DOCS=CHANGELOG bash scripts/render/render-governance-twins.sh</code>),
 Readiness blocked); README twins regenerated in the same commit; R34
 2026-12-25 (unreleased): context efficiency WP2 (generated L0 core
