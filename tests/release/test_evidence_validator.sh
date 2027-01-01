@@ -198,6 +198,13 @@ o="$(ec "$R" 'pr retest x')"; want "retest stale: non-generated change since the
 o="$(ec "$R" 'pr retest x '"$CR"' no-stale')"; want "retest with staleness off (structure + commit only)" "$o" VALID
 G "$R" rm -q code.txt; G "$R" commit -qm rmcode; G "$R" reset -q --hard HEAD~2; j 0; echo 'x' >"$R/docs/qa/notes.md"; commit_all "$R" docs
 o="$(ec "$R" 'pr retest x')"; want "retest: only generated paths changed since -> VALID" "$o" VALID
+# a PURE RENAME of code into a generated-class path must void the evidence (git diff --name-only with rename detection lists only the destination)
+R="$(mkrepo rn)"; printf '#!/bin/sh\necho gate\n' >"$R/gate.sh"; commit_all "$R" gate; CR="$(sha "$R")"; j 0
+mkdir -p "$R/docs"; G "$R" mv gate.sh docs/gate.md; G "$R" commit -qm "move code into docs"
+o="$(ec "$R" 'pr retest x')"; want "retest stale: code renamed into docs/ (the source path is listed, --no-renames)" "$o" INVALID "stale"
+# a non-ASCII docs path is a generated path, not a false stale (core.quotepath off)
+R="$(mkrepo na)"; CR="$(sha "$R")"; j 0; mkdir -p "$R/docs"; printf 'x\n' >"$R/docs/ünï-ç.md"; commit_all "$R" "non-ascii doc"
+o="$(ec "$R" 'pr retest x')"; want "retest: a non-ASCII docs path is a generated path -> VALID" "$o" VALID
 # the four CHANGELOG twins are generated paths: REAL ev_probe must keep the retest VALID (not a copy of the regex, review F1)
 for _t in md html pdf docx; do echo "twin $_t" >"$R/CHANGELOG.$_t"; done; commit_all "$R" twins
 o="$(ec "$R" 'pr retest x')"; want "retest: only the 4 CHANGELOG twins changed since -> VALID" "$o" VALID

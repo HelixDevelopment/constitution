@@ -21,6 +21,9 @@ MUTANTS=(
 'skip-EV_F-reset|for v in "${!EV_F_@}"; do unset "$v"; done;|'
 'read-HEAD-not-RUN_START_HEAD|rsh="${RUN_START_HEAD:-}" e h mode|rsh="HEAD" e h mode'
 'drop-HEAD-entry-change-check|if [ "$h" != "$e" ]; then _EVR_OUT=INVALID|if false; then _EVR_OUT=INVALID'
+# staleness diff of the hand records: a pure rename must list its source path, a non-ASCII docs path must not be quoted into a false stale
+'stale-diff-renames-detected-again|diff --name-only --no-renames "$_EV_SHA..HEAD"|diff --name-only "$_EV_SHA..HEAD"'
+'stale-diff-quotepath-on-again|-c core.quotepath=false diff --name-only|diff --name-only'
 'drop-worktree-diff-check|if [ "$hs" -eq 1 ]; then _EVR_OUT=INVALID|if [ "$hs" -eq 99 ]; then _EVR_OUT=INVALID'
 'parity-accept-RESULT-only|    if cur < 1: bad("no CURRENT or AHEAD line carries the sha")|    pass'
 'parity-accept-BEHIND|if v in FAILW: bad("upstream line %d reports %s" % (i, v))|if v in FAILW: cur += 0'
