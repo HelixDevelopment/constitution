@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2027-01-01T12:45:00Z |
 | Status | active |
 
 ## Table of contents
@@ -39,6 +39,8 @@ Two of the findings are worth knowing by name because they are the shapes the fi
 - `FC_SUP_UNDER_TEST` / `FC_BR_UNDER_TEST` to point at a replica or a mutant.
 - A real controlling-terminal-less environment is *not* required: `TTIN`/`TTOU` ignored is injected.
 - Runtime is long (the file is ~2 800 lines and drives real process trees); run it in the background (§11.4.89).
+- The file carries an explicit `# fastcycle-timeout-s: 600` header (first 10 lines, justification inline): measured 194 s
+  alone at load ~20, so the `run_all.sh` 240 s default times out at retest load 25-35; 600 s is ~3x, operator-tunable.
 
 ## Usage examples
 

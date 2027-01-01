@@ -1,4 +1,6 @@
 #!/bin/bash
+# fastcycle-timeout-s: 1500
+# (measured 914 s alone, nice -n 15, load 22 rising to 33; 914 x 1.5 = 1371 s, rounded up to 1500 as the sibling sweep test. Not a data-derived bound)
 # test_review_record_gate_authority_mutations.sh
 #
 # Paired-mutation runner (constitution 1.1 / 11.4.115(F) / 11.4.276(D)) for the
@@ -104,9 +106,15 @@ run_control() { # run_control DIR -> writes $S/control.rc ("suite rc" lines)
 }
 run_suites() { # run_suites DIR -> prints "suite (rc N, control M)" of the first suite whose status differs from the control's (empty if none)
   local t rc want
+  # Refuse (never guess) when the control ledger is gone: an empty control would make every suite "differ".
+  if [ ! -s "$S/control.rc" ]; then
+    echo "run_suites: control.rc missing or empty in $S -- refusing to judge a mutant without the control ledger" >&2
+    return 2
+  fi
   for t in $SUITES; do
     timeout 300 bash "$1/tests/$t" >"$1/$t.log" 2>&1; rc=$?
     want=$(awk -v t="$t" '$1==t {print $2}' "$S/control.rc")
+    [ -n "$want" ] || { echo "run_suites: no control status for $t" >&2; return 2; }
     if [ "$rc" != "$want" ]; then
       echo "$t (rc $rc, control $want)"
       return 0
@@ -221,7 +229,11 @@ while IFS="$(printf '\t')" read -r id old new; do
     echo "NOT ok $id ERROR (MARKER_MISS: mutation target text not found exactly once -- re-derive it)"
     FAIL=1; continue
   fi
-  KILLER=$(run_suites "$m")
+  KILLER=$(run_suites "$m"); rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "NOT ok $id ERROR (run_suites refused, rc $rc: the control ledger is missing, empty or lacks a suite -- see the run_suites message above; not a kill)"
+    exit 2
+  fi
   if [ -n "$KILLER" ]; then
     echo "ok $id KILLED by $KILLER"
   else
