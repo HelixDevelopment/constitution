@@ -456,7 +456,7 @@ id="continuation--resume-point-for-a-fresh-session-type-just-continue">CONTINUAT
 <tbody>
 <tr>
 <td>Revision</td>
-<td>26</td>
+<td>33</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -464,7 +464,7 @@ id="continuation--resume-point-for-a-fresh-session-type-just-continue">CONTINUAT
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-27T21:00:00Z</td>
+<td>2027-01-01T20:40:18Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -484,6 +484,18 @@ revision was written</td>
 </table>
 <h2 id="table-of-contents">Table of contents</h2>
 <ul>
+<li><a
+href="#rev-30-note--2027-01-01-handoff-for-the-subscription-end-2027-01-05-read-first-wins-over-rev-28-and-older">REV
+30 note — 2027-01-01 (handoff for the subscription end 2027-01-05; read
+first, wins over REV 28 and older)</a></li>
+<li><a
+href="#rev-28-note--2026-12-30-final-resume-point-wins-over-the-rev-27-text-and-older">REV
+28 note — 2026-12-30 (final resume point, wins over the REV 27 text and
+older)</a></li>
+<li><a
+href="#rev-27-note--2026-12-30-decisions-and-resume-point-wins-over-older-text">REV
+27 note — 2026-12-30 (decisions and resume point, wins over older
+text)</a></li>
 <li><a
 href="#rev-26-note--2026-12-27-current-truth-wins-over-the-rev-24-text-below-where-they-differ">REV
 26 note — 2026-12-27 (current truth, wins over the REV 24 text below
@@ -586,6 +598,174 @@ href="#history--2026-12-04-2200-utc-con-583-fc_timer-selftest--two-root-causes-b
 — 2026-12-04 ~22:00 UTC, CON-583: <code>fc_timer</code> selftest — two
 root causes, both fixed</a></li>
 </ul>
+<h2
+id="rev-30-note--2027-01-01-handoff-for-the-subscription-end-2027-01-05-read-first-wins-over-rev-28-and-older">REV
+30 note — 2027-01-01 (handoff for the subscription end 2027-01-05; read
+first, wins over REV 28 and older)</h2>
+<p>The conductor's subscription ends 2027-01-05. A clean clone plus the
+prompt <code>continue</code> resumes from <a
+href="handoff/2027-01-05/README.md"><code>handoff/2027-01-05/README.md</code></a>,
+which holds the exact resume procedure, the operator-only list (variable
+NAMES only), the live PR table, the custody batch plan B1 to B7, the
+mutation-harness plan, the follow-up register, a scrubbed copy of the
+overnight work log and decisions, the two side-project plans (LLM
+Catalog, Helix Terminator) and a snapshot of the conductor's memory
+notes. The header revision of this file is maintained by the bump tool
+and may be higher than 30; this note keeps its title "REV 30". The open
+PR #179 also claims revision 30 for its own note; whichever lands second
+merges keeping both notes and bumps once more. Credential rotation: see
+the operator's private list.</p>
+<p><strong>State at writing:</strong> remote <code>main</code> was
+<code>af2055693368f76483110cb24ae0e61c503e8047</code> (merge of PR #215;
+#216 merged as <code>b976324b2</code>, #206 as <code>4af72ca22</code>),
+read with <code>git ls-remote origin refs/heads/main</code> on
+2027-01-01. Open PRs then: #213 (gate env allowlist), the
+mutation-harness batches #209, #211, #212 and #218 (to land
+sequentially), #201, docs-only #179 and #180, the speed PRs #181 to #189
+(after the tag) and the handoff PR #217. The bundle preservation is
+done: 142 <code>preserve/*</code> branches on the remote, including 10
+<code>preserve/bundle-74ce2b36-*</code> refs; 3,678 heads of other
+repositories exist only in local bundles and 485 bundles are
+unrecoverable (see the handoff README). V74 is <strong>NOT
+tagged</strong> (only <code>helixconstitution-v74-pre-1</code> and
+<code>-pre-2</code> exist). The recent-work validation and the guarded
+retest must be re-run on the final head (non-docs merges void earlier
+evidence). The release cut and the manual-QA confirm are operator-only.
+Re-read everything live before acting.</p>
+<h2
+id="rev-28-note--2026-12-30-final-resume-point-wins-over-the-rev-27-text-and-older">REV
+28 note — 2026-12-30 (final resume point, wins over the REV 27 text and
+older)</h2>
+<p><strong>REV 28 corrections (read first):</strong> (a) PRs #171
+(<code>7fe7f92ad</code>, decisions), #174 (<code>d9de7ebaa</code>, known
+reds and the ratchet raise 19 -&gt; 142, CON-2014), #172
+(<code>b9e232029</code>, done-claims proposal) and #173
+(<code>5cc2d1a14</code>, speed-waves plan) are MERGED on
+<code>main</code> (merge commits). PR #175 (the three red docs gates) is
+MERGED as <code>a4042bad9</code>, parity exit 0 on all 8 upstreams
+(re-verify with <code>scripts/sync/verify_upstream_parity.sh</code>).
+(b) The three red docs gates are DECIDED by the operator: "Fix by PR
+before the tag" (PR #175); the "PROPOSED, not decided" wording below is
+superseded. (c) The ratchet raise 19 -&gt; 142 is ACCEPTED as one
+recorded raise and landed in #174; the V74 CHANGELOG MUST list the 142
+undocumented scripts as owed (follow-up
+<code>CON-PENDING-V74-KNOWN-REDS-N1</code>): an explicit pre-tag step.
+(d) The 36 unguarded done-claims: final operator answer "List as owed in
+changelog"; no tracker change; the custody sweep stays FAIL at the tag;
+the proposal doc landed in #172; the changelog lists them as owed. (e)
+Pending operator-only items: see the list in the decisions file,
+"Operator-only items still open".</p>
+<h2
+id="rev-27-note--2026-12-30-decisions-and-resume-point-wins-over-older-text">REV
+27 note — 2026-12-30 (decisions and resume point, wins over older
+text)</h2>
+<p>Written on vehicle <code>task/v74-decisions-continuation</code>
+(Roadmap-Item <code>CON-PENDING-V74-DECISIONS</code>). Decisions of
+2026-12-30 are recorded in <a
+href="operator_decisions/2026-12-30_release_bar_and_speed.md"><code>operator_decisions/2026-12-30_release_bar_and_speed.md</code></a>:
+A3 to A10 answered, known reds to be fixed before the tag (PR #174,
+merged), the 36 done-claims listed as owed in the V74 changelog (not
+fixed before the tag), and speed work (S1a to S14) CONTINUES after the
+V74 tag (supersedes the 2026-12-22 stop-after-V74 order for speed work
+only; V75 materials still pending).</p>
+<p><strong>Decisions that changed (2026-12-30):</strong> the 36
+done-claims were first "engine proposal PR first" (PR #172, proposal
+only), then the FINAL answer replaced it: LIST THEM AS OWED IN THE V74
+CHANGELOG (no ratchet widening, no guards before the tag). The Jev
+live-checkout fast-forward was approved but auto mode DENIED the
+attempt: PENDING, needs a fresh operator approval or the operator doing
+it. <code>docs/qa/release-evidence/huge_blockers.tsv</code> is already
+on <code>main</code> (PR #116, no open rows); the operator edits it only
+if a huge blocker appears. The operator chose "Start V74 now", skipping
+WP8/WP9/WP11 (carriers stay big, deferred past V74); the ALL-CAPS notice
+was already sent; <code>engine-written-qa-approval.txt</code> is
+operator-only (absent).</p>
+<p><strong>State at writing:</strong> <code>main</code> was
+<code>49f577a13631</code> (PR #170 merge), parity on all 8 upstreams.
+V74 phase 1 (recent-work validation and retest) was interrupted by the
+data-disk failure. The first validation <code>rw_f2</code> gave 22 pass
+/ 0 fail PARTIAL-COVERED but its artefact <code>tree_state</code> is
+unknown, so it does not qualify. The NVMe rerun at
+<code>/home/milosvasic/.cache/helix-release/const-v74-final2</code> was
+stopped. It must be redone after the last tree-changing PR lands: the
+known-reds PR #174, the decisions PR #171, the docs-only PRs #172 and
+#173 (all merged since this was written, see REV 28 corrections) and the
+docs-reds PR #175. The done-claims are NOT fixed before the tag, but
+#172 and #173 DO change the tree when merged; any tree change voids a
+validation, so they are landed before the fresh clone (chosen).</p>
+<p><strong>Also recorded 2026-12-30:</strong> the script-docs ratchet
+ceiling is raised ONCE from 19 to the measured 142 (+123; shrink-only
+afterwards; PR #174, merged, tracked as CON-2014). DECIDED by the
+operator ("Fix by PR before the tag", PR #175, merged as
+<code>a4042bad9</code>): three pre-existing red docs gates on
+<code>main</code>: <code>cm_doc_reachability</code> (2 orphans),
+<code>cm_dir_index_lists_every_doc</code>,
+<code>cm_doc_revision_header_present</code>
+(<code>docs/scripts/shell_allow_realprog.md</code>).</p>
+<p><strong>Resume recipe (after the operator repairs the data disk and
+reboots; launch long steps from an operator shell, not an agent session,
+via <code>setsid bash -c 'trap - HUP; ...'</code>, never
+<code>nohup</code>):</strong></p>
+<ol start="0" type="1">
+<li>FIRST, operator only (root): fsck and remount the failing data disk,
+then reboot the host. Nothing below can run before this. 0a. PR #175 is
+MERGED (<code>a4042bad9</code>, parity exit 0 on all 8 upstreams). Land
+this resume PR on <code>main</code> before the fresh clone, then
+re-fetch.</li>
+<li>Fresh clone on the REPAIRED data disk (name the location),
+<code>git submodule update --init --recursive</code> (29 top-level + 5
+nested = 34); set <code>TMPDIR</code> and <code>FULL_SUITE_TMPDIR</code>
+on the repaired data disk too.</li>
+<li><code>scripts/testing/recent_work_validate.sh --write --timeout 900 --root &lt;clone&gt;</code>.
+After <code>--write</code>, confirm the artefact <code>tree_state</code>
+is a 16-hex hash (not <code>unknown</code>) and its head equals the
+clone HEAD.</li>
+<li><code>scripts/run_full_suite.sh --preflight</code>;
+<code>scripts/release/lib/require_independent_digests.sh</code>;
+<code>scripts/run_full_suite.sh --verify-manifest</code> in a throwaway
+clone (not combinable with other flags);
+<code>scripts/badges/compute_badges.sh --check</code>.</li>
+<li>Guarded retest:
+<code>scripts/full_suite/run_full_suite_guarded.sh</code> with
+<code>HEAVY_SUITE_ENTRY='bash scripts/run_full_suite.sh'</code>,
+<code>HEAVY_SUITE_SLOTS=2</code>, args
+<code>--include-heavy --jobs auto</code>, one run per log, keep the full
+log.</li>
+<li><code>bash scripts/release/release_all.sh --record-retest-evidence &lt;log&gt;</code>;
+commit the evidence
+(<code>docs/qa/release-evidence/retest-latest.json</code>).
+<code>--record-retest-evidence</code> needs a clean tree with HEAD equal
+to the log's head, so nothing may be committed between the retest and
+this record step. If the suite exits 13, the engine writes
+<code>docs/qa/release-evidence/retest-topology-gaps.txt</code>; the tag
+gate reads it, and the changelog lists every topology gap.</li>
+<li>The V74 changelog lists the 36 done-claims as owed (17 Fixed Bugs +
+1 Feature, 9 Ready-for-testing Bugs, 9 Completed Tasks), the 142
+undocumented scripts (script-docs ratchet ceiling raised 19 -&gt; 142),
+as explicit pre-tag steps (the 142 follow-up is
+<code>CON-PENDING-V74-KNOWN-REDS-N1</code>). The three red docs gates
+are fixed by PR #175 (merged), not listed. OWED before the fresh
+validation: the CONTINUATION HTML/PDF twins and the Issues/Fixed twins
+are stale (<code>cm_docs_composite_sync</code> FAILs with 4 pre-existing
+violations on <code>main</code>: Issues.html, Fixed.html,
+CONTINUATION.html, CONTINUATION.pdf). Regenerate them with
+<code>scripts/render/render-governance-twins.sh</code> in a throwaway
+clone first, or list them as owed in the changelog (follow-up
+<code>CON-PENDING-RESUME-FINAL-N1</code>).</li>
+<li>Operator tokens (by variable name, in <code>~/api_keys.sh</code>)
+and the cut authorisation; then
+<code>bash scripts/release/release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"</code>;
+message the operator at tag time; after the tag the operator runs, from
+a terminal,
+<code>bash scripts/release/release_all.sh --confirm-manual-qa helixconstitution-v74 --reviewer &lt;id&gt; --what &lt;text&gt;</code>;
+the release gates need the resulting
+<code>docs/qa/release-evidence/engine-written-qa-approval.txt</code>
+with real <code>approved-by:</code> and <code>decision:</code> lines,
+which only that operator command writes; then speed waves S1a to S14
+(plan
+<code>docs/superpowers/plans/2026-12-30-speed-waves-post-v74.md</code>;
+nothing else until V75 materials).</li>
+</ol>
 <h2
 id="rev-26-note--2026-12-27-current-truth-wins-over-the-rev-24-text-below-where-they-differ">REV
 26 note — 2026-12-27 (current truth, wins over the REV 24 text below
