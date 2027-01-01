@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T18:33:34Z |
+| Last modified | 2027-01-01T15:19:41Z |
 | Status | active |
 
 ## Table of contents
@@ -105,6 +105,10 @@ bash scripts/custody/record_custody_pairs.sh --check --item CON-128 \
    `key=value` lines verbatim from the answer. The probe never computes, adjusts or
    defaults any of them.
 4. Raw target output is kept at `<target_root>/probe-<phase>.out` for audit.
+
+## Directory subjects and the target seam
+
+A row's subject may be a directory (CON-252 row: `docs/optimization/.mermaid_assets`); the target deploys and fingerprints it as a tree. `CUSTODY_LIVE_TARGET_PY` names a different target script (default: `live_artifact_target.py` beside the probe); it is a test seam so `record_custody_pairs_tree_subject_test.sh` can observe mutated copies.
 
 ## Related scripts
 

@@ -56,6 +56,8 @@
 #           $CUSTODY_LIVE_REPO  the repository (default: this script's root)
 #           $CUSTODY_LIVE_TARGET_TIMEOUT  seconds to wait for the target to come
 #                               up (default 60)
+#           $CUSTODY_LIVE_TARGET_PY  the live target to drive (default: live_artifact_target.py
+#                               beside this script; a test seam so a mutated copy can be observed)
 #           the repository    read-only, for `git show` and the current bytes
 #
 # Outputs : exactly the three lines the harness parses (first occurrence wins):
@@ -92,7 +94,7 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 ROOT="${CUSTODY_LIVE_REPO:-$(cd "$HERE/../../.." && pwd)}"
-TARGET_PY="${HERE}/live_artifact_target.py"
+TARGET_PY="${CUSTODY_LIVE_TARGET_PY:-${HERE}/live_artifact_target.py}"
 DATA="${CUSTODY_LIVE_DATA:-${HERE}/live_items.tsv}"
 ITEM="${CUSTODY_LIVE_ITEM:-}"
 TARGET_TIMEOUT="${CUSTODY_LIVE_TARGET_TIMEOUT:-60}"
