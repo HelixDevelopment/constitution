@@ -221,6 +221,59 @@ J = [
  ("progress 1/3\rprogress 3/3\npassed=3 failed=0", "PASS", "", "summary"),
  # F9 TAP `# TODO` / `# SKIP` exemption also for the bare fail-signal scan
  ("1..2\nok 1 a\nnot ok 2 b # TODO later", "PASS", "", "summary"),
+# CON-PENDING-V74-JUDGE-SUCCESS-FORMS: a CLOSED set of explicit final success lines (rc 0, last line only)
+ # golden-TRUE: every recognised form, preceded by an expected-FAIL description line, is PASS
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUTATION-TEST: PASS \u2014 golden-good PASSes; absent cases each FAIL citing their own reason", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUTATION-TEST: RESULT: every sub-case behaved as required \u2014 CM-X is load-bearing", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n=== MUTATION PAIR VALID ===", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMETA: PASS \u2014 the gate is load-bearing: 6 mutations FAIL it, and 3 golden-FALSE/unverified cases are correctly NOT reported as PASS.", "PASS", "", "summary"),
+ # the same twins with NO earlier fail line: a family line that is not an exact success is ERROR, not the
+ # exit-code-only PASS a line without fail words would otherwise get (a partial kill, a zero count, a survivor)
+ ("13/14 mutants killed", "ERROR", "unparsed_fail_signal", "summary"),
+ ("0/0 mutants killed", "ERROR", "unparsed_fail_signal", "summary"),
+ ("[mutation:geo] PASS: 0 RED/BLIND cases and 6 GREEN cases behaved as required", "ERROR", "unparsed_fail_signal", "summary"),
+ ("MUTATION-TEST: RESULT: every sub-case behaved as required except one that did not behave", "ERROR", "unparsed_fail_signal", "summary"),
+ ("=== SUB-SUITE WIRING PAIR VALID: 0 directions demonstrated, 0 wiring mutants seen ===", "ERROR", "unparsed_fail_signal", "summary"),
+ # a fail word a CR progress update painted over is still a fail signal: a final line does not clear it
+ ("KILLED     M5 x (--- FAIL: TestA (0.00s))\r=== MUTATION PAIR VALID ===", "ERROR", None, "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n=== MUTATION PAIR VALID: 7 engine mutants killed (ME1-ME7), negative control clean ===", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n=== MUTATION PAIR VALID \u2014 CNR-A3 is load-bearing on the needle-hits comparison ===", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMETA: PASS \u2014 every arm is load-bearing: each planted defect fails the gate", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUT-SUMMARY\tbad=0\tbaseline_rc=0 mutated_rc=1", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nprove_mcp_mutations: 14/14 mutants killed", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n14/14 mutants killed", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n[mutation:geo] PASS: 149 RED/BLIND cases and 6 GREEN cases (1 control + 5 golden-FALSE) behaved as required \u2014 x", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\noracle-test: PASS \u2014 every row agrees", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n=== SUB-SUITE WIRING PAIR VALID: 7 directions demonstrated, 6 wiring mutants seen ===", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nPASS: \u00a71.1 paired mutation \u2014 the test suite catches a broken handler [evidence: RED-on-mutation]", "PASS", "", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n[mutation:wiring] PASS: cm_jev_wiring.sh genuinely discriminates (GREEN genuine / RED mutated)", "PASS", "", "summary"),
+ ("ok   T4 absent root -> rc=2 (BLIND/SKIP), never PASS\n6 passed, 0 failed, 0 blind", "PASS", "", "summary"),
+ # golden-bad twins: a failure or blind count, a survivor, a zero count or a partial kill never PASS
+ ("6 passed, 1 failed, 0 blind", "FAIL", "summary_reports_failures", "summary"),
+ ("6 passed, 0 failed, 2 blind", "FAIL", "summary_reports_failures", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUTATION-TEST: FAIL \u2014 golden-good did not PASS", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUTATION-TEST: PASS \u2014 all killed but 1 survivor remained", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUTATION-TEST: PASS \u2014 2 failed sub-cases", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUTATION-TEST: RESULT: a sub-case did NOT behave as required", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n=== MUTATION PAIR INVALID ===", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMETA: FAIL \u2014 a mutation survived", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMETA: PASS \u2014 1 survivor", "FAIL", "summary_reports_failures", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUT-SUMMARY\tbad=1\tbaseline_rc=0 mutated_rc=1", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUT-SUMMARY\tbad=0\tbaseline_rc=1 mutated_rc=1", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUT-SUMMARY\tbad=0\tbaseline_rc=0 mutated_rc=0", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n13/14 mutants killed", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n0/0 mutants killed", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nprove: 15/14 mutants killed", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n[mutation:geo] PASS: 0 RED/BLIND cases and 6 GREEN cases behaved as required", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n[mutation:geo] PASS: 149 RED/BLIND cases and 0 GREEN cases behaved as required", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n[mutation:geo] FAIL: 3 cases did not behave as required", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\noracle-test: FAIL \u2014 row 3 disagrees", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n=== SUB-SUITE WIRING PAIR VALID: 0 directions demonstrated, 0 wiring mutants seen ===", "ERROR", "unparsed_fail_signal", "summary"),
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n[mutation:wiring] PASS: cm_jev_wiring.sh does not discriminate (GREEN genuine / RED mutated)", "ERROR", "unparsed_fail_signal", "summary"),
+ # the success line must be the LAST line, and a crash signal in the window or a fail after it keeps ERROR
+ ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUTATION-TEST: PASS \u2014 every arm is load-bearing: each planted defect fails the gate\nFATAL: teardown crashed", "ERROR", "unparsed_fail_signal", "summary"),
+ ("t.sh: line 3: foo: command not found\nKILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUTATION-TEST: PASS \u2014 every arm is load-bearing: each planted defect fails the gate", "ERROR", "unparsed_fail_signal", "summary"),
+ ("Segmentation fault (core dumped)\n=== MUTATION PAIR VALID ===", "ERROR", "unparsed_fail_signal", "summary"),
 ]
 for text, v, r, s in J:
     got = m.judge(0, False, text, "bash")

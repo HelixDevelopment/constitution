@@ -118,6 +118,15 @@ M32	        hrec(h, b"I", f)\n        hrec(h, b"D", file_digest(os.path.join(os.
 M33	                     "git status --porcelain=v1 -z --untracked-files=all; git diff HEAD	                     "true; git status --porcelain=v1 -z --untracked-files=all >/dev/null; git diff HEAD >/dev/null
 M34	        flip = len(set(r["verdict"] for r in mine)) > 1	        flip = False
 M35	        if o["log"] in logs:	        if False:
+J1	    if fin is False:\n        return "ERROR", "unparsed_fail_signal", "summary", None	    if False:\n        pass
+J2	and not any(_CRASH_I.search(e) or _CRASH_K.search(e) for e in win[:-1])	and True
+J3	        return m.group(1) == m.group(2) and int(m.group(1)) > 0	        return int(m.group(1)) > 0
+J4	        return int(m.group(1)) > 0 and int(m.group(2)) > 0	        return True
+J5	    if _FINAL_BAD.search(line):\n        return False	    if False:\n        return False
+J6	|broken|blind"	|broken"
+J7	    if fin and not rw and not any(	    if fin and not any(
+J8	    fin = final_success(win[-1]) if win else None	    fin = final_success(win[0]) if win else None
+J9	        return int(m.group(1)) > 0\n    return False	        return True\n    return False
 R1	 and o["runner_hash"] == rhash	
 R2	    if tree_end != tree:\n        out("RESULT: FAIL	    if False:\n        out("RESULT: FAIL
 R3	    census_needle(scratch)\n	    pass\n
