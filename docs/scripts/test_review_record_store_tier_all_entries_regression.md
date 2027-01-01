@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2027-01-01T14:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -49,7 +49,9 @@ bash scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regressio
 | `0` | Every case held and the store's modes were restored (`N2`). |
 | `1` | Any case failed. |
 | `2` | Scratch/setup error (4 occurrences guard the tool, the module import, and the temp base). |
-| `77` | SKIP — proof legs unavailable on this host. |
+| `77` | SKIP — the `TMPDIR` chain above the scratch dir has a group/other-writable ancestor, so the capability controls cannot hold (prints its own `SKIP: the chain above … reason=topology_unsupported` line). Only when the independent chain checker answered exactly `0`. |
+
+The chain checker must answer exactly `0` or `1`; any other answer (a crash, an empty or junk answer) is a FAIL (`N:`), never a skip (covered by `S1`-`S3` of `test_review_record_skip_status_red.sh`).
 
 As with its siblings the suite ends with `[ "$FAIL" -eq 0 ]`, so `0`/`1` come from that expression.
 

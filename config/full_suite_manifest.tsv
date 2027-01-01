@@ -1659,6 +1659,8 @@ tests/test_git_env_wrappers.sh	sh	entry	default	bash	-	auto
 tests/test_issue_sync_hook_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder_mutations.sh	sh	entry	default	bash	-	override: fast (measured 5.6 s, one shared clone, no sweep); paired mutations of the redpin census guard
+tests/test_pdf_no_file_links.sh	sh	entry	default	bash	-	auto
+tests/test_pdf_no_file_links_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_post_update_hub_gates.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_cache_adapter.sh	sh	entry	default	bash	-	auto
@@ -1748,3 +1750,4 @@ tests/context/carrier_generate_round2_probe.py	py	member	heavy	-	tests/context/t
 tests/context/carrier_fuzz_runner.py	py	member	heavy	-	tests/context/test_carrier_generate_interrupt.sh	auto: run by tests/context/test_carrier_generate_interrupt.sh
 scripts/gates/cm_context_hooks_registered_mutation_test.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_install_context_hooks.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_status_custody_sweep_sandbox_refs_test.sh	sh	entry	default	bash	-	auto
