@@ -128,6 +128,8 @@ J8	    fin = final_success(win[-1]) if win else None	    fin = final_success(win
 J10	    if _FINAL_BAD.search(line) or _FINAL_TAIL_BAD.search(line):	    if _FINAL_BAD.search(line):
 J11	        if km.group(1) != km.group(2) or int(km.group(1)) == 0:	        if False:
 J12	 or _CRASH_K.search(e) or _CRASH_T.search(e) for e in win[:-1])	 or _CRASH_K.search(e) for e in win[:-1])
+J13	        return m.group(1) == m.group(2) and int(m.group(1)) > 0\n    m = _FINAL_SUBSUITE	        return int(m.group(1)) > 0\n    m = _FINAL_SUBSUITE
+J14	RESULT: caught\b|(?:	(?:
 R1	 and o["runner_hash"] == rhash	
 R2	    if tree_end != tree:\n        out("RESULT: FAIL	    if False:\n        out("RESULT: FAIL
 R3	    census_needle(scratch)\n	    pass\n
