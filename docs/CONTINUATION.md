@@ -2,15 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 29 |
+| Revision | 32 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-30T18:56:00Z |
+| Last modified | 2027-01-01T21:33:43Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
 ## Table of contents
 
+- [REV 30 note — 2027-01-01 (handoff for the subscription end 2027-01-05; read first, wins over REV 28 and older)](#rev-30-note--2027-01-01-handoff-for-the-subscription-end-2027-01-05-read-first-wins-over-rev-28-and-older)
 - [REV 28 note — 2026-12-30 (final resume point, wins over the REV 27 text and older)](#rev-28-note--2026-12-30-final-resume-point-wins-over-the-rev-27-text-and-older)
 - [REV 27 note — 2026-12-30 (decisions and resume point, wins over older text)](#rev-27-note--2026-12-30-decisions-and-resume-point-wins-over-older-text)
 - [REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)](#rev-26-note--2026-12-27-current-truth-wins-over-the-rev-24-text-below-where-they-differ)
@@ -54,6 +55,12 @@
 - [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history--2026-12-04-2200-utc-con-583-fc_timer-selftest--two-root-causes-both-fixed)
 
 
+## REV 30 note — 2027-01-01 (handoff for the subscription end 2027-01-05; read first, wins over REV 28 and older)
+
+The conductor's subscription ends 2027-01-05. A clean clone plus the prompt `continue` resumes from [`handoff/2027-01-05/README.md`](handoff/2027-01-05/README.md), which holds the exact resume procedure, the operator-only list (variable NAMES only), the live PR table, the custody batch plan B1 to B7, the mutation-harness plan, the follow-up register, a copy of the overnight work log and decisions, the LLM Catalog plan and a snapshot of the conductor's memory notes. The header revision of this file is maintained by the bump tool and may be higher than 30; this note keeps its title "REV 30". The open PR #179 also claims revision 30 for its own note; whichever lands second merges keeping both notes and bumps once more.
+
+**State at writing:** remote `main` was `af2055693368f76483110cb24ae0e61c503e8047` (merge of PR #215; #216 merged as `b976324b2`, #206 as `4af72ca22`), read with `git ls-remote origin refs/heads/main` on 2027-01-01. Open PRs then: #213 (gate env allowlist), the mutation-harness batches #209, #211, #212 and #218 (to land sequentially), #201, docs-only #179 and #180, the speed PRs #181 to #189 (after the tag) and this handoff PR (older handoff draft PRs are superseded by it and are to be closed unmerged). The bundle preservation is done: 142 `preserve/*` branches on the remote, including 10 `preserve/bundle-74ce2b36-*` refs; 3,678 heads of other repositories exist only in local bundles and 485 bundles are unrecoverable (see the handoff README). V74 is **NOT tagged** (only `helixconstitution-v74-pre-1` and `-pre-2` exist). The recent-work validation and the guarded retest must be re-run on the final head (non-docs merges void earlier evidence). The release cut and the manual-QA confirm are operator-only. Re-read everything live before acting.
+
 ## REV 28 note — 2026-12-30 (final resume point, wins over the REV 27 text and older)
 
 **REV 28 corrections (read first):** (a) PRs #171 (`7fe7f92ad`, decisions), #174 (`d9de7ebaa`, known reds and the ratchet raise 19 -> 142, CON-2014), #172 (`b9e232029`, done-claims proposal) and #173 (`5cc2d1a14`, speed-waves plan) are MERGED on `main` (merge commits). PR #175 (the three red docs gates) is MERGED as `a4042bad9`, parity exit 0 on all 8 upstreams (re-verify with `scripts/sync/verify_upstream_parity.sh`). (b) The three red docs gates are DECIDED by the operator: "Fix by PR before the tag" (PR #175); the "PROPOSED, not decided" wording below is superseded. (c) The ratchet raise 19 -> 142 is ACCEPTED as one recorded raise and landed in #174; the V74 CHANGELOG MUST list the 142 undocumented scripts as owed (follow-up `CON-PENDING-V74-KNOWN-REDS-N1`): an explicit pre-tag step. (d) The 36 unguarded done-claims: final operator answer "List as owed in changelog"; no tracker change; the custody sweep stays FAIL at the tag; the proposal doc landed in #172; the changelog lists them as owed. (e) Pending operator-only items: see the list in the decisions file, "Operator-only items still open".
@@ -81,7 +88,7 @@ Written on vehicle `task/v74-decisions-continuation` (Roadmap-Item `CON-PENDING-
 4. Guarded retest: `scripts/full_suite/run_full_suite_guarded.sh` with `HEAVY_SUITE_ENTRY='bash scripts/run_full_suite.sh'`, `HEAVY_SUITE_SLOTS=2`, args `--include-heavy --jobs auto`, one run per log, keep the full log.
 5. `bash scripts/release/release_all.sh --record-retest-evidence <log>`; commit the evidence (`docs/qa/release-evidence/retest-latest.json`). `--record-retest-evidence` needs a clean tree with HEAD equal to the log's head, so nothing may be committed between the retest and this record step. If the suite exits 13, the engine writes `docs/qa/release-evidence/retest-topology-gaps.txt`; the tag gate reads it, and the changelog lists every topology gap.
 6. The V74 changelog lists the 36 done-claims as owed (17 Fixed Bugs + 1 Feature, 9 Ready-for-testing Bugs, 9 Completed Tasks), the 142 undocumented scripts (script-docs ratchet ceiling raised 19 -> 142), as explicit pre-tag steps (the 142 follow-up is `CON-PENDING-V74-KNOWN-REDS-N1`). The three red docs gates are fixed by PR #175 (merged), not listed. OWED before the fresh validation: the CONTINUATION HTML/PDF twins and the Issues/Fixed twins are stale (`cm_docs_composite_sync` FAILs with 4 pre-existing violations on `main`: Issues.html, Fixed.html, CONTINUATION.html, CONTINUATION.pdf). Regenerate them with `scripts/render/render-governance-twins.sh` in a throwaway clone first, or list them as owed in the changelog (follow-up `CON-PENDING-RESUME-FINAL-N1`).
-7. Operator tokens (by variable name, in `~/api_keys.sh`) and the cut authorisation; then `bash scripts/release/release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"`; message the operator at tag time; after the tag the operator runs, from a terminal, `bash scripts/release/release_all.sh --confirm-manual-qa helixconstitution-v74 --reviewer <id> --what <text>`; the release gates need the resulting `docs/qa/release-evidence/engine-written-qa-approval.txt` with real `approved-by:` and `decision:` lines, which only that operator command writes; then speed waves S1a to S14 (plan `docs/superpowers/plans/2026-12-30-speed-waves-post-v74.md`; nothing else until V75 materials).
+7. Operator tokens (variable names: see `docs/qa/release-runbook.md`) and the cut authorisation; then `bash scripts/release/release_all.sh --production --qa-after-tag --yes --platforms "github gitlab m3w gitflic"`; message the operator at tag time; after the tag the operator runs, from a terminal, `bash scripts/release/release_all.sh --confirm-manual-qa helixconstitution-v74 --reviewer <id> --what <text>`; the release gates need the resulting `docs/qa/release-evidence/engine-written-qa-approval.txt` with real `approved-by:` and `decision:` lines, which only that operator command writes; then speed waves S1a to S14 (plan `docs/superpowers/plans/2026-12-30-speed-waves-post-v74.md`; nothing else until V75 materials).
 
 ## REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)
 
@@ -146,9 +153,8 @@ Before tagging, re-derive the state: run the release engine's readiness command 
 ### Operator-only items (agents must not do these)
 
 the engine-written QA
-approval file `docs/qa/release-evidence/engine-written-qa-approval.txt` (real approved-by and decision fields), the credential rotations
-CON-498, CON-574 and CON-645, manual QA itself (§11.4.185), and the V75 materials. Two operator messages (2026-12-02, 2026-12-18) carried
-credentials in plain text in session transcripts; rotation is not recorded (`CON-PENDING-AUDIT-CREDENTIAL-ROTATION`).
+approval file `docs/qa/release-evidence/engine-written-qa-approval.txt` (real approved-by and decision fields), the open operator items
+CON-498 and CON-645, manual QA itself (§11.4.185), and the V75 materials. Credential rotation: see the operator's private list.
 
 ### Audit of operator requests, 2026-12-27
 

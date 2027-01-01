@@ -1,0 +1,12 @@
+--- a/scripts/review/mutation_plan.py
++++ b/scripts/review/mutation_plan.py
+@@ -111,7 +111,8 @@
+ 
+ def git(repo, *args):
+     try:
+-        r = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, env=git_env(), start_new_session=True)
++        r = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, start_new_session=True,
++                           env=dict(git_env(), GIT_OPTIONAL_LOCKS="0"))
+     except OSError as e:
+         die("cannot run git: %s" % e)
+     if r.returncode != 0:
