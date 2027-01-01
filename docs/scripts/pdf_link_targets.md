@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2027-01-01 |
-| Last modified | 2027-01-01T03:00:00Z (revision 2: PR 196 round 3: fail-closed stream, filter and action rules; scheme matching; README reachability); 2027-01-01T02:15:00Z |
+| Last modified | 2027-01-01T14:30:00Z (revision 3: PR 196 round 5: a skipped binary body is still refused when it holds an object or an action; ObjStm detection ignores comments and honours /First); 2027-01-01T03:00:00Z (revision 2: PR 196 round 3: fail-closed stream, filter and action rules; scheme matching; README reachability); 2027-01-01T02:15:00Z |
 | Status | active |
 
 ## Table of contents
@@ -60,7 +60,8 @@ the gate that uses it. Measured on the 15 PDFs committed in this repository: all
   (`FILE:`, ` file:` and `fi<TAB>le:` are all `file:`).
 - Limits, stated not hidden: no cross-reference walk (an object no xref entry reaches is still read), no predictor
   decoding, and a PDF that hides a link in a construct not named above is outside what this reader claims to see.
-- Hostile forms (R3-2): an object the file body never reaches, a predictor-encoded stream and an Object Stream in an incremental update outside the tail can hide a link from this reader. It guards the PDFs pandoc + WeasyPrint write; it is not a PDF validator.
+- Binary payloads (R4-1): a Flate stream with `/Subtype /Image|Type1C|CIDFontType0C|OpenType`, `/Length1-3` or `/Alternate` is decoded but not searched for `/JS`-style chance words. It is never skipped when it is a `/Type /ObjStm`, has `/First`, or names `/ObjStm` anywhere except inside a comment (a `%` comment cannot hide or fake a marker). Every skipped body (Flate payload or image-filter body) is still refused (BLIND) when it holds `endobj`, `N G obj`, or one of `/URI /Launch /GoToR /JavaScript /SubmitForm /ImportData` (after `#xx` decoding). `/JS`, `/XFA` and `/Base` stay allowed in binary bodies because they occur there by chance. 12 hostile fixtures from the round-4 review (no-type image, `/Length1` object streams, comment-wrapped type, fake image stream wrapped around a real object, and no-`endobj` variants) are each listed or BLIND; `tests/test_pdf_no_file_links.sh` section 2d.
+- Hostile forms remain possible (R3-2, still honest after R4-1): an object the file body never reaches, a predictor-encoded stream and an Object Stream in an incremental update outside the tail can hide a link from this reader. It guards the PDFs pandoc + WeasyPrint write; it is not a PDF validator.
 - Action words are searched in the file body with stream bodies removed, in plain (unfiltered) stream bodies, and in decoded Flate bodies; compressed bytes are never searched, because they contain `/JS ` by chance (R3-1).
 - The reader never writes.
 

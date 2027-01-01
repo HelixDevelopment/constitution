@@ -20,7 +20,9 @@ Blind:   a PDF is refused (exit 2, never "no targets") unless ALL of these hold:
          Action words inside a string literal (a URL that contains "/Launch") are not actions and are not refused.
          A truncated, header-only or encrypted file therefore never reads as "no file: link".
          Binary payloads (a Flate image, font file or ICC profile: /Subtype /Image, /Length1-3, /Alternate) must still
-         decode but their bytes are not searched for action words; a /Type /ObjStm is always searched.
+         decode but their bytes are not searched for action words; a /Type /ObjStm (or any stream with /First, or a marker
+         written inside a comment) is always searched.  A skipped body (image-filter or binary Flate) that holds
+         `endobj`, `N G obj` or /URI /Launch /GoToR /JavaScript /SubmitForm /ImportData is refused (R4-1).
          HONEST LIMIT (R3-2): "cannot fully decode" covers the forms listed above only.  A hostile PDF can still
          hide a link from this reader (an object the file body never reaches, a predictor-encoded stream, an
          Object Stream in an incremental update outside the tail, a name built from a form this scan does not
@@ -37,12 +39,12 @@ import re
 import sys
 import zlib
 
-_LIT = re.compile(rb"/URI\s*\(((?:\\.|[^\\)])*)\)", re.S)
+_LIT = re.compile(rb"/URI\s*\(((?:\\.|[^\\)])*)\)", re.DOTALL)
 _HEX = re.compile(rb"/URI\s*<([0-9A-Fa-f\s]*)>")
 _PAGE = re.compile(rb"/Type\s*/Page\b")
 _KEYWORD = re.compile(rb">>\s*stream(?![A-Za-z0-9])")
-_STREAM = re.compile(rb">>\s*stream(?:\r\n|\n)(.*?)endstream", re.S)
-_STR = re.compile(rb"\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]*>", re.S)
+_STREAM = re.compile(rb">>\s*stream(?:\r\n|\n)(.*?)endstream", re.DOTALL)
+_STR = re.compile(rb"\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]*>", re.DOTALL)
 _NAME = re.compile(rb"/[^\x00\t\n\f\r /<>\[\]()%{}]+")
 _DANGER = re.compile(rb"/(?:Launch|GoToR|JavaScript|JS|XFA|Base)(?![A-Za-z0-9_])")
 _URI_REF = re.compile(rb"/URI\s+\d+\s+\d+\s+R\b")
@@ -52,6 +54,12 @@ _IMG_FILTERS = {"DCTDecode", "JPXDecode", "CCITTFaxDecode", "JBIG2Decode"}
 # bytes are not PDF syntax and hold `/JS ` by chance.  A stream that says /Type /ObjStm is always scanned.
 _BINARY = re.compile(rb"/Subtype\s*/(?:Image|Type1C|CIDFontType0C|OpenType)\b|/Length[123]\b|/Alternate\b")
 _OBJSTM = re.compile(rb"/Type\s*/ObjStm\b")
+_COMMENT = re.compile(rb"%[^\r\n]*")
+# A body the reader skips (binary payload) is still refused when it holds the markers of an object or of an action
+# that a viewer could read: `endobj`, `N G obj`, or one of the action words that carry a target or a program
+# (/JS and /Base are left out: they appear in binary data by chance, and /S /JavaScript names the full word).
+_HIDDEN_OBJ = re.compile(rb"\bendobj\b|\b\d+\s+\d+\s+obj\b")
+_HIDDEN_ACT = re.compile(rb"/(?:URI|Launch|GoToR|JavaScript|SubmitForm|ImportData)(?![A-Za-z0-9_])")
 _SCHEME_SKIP = " \t\r\n\f\x00"
 
 
@@ -70,7 +78,7 @@ def _norm(blob):
 
 def _unescape(b):
     out = re.sub(rb"\\([0-7]{1,3})", lambda m: bytes([int(m.group(1), 8) & 255]), b)
-    return re.sub(rb"\\(.)", rb"\1", out, flags=re.S)
+    return re.sub(rb"\\(.)", rb"\1", out, flags=re.DOTALL)
 
 
 def _targets(blob):
@@ -96,12 +104,19 @@ def _check_blob(blob):
         raise Blind("unreadable: a /URI hidden by a #xx name escape")
 
 
+def _check_skipped(body):
+    """Refuse a skipped (binary) body that holds an object or an action a viewer could follow."""
+    if _HIDDEN_OBJ.search(body) or _HIDDEN_ACT.search(_norm(body)):
+        raise Blind("unreadable: a skipped binary stream body holds an object or an action (hidden in a fake image or font)")
+
+
 def _decode(data, m):
     """(bytes, decoded) of one stream match: the decoded bytes of a single Flate stream, or the body itself
     with decoded=False for a stream without /Filter (its body is plain text and is scanned for actions);
     (None, False) for an image-filter stream (binary, never scanned); Blind on anything else."""
     start = data.rfind(b"obj", 0, m.start())
     hdr = _norm(data[max(start, 0):m.start() + 2])
+    hdr_nc = _COMMENT.sub(b"", hdr)  # a marker that only exists inside a comment is not a marker (R4-1)
     fm = _FILTER.search(hdr)
     if fm is None:
         if b"/Filter" in hdr:
@@ -116,14 +131,20 @@ def _decode(data, m):
             raise Blind(f"unreadable: a FlateDecode stream does not decode ({e})")
         if not d.eof or d.unused_data.strip(b"\r\n \t\x00"):
             raise Blind("unreadable: a FlateDecode stream is truncated or has trailing bytes")
-        return (None if _BINARY.search(hdr) and not _OBJSTM.search(hdr) else out), True
+        objstm = _OBJSTM.search(hdr) or _OBJSTM.search(hdr_nc) or re.search(rb"/First\b", hdr)
+        if _BINARY.search(hdr_nc) and not objstm:
+            _check_skipped(out)
+            return None, True
+        return out, True
     if names and set(names) <= _IMG_FILTERS and re.search(rb"/Subtype\s*/Image\b", hdr):
+        _check_skipped(m.group(1))
         return None, False
     raise Blind("unreadable: unsupported stream filter (" + "+".join(names) + "); only one FlateDecode is read")
 
 
 def targets(path):
-    data = open(path, "rb").read()
+    with open(path, "rb") as fh:
+        data = fh.read()
     if not data.startswith(b"%PDF-"):
         raise Blind("not a PDF (no %PDF- header)")
     tail = data[-1024:]

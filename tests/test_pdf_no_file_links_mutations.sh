@@ -6,7 +6,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           scripts/testing/export_docs_formats.sh in a SCRATCH copy and re-runs tests/test_pdf_no_file_links.sh
 #           from that copy; the test MUST FAIL for each (a surviving mutant = a leg that guards nothing).
 #           A control run of the unmutated copy must PASS first, so a broken scratch tree cannot fake a kill.
-# Usage:    bash tests/test_pdf_no_file_links_mutations.sh      (about 53 runs of the test; heavy tier)
+# Usage:    bash tests/test_pdf_no_file_links_mutations.sh      (about 65 runs of the test; heavy tier)
 # Exit:     0 every mutant killed, control green | 1 a mutant survived, a mutation did not apply, or control failed.
 # Side effects: one temp dir (removed on exit); the repository is never modified.  Needs pandoc + weasyprint on PATH
 #           (absent => SKIP, exit 0, printed loudly: nothing was verified).
@@ -122,7 +122,22 @@ mutate M47 $RD 'if not d.eof or d.unused_data.strip(b"\r\n \t\x00"):' 'if not d.
 mutate M48 $RD '_check_blob(_STREAM.sub(b">> stream endstream", data))' '_check_blob(data)' "compressed stream bytes scanned for action words: false BLIND (R3-1)"
 mutate M49 $RD '        return m.group(1), False' '        return None, False' "an unfiltered stream body is not scanned for actions (R3-1)"
 mutate M50 $RB 'h = re.sub(r"[\t\r\n]", "", href).strip()' 'h = href.strip()' "tab/CR/LF inside an href not ignored: dead https link (R3-5)"
-mutate M51 $RD '(None if _BINARY.search(hdr) and not _OBJSTM.search(hdr) else out)' 'out' "decoded image/font payload scanned for action words: false BLIND (stress finding)"
-mutate M52 $RD '_BINARY.search(hdr) and not _OBJSTM.search(hdr)' '_BINARY.search(hdr)' "an /ObjStm that also claims /Subtype /Image is skipped (hides actions)"
+mutate M51 $RD 'if _BINARY.search(hdr_nc) and not objstm:' 'if False:' "decoded image/font payload scanned for action words: false BLIND (stress finding)"
+mutate M52 $RD 'if _BINARY.search(hdr_nc) and not objstm:' 'if _BINARY.search(hdr_nc):' "an /ObjStm that also claims /Subtype /Image is skipped (hides actions)"
+# --- round 5 (PR 196): R4-1 hostile stream forms, R4-3 reviewer mutants RV2/RV4/RV5/RV8/RV9/RV10 replayed
+mutate M53 $RD '|OpenType)\b|/Length[123]\b|/Alternate\b")' '|OpenType|XML)\b|/Length[123]\b|/Alternate\b")' "skip list widened to /Subtype /XML (RV2)"
+mutate M54 $RD '|OpenType)\b|/Length[123]\b|/Alternate\b")' '|OpenType)\b|/Length[123]\b")' "/Alternate payloads (ICC) no longer skipped: false BLIND (RV4)"
+mutate M55 $RD '        if decoded:  # a plain body' '        if True:  # a plain body' "plain-body targets counted twice (RV5)"
+mutate M56 $RD 'hdr = _norm(data[max(start, 0):m.start() + 2])' 'hdr = _norm(data[max(start - 400, 0):m.start() + 2])' "stream header window leaks into the previous object (RV8)"
+mutate M57 $RB 'h = re.sub(r"[\t\r\n]", "", href).strip()' 'h = re.sub(r"[\t\n]", "", href).strip()' "a CR inside an href is not stripped (RV9)"
+mutate M58 $RD '|Image|Type1C|CIDFontType0C|OpenType)\b|/Length[123]\b|/Alternate\b")' '|Image)\b|/Length[123]\b|/Alternate\b")' "font subtypes no longer skipped: false BLIND (RV10)"
+mutate M59 $RD 'objstm = _OBJSTM.search(hdr) or _OBJSTM.search(hdr_nc) or re.search(rb"/First\b", hdr)' 'objstm = _OBJSTM.search(hdr)' "ObjStm marker only read from the raw header, /First ignored (R4-1)"
+mutate M60 $RD 'if _BINARY.search(hdr_nc) and not objstm:' 'if _BINARY.search(hdr) and not objstm:' "binary marker read from a comment skips the stream (R4-1 comment_marker)"
+mutate M61 $RD '            _check_skipped(out)
+            return None, True' '            return None, True' "a skipped Flate body is not checked for hidden actions (R4-1)"
+mutate M62 $RD '        _check_skipped(m.group(1))
+        return None, False' '        return None, False' "a fake image-filter body is not checked for hidden objects (R4-1 wrap_*)"
+mutate M63 $RD 'if _HIDDEN_OBJ.search(body) or _HIDDEN_ACT.search(_norm(body)):' 'if _HIDDEN_ACT.search(_norm(body)):' "the endobj / N G obj marker is not refused in a skipped body (R4-1 wrap_jsonly)"
+mutate M64 $RD 'if _HIDDEN_OBJ.search(body) or _HIDDEN_ACT.search(_norm(body)):' 'if _HIDDEN_OBJ.search(body):' "the action-word check on a skipped body is gone (R4-1 bad_flate_font_hidden)"
 echo "killed=$killed survived=$survived broken=$broken"
 [ "$survived" -eq 0 ] && [ "$broken" -eq 0 ]

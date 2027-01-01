@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2027-01-01 |
-| Last modified | 2027-01-01T03:00:00Z (revision 2: PR 196 round 3: attribute values unescaped once only; README reachability); 2027-01-01T02:15:00Z |
+| Last modified | 2027-01-01T14:30:00Z (revision 3: PR 196 round 5: lint-only edits (regex flag names, one startswith), no behaviour change; the CR/tab-in-scheme case from the round-4 review is now covered by tests/test_pdf_no_file_links.sh); 2027-01-01T03:00:00Z (revision 2: PR 196 round 3: attribute values unescaped once only; README reachability); 2027-01-01T02:15:00Z |
 | Status | active |
 
 ## Table of contents

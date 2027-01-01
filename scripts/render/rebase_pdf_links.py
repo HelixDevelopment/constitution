@@ -22,6 +22,7 @@ Rules:   fragment-only links (#x) are kept; links with a scheme other than file 
          Exit 0 ok, 2 bad usage or invalid base.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form git_env_class_census.py detects via AST
     _ge_os.environ.pop(_ge_v, None)
 import html  # escape only: html.parser has already unescaped every attribute value once
@@ -72,7 +73,7 @@ def base_from_remote(url):
     """Repository blob base for a remote URL, or None. A remote carrying userinfo (user:token@host) yields
     NO base: the base is printed into every PDF, so credentials must never reach it."""
     cand = None
-    if re.match(r"^https?://", url, re.I):
+    if re.match(r"^https?://", url, re.IGNORECASE):
         if not url.lower().startswith("https://"):
             return None
         try:
@@ -114,7 +115,7 @@ def resolve(href, rel_dir, base):
         return href
     if _SCHEME.match(h):
         return None if h.lower().startswith("file:") else href
-    if base is None or h.startswith("/") or h.startswith("//"):
+    if base is None or h.startswith("/"):
         return None
     path, sep, frag = h.partition("#")
     path, _, query = path.partition("?")

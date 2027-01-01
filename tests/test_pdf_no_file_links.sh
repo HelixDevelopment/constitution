@@ -174,7 +174,7 @@ w("bad_plain_launch", obj(b"", b"<</S/Action/K /Laun#63h (x)>>"))
 w("bad_flate_trailing", obj(b"/Filter/FlateDecode", z + b"junkjunk"))
 w("bad_noheader", obj(b"/Filter/FlateDecode", z), head=HEAD[len(b"%PDF-1.4\n"):])
 # R3-1 (stress finding): a Flate IMAGE or FONT payload is binary; its decoded bytes hold `/JS ` by chance and are not scanned
-w("ok_flate_image_js", obj(b"/Subtype/Image/Filter/FlateDecode/Width 1/Height 1", zlib.compress(b"\x00\x01 /JS \x02 /Launch \x03 /Base ")))
+w("ok_flate_image_js", obj(b"/Subtype/Image/Filter/FlateDecode/Width 1/Height 1", zlib.compress(b"\x00\x01 /JS \x02 /XFA \x03 /Base ")))   # /Launch /URI are NOT chance bytes (2^-56): a skipped body holding one is refused, see 2d
 w("ok_flate_font_js", obj(b"/Length1 10/Filter/FlateDecode", zlib.compress(b"\x00\x01 /JS \x02 /XFA ")))
 w("bad_objstm_as_image", obj(b"/Type/ObjStm/Subtype/Image/Filter/FlateDecode", zlib.compress(b"<</S/Action/K /JS (x)>>")))
 w("bad_uri_indirect", b"5 0 obj\n<</S/URI/URI 7 0 R>>\nendobj\n7 0 obj\n(file:///indirect.md)\nendobj\n")
@@ -201,6 +201,90 @@ for n in bad_trunc bad_adler bad_garbage bad_asciihex bad_ascii85 bad_runlength 
     bash "$G" "$fx/$n.pdf" >/dev/null 2>&1; grc=$?
     [ "$grc" -eq 2 ] && pass "gate BLIND (2) on $n" || bad "gate on $n: rc=$grc (want 2, a skipped stream must never PASS)"
 done
+
+# --- 2d. R4-1: hostile stream forms that hid a link or action from the round-3 reader ---------------------------
+# Every fixture below is listed (the file: target is printed) or BLIND (2).  A launch / JavaScript action can never be
+# listed, so those must be BLIND.  Generated here from the reviewer's generator (PR 196 round 4); no binary blobs committed.
+python3 -I - "$tmp/hx" <<'PY'
+import os, sys, zlib
+d = sys.argv[1]; os.makedirs(d)
+def build(name, hdr, uri=b"/URI(file:///etc/passwd)", act=b"/S/URI"):
+    inner = b"<</Type/Annot/Subtype/Link/Rect[0 0 100 100]/Border[0 0 0]/A<<" + act + uri + b">>>>"
+    body = b"5 0 " + inner
+    o = {}; out = b"%PDF-1.5\n"
+    def add(n, b):
+        nonlocal out
+        o[n] = len(out); out += b"%d 0 obj\n" % n + b + b"\nendobj\n"
+    add(1, b"<</Type/Catalog/Pages 2 0 R>>"); add(2, b"<</Type/Pages/Kids[3 0 R]/Count 1>>")
+    add(3, b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Annots[5 0 R]>>")
+    z = zlib.compress(body)
+    add(4, b"<<" + hdr + b"/N 1/First 4/Filter/FlateDecode/Length %d>>\nstream\n" % len(z) + z + b"\nendstream")
+    o[6] = len(out)
+    rows = b"\0\0\0\xff" + b"".join(b"\1" + o[i].to_bytes(2, "big") + b"\0" for i in (1, 2, 3, 4)) + b"\2\0\4\0" + b"\1" + o[6].to_bytes(2, "big") + b"\0"
+    zx = zlib.compress(rows)
+    out += b"6 0 obj\n<</Type/XRef/Size 7/W[1 2 1]/Root 1 0 R/Filter/FlateDecode/Length %d>>\nstream\n" % len(zx) + zx + b"\nendstream\nendobj\nstartxref\n%d\n%%%%EOF\n" % o[6]
+    open(os.path.join(d, name + ".pdf"), "wb").write(out)
+build("ctl_objstm", b"/Type/ObjStm")
+build("notype_image", b"/Subtype/Image")
+build("notype_len1", b"/Length1 9")
+build("comment_type_image", b"/Type%x\n/ObjStm/Subtype/Image")
+build("comment_type_len1", b"/Type%x\n/ObjStm/Length1 9")
+build("comment_marker", b"/Type%x\n/ObjStm%/Alternate \n")
+build("launch_len1", b"/Type%x\n/ObjStm/Length1 9", b"/F(/bin/sh)", b"/S/Launch")
+build("js_len1", b"/Type%x\n/ObjStm/Length1 9", b"/JS(app.alert\\(1\\))", b"/S/JavaScript")
+build("plainctl_comment_nomarker", b"/Type%x\n/ObjStm")
+def wrap(name, act, endobj=True, wrapper=b"/S/"):
+    out = b"%PDF-1.4\n"; o = {}
+    def add(n, b):
+        nonlocal out
+        o[n] = len(out); out += b"%d 0 obj\n" % n + b + (b"\nendobj\n" if endobj or n != 5 else b"\n")
+    add(1, b"<</Type/Catalog/Pages 2 0 R>>"); add(2, b"<</Type/Pages/Kids[3 0 R]/Count 1>>"); add(3, b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Annots[5 0 R]>>")
+    out += b"%obj<</Subtype/Image/Filter/DCTDecode>>stream\n"
+    add(5, b"<</Type/Annot/Subtype/Link/Rect[0 0 100 100]/A<<" + act + b">>>>")
+    out += b"%endstream\n"; x = len(out)
+    out += b"xref\n0 6\n0000000000 65535 f \n" + b"".join((b"%010d 00000 n \n" % o[i] if i in o else b"0000000000 65535 f \n") for i in range(1, 6)) + b"trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % x
+    open(os.path.join(d, name + ".pdf"), "wb").write(out)
+wrap("wrap_uri_obf", b"/S/URI/U#52I(file:///etc/passwd)"); wrap("wrap_launch", b"/S/Launch/F(/bin/sh)"); wrap("wrap_js", b"/S/JavaScript/JS(app.alert\\(1\\))")
+wrap("wrap_jsonly", b"/S/Action/K /JS (x)")   # no action word the body check knows: only the `endobj` / `N G obj` marker refuses it
+wrap("wrap_noendobj", b"/S/Launch/F(/bin/sh)", endobj=False)   # no `endobj` for the hidden object: the action word still refuses it
+# R4-3 control / mutant-killing fixtures (RV2, RV4, RV5, RV8, RV10)
+HEAD = b"%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 10 10]>>\nendobj\n"
+TAIL = b"trailer\n<</Root 1 0 R>>\nstartxref\n0\n%%EOF\n"
+def w(name, body):
+    open(os.path.join(d, name + ".pdf"), "wb").write(HEAD + body + TAIL)
+def obj(dictx, data):
+    return b"9 0 obj\n<<" + dictx + b"/Length " + str(len(data)).encode() + b">>\nstream\n" + data + b"\nendstream\nendobj\n"
+noise = b"\x00\x01 /JS \x02 /XFA \x03 /Base "
+w("ok_alternate", obj(b"/Alternate/DeviceRGB/Filter/FlateDecode", zlib.compress(noise)))            # RV4
+for n, st in (("type1c", b"Type1C"), ("cidfont0c", b"CIDFontType0C"), ("opentype", b"OpenType")):   # RV10
+    w("ok_font_" + n, obj(b"/Subtype/" + st + b"/Filter/FlateDecode", zlib.compress(noise)))
+w("bad_flate_font_hidden", obj(b"/Subtype/Type1C/Filter/FlateDecode", zlib.compress(b"<</S/Launch/F(x)>>")))   # no obj marker: only the action-word check refuses it
+w("bad_xml_subtype", obj(b"/Subtype/XML/Filter/FlateDecode", zlib.compress(b"<</S/Action/K /JS (x)>>")))   # RV2: the skip list must not widen
+w("ok_plain_once", obj(b"", b"<</S/URI/URI (file:///once.md)>>"))                                    # RV5: listed exactly once
+# RV8: an image stream precedes a plain stream; the header window must not leak into the previous object
+w("bad_plain_after_image", obj(b"/Subtype/Image/Filter/DCTDecode", b"\xff\xd8x\xff\xd9") + obj(b"", b"<</S/Action/K /Launch (x)>>"))
+PY
+hx="$tmp/hx"
+for n in ctl_objstm notype_image notype_len1 comment_type_image comment_type_len1 comment_marker plainctl_comment_nomarker wrap_uri_obf; do
+    rc="$(rr --scheme file "$hx/$n.pdf")"
+    [ "$n" = wrap_uri_obf ] && strict=0 || strict=1    # an object stream the reader can read must be LISTED, not merely refused
+    if { grep -q $'\tfile:///etc/passwd$' "$tmp/rr.out" && [ "$rc" -eq 0 ]; } || { [ "$strict" -eq 0 ] && [ "$rc" -eq 2 ]; }; then pass "R4-1 hostile fixture $n: the file: link is listed or the reader is BLIND (rc=$rc)"; else bad "R4-1 hostile fixture $n hid its file: link (rc=$rc out=$(head -c 80 "$tmp/rr.out"))"; fi
+    bash "$G" "$hx/$n.pdf" >/dev/null 2>&1; grc=$?
+    [ "$grc" -eq 1 ] || [ "$grc" -eq 2 ] && pass "R4-1 gate does not PASS $n (rc=$grc)" || bad "R4-1 gate PASSed the hostile fixture $n"
+done
+for n in launch_len1 js_len1 wrap_launch wrap_js wrap_jsonly wrap_noendobj bad_flate_font_hidden bad_xml_subtype bad_plain_after_image; do
+    rc="$(rr --scheme file "$hx/$n.pdf")"; bash "$G" "$hx/$n.pdf" >/dev/null 2>&1; grc=$?
+    [ "$rc" -eq 2 ] && [ "$grc" -eq 2 ] && pass "R4-1 $n: reader and gate BLIND (2), an action is never skipped" || bad "R4-1 $n not BLIND (reader=$rc gate=$grc)"
+done
+rc="$(rr --scheme file "$hx/ctl_objstm.pdf")"; [ "$rc" -eq 0 ] && grep -q $'\tfile:///etc/passwd$' "$tmp/rr.out" && pass "R4-1 control: a plain /Type /ObjStm is read and its file: link listed" || bad "R4-1 control ObjStm not listed (rc=$rc)"
+for n in ok_alternate ok_font_type1c ok_font_cidfont0c ok_font_opentype; do
+    rc="$(rr "$hx/$n.pdf")"; [ "$rc" -eq 0 ] && pass "R4-1 golden-FALSE: binary payload $n (chance /JS /XFA /Base) reads, no false BLIND" || bad "R4-1 $n false BLIND (rc=$rc): $(cat "$tmp/rr.err")"
+done
+rc="$(rr --scheme file "$hx/ok_plain_once.pdf")"; [ "$rc" -eq 0 ] && [ "$(wc -l <"$tmp/rr.out")" -eq 1 ] && pass "R4-3 a plain stream target is listed exactly once (not double counted)" || bad "plain stream target count: $(wc -l <"$tmp/rr.out") (want 1)"
+# R4-3 (RV9): a CR written as a character reference inside the scheme is stripped like a raw CR
+printf '<a href="fi&#13;le:///x.md">c</a> <a href="f&#9;ile:///t.md">t</a>\n' >"$tmp/cr.html"
+out="$(python3 -I "$R/rebase_pdf_links.py" --dir . --base "$B" "$tmp/cr.html")"
+case "$out" in *'file:'*|*'x.md'*|*'t.md'*) bad "entity-encoded CR/tab inside a file: scheme survived: $out";; *) pass "fi&#13;le:// and f&#9;ile:// lose their href (R4-3)";; esac
 
 # --- 2. reader control needles ----------------------------------------------
 if ! command -v pandoc >/dev/null 2>&1 || ! command -v weasyprint >/dev/null 2>&1; then
