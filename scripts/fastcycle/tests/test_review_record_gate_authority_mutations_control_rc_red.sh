@@ -16,8 +16,16 @@
 #   CR4  control case: a differing status is still reported (a kill still works).
 #   CR5  the runner's main loop checks run_suites' exit status (the command
 #        substitution would otherwise swallow the refusal).
+#   CR6  a ZERO-BYTE control.rc is refused like a missing one.
+#   CR7  a control.rc that lacks a suite's line is refused (no bogus KILLED).
+#   CR8  END TO END: the real runner, stand-in suites, a control.rc that
+#        vanishes mid-suite during one mutation -> the runner exits 2 and
+#        logs the refusal (kills: main-loop exit 2 dropped, the status check
+#        replaced by a constant false).
+#   CR9  END TO END control: with the ledger intact the same runner exits 1
+#        with SURVIVED (stand-ins never differ), not 2.
 # The function under test is extracted verbatim from the live runner; the runner
-# itself is never executed here (it takes ~50 minutes).
+# itself is never executed here (it takes about 15 minutes, 914 s measured).
 # Exit: 0 all ok, 1 a case failed, 2 setup error.
 # =============================================================================
 # Inputs: the runner test_review_record_gate_authority_mutations.sh beside this file (its run_suites function is extracted, not executed).
@@ -64,6 +72,49 @@ else bad "CR4 rc $rc out: $out"; fi
 
 if grep -A2 'KILLER=\$(run_suites' "$RUNNER" | grep -q 'rc=\$?\|\$? -ne 0\|\$? -ge'; then ok "CR5 main loop checks run_suites status"
 else bad "CR5 main loop ignores run_suites status"; fi
+
+mkdir -p "$W/s_zero"; : > "$W/s_zero/control.rc"
+out=$(drive "$W/s_zero" 2>"$W/err6"); rc=$?
+if [ "$rc" -ne 0 ] && [ -z "$out" ] && grep -q "control.rc missing or empty" "$W/err6"; then ok "CR6 zero-byte control.rc refused by the ledger check itself (rc $rc)"
+else bad "CR6 zero-byte control.rc not refused (rc $rc, out: $out)"; fi
+
+mkdir -p "$W/s_lack"; echo "other.sh 0" > "$W/s_lack/control.rc"
+out=$(drive "$W/s_lack" 2>"$W/err7"); rc=$?
+if [ "$rc" -ne 0 ] && [ -z "$out" ] && grep -q 'no control status' "$W/err7"; then ok "CR7 control.rc without the suite's line refused (rc $rc)"
+else bad "CR7 not refused (rc $rc, out: $out, stderr: $(head -c 200 "$W/err7"))"; fi
+
+# CR8/CR9: the real runner in a scratch tree of stand-in suites.
+FC=$(cd "$HERE/.." && pwd)
+for f in "$FC/review/review_record.py" "$HERE/lib/review_record_genuine.sh"; do
+  [ -f "$f" ] || { echo "setup: missing $f" >&2; exit 2; }
+done
+mkdir -p "$W/fc/review" "$W/fc/tests/lib" "$W/fc/tests/fixtures" "$W/tmp"
+cp "$FC/review/review_record.py" "$W/fc/review/"
+cp "$RUNNER" "$W/fc/tests/test_review_record_gate_authority_mutations.sh"
+cp "$HERE/lib/review_record_genuine.sh" "$W/fc/tests/lib/"
+cp -r "$HERE/fixtures/review_record" "$HERE/fixtures/review_record_finding_layer" "$W/fc/tests/fixtures/"
+SUITES_LIST=$(sed -n 's/^SUITES="\(.*\)"$/\1/p' "$RUNNER")
+FIRST=$(echo "$SUITES_LIST" | awk '{print $1}')
+[ -n "$FIRST" ] || { echo "setup: cannot read SUITES" >&2; exit 2; }
+cat > "$W/standin.tmpl" <<'EOT'
+#!/bin/bash
+# stand-in for __NAME__; FAKE_VANISH=1 makes the FIRST suite delete the control ledger when run in a mutant mirror
+h=$(cd "$(dirname "$0")/.." && pwd)
+case "$(basename "$h")" in
+  m_*) if [ "${FAKE_VANISH:-}" = 1 ] && [ "__NAME__" = "__FIRST__" ]; then rm -f "$(dirname "$h")/control.rc"; fi ;;
+esac
+exit 0
+EOT
+for s in $SUITES_LIST; do
+  sed -e "s/__NAME__/$s/g" -e "s/__FIRST__/$FIRST/g" "$W/standin.tmpl" > "$W/fc/tests/$s"
+done
+RN="$W/fc/tests/test_review_record_gate_authority_mutations.sh"
+e8=$(FAKE_VANISH=1 TMPDIR="$W/tmp" bash "$RN" R7-M1 2>&1); r8=$?
+if [ "$r8" -eq 2 ] && printf '%s\n' "$e8" | grep -q 'ERROR (run_suites refused' && ! printf '%s\n' "$e8" | grep -q 'KILLED by'; then ok "CR8 vanished control ledger mid-run: runner exits 2, refusal logged, no bogus kill"
+else bad "CR8 rc $r8: $(printf '%s\n' "$e8" | tail -4 | tr '\n' '|')"; fi
+e9=$(TMPDIR="$W/tmp" bash "$RN" R7-M1 2>&1); r9=$?
+if [ "$r9" -eq 1 ] && printf '%s\n' "$e9" | grep -q 'SURVIVED every suite'; then ok "CR9 control: intact ledger -> SURVIVED, exit 1 (not 2)"
+else bad "CR9 rc $r9: $(printf '%s\n' "$e9" | tail -4 | tr '\n' '|')"; fi
 
 [ "$FAIL" -eq 0 ] && { echo "== all ok =="; exit 0; }
 echo "== FAILED =="; exit 1

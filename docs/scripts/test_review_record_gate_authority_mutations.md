@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2027-01-01T13:00:00Z |
+| Last modified | 2027-01-01T14:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -60,7 +60,7 @@ filtering is not offered.
 | --- | --- |
 | `0` | Control GREEN and every mutant KILLED. |
 | `1` | A mutant SURVIVED, a mutation's anchor text did not match exactly once (ERROR), or the control mirror was not green. |
-| `2` | Scratch dir unusable, or `run_suites` refused because `control.rc` was missing or empty (guarded by `test_review_record_gate_authority_mutations_control_rc_red.sh`). |
+| `2` | Scratch dir unusable, or `run_suites` refused because `control.rc` was missing, empty or lacked a suite line (guarded by `test_review_record_gate_authority_mutations_control_rc_red.sh`). |
 | `77` | Every mutant was killed, but the control skipped proof legs (`CONTROL_SKIP` named, `SKIP reason=control_proof_legs_skipped`): SKIP, never PASS. |
 
 The `77` row is load-bearing: a 77 from a *mutant* run is NOT a kill (that is exactly the R2-F3 defect

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2027-01-01 |
-| Last modified | 2027-01-01T13:00:00Z |
+| Last modified | 2027-01-01T14:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -54,10 +54,17 @@ bash scripts/fastcycle/tests/test_review_record_gate_authority_mutations_control
   reported as a kill, so the refusal is not a blanket failure.
 - CR5: the main loop captures `run_suites` status (`KILLER=$(...); rc=$?`), because a command substitution would
   otherwise swallow the refusal. This case is a text check of the loop, not an execution of it.
+- CR6/CR7: a zero-byte `control.rc` is refused by the ledger check itself (message `control.rc missing or empty`), and a
+  `control.rc` that lacks the suite's line is refused with `no control status for <suite>` instead of reading an empty
+  status (a vanished ledger mid-suite would otherwise log a bogus KILLED).
+- CR8/CR9: end to end. The real runner is copied into a scratch tree whose suites are stand-ins; in CR8 the first suite
+  deletes `control.rc` while a mutant runs, so the runner must exit 2 and log the refusal with no KILLED line; CR9 is the
+  control (ledger intact, stand-ins never differ: SURVIVED, exit 1). These kill the mutations `[ ! -s` to `[ ! -e`, the
+  main loop's `exit 2` dropped, and its status check replaced by `if false`.
 
 ## Edge cases
 
-- An empty (zero-byte) `control.rc` is also refused: it carries no suite statuses.
+- An empty (zero-byte) `control.rc` is also refused (CR6): it carries no suite statuses.
 - The scratch directory is removed on exit and is created under `TMPDIR`.
 
 ## Related scripts

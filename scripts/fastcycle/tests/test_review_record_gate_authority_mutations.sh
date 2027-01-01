@@ -114,6 +114,7 @@ run_suites() { # run_suites DIR -> prints "suite (rc N, control M)" of the first
   for t in $SUITES; do
     timeout 300 bash "$1/tests/$t" >"$1/$t.log" 2>&1; rc=$?
     want=$(awk -v t="$t" '$1==t {print $2}' "$S/control.rc")
+    [ -n "$want" ] || { echo "run_suites: no control status for $t" >&2; return 2; }
     if [ "$rc" != "$want" ]; then
       echo "$t (rc $rc, control $want)"
       return 0
@@ -230,7 +231,7 @@ while IFS="$(printf '\t')" read -r id old new; do
   fi
   KILLER=$(run_suites "$m"); rc=$?
   if [ "$rc" -ne 0 ]; then
-    echo "NOT ok $id ERROR (run_suites refused, rc $rc: control.rc missing -- not a kill)"
+    echo "NOT ok $id ERROR (run_suites refused, rc $rc: the control ledger is missing, empty or lacks a suite -- see the run_suites message above; not a kill)"
     exit 2
   fi
   if [ -n "$KILLER" ]; then
