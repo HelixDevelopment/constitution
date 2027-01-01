@@ -179,3 +179,6 @@ CON-652	scripts/full_suite/run_full_suite.py	scripts/custody/guards/con652_full_
 CON-673	scripts/gates/cm_closure.sh	scripts/custody/guards/con673_gate_env_reads_routed_live.sh	0c27ed16	/tmp/constitution-custody-live/CON-673
 CON-674	scripts/hooks/guard-destructive-paths.py	scripts/custody/guards/con674_destructive_guard_home_guarded_expansion_live.sh	1aabae51	/tmp/constitution-custody-live/CON-674
 CON-675	scripts/hooks/guard-destructive-paths.py	scripts/custody/guards/con675_destructive_guard_stdin_device_live.sh	73599eba	/tmp/constitution-custody-live/CON-675
+CON-450	scripts/fastcycle/tests/check_safepath_census.py	scripts/custody/guards/con450_safepath_census_summary_live.sh	7464676bc	/tmp/constitution-custody-live/CON-450
+CON-171	scripts/codegraph/fk_index_patch.py	scripts/custody/guards/con171_runner_reused_partial_lock_live.sh	85d5e3a0f	/tmp/constitution-custody-live/CON-171
+CON-313	scripts/workable-items/cmd/workable-items/crud.go	scripts/custody/guards/con313_engine_created_at_preserved_live.sh	5da395081	/tmp/constitution-custody-live/CON-313
