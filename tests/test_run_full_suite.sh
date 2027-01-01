@@ -376,6 +376,14 @@ J += [
  (tail_line(-4, "mutant generated gen_shape_ipv4                         TIMEOUT       targeted run -k 'A5': exceeded 600 s"), "ERROR", "unparsed_fail_signal", "summary"),
  (tail_swap("unchanged by the run: yes", "unchanged by the run: NO"), "ERROR", "unparsed_fail_signal", "summary"),
  (tail_line(-4, "RESULT: caught 1 of 2 applied; needle-absent 0 (every one ported: yes); stale 0 (control exit 0, renderer control exit 0)"), "ERROR", "unparsed_fail_signal", "summary"),
+ # round 2 of PR 199 (R2-2): a counter-like summary on the refused mutant line must not decide PASS before the window check
+ (tail_line(-2, "mutant generated gen_shape_ipv4                         SURVIVED      SUMMARY: passed 161 failed 0 skipped 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(2, "mutant generated gen_shape_ipv4                         SURVIVED: passed 161 failed 0 skipped 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(-2, "mutant generated gen_shape_ipv4                         STALE         SUMMARY: passed 161 failed 0 skipped 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(-2, "mutant generated gen_shape_ipv4                         TIMEOUT       SUMMARY: passed 161 failed 0 skipped 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ # round 2 (R2-3): an indented refused line, and a status word later in the line, are still refused
+ (tail_line(-2, "   mutant generated gen_shape_ipv4                      SURVIVED      targeted run"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(-2, "mutant generated gen_shape_ipv4                         CAUGHT        note: targeted run SURVIVED"), "PASS", "", "summary"),
  # golden-TRUE guard: a SURVIVED word outside a mutant-status position does not refuse the real tail
  (tail_line(-4, "note: a mutant that SURVIVED would be listed as SURVIVED above; none did"), "PASS", "", "summary"),
 ]

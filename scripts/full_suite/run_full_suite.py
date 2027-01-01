@@ -4577,6 +4577,12 @@ def judge_exit0(text, kind):
         if k == "summary"
     ]
     fails = sorted({i for i, (k, _x) in enumerate(cls) if k == "failsig"} | rw)
+    # Checked before any summary decides (round 2 of PR 199, R2-2): a refused mutant line that carries a counter-like
+    # `SUMMARY: passed N failed 0` must not let that summary win over the window check.
+    if win and final_success(win[-1]) and _FINAL_CAUGHT.match(win[-1].strip()) and any(
+        _CAUGHT_WIN_BAD.match(e.strip()) for e in win[:-1]
+    ):
+        return "ERROR", "unparsed_fail_signal", "summary", None
     if sums:
         li, linfo, (lv, lr) = sums[-1]
         counts = dict(linfo["counts"])
@@ -4593,8 +4599,6 @@ def judge_exit0(text, kind):
         return lv, lr, "summary", counts
     fin = final_success(win[-1]) if win else None
     if fin is False:
-        return "ERROR", "unparsed_fail_signal", "summary", None
-    if fin and _FINAL_CAUGHT.match(win[-1].strip()) and any(_CAUGHT_WIN_BAD.match(e.strip()) for e in win[:-1]):
         return "ERROR", "unparsed_fail_signal", "summary", None
     if fin and not rw and not any(_CRASH_I.search(e) or _CRASH_K.search(e) or _CRASH_T.search(e) for e in win[:-1]):
         return "PASS", "", "summary", None

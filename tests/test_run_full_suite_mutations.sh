@@ -133,11 +133,14 @@ J14	RESULT: caught\\b|(?:	(?:
 J15	stale 0 \\(control exit 0, renderer	stale 0 \\(control exit [0-9]+, renderer
 J16	renderer control exit 0\\)$",	renderer control exit 0\\)",
 J17	needle-absent [0-9]+ \\(every one ported: yes\\); "\n    r"stale 0 \\(control exit 0, renderer control exit 0\\)$",\n    re.ASCII,\n)	needle-absent \\d+ \\(every one ported: yes\\); "\n    r"stale 0 \\(control exit 0, renderer control exit 0\\)$",\n)
-J18	any(_CAUGHT_WIN_BAD.match(e.strip()) for e in win[:-1]):	False:
+J18	    if win and final_success(win[-1]) and _FINAL_CAUGHT.match(win[-1].strip()) and any(	    if False and any(
 J19	(?:SURVIVED|STALE|TIMEOUT)(?![\\w-])	(?:STALE|TIMEOUT)(?![\\w-])
 J20	(?:SURVIVED|STALE|TIMEOUT)(?![\\w-])	(?:SURVIVED|TIMEOUT)(?![\\w-])
 J21	(?:SURVIVED|STALE|TIMEOUT)(?![\\w-])	(?:SURVIVED|STALE)(?![\\w-])
 J22	|^repository files unchanged by the run: NO(?![\\w-])"	|^repository files unchanged by the run: XX(?![\\w-])"
+J30	    if win and final_success(win[-1]) and _FINAL_CAUGHT.match(win[-1].strip()) and any(	    if not sums and win and final_success(win[-1]) and _FINAL_CAUGHT.match(win[-1].strip()) and any(
+J31	_CAUGHT_WIN_BAD.match(e.strip()) for e in win[:-1]\n    ):	_CAUGHT_WIN_BAD.match(e) for e in win[:-1]\n    ):
+J32	^mutant\\s+\\S+\\s+\\S+\\s+(?:SURVIVED	^mutant\\s+.*(?:SURVIVED
 J23	|^RESULT: caught [0-9]+ of [0-9]+",	|^RESULT: XX [0-9]+ of [0-9]+",
 R1	 and o["runner_hash"] == rhash	
 R2	    if tree_end != tree:\n        out("RESULT: FAIL	    if False:\n        out("RESULT: FAIL
