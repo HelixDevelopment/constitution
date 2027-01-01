@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-06 |
-| Last modified | 2027-01-01T23:30:00Z |
+| Last modified | 2027-01-01T23:59:00Z |
 | Status | active |
 
 ## Table of contents
@@ -105,6 +105,32 @@ of the ref guard):
   pass, ref deleted after the fetch pass, partial fetch FAIL. Normal run 28/0/0 with
   `GIT_OBJECT_DIRECTORY` and `GIT_NAMESPACE` set. R3-2 (no committed test for the
   retry logic) and R3-3 stay follow-ups.
+
+Revision 7 (follow-up to the round-4 review of revision 6, findings R4-1, R4-2, R4-3):
+
+- **A repository with zero refs is valid again (R4-1).** Revision 6 refused any source
+  whose ref count was not above 0, which also refused a repository checked out by SHA
+  (`git init; git fetch <url> <sha>; git checkout --detach FETCH_HEAD`), a repository the
+  revision 5 unit accepted. The source refnames are now enumerated once per try into one
+  list; only a non-zero status of that enumeration is `could not enumerate the real refs`,
+  and the `-gt 0` test is gone.
+- **One list feeds both the count and the missing-ref listing (R4-2).** The second,
+  unchecked enumeration inside `comm -23` is gone, so a failing second listing can no
+  longer turn a partial fetch into a pass.
+- **Honest limit.** An enumeration that returns status 0 and no output cannot be told
+  from a repository with no refs. The unit catches it only when HEAD is a symbolic ref
+  whose target is missing from the list (FAIL `HEAD points at ...`). A detached HEAD with
+  refs and a silently empty listing from the source is not caught.
+- **Committed test (covers R3-2).** `scripts/gates/cm_status_custody_sweep_sandbox_refs_test.sh`
+  (its own guide: `cm_status_custody_sweep_sandbox_refs_test.md`) extracts this unit's
+  sandbox block and runs it against fixture repositories with a `git` shim: normal
+  branches PASS; zero refs PASS; failing enumeration FAIL; truncated enumeration with
+  status 128 FAIL; empty status-0 enumeration beside a symbolic HEAD FAIL; partial fetch
+  FAIL; partial fetch plus a failing second listing FAIL; `show-ref` 128 and 129 FAIL; a
+  ref deleted or added once after the fetch PASS. Replayed on revision 6 it reports two
+  BAD cases (zero refs, second listing); on revision 7 all 11 are as expected.
+- R4-3: the revision 6 sentence above ("no longer pass") was too broad; it applies to the
+  cases listed there, and the zero-ref and empty-enumeration behaviour is stated here.
 
 Cases: `control` (exit code, verdict, `CUSTODY:` line and finding set equal the real
 tree's, and a second run is byte-identical), `blind-detect` (engine removed must

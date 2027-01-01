@@ -129,10 +129,18 @@ if [ -n "$HEADSHA" ]; then
     SB_TRIES=$((SB_TRIES+1))
     sgit -C "$BASE" fetch -q "$ROOT" "+refs/*:refs/real/*" >/dev/null 2>&1 \
       || { echo "FAIL sandbox: could not fetch the real refs into the sandbox"; exit 1; }
-    # Positive proof that the refs arrived (a silent partial fetch would otherwise only
-    # show up as a wrong containment answer deep inside a case).
-    REAL_NREFS="$(sgit -C "$ROOT" for-each-ref --format=x | wc -l)" && [ "$REAL_NREFS" -gt 0 ] \
+    # Enumerate the source refnames ONCE per try; the count and the missing-ref listing below
+    # both derive from this one list. Only a failing enumeration is an instrument failure: a
+    # repository with zero refs (checked out by SHA) is valid and yields an empty list.
+    REAL_REFS="$(sgit -C "$ROOT" for-each-ref --format='%(refname)')" \
       || { echo "FAIL sandbox: could not enumerate the real refs"; exit 1; }
+    REAL_NREFS="$(printf '%s\n' "$REAL_REFS" | sed '/^$/d' | wc -l)"
+    # An empty list beside a symbolic HEAD whose target ref is absent from it is a silent
+    # enumeration failure, not a ref-less repository.
+    _hd="$(sgit -C "$ROOT" symbolic-ref -q HEAD 2>/dev/null)" || _hd=""
+    if [ -n "$_hd" ] && ! grep -qxF -- "$_hd" <<<"$REAL_REFS"; then
+      echo "FAIL sandbox: HEAD points at $_hd but the enumeration of the real refs does not list it"; exit 1
+    fi
     SB_NREFS="$(sgit -C "$BASE" for-each-ref --format=x refs/real | wc -l)"
     if [ "$REAL_NREFS" = "$SB_NREFS" ]; then SB_OK=1; break; fi
   done
@@ -142,7 +150,7 @@ if [ -n "$HEADSHA" ]; then
       [ -n "$_rn" ] || continue
       # rc 1 = the ref is gone (a race); any other status (e.g. 128) is an unreadable source, counted as missing
       sgit -C "$ROOT" show-ref --verify -q "$_rn" 2>/dev/null; [ $? -eq 1 ] || SB_MISSING=$((SB_MISSING+1))
-    done < <(comm -23 <(sgit -C "$ROOT" for-each-ref --format='%(refname)' | sort) \
+    done < <(comm -23 <(printf '%s\n' "$REAL_REFS" | sed '/^$/d' | sort) \
                       <(sgit -C "$BASE" for-each-ref --format='%(refname)' refs/real | sed 's,^refs/real/,refs/,' | sort))
     [ "$SB_MISSING" -eq 0 ] \
       || { echo "FAIL sandbox: $SB_NREFS of $REAL_NREFS real refs present under refs/real/* ($SB_MISSING still missing after $SB_TRIES tries)"; exit 1; }
