@@ -23,3 +23,4 @@
 # unit fail); `bash scripts/run_full_suite.sh --check-known-open` exits 1 once CON-047 has left Issues.
 tests/gates/test_gate_env_census_jq_regions.sh	reason:rc_3+tracked	CON-047	exit 3 = no FAIL, five KNOWN-FAIL cases K1-K5 pinned to CON-047 (the census reports jq-env rows for text that is not jq code); exit 1 (a real FAIL or an XPASS) is never matched
 tests/gates/test_gate_env_census_closure.sh	reason:rc_3+tracked	CON-047	exit 3 = no FAIL, KNOWN-FAIL case N3 pinned to CON-047 (words in an echo/jq argument/comment counted as jq code); exit 1 (a real FAIL or an XPASS) is never matched
+tests/test_run_full_suite_mutations.sh	reason:rc_1	CON-PENDING-V74-MUTATION-HARNESS-STALE-ANCHORS	KNOWN pre-existing red, expiry 2027-01-15 (operator 2027-01-01): 63 of 211 rows dead (anchors gone from the engine), M32 occurs twice; repair after the V74 tag; reason code rc_1 UNCONFIRMED (unit not run); see docs/operator_decisions/2027-01-01_v74_custody_harness_waivers.md

@@ -1,0 +1,2 @@
+waiver_id	gate	authoriser	expiry	tracked_item	producer	reason
+W-v74-01	scripts/custody/custody_sweep_mutation_test.sh (CM-STATUS-CUSTODY-SWEEP), helixconstitution-v74 only	i@mvasic.ru	2027-01-15	CON-PENDING-V74-CUSTODY-RATCHET	agent sessions (Claude)	36 done-claims have no guard chain; operator decided 2027-01-01 (chat): waiver now, real guards later. Owed guard chains listed in docs/operator_decisions/2027-01-01_v74_custody_harness_waivers.md. No ratchet change.
