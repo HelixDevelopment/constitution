@@ -16,7 +16,7 @@
 # suite test_review_record_gate_authority_r4_regression.sh sha256=efb2ed1aeb086deb8b0b810eb45cbb34e9dcedc40b50175c72747ccf41cfd2d8
 # suite test_review_record_subclause_cases.sh sha256=3f00b6f417949dcc764611fd56bb5972580a527df42fb453e95ec6a8c0041550
 # suite test_review_record_gate_authority_r1_regression.sh sha256=a82dafbb4f1870284caf597b9db303c56b77e0e20aaf1eacb673fb735456819c
-# suite test_review_record_gate_authority_r2_regression.sh sha256=4acad4c56f4f0ff3939b118fe5141dc30e7a98a23436d898a36316bfcf0194e9
+# suite test_review_record_gate_authority_r2_regression.sh sha256=f43c9e692c4633daf5f3de8b67e3a99ea82d56ed85b6d8f9daff0d23755b3af3
 # suite test_review_record_gate_authority_r3_regression.sh sha256=e5732ac8d3e6b1d93e885275ee504c9800016e69100210109783fcf5d1faf263
 # columns: id<TAB>leaf<TAB>replacement<TAB>status<TAB>n_isolating_cases<TAB>first isolating cases
 G-B-BODY-HASH#1	rec.get('body_hash') != _body_hash_of(rec)	False	KILLED	1	test_review_record_gate_authority_r3_regression.sh::R3-B1: an edited backfill row (no re-hash) is inadmissible (exit 4, body_hash)|

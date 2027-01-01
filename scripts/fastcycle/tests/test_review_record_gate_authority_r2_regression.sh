@@ -370,6 +370,21 @@ elif ! NOBODY=$(python3 -c 'import pwd; print(pwd.getpwnam("nobody").pw_uid)' 2>
 else
   ME=$(id -u)
   T="$S/tier"; mkdir -p "$T/ro" "$T/open"; chmod 755 "$S" "$T" "$T/ro"
+  # The capability tier needs an owner-only ancestor chain above the scratch dir (a group/other-writable ancestor makes
+  # the tier honestly "instance"). Checked independently of the tool under test, like the store-tier suite's CHAIN_OK:
+  # on such a host the tier legs T and T-ACL are an honest SKIP (topology_unsupported), not a FAIL.
+  CHAIN_OK=$(python3 - "$S" <<'PY2'
+import os, stat, sys
+me = os.geteuid(); p = os.path.realpath(sys.argv[1]); ok = 1
+while True:
+    st = os.stat(p)
+    if st.st_uid not in (me, 0) or (st.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not st.st_mode & stat.S_ISVTX):
+        ok = 0
+    if p == "/": break
+    p = os.path.dirname(p)
+print(ok)
+PY2
+)
   echo x > "$T/ro/f"; chmod 644 "$T/ro/f"
   echo x > "$T/ro/w"; chmod 666 "$T/ro/w"
   echo x > "$T/open/f"; chmod 644 "$T/open/f"; chmod 777 "$T/open"
@@ -394,7 +409,16 @@ print(" ".join([
 PY
 )
   chmod 700 "$T/open"
-  if [ "$TIER" = "capability instance instance instance instance instance instance instance" ]; then
+  ALL_INST="instance instance instance instance instance instance instance instance"
+  if [ "$CHAIN_OK" != 0 ] && [ "$CHAIN_OK" != 1 ]; then
+    bad "T: the chain checker gave '$CHAIN_OK' (want exactly 0 or 1) -- the instrument is broken, so neither the tier nor a skip can be trusted"
+  elif [ "$CHAIN_OK" = 0 ]; then
+    # non-owner-only chain: every row must be exactly instance (a fail-open tier result is still a FAIL); only the
+    # capability control cannot hold here and is the honest SKIP
+    if [ "$TIER" = "$ALL_INST" ]; then
+      skip T "the chain above $S is not owner-only on this host (an ancestor is group/other-writable), so the capability control cannot hold; the tier is instance in every row as required (topology_unsupported)"
+    else bad "T: chain not owner-only, so every row must be instance; got '$TIER'"; fi
+  elif [ "$TIER" = "capability instance instance instance instance instance instance instance" ]; then
     ok "T: tier -- capability only for evidence owned by the declared owner ($ME) and replaceable by nothing else; producer-owned/undeclared/root producer, runner == owner, writable file or non-sticky 777 parent -> instance ($TIER)"
   else bad "T: got '$TIER' want 'capability instance instance instance instance instance instance instance'"; fi
   # control needle for the /proc case: the node really is producer-owned and
@@ -404,7 +428,9 @@ PY
   else bad "T-needle: /proc ownership/mode premise does not hold on this host: $PM"; fi
   # ACL: a POSIX ACL granting the producer write access must defeat capability.
   echo x > "$T/ro/acl"; chmod 644 "$T/ro/acl"
-  if command -v setfacl >/dev/null 2>&1 && setfacl -m "u:$NOBODY:rw" "$T/ro/acl" 2>/dev/null; then
+  if [ "$CHAIN_OK" != 0 ] && [ "$CHAIN_OK" != 1 ]; then bad "T-ACL: the chain checker gave '$CHAIN_OK' (want exactly 0 or 1)"
+  elif [ "$CHAIN_OK" = 0 ]; then skip T-ACL "the chain above $S is not owner-only on this host (topology_unsupported)"
+  elif command -v setfacl >/dev/null 2>&1 && setfacl -m "u:$NOBODY:rw" "$T/ro/acl" 2>/dev/null; then
     ACLT=$(python3 -c 'import importlib.util,sys; sp=importlib.util.spec_from_file_location("rr",sys.argv[1]); rr=importlib.util.module_from_spec(sp); sp.loader.exec_module(rr); print(rr._path_tier([sys.argv[2]], int(sys.argv[3]), int(sys.argv[5]), runner_uid=int(sys.argv[4]))[0])' "$RR_TOOL" "$T/ro/acl" "$NOBODY" "$DAEMON" "$ME")
     ACLC=$(python3 -c 'import importlib.util,sys; sp=importlib.util.spec_from_file_location("rr",sys.argv[1]); rr=importlib.util.module_from_spec(sp); sp.loader.exec_module(rr); print(rr._path_tier([sys.argv[2]], int(sys.argv[3]), int(sys.argv[5]), runner_uid=int(sys.argv[4]))[0])' "$RR_TOOL" "$T/ro/f" "$NOBODY" "$DAEMON" "$ME")
     if [ "$ACLT" = "instance" ] && [ "$ACLC" = "capability" ]; then ok "T-ACL: an ACL granting the producer write access defeats capability (control without ACL: capability)"

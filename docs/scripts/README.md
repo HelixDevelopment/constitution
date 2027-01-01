@@ -1691,6 +1691,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_review_record_evidence_hash_r5_regression](test_review_record_evidence_hash_r5_regression.md)
 - [test_review_record_finding_layer_red](test_review_record_finding_layer_red.md)
 - [test_review_record_gate_authority_mutations](test_review_record_gate_authority_mutations.md)
+- [test_review_record_gate_authority_mutations_control_rc_red](test_review_record_gate_authority_mutations_control_rc_red.md)
 - [test_review_record_gate_authority_r1_regression](test_review_record_gate_authority_r1_regression.md)
 - [test_review_record_gate_authority_r2_regression](test_review_record_gate_authority_r2_regression.md)
 - [test_review_record_gate_authority_r3_regression](test_review_record_gate_authority_r3_regression.md)
