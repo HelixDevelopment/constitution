@@ -127,13 +127,18 @@ while True:
 print(ok)
 PY
 )
-  if [ "$CHAIN_OK" != 1 ]; then
+  if [ "$CHAIN_OK" != 0 ] && [ "$CHAIN_OK" != 1 ]; then
+    # the independent chain checker must answer exactly 0 or 1; anything else (a crash, an empty answer) means the
+    # instrument is broken, so neither the tier result nor a skip can be trusted (CON-PENDING-V74-TMPCHAIN-N1)
+    bad "N: the chain checker gave '$CHAIN_OK' (want exactly 0 or 1) -- the instrument is broken, so no skip can be claimed"
+  elif [ "$CHAIN_OK" = 0 ]; then
     # an ancestor of TMPDIR is group/other-writable (checked independently of the tool): the
     # tier is honestly instance there and the capability controls cannot hold (review R5-N2)
     echo "SKIP: the chain above $S is not owner-only on this host (an ancestor is group/other-writable); the capability controls cannot hold -- use TMPDIR under an owner-only chain reason=topology_unsupported"
     exit 77
+  else
+    bad "N: the owner-only store is '$t' ($why) although the chain above $S is owner-only -- the tier is wrong, so the cases below prove nothing"
   fi
-  bad "N: the owner-only store is '$t' ($why) although the chain above $S is owner-only -- the tier is wrong, so the cases below prove nothing"
 fi
 
 case_mode() { # case_mode ID PATH MODE WANT_NAME DESCRIPTION
