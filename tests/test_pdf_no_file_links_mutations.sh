@@ -130,7 +130,7 @@ mutate M54 $RD '|OpenType)\b|/Length[123]\b|/Alternate\b")' '|OpenType)\b|/Lengt
 mutate M55 $RD '        if decoded:  # a plain body' '        if True:  # a plain body' "plain-body targets counted twice (RV5)"
 mutate M56 $RD 'hdr = _norm(data[max(start, 0):m.start() + 2])' 'hdr = _norm(data[max(start - 400, 0):m.start() + 2])' "stream header window leaks into the previous object (RV8)"
 mutate M57 $RB 'h = re.sub(r"[\t\r\n]", "", href).strip()' 'h = re.sub(r"[\t\n]", "", href).strip()' "a CR inside an href is not stripped (RV9)"
-mutate M58 $RD '|Image|Type1C|CIDFontType0C|OpenType)\b|/Length[123]\b|/Alternate\b")' '|Image)\b|/Length[123]\b|/Alternate\b")' "font subtypes no longer skipped: false BLIND (RV10)"
+mutate M58 $RD '(?:Image|Type1C|CIDFontType0C|OpenType)' '(?:Image)' "font subtypes no longer skipped: false BLIND (RV10)"
 mutate M59 $RD 'objstm = _OBJSTM.search(hdr) or _OBJSTM.search(hdr_nc) or re.search(rb"/First\b", hdr)' 'objstm = _OBJSTM.search(hdr)' "ObjStm marker only read from the raw header, /First ignored (R4-1)"
 mutate M60 $RD 'if _BINARY.search(hdr_nc) and not objstm:' 'if _BINARY.search(hdr) and not objstm:' "binary marker read from a comment skips the stream (R4-1 comment_marker)"
 mutate M61 $RD '            _check_skipped(out)

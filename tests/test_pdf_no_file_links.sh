@@ -262,6 +262,8 @@ w("bad_flate_font_hidden", obj(b"/Subtype/Type1C/Filter/FlateDecode", zlib.compr
 w("bad_xml_subtype", obj(b"/Subtype/XML/Filter/FlateDecode", zlib.compress(b"<</S/Action/K /JS (x)>>")))   # RV2: the skip list must not widen
 w("ok_plain_once", obj(b"", b"<</S/URI/URI (file:///once.md)>>"))                                    # RV5: listed exactly once
 # RV8: an image stream precedes a plain stream; the header window must not leak into the previous object
+w("ok_plain_after_flate", obj(b"/Filter/FlateDecode", zlib.compress(b"x y")) + obj(b"", b"plain text body"))   # RV8: the second header must not inherit the first /Filter
+w("bad_comment_binary_marker", obj(b"/Filter/FlateDecode%/Length1 9\n", zlib.compress(b"<</S/Action/K /JS (x)>>")))   # a binary marker only inside a comment skips nothing
 w("bad_plain_after_image", obj(b"/Subtype/Image/Filter/DCTDecode", b"\xff\xd8x\xff\xd9") + obj(b"", b"<</S/Action/K /Launch (x)>>"))
 PY
 hx="$tmp/hx"
@@ -272,12 +274,12 @@ for n in ctl_objstm notype_image notype_len1 comment_type_image comment_type_len
     bash "$G" "$hx/$n.pdf" >/dev/null 2>&1; grc=$?
     [ "$grc" -eq 1 ] || [ "$grc" -eq 2 ] && pass "R4-1 gate does not PASS $n (rc=$grc)" || bad "R4-1 gate PASSed the hostile fixture $n"
 done
-for n in launch_len1 js_len1 wrap_launch wrap_js wrap_jsonly wrap_noendobj bad_flate_font_hidden bad_xml_subtype bad_plain_after_image; do
+for n in launch_len1 js_len1 wrap_launch wrap_js wrap_jsonly wrap_noendobj bad_flate_font_hidden bad_comment_binary_marker bad_xml_subtype bad_plain_after_image; do
     rc="$(rr --scheme file "$hx/$n.pdf")"; bash "$G" "$hx/$n.pdf" >/dev/null 2>&1; grc=$?
     [ "$rc" -eq 2 ] && [ "$grc" -eq 2 ] && pass "R4-1 $n: reader and gate BLIND (2), an action is never skipped" || bad "R4-1 $n not BLIND (reader=$rc gate=$grc)"
 done
 rc="$(rr --scheme file "$hx/ctl_objstm.pdf")"; [ "$rc" -eq 0 ] && grep -q $'\tfile:///etc/passwd$' "$tmp/rr.out" && pass "R4-1 control: a plain /Type /ObjStm is read and its file: link listed" || bad "R4-1 control ObjStm not listed (rc=$rc)"
-for n in ok_alternate ok_font_type1c ok_font_cidfont0c ok_font_opentype; do
+for n in ok_alternate ok_font_type1c ok_font_cidfont0c ok_font_opentype ok_plain_after_flate; do
     rc="$(rr "$hx/$n.pdf")"; [ "$rc" -eq 0 ] && pass "R4-1 golden-FALSE: binary payload $n (chance /JS /XFA /Base) reads, no false BLIND" || bad "R4-1 $n false BLIND (rc=$rc): $(cat "$tmp/rr.err")"
 done
 rc="$(rr --scheme file "$hx/ok_plain_once.pdf")"; [ "$rc" -eq 0 ] && [ "$(wc -l <"$tmp/rr.out")" -eq 1 ] && pass "R4-3 a plain stream target is listed exactly once (not double counted)" || bad "plain stream target count: $(wc -l <"$tmp/rr.out") (want 1)"
