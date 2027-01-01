@@ -70,7 +70,10 @@ Side-effects
     outside tree untouched. target.identity is written to a temp file and moved
     into place with os.replace, so a planted link there is replaced, not
     followed. An install path that is empty, `.`, absolute or holds `..` is
-    refused with its own reason.
+    refused with its own reason. The deployment root itself is the one directory
+    that may be created by a --mirror deploy (a missing --root is made, nothing
+    above it is touched); a mirrored file keeps its source mode, and a mirror
+    source entry that is not a regular file (a FIFO, a device) is refused at once.
     Residual risk (honest): the check and the operation are separate system
     calls, so a symlink swapped in by another process with write access to the
     root between them is not excluded (only the final file create is atomic via
@@ -304,6 +307,8 @@ class Target:
                 self._make_real_dirs(out_dir)
                 for name in filenames:
                     source_file = os.path.join(dirpath, name)
+                    if not stat.S_ISREG(os.stat(source_file).st_mode):
+                        raise ValueError(f"mirror source is not a regular file: {source_file}")
                     with open(source_file, "rb") as handle:
                         data = handle.read()
                     self._write_file(
@@ -321,6 +326,14 @@ class Target:
     def _make_real_dirs(self, path: str) -> None:
         """Create `path` (and missing parents) as real directories, each one
         containment-checked and lstat-checked; an existing non-directory is refused."""
+        if os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)) == self.real_root:
+            # the deployment root itself (reached by recursing up from a mirror
+            # destination, or as a mirror destination): it is the one directory
+            # that is not "strictly inside" itself. It is the operator's own
+            # --root, already resolved once in __init__; creating it is safe and
+            # nothing above it is ever created or touched.
+            os.makedirs(self.real_root, exist_ok=True)
+            return
         real = self._within_root(path)
         if os.path.lexists(real):
             if os.path.islink(real) or not os.path.isdir(real):

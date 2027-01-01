@@ -31,6 +31,11 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #               target.identity, a sibling-prefix directory (`root-evil` next to
 #               `root`), an unreadable source sub-directory, and the install paths
 #               `.` `..` and empty; X0b reproduces the RED on round-1 head 15043abba
+#           W11 W12 W13 (round 4) a --mirror deploy into an EMPTY existing root and into a
+#               MISSING root copies the bytes and keeps every file mode (755/640/600);
+#               a FIFO inside a mirror source is refused at once
+#           RV1 RV2 RV3 (round 4) modes not kept / root-creation fix removed / regular-file
+#               check removed -> killed
 #           XM4 XM5 WM1 WM3 WM4 WM5 WM6 WM7 WM8 (target) and RM1 RM2 (recorder) mutants
 #               -> every one killed; a stale anchor exits 2, never skips
 # Inputs  : the repository this script lives in (git history must hold
@@ -132,7 +137,8 @@ stop_target
 dt_req() { # $1 socket, $2 request line -> the target's answer on stdout
     python3 -I - "$1" "$2" <<'PYEOF'
 import socket, sys
-c = socket.socket(socket.AF_UNIX); c.settimeout(60); c.connect(sys.argv[1]); c.sendall((sys.argv[2] + "\n").encode())
+import os
+c = socket.socket(socket.AF_UNIX); c.settimeout(float(os.environ.get("DT_TIMEOUT", "60"))); c.connect(sys.argv[1]); c.sendall((sys.argv[2] + "\n").encode())
 b = b""
 while True:
     d = c.recv(65536)
@@ -255,14 +261,46 @@ PYEOF
     case "$api" in *status=deploy-refused*"strictly below --root"*) return 0 ;; esac
     return 1
 }
+
+# ── W11/W12/W13 (PR 208 round 4, R3-1/R3-2/R3-3): a --mirror deploy must WORK, not only be contained ──
+# W11 = mirror into an EMPTY EXISTING root, W12 = mirror into a root that does not exist yet (the target
+# creates it); both must deploy, copy the mirrored bytes AND keep each file's mode (0755 / 0640 / 0600).
+# W13 = a FIFO in a mirror source must be refused at once (not blocked on). mcase returns 0 = correct,
+# 1 = wrong or refused, 2 = could not run. $1 case id, $2 target py.
+mcase() {
+    local id="$1" py="$2" d="${ST}/m_${1}_$$_${RANDOM}"
+    mkdir -p "$d/repo/scripts/lib/sub" || return 2
+    printf 'A\n' >"$d/repo/scripts/lib/a.sh"; chmod 755 "$d/repo/scripts/lib/a.sh"
+    printf 'B\n' >"$d/repo/scripts/lib/sub/b.conf"; chmod 640 "$d/repo/scripts/lib/sub/b.conf"
+    printf 'C\n' >"$d/repo/scripts/c.key"; chmod 600 "$d/repo/scripts/c.key"
+    printf 'n\n' >"$d/one"
+    [ "$id" = W13 ] && { mkfifo "$d/repo/scripts/lib/pipe" || return 2; }
+    DT_SOCK="$d/t.sock"; DT_PY="$py"; DT_ART="art"
+    [ "$id" = W12 ] || mkdir -p "$d/root" || return 2
+    setsid python3 -I "$py" --root "$d/root" --repo "$d/repo" --artifact-rel art --socket "$DT_SOCK" --idle-timeout 120 --mirror scripts >"$d/target.log" 2>&1 &
+    local n=0; while [ ! -S "$DT_SOCK" ] && [ "$n" -lt 100 ]; do sleep 0.1; n=$((n + 1)); done
+    [ -S "$DT_SOCK" ] || return 2
+    local out; out="$(DT_TIMEOUT=8 dt_req "$DT_SOCK" "deploy file:$d/one" 2>/dev/null)"
+    [ "$id" = W13 ] && python3 -I -c 'import os,sys; os.close(os.open(sys.argv[1], os.O_RDWR))' "$d/repo/scripts/lib/pipe" 2>/dev/null
+    dt_stop
+    if [ "$id" = W13 ]; then case "$out" in *status=deploy-refused*) return 0 ;; esac; return 1; fi
+    case "$out" in *status=deploy-refused*|"") return 1 ;; esac
+    local m
+    [ "$(cat "$d/root/scripts/lib/a.sh" 2>/dev/null)" = A ] && [ "$(cat "$d/root/scripts/lib/sub/b.conf" 2>/dev/null)" = B ] \
+        && [ "$(cat "$d/root/scripts/c.key" 2>/dev/null)" = C ] || return 1
+    [ "$(stat -c %a "$d/root/scripts/lib/a.sh")" = 755 ] && [ "$(stat -c %a "$d/root/scripts/lib/sub/b.conf")" = 640 ] \
+        && [ "$(stat -c %a "$d/root/scripts/c.key")" = 600 ] || return 1
+    return 0
+}
 wall() { # $1 target py -> sets WFAIL to the list of failing case ids
     WFAIL=""; local c r
     for c in W1 W2 W3 W4 W4b W5 W6 W9 W10; do wcase "$c" "$1"; r=$?; [ "$r" -eq 0 ] || WFAIL="${WFAIL} ${c}(rc${r})"; done
     wcase_unreadable "$1"; r=$?; [ "$r" -eq 0 ] || WFAIL="${WFAIL} W7(rc${r})"
     for c in . .. ""; do wcase_artifact "$1" "$c"; r=$?; [ "$r" -eq 0 ] || WFAIL="${WFAIL} W8[${c}](rc${r})"; done
+    for c in W11 W12 W13; do mcase "$c" "$1"; r=$?; [ "$r" -eq 0 ] || WFAIL="${WFAIL} ${c}(rc${r})"; done
 }
 wall "${HERE}/probes/live_artifact_target.py"
-[ -z "$WFAIL" ] && ok "W1-W10 no write, rename or delete leaves --root through a planted symlink / hard link / sibling prefix; refusals explicit" || bad "W1-W10" "failing:${WFAIL}"
+[ -z "$WFAIL" ] && ok "W1-W13 no write, rename or delete leaves --root through a planted symlink / hard link / sibling prefix; refusals explicit; a --mirror deploy into an empty or missing root works with bytes and modes kept; a FIFO in a mirror source is refused" || bad "W1-W13" "failing:${WFAIL}"
 # X0b: RED on the round-1 head (15043abba): the write cases W1 W2 W3 W4 W4b W5 must be UNSAFE there
 if git -C "$REPO" cat-file -e "15043abba^{commit}" 2>/dev/null; then
     mkdir -p "${ST}/r1head/probes" && cp "${HERE}/tree_fingerprint.py" "${ST}/r1head/" \
@@ -338,7 +376,7 @@ if src.count(sys.argv[3]) != 1:
 open(sys.argv[2], "w", encoding="utf-8").write(src.replace(sys.argv[3], sys.argv[4], 1))
 PYEOF
 }
-# direct mutants: the mutated target must FAIL X4, X5 or one of W1-W10. $1 id, then old/new pairs (1 or 2);
+# direct mutants: the mutated target must FAIL X4, X5 or one of W1-W13. $1 id, then old/new pairs (1 or 2);
 # EVERY anchor must occur exactly once in the real target or the whole suite exits 2 (a stale anchor never skips).
 direct_mutant() {
     local id="$1" rc4 rc5; shift
@@ -398,6 +436,10 @@ direct_mutant WM7 '        check_artifact_rel(self.artifact_rel)
 direct_mutant WM8 '        check_artifact_rel(args.artifact_rel)
 ' '        pass
 '
+# round-4 mutants: the mirror fix and its mode/regular-file guards must each be load-bearing
+direct_mutant RV1 'exact_mode=stat.S_IMODE(os.stat(source_file).st_mode),' 'exact_mode=None,'
+direct_mutant RV2 'if os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)) == self.real_root:' 'if False:'
+direct_mutant RV3 'if not stat.S_ISREG(os.stat(source_file).st_mode):' 'if False:'
 recorder_mutant RM1 'tree_hex="$(python3 -I "${HERE}/tree_fingerprint.py" "$1" 2>/dev/null)" || return 1' 'tree_hex="deadbeef"'
 # recorder mutant RM2 (R2-2 V6): the recorder ignores a failed audit fingerprint
 mkdir -p "${ST}/RM2" && cp "${HERE}/tree_fingerprint.py" "${ST}/RM2/" \
@@ -408,5 +450,5 @@ audit_fp_refusal "${ST}/RM2/record_custody_pairs.sh"; rm2=$?
 if [ "$rm2" -eq 1 ]; then echo "KILLED RM2"; pass=$((pass + 1)); else echo "SURVIVED RM2 (rc=${rm2})"; fail=$((fail + 1)); fi
 
 echo ""
-if [ "$fail" -eq 0 ]; then echo "VERDICT: PASS (${pass} checks, 14 of 14 mutants killed: 3 target, 9 direct, 2 recorder)"; exit 0; fi
+if [ "$fail" -eq 0 ]; then echo "VERDICT: PASS (${pass} checks, 17 of 17 mutants killed: 3 target, 12 direct, 2 recorder)"; exit 0; fi
 echo "VERDICT: FAIL (${fail} failed, ${pass} passed)"; exit 1
