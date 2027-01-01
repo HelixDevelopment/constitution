@@ -1,0 +1,2 @@
+FAIL G8 six findings with staged-root-relative fingerprints <path>:<rule>:<line>: ['/mnt/DATA7TB/claude-tmp/sc
+FAIL G9 a reviewed -i with one staged-root fingerprint suppresses exactly that finding (5 of 6): 6

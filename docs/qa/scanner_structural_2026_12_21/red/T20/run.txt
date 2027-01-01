@@ -1,0 +1,20 @@
+FAIL C1 history, clean repository -> exit 0 and VERDICT: PASS: 2  scan_engine is a library until T18; no CLI yet
+
+FAIL C2 history, planted token -> exit 1 and VERDICT: FAIL: 2  scan_engine is a library until T18; no CLI yet
+
+PASS C2b the token value is never printed
+FAIL C3 --evidence writes findings.json (redacted: no token value): 2 scan_engine is a library until T18; no CLI yet
+
+FAIL C4 dir mode, clean tree -> exit 0: 2  scan_engine is a library until T18; no CLI yet
+
+FAIL C5 dir mode, planted token -> exit 1: 2  scan_engine is a library until T18; no CLI yet
+
+PASS C6 a caller --config other than the vendored file is refused (exit 2, usage)
+FAIL C7 SCAN_ENGINE_TEST_CONFIG allows it and says TEST-CONFIG: 2 
+FAIL C8 a scanner whose sha256 is not the pinned one is refused (S exit 2 / scanner-missing): 2 
+FAIL C8b the same under the H front end maps to exit 4: 2
+PASS C9 a missing path is exit 2
+PASS C10 an unknown mode is exit 2
+FAIL C11 an explicit empty -i file still FAILs the planted token: 2
+RESULT 4/13
+rc=1

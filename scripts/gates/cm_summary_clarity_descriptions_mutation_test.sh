@@ -84,6 +84,21 @@ open(dst, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
 PY
 cmp -s "$SRC" "$d/docs/Issues_Summary.md" && bad "M5: mutation did not change the fixture" || { [ "$(run "$d")" -eq 0 ] && bad "M5 reordered-columns bad cell still PASSes (gate is index-keyed, not header-keyed)" || ok "M5 reordered-columns bad cell FAILs (header-keyed)"; }
 
+# G2 (golden-FALSE, §11.4.201(1)): a Description cell that QUOTES a pipe as \| is ONE
+# cell, not two. A naive split on every | cut the real CON-2015 row into a 3-word
+# description and false-refused a complete summary. Self-contained fixture, so the
+# case does not depend on what the tracked summary happens to contain.
+d="$T/g2"; mkdir -p "$d/docs"
+printf '%s\n' '# X_Summary' '' '| ID | Type | Status | Severity | Description |' '|---|---|---|---|---|' \
+  "| CON-1 | Bug | Queued | Medium | generator writes '\\|---\\|---\\|' separators and undoes the earlier table normalisation |" \
+  > "$d/docs/Issues_Summary.md"
+[ "$(run "$d")" -eq 0 ] && ok "G2 escaped-pipe Description is one cell and PASSes (no false refusal)" || bad "G2 escaped-pipe Description false-refused"
+# G3: the same fixture with the description cut to 3 words must still FAIL (the pipe fix did not blunt the gate).
+d="$T/g3"; mkdir -p "$d/docs"
+printf '%s\n' '# X_Summary' '' '| ID | Type | Status | Severity | Description |' '|---|---|---|---|---|' \
+  "| CON-1 | Bug | Queued | Medium | too short \\| cell |" > "$d/docs/Issues_Summary.md"
+[ "$(run "$d")" -ne 0 ] && ok "G3 a genuinely short escaped-pipe Description still FAILs" || bad "G3 short description passed"
+
 d="$T/g1"; mkdir -p "$d/docs"; cp "$SRC" "$d/docs/Issues_Summary.md"
 [ "$(run "$d")" -eq 0 ] && ok "G1 untouched copy PASSes (control needle: rows are still parsed)" || bad "G1 untouched copy does not PASS"
 

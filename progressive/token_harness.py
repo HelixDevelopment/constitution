@@ -49,6 +49,21 @@ BUDGET = os.environ.get("TOKEN_HARNESS_BUDGET_USD", "3")
 WORKERS = int(os.environ.get("TOKEN_HARNESS_WORKERS", "4"))
 
 
+def carrier_body(root, name):
+    """Full text of a governance carrier (context-efficiency WP5b): the one resolution is
+    scripts/gates/lib/carrier_body.sh. A tree without that library has not adopted it: the root file."""
+    import os
+    import subprocess
+    from pathlib import Path
+    lib = os.path.join(str(root), "scripts", "gates", "lib", "carrier_body.sh")
+    if not os.path.isfile(lib):
+        return Path(root) / name
+    r = subprocess.run(["bash", lib, str(root), name], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("carrier_body: " + r.stderr.strip())
+    return Path(r.stdout.strip())
+
+
 def sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
@@ -136,7 +151,7 @@ def cmd_run():
     try:
         (work / "w").mkdir()
         subprocess.run(["git", "init", "-q"], cwd=work / "w", check=True)
-        before_txt = ROOT / "CLAUDE.md"
+        before_txt = carrier_body(ROOT, "CLAUDE.md")  # the monolith BEFORE arm is the FULL text, thin or not
         after_txt = work / "after_governance.md"
         after_txt.write_text((PROG / "core.md").read_text(encoding="utf-8") + "\n\n"
                              + (PROG / "catalog.json").read_text(encoding="utf-8"), encoding="utf-8")

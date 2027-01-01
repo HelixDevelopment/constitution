@@ -79,9 +79,9 @@ M = [
         code = 2''', '''doc["error"] = f"{type(exc).__name__}: {exc}"
         code = 0'''),
  ("M14", "FK clause matching made case-sensitive",
-  r'''REFERENCES\s+nodes\s*\(\s*id\s*\)", re.I)''', r'''REFERENCES\s+nodes\s*\(\s*id\s*\)")'''),
+  r'''REFERENCES\s+nodes\s*\(\s*id\s*\)", re.IGNORECASE)''', r'''REFERENCES\s+nodes\s*\(\s*id\s*\)")'''),
  ("M15", "index statement matching made case-sensitive",
-  r'''\(([^)]*)\)", re.I''', r'''\(([^)]*)\)", 0'''),
+  r'''\(([^)]*)\)", re.IGNORECASE''', r'''\(([^)]*)\)", 0'''),
  ("M16", "index column order suffix (DESC) no longer stripped",
   r'''cols = [c.strip().split()[0] for c in m.group(4).split(",")]''', r'''cols = [c.strip() for c in m.group(4).split(",")]'''),
  ("M17", "--dist no longer takes precedence over `npm root -g`",

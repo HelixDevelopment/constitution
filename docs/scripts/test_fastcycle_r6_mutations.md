@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2026-12-22T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -73,14 +73,17 @@ MUT_ONLY="R6-M5 V4-N4 R2-M1" bash scripts/fastcycle/tests/test_fastcycle_r6_muta
 | --- | --- |
 | `0` | `SUMMARY pass=N fail=0` — every mutation was caught by the case that guards it. |
 | `1` | `SUMMARY pass=N fail=M` with `M>0` — at least one mutation survived, or an expected-failure string did not appear. |
+| `77` | `SUMMARY pass=0 fail=0 skip=K` with `K>0`, followed by `ALL-SKIPPED` — every selected mutant's oracle cell was skipped by this host (honest skip, never a pass). |
 
 Caller notes:
 
 - **Exit codes are produced by the embedded Python runner**, ending
-  `sys.exit(0 if failed == 0 else 1)`. The shell script's own tail is a heredoc, so there is no shell `exit` after
+  `sys.exit(...)` (0, 1 or 77 as in the table). The shell script's own tail is a heredoc, so there is no shell `exit` after
   it — the Python process's status is the file's status. A `SUMMARY pass=… fail=…` line precedes `----`.
-- **The whole file is one mutation matrix**, not a verdict tool: it emits no C-001 document and never uses `2`, `3`,
-  `4` or `77`. A survivor is the only failure mode it can report, which is exactly right for a bluff detector.
+- **The whole file is one mutation matrix**, not a verdict tool: it emits no C-001 document and never uses `2`, `3` or
+  `4`. A survivor (or an unexplained oracle failure) is the only failure mode it can report. A mutant whose oracle cell was
+  skipped by the host is printed `SKIPPED(host-topology: <code>)`, counted in `skip=N`, and is neither a kill nor a survivor
+  — see [r6_host_skip](r6_host_skip.md).
 - Each row's expectation is a **literal string** such as `NOT ok [R6-F4]` — so a case that fails for the *wrong*
   reason (a different `NOT ok` id) is a **fail**, not a pass. That is the mechanism behind "requires that case to
   FAIL **by name**".

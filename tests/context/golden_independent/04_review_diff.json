@@ -1,0 +1,19 @@
+{
+ "id": 4,
+ "name": "review_diff",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "please run the independent code review on my diff before we kick off the build"
+ },
+ "required": [
+  "11.4.125",
+  "11.4.142",
+  "11.4.209"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

@@ -203,7 +203,7 @@ while [ $# -gt 0 ]; do
             # help is a lie about the exit codes.
             awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; seen=1; next }
                  NR>1 && /^$/ { if (seen) exit; next }
-                 NR>1 { exit }' "${BASH_SOURCE[0]}"
+                 NR>1 { if (seen) exit; next }' "${BASH_SOURCE[0]}"
             exit 0 ;;
         *) echo "usage: $(basename "$0") [--root DIR] [--exemptions FILE] [--quiet]" >&2
            blind USAGE "unknown argument '$1'; nothing was measured." ;;

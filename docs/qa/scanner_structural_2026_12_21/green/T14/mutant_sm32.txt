@@ -1,0 +1,27 @@
+FAIL L1-history argv = subcommand + exactly the common flags (+ log-opts for history): ['GL', 'git', 'MIRROR', '--no-banner', '--no-color', '-l', 'warn', '-c', '/mnt/DATA7TB/helix-work/wt-scanner/config/security/gitleaks_history.toml', '-i', 'IGN', '--exit-code', '9', '--report-format',
+PASS L2-history no forbidden flag (--redact, size caps, config overrides)
+FAIL L1-dir argv = subcommand + exactly the common flags (+ log-opts for history): ['GL', 'dir', '.', '--no-banner', '--no-color', '-l', 'warn', '-c', '/mnt/DATA7TB/helix-work/wt-scanner/config/security/gitleaks_history.toml', '-i', 'IGN', '--exit-code', '9', '--report-format', 'jso
+PASS L2-dir no forbidden flag (--redact, size caps, config overrides)
+FAIL L1-stdin argv = subcommand + exactly the common flags (+ log-opts for history): ['GL', 'stdin', '--no-banner', '--no-color', '-l', 'warn', '-c', '/mnt/DATA7TB/helix-work/wt-scanner/config/security/gitleaks_history.toml', '-i', 'IGN', '--exit-code', '9', '--report-format', 'json',
+PASS L2-stdin no forbidden flag (--redact, size caps, config overrides)
+PASS L3 the history log-opts are exactly the 4.7 string
+PASS L4-history the process got the argv the builder produced
+PASS L5-history cwd = staged root for dir, the empty cwd otherwise
+PASS L6-history no GITLEAKS_* and no inherited variable reaches the scanner
+PASS L7-history the default ignore file is empty, 0600, inside the raw dir
+PASS L8-history rc 9 passed through, no raw report invented
+PASS L4-dir the process got the argv the builder produced
+PASS L5-dir cwd = staged root for dir, the empty cwd otherwise
+PASS L6-dir no GITLEAKS_* and no inherited variable reaches the scanner
+PASS L7-dir the default ignore file is empty, 0600, inside the raw dir
+PASS L8-dir rc 9 passed through, no raw report invented
+PASS L4-stdin the process got the argv the builder produced
+PASS L5-stdin cwd = staged root for dir, the empty cwd otherwise
+PASS L6-stdin no GITLEAKS_* and no inherited variable reaches the scanner
+PASS L7-stdin the default ignore file is empty, 0600, inside the raw dir
+PASS L8-stdin rc 9 passed through, no raw report invented
+PASS L9 stdin mode delivers the calibration line
+PASS L10 a stale report file at the report path is removed before the run
+PASS L11 unknown mode refused (internal)
+SKIP L12.. real-binary legs: SCAN_ENGINE_GITLEAKS absent
+RESULT 22/25 (real legs skipped)

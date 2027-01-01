@@ -182,14 +182,14 @@ m=$(mk_mutant MR21_1_toplevel_pseudoref_check_removed \
 '            try:
                 lst = os.lstat(fp)
             except OSError as exc:
-                return None, "could not stat %r (%s: %s)" % (fp, type(exc).__name__, exc)
+                return None, f"could not stat {fp!r} ({type(exc).__name__}: {exc})"
             if stat.S_ISLNK(lst.st_mode):
-                problems.append("%s: unexpected symlinked admin entry (refused; cannot prove "
-                                "the symlink target is anchored elsewhere)" % name)
+                problems.append(f"{name}: unexpected symlinked admin entry (refused; cannot prove "
+                                "the symlink target is anchored elsewhere)")
                 continue
             if not stat.S_ISREG(lst.st_mode):
-                problems.append("%s: unexpected non-regular admin entry (refused; e.g. a FIFO "
-                                "could block indefinitely outside any git timeout)" % name)
+                problems.append(f"{name}: unexpected non-regular admin entry (refused; e.g. a FIFO "
+                                "could block indefinitely outside any git timeout)")
                 continue
             candidates.extend(_oids_in_file(fp, reflog=False))  # HEAD / ORIG_HEAD / FETCH_HEAD / AUTO_MERGE' \
 '            candidates.extend(_oids_in_file(fp, reflog=False))  # HEAD / ORIG_HEAD / FETCH_HEAD / AUTO_MERGE')

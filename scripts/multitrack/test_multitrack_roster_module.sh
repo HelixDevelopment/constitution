@@ -127,7 +127,7 @@ while IFS= read -r c; do
 done <<EOF
 $CASES
 EOF
-[ -n "${RED_ORCH:-}" ] && { echo "RESULT: pass=$PASS fail=$FAIL mode=RED cases=$NCASES"; [ "$FAIL" -eq 0 ]; exit; }
+[ -n "${RED_ORCH:-}" ] && { echo "RESULT: pass=$PASS fail=$FAIL mode=RED groups=$NCASES"; [ "$FAIL" -eq 0 ]; exit; }
 
 # --- fail-closed environment: unreadable config (Q9), missing awk (Q10) ------------------------------------------------
 { cat "$WORK/base.yaml"; printf 'aliases:\n  - zeta:provider\n'; } > "$WORK/q9.yaml"; chmod 000 "$WORK/q9.yaml"
@@ -254,5 +254,5 @@ while IFS= read -r c; do [ -n "$c" ] || continue; run_case "$c" "$WORK/id.awk" |
 $CASES
 EOF
 [ "$idbad" = 0 ] && ok "identity control: an unmutated copy passes all $NCASES cases" || bad "identity control failed $idbad cases"
-echo "RESULT: pass=$PASS fail=$FAIL cases=$NCASES"
+echo "RESULT: pass=$PASS fail=$FAIL groups=$NCASES"
 [ "$FAIL" -eq 0 ]

@@ -141,8 +141,10 @@ JEV_CALIBRATE_FLOOR=0.80 bash "$REPO/scripts/jev/jev-calibrate.sh" --now --quest
 assert_eq "true" "$(jq -r '.per_type.near.promoted' "$THR")" "NEG: lowering floor to 0.80 promotes the 0.8667 type (floor is honoured)"
 # unlabelable alias => zero labeled, never guessed
 JEV_CALIBRATE_ALIAS_CMD="false" bash "$REPO/scripts/jev/jev-calibrate.sh" --now --question-type bad >/dev/null 2>&1
-assert_eq "40" "$(jq -r '.per_type.bad.label_errors' "$THR")" "NEG: failing labeler => every row counted as label_error, none guessed"
-assert_eq "false" "$(jq -r '.per_type.bad.promoted' "$THR")" "NEG: failing labeler never promotes"
+# F2 (labeler-failed): thresholds are retained untouched, the counts live in the status file
+ST="$JEV_STATE_DIR/jev-calibration-status.json"
+assert_eq "40" "$(jq -r '.labeler.errors' "$ST")" "NEG: failing labeler => every row counted as label_error, none guessed"
+assert_eq "false" "$(jq -r '.per_type.bad.promoted' "$ST")" "NEG: failing labeler never promotes"
 # no decisions at all => nonzero, no thresholds file
 make_fixture_env calibrate_empty
 bash "$REPO/scripts/jev/jev-calibrate.sh" --now >/dev/null 2>&1

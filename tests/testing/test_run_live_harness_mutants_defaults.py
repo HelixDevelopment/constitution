@@ -40,6 +40,7 @@ class Defaults(unittest.TestCase):
         finally:
             lhm.baseline, lhm.run, sys.argv = saved
 
+    # oracle: SPECIFIED (requirement F7: the hand-stated sandbox argv prefix [bash, hermetic_sandbox.sh], '--' last, work dir outside the repo and removed afterwards)
     def test_no_arguments_runs_sandboxed_outside_the_repo(self):
         try:
             rc, seen = self.call([])
@@ -55,6 +56,7 @@ class Defaults(unittest.TestCase):
             self.assertIn(wd, pathlib.Path(sb[sb.index(flag) + 1]).parents, flag)
         self.assertFalse(wd.exists(), "the work directory it made itself was left behind")
 
+    # oracle: SPECIFIED (requirement P3: an explicitly empty --sandbox must give hand-stated exit 64 with nothing run)
     def test_an_empty_sandbox_is_still_refused(self):
         rc, seen = self.call(["--sandbox", ""])
         self.assertEqual((rc, seen), (64, []))

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:00Z |
+| Last modified | 2026-12-24T20:50:15Z |
 | Status | active |
 
 ## Table of contents
@@ -92,6 +92,10 @@ listed elements (mandate, scope clause with trailers and reason list, comparison
 reason codes, INCONCLUSIVE rule, more-stable rule, record, release duty, honest boundary, gate tokens, flags,
 citations). It then checks the three refinement notes, the four mirrors for one compact block-start each, the
 lifecycle skill, the generated artefacts and the seam entries. Exit 0 when clean, else 1.
+
+## Carrier full text (WP5a)
+
+This tool reads each governance carrier through `carrier_body` (`scripts/gates/lib/carrier_body.sh`, see `carrier_body.md`): the file that holds the carrier's FULL text, never a thin carrier. While a carrier is declared `full` in `config/carrier_forms.tsv` the file read is the root carrier itself, so every result is unchanged. Evidence: `docs/qa/ctx_wp5a/matrix_after.tsv`.
 
 ## Related scripts
 - `scripts/gates/cm_scope_and_image_noworse_anchor_wired_mutation_test.sh` — the paired §1.1 mutation test; it

@@ -65,6 +65,26 @@
 # rather than STALE: we do not know that the tree moved, we know we cannot
 # tell, and those are different claims (§11.4.6).
 #
+# ── The producer half: wiring_sweep_produce (round mainfix, 2026-12-21) ─────
+# scripts/gates/wiring_sweep_result.tsv used to be a TRACKED file that the
+# adoption gate read. It is not tracked any more (removed from the index, ignore-listed):
+# a result is the measurement of ONE tree state, so a tracked copy is stale after
+# the next gate edit and nothing refreshed it. The consumer now MAKES its own
+# result into a scratch path and judges it against the sweep's own fingerprint:
+#
+#     fp=$(wiring_sweep_produce <sweep-script> <scratch-result>) || exit 2
+#     wiring_sweep_precondition "<scratch-result>" "$fp" || exit 2
+#
+#   wiring_sweep_produce <sweep-script> <out-result>
+#     runs `<sweep-script> --result <out-result>` (explicit write path; exit 0 =
+#     ALLOW and exit 2 = REFUSE both leave a result whose verdict row carries the
+#     outcome), then `<sweep-script> --fingerprint`, and prints that fingerprint on
+#     stdout. It FAILS CLOSED: a missing or non-executable sweep, any other exit
+#     status, an absent or empty result, or an empty fingerprint is a non-zero
+#     return with NOTHING on stdout and a `REFUSE: ...` line on stderr. An old
+#     file at <out-result> is removed first, so a leftover can never stand in for
+#     the run that did not happen.
+#
 # ── Dependencies ─────────────────────────────────────────────────────────────
 #   POSIX sh, awk. Parses clean under `sh -n` AND `bash -n` (§11.4.67).
 #
@@ -90,7 +110,7 @@ wiring_sweep_precondition() {
 
     # 1. ABSENT
     if [ ! -e "$_wsp_result" ]; then
-        printf 'REFUSE: evidence_file_MISSING — the wiring sweep has produced no result at %s. FR-021: adoption is not accepted before the wiring step reports. Run cm_unreferenced_gate_bound_or_retired.sh first.\n' \
+        printf 'REFUSE: evidence_file_MISSING — the wiring sweep has produced no result at %s. FR-021: adoption is not accepted before the wiring step reports. Produce it with wiring_sweep_produce (lib/wiring_sweep_precondition.sh), or run cm_unreferenced_gate_bound_or_retired.sh --result <result-tsv> into a scratch path (the bare run is report-only and writes nothing). There is no tracked result file: scripts/gates/wiring_sweep_result.tsv is untracked and ignored, and a copy of it is never evidence for the current tree.\n' \
             "$_wsp_result" >&2
         return 2
     fi
@@ -134,6 +154,47 @@ wiring_sweep_precondition() {
         return 2
     fi
 
+    return 0
+}
+
+# wiring_sweep_produce <sweep-script> <out-result> -> 0 and the current fingerprint on stdout | non-zero
+wiring_sweep_produce() {
+    _wsg_script=${1:-}
+    _wsg_out=${2:-}
+    if [ -z "$_wsg_script" ] || [ -z "$_wsg_out" ]; then
+        printf 'REFUSE: command_field_ABSENT — wiring_sweep_produce needs <sweep-script> and <out-result>; got script="%s" out="%s"\n' \
+            "$_wsg_script" "$_wsg_out" >&2
+        return 2
+    fi
+    if [ ! -x "$_wsg_script" ]; then
+        printf 'REFUSE: mechanism_NEVER_OBSERVED_REFUSING — the sweep script %s is missing or not executable, so no fresh result can be produced; adoption is refused, never read as "no findings" (§11.4.201(6)).\n' \
+            "$_wsg_script" >&2
+        return 2
+    fi
+    rm -f -- "${_wsg_out:?}"
+    "$_wsg_script" --result "$_wsg_out" >/dev/null 2>&1
+    _wsg_rc=$?
+    case $_wsg_rc in
+        0|2) : ;;   # 0 = ALLOW, 2 = REFUSE: both write a result whose verdict row says which
+        *)
+            printf 'REFUSE: mechanism_NEVER_OBSERVED_REFUSING — the sweep %s exited %s (not 0 or 2) while producing %s, so it did not decide.\n' \
+                "$_wsg_script" "$_wsg_rc" "$_wsg_out" >&2
+            return 2
+            ;;
+    esac
+    if [ ! -s "$_wsg_out" ]; then
+        printf 'REFUSE: evidence_file_MISSING — the sweep %s exited %s but wrote no result at %s.\n' \
+            "$_wsg_script" "$_wsg_rc" "$_wsg_out" >&2
+        return 2
+    fi
+    _wsg_fp=$("$_wsg_script" --fingerprint 2>/dev/null)
+    _wsg_frc=$?
+    if [ "$_wsg_frc" -ne 0 ] || [ -z "$_wsg_fp" ]; then
+        printf 'REFUSE: store_UNREADABLE — the sweep %s gave no current fingerprint (exit %s), so the result at %s cannot be judged fresh.\n' \
+            "$_wsg_script" "$_wsg_frc" "$_wsg_out" >&2
+        return 2
+    fi
+    printf '%s\n' "$_wsg_fp"
     return 0
 }
 

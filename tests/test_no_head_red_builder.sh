@@ -167,6 +167,9 @@ for path in sys.argv[1:]:
         print("ERROR\t%s\t%s" % (label, e)); continue
     for n, line in hits(label, text):
         print("HIT\t%s:%d\t%s" % (label, n, line[:160]))
+    for n, line in logical_lines(text):
+        if not line.lstrip().startswith("#") and MARK.search(line):
+            print("MARKED\t%s:%d\t%s" % (label, n, line.strip()[:160]))
 PY
 detect() { python3 -I "$S/detect.py" "$@"; }
 
@@ -256,6 +259,12 @@ if check_true t_test.py "$S/fx/true_test.src" \
     pass "detector python: HEAD blob reads (plain, f-string, via a variable) flagged, pinned reads not flagged"
 else fail "detector python: HEAD/pinned discrimination wrong"; detect "t_test.py=$S/fx/true_test.src" "f_test.py=$S/fx/false_test.src"; fi
 
+# a marker WITHOUT a reason must not exempt the line (it is still a HIT, and it is not listed as MARKED)
+printf '%s\n' "git show ${H}:x > f   # redpin: not-a-red-builder" > "$S/fx/noreason.src"
+nr=$(detect "nr.sh=$S/fx/noreason.src")
+if [ "$(printf '%s\n' "$nr" | grep -c '^HIT')" = "1" ] && ! printf '%s\n' "$nr" | grep -q '^MARKED'; then pass "marker without a reason: line still flagged, not accepted as marked"
+else fail "marker without a reason was accepted"; printf '%s\n' "$nr"; fi
+
 # --- the census set ------------------------------------------------------------
 census() {   # $1 = revision or "WORKTREE"; prints the file list
     # WORKTREE = tracked files plus untracked, not-ignored ones (a new test not yet
@@ -290,6 +299,9 @@ pargs=()
 for f in "${files[@]}"; do [ -f "$ROOT/$f" ] && pargs+=("$f=$ROOT/$f"); done
 detect "${pargs[@]}" > "$S/tree.hits"
 if grep -q '^ERROR' "$S/tree.hits"; then fail "census: unreadable file(s)"; grep '^ERROR' "$S/tree.hits"; fi
+while IFS=$'\t' read -r kind where text; do
+    [ "$kind" = MARKED ] && echo "NOTE: marked not-a-red-builder $where  $text"
+done < "$S/tree.hits"
 pending_paths=$(printf '%s\n' "$PENDING" | cut -f1)
 bad=0
 while IFS=$'\t' read -r kind where text; do

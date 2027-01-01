@@ -1,0 +1,21 @@
+CONTROL   FAILED — unmutated tests do not pass (see <HOME>/label_sync_mut.UURQMk/control.log)
+
+goroutine 74 [chan receive]:
+github.com/HelixDevelopment/HelixConstitution/scripts/label-sync/mcp/label-mcp.(*server).Serve.func1()
+	<HOME>/label_sync_mut.UURQMk/control/mcp/label-mcp/server.go:201 +0xcf
+created by github.com/HelixDevelopment/HelixConstitution/scripts/label-sync/mcp/label-mcp.(*server).Serve in goroutine 16
+	<HOME>/label_sync_mut.UURQMk/control/mcp/label-mcp/server.go:198 +0x11a
+
+goroutine 78 [chan receive]:
+github.com/HelixDevelopment/HelixConstitution/scripts/label-sync/mcp/label-mcp.(*server).Serve.func3()
+	<HOME>/label_sync_mut.UURQMk/control/mcp/label-mcp/server.go:234 +0x99
+created by github.com/HelixDevelopment/HelixConstitution/scripts/label-sync/mcp/label-mcp.(*server).Serve in goroutine 16
+	<HOME>/label_sync_mut.UURQMk/control/mcp/label-mcp/server.go:231 +0x59f
+
+goroutine 77 [chan receive]:
+github.com/HelixDevelopment/HelixConstitution/scripts/label-sync/mcp/label-mcp.(*server).Serve.func3()
+	<HOME>/label_sync_mut.UURQMk/control/mcp/label-mcp/server.go:234 +0x99
+created by github.com/HelixDevelopment/HelixConstitution/scripts/label-sync/mcp/label-mcp.(*server).Serve in goroutine 16
+	<HOME>/label_sync_mut.UURQMk/control/mcp/label-mcp/server.go:231 +0x59f
+FAIL	github.com/HelixDevelopment/HelixConstitution/scripts/label-sync/mcp/label-mcp	180.168s
+FAIL

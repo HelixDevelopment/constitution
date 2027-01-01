@@ -1,0 +1,22 @@
+# cmd: bash tests/security/test_scan_engine_runner.sh
+PASS T1 enable_subreaper() sets the child-subreaper flag on this process
+PASS T2 normal exit: rc, output sizes, no kill, no leftover
+PASS T2b output files are 0600
+PASS T3 sleep past the timeout is killed (reason timeout) within a few seconds
+PASS T4 a setsid grandchild is killed with the child (descendant walk, not process group)
+PASS T5 a leftover after a normal exit is killed, counted, and reported as internal leftover-process
+PASS T6 memory hog in a grandchild is killed (RSS summed over descendants, reason rss)
+PASS T7 stdout above the cap is killed (reason stdout)
+PASS T7b stderr spammer is killed too
+PASS T8 free space below the floor is killed (reason disk)
+PASS T9 pgid guard: pgid 1 is never signalled, only the child pid is killed, result is internal pgid-guard
+PASS T10 a second run while one is live is refused
+PASS T11 kill_if_same signals only the process with the recorded start time
+PASS T11b kill_if_same refuses pid <= 1
+PASS T12 real git with a FIFO include in the repository config is bounded by the timeout
+PASS T13 base_env has exactly the closed key set, built from an empty dict
+PASS T13b base_env PATH starts with the trusted git dir; ceiling is the parent of the cwd
+PASS T14 caller GIT_* / GITLEAKS_* variables are not inherited and their NAMES are reported
+PASS T15 trusted_git() is absolute and executable
+PASS T16 OV carries the exec-key overrides and never include.path=
+rc=0

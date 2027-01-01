@@ -44,6 +44,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
+# triage B10 (11.4.3): this suite exercises the shellcheck check END TO END, and the check runs only inside a hard memory cap;
+# without one (no user bus in a stripped unit environment) 128 checks are BLIND by design, not defective. Honest SKIP, not FAIL.
+. "$HERE/fixtures/memory_cap_probe.sh"; mc_probe
+if [ "$MC_OK" -eq 0 ]; then mc_skip_leg "the whole suite (every check drives the capped shellcheck)"; echo "SKIP reason=topology_unsupported"; exit 77; fi
 # host-adaptive shellcheck memory cap (2026-12-09): the expected cap is computed INDEPENDENTLY here (review F15:
 # never from the function under test) = min(8192, 60% of min(MemTotal, the smallest cgroup v2 memory.max/high))
 MEMCAP=$(
@@ -830,7 +834,7 @@ mutant M9 '                if v > row["pinned_counts"].get(k, 0)}=>>            
 mutant M10 '            errors.append({"file": rel, "message": "legacy exception BLIND (fails closed): " + err})=>>            pass' m_l5
 mutant M11 '        if not _ITEM_RE.match(item):=>>        if False:' m_l8
 mutant M12 '        if b"\0" in cdata:=>>        if False:' m_z2
-mutant M13 '    return c.get("level") in BLOCKING_LEVELS or ("SC%s" % c.get("code")) in BLOCKING_INFO_RULES=>>    return c.get("level") in BLOCKING_LEVELS' m_k3
+mutant M13 '    return c.get("level") in BLOCKING_LEVELS or ("SC{}".format(c.get("code"))) in BLOCKING_INFO_RULES=>>    return c.get("level") in BLOCKING_LEVELS' m_k3
 mutant M14 '        if len(clines) > max_lines or len(cdata) > max_bytes:=>>        if False:' m_h1
 mutant M15 '    cap_problem = _probe_cap(mem_cap)=>>    cap_problem = None' m_h3
 mutant M16 '    if proc.returncode not in (0, 1):  # 0 clean, 1 findings; anything else is a tool failure=>>    if False:' m_h5
@@ -909,7 +913,7 @@ mutant MD3 '    return "bash" if _shell_dialect(data, path)[0] == "bash" else "s
     '[x for x in d["checks"] if x["check"] == "parse"][0]["verdict"] == "FAIL"'
 mutant MD4 '    ext = os.path.splitext(path)[1].lower()=>>    ext = os.path.splitext(path)[1]' 'm_x15 mx15' \
     '"pkg/UP.SH" not in {f["file"] for f in e.get("findings", [])}'
-mutant MD5 '    if data.startswith(_BOM):<NL>        data = data[len(_BOM):]=>>    pass' 'm_x15 mx15b' \
+mutant MD5 '    data = data.removeprefix(_BOM)=>>    pass' 'm_x15 mx15b' \
     '"bin_bom" not in {f["file"] for f in e.get("findings", [])}'
 mutant MD6 '    return _bytes_are_shell(head) or _shebangless_exec_text(path, head)=>>    return _bytes_are_shell(head)' 'm_x15 mx15c' \
     '"bin/runner" not in {f["file"] for f in e.get("findings", [])}'

@@ -1,0 +1,27 @@
+{
+ "id": 31,
+ "name": "pr_merge",
+ "event": "PreToolUse",
+ "payload": {
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "gh pr merge 77 --merge"
+  }
+ },
+ "required": [
+  "11.4.113",
+  "11.4.297",
+  "11.4.299"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "merge-main",
+ "expect_must": [
+  "11.4.113",
+  "11.4.297",
+  "11.4.299"
+ ],
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

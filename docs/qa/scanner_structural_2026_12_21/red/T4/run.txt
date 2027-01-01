@@ -1,0 +1,3 @@
+# cmd: SCAN_ENGINE_GITLEAKS=/mnt/DATA7TB/claude-tmp/gitleaks_live/bin/gitleaks bash tests/security/test_scan_engine_generator.sh
+FAIL G0 generator present: missing scripts/security/lib/gen_trusted_gitleaks_config.py
+rc=1

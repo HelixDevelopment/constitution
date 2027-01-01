@@ -1,0 +1,7 @@
+== scan_engine.py
+PASS C12 an orphan tree holding a path-only-rule file (key.p12) FAILs as an orphan finding
+RESULT 15/15
+== scan_engine.py
+FAIL C12 an orphan tree holding a path-only-rule file (key.p12) FAILs as an orphan finding: 0 VERDICT: PASS
+RESULT 14/15
+done

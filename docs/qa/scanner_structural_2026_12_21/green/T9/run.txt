@@ -1,0 +1,18 @@
+# cmd: bash tests/security/test_scan_engine_discovery.sh
+PASS D1 discover: sha1, not bare, not shallow, common dir resolved
+PASS D2 a non-repository is ERROR usage
+PASS D3 list_refs: branch, annotated tag (type tag), HEAD root ref, worktree branch and private ref
+PASS D4 list_objects includes an unreachable blob with its size
+PASS D5 list_stores: own and in-source store flagged in-source, external store flagged external
+PASS D6a L_src covers packed and loose ids and is a subset of O_src
+PASS D6b --reference clone: every object external, |L_src| = 0 while |O_src| > 0
+PASS D7 stderr from a source call is INCONCLUSIVE source-call-stderr
+PASS D8 FIFO include.path ends in budget-source-call within budget + 10 s
+PASS D9 FIFO logs/HEAD is source-file-irregular:logs/HEAD at once
+PASS D10 FIFO alternates is source-file-irregular:objects/info/alternates
+PASS D11 FIFO objects/pack/x.idx is source-file-irregular:objects/pack/x.idx
+PASS D12 parse_reflogs finds the reflog-only commit; parse_fetch_head finds the FETCH_HEAD id
+PASS D13 more worktree dirs than max_worktrees is INCONCLUSIVE budget-worktrees
+PASS D14 size inventory: object cap, total cap, and the passing case
+PASS D15 every source call is <abs git> <OV> <closed subcommand>
+rc=0

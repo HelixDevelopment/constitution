@@ -239,7 +239,17 @@ has "T4 the finding names the undeclared server" "$out4" "ghost"
 echo "== T8: the REAL hook emitter writes a bounded hook =="
 F8="$TMP/f8"
 mkdir -p "$F8/proj"
-bash "$REPO/scripts/install_action_prefix.sh" "$F8/proj" >/dev/null 2>&1
+# The installer regenerates the tracked command sets (actions/generated, plugins/helix) of the tree it lives in, as a
+# side effect, which rewrote them (new mtime and inode, same content) in the real checkout and made the full-suite
+# runner end as FAIL "repository tree changed during the run". It therefore runs from a byte-identical SCRATCH copy of
+# the files it needs; the real tree is never written (triage batch B1).
+C8="$F8/const"
+mkdir -p "$C8/scripts/hooks" "$C8/plugins"
+cp -- "$REPO/scripts/install_action_prefix.sh" "$REPO/scripts/generate_agent_prefix_commands.sh" "$C8/scripts/"
+cp -- "$REPO/scripts/hooks/action_prefix_expand.sh" "$C8/scripts/hooks/"
+cp -R -- "$REPO/actions" "$C8/actions"
+cp -R -- "$REPO/plugins/helix" "$C8/plugins/helix"
+bash "$C8/scripts/install_action_prefix.sh" "$F8/proj" >/dev/null 2>&1
 rc=$?
 eq "T8 install_action_prefix.sh exits 0" 0 "$rc"
 python3 - "$F8" <<'PY'

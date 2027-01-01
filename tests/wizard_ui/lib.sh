@@ -109,8 +109,9 @@ wu_has_cr()  { case "$1" in *$'\r'*) return 0 ;; *) return 1 ;; esac; }
 # wu_have_pty — 0 when this platform can give us a pseudo-terminal via `script`.
 wu_have_pty() { command -v script >/dev/null 2>&1; }
 # wu_on_pty SCRIPT — run SCRIPT under a pty so `[ -t 1 ]` is true. Sets WU_OUT.
+# TERM=xterm is forced: under `env -i` (the full-suite retest) TERM is unset, bash then defaults it to dumb and the banner correctly degrades to one line.
 wu_on_pty() {
   local script=$1 rc=0
-  WU_OUT=$(script -qec "bash -c '. \"$WIZ\"; eval \"\$(cat $WORK/snippet)\"'" /dev/null 2>/dev/null) || rc=$?
+  WU_OUT=$(TERM=xterm script -qec "bash -c '. \"$WIZ\"; eval \"\$(cat $WORK/snippet)\"'" /dev/null 2>/dev/null) || rc=$?
   WU_RC=$rc
 }

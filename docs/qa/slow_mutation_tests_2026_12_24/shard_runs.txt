@@ -1,0 +1,18 @@
+# pin mutation test, six shards: measured vs estimated (fixer round 1, PR 127 review F3), 2026-12-24
+# MEASURED: shard 1 of 6 (118 of 578 names, the largest), detached setsid nice 15, env -i, fake HOME, TMPDIR on the rotating work volume,
+#   throwaway --no-local clone of commit f3c86975a, MUT_JOBS = hc_jobs capped at 8 (8 here), host load 8 to 33 (other work on the host; not isolated)
+#   result: rc=0 secs=7009 load_end=10.34; "mutants: 118 (killed 112, survived 0, equivalent-with-proof 5, inconclusive 0)"; lint dynamic findings 0, site lint dynamic findings 0
+#   "shard 1/6: classified 118 of 578 registered mutants and proofs (owned-names sha256 1413ceb617a4e71b)"
+#   the 578 names queried at run time (MUT_SHARD_NAMES_OUT) equal `shards.py names` exactly (sort -u both, comm: 0 differences): no run-time-only mutant names
+# NOT MEASURED: shards 2 to 6. Their seconds are 1.5 x (7009 x names/118), proportion by owned names; the fixed Part 1 + Part 3 cost (about 5-6 min) is inside shard 1, so the
+#   estimates are slightly high. They are estimates, not observations; each row says so.
+# TARGET MISSED: the target was each shard <= 3600 s; the measured largest shard is 7009 s under load 8-33. All rows stay under the 14400 s runner cap.
+#   Per-name cost is about 56 s here; reaching <= 3600 s needs about 12 shards (the code takes N as a parameter; 12 means new wrappers + a new measurement) -- left as an open item.
+#
+# shard  names  estimate_s  timeout_row_s
+# 1  118  7009 (measured)  10600
+# 2  100  5939 (est.)  9000
+# 3  93  5524 (est.)  8300
+# 4  93  5524 (est.)  8300
+# 5  95  5642 (est.)  8500
+# 6  79  4692 (est.)  7100

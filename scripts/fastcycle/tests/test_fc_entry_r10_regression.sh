@@ -154,8 +154,8 @@ with open(p, encoding="utf-8") as fh:
 # T140 Round 10 review finding M2's own live repro, verbatim: revert the
 # WARNING disagreement print (verify-proposal) from diag(...) back to a
 # bare print(...).
-old = 'diag("custody_sweep verify-proposal: WARNING: %s" % disagreement, file=sys.stderr)'
-new = 'print("custody_sweep verify-proposal: WARNING: %s" % disagreement, file=sys.stderr)  # M2 GUARD-VIABILITY MUTATION'
+old = 'diag(f"custody_sweep verify-proposal: WARNING: {disagreement}", file=sys.stderr)'
+new = 'print(f"custody_sweep verify-proposal: WARNING: {disagreement}", file=sys.stderr)  # M2 GUARD-VIABILITY MUTATION'
 if c.count(old) != 1:
     sys.exit(1)
 c = c.replace(old, new, 1)
@@ -611,7 +611,7 @@ import sys
 p = sys.argv[1]
 with open(p, encoding="utf-8") as fh:
     c = fh.read()
-old = "    try:\n        return str(exc)\n    except Exception:\n        return \"<%s: str() raised>\" % type(exc).__name__"
+old = "    try:\n        return str(exc)\n    except Exception:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises\n        return f\"<{type(exc).__name__}: str() raised>\""
 new = "    return str(exc)  # M1 GUARD-VIABILITY MUTATION: guard removed"
 if c.count(old) != 1:
     sys.exit(1)

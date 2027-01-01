@@ -1,0 +1,54 @@
+carrier_generate: wrote form cards for CLAUDE.md,AGENTS.md,GEMINI.md,QWEN.md
+# rev e534f844c22e82286927c5e12fb8c62433b0876d thin-commit 206bddc27b6811903f8b162a2ee68545530e9db6 form cards CLAUDE.md full=746803 thin=163129 bytes
+scripts/gates/cm_pr_delivery_account_name_free.sh	full	0	13	CM-PR-DELIVERY-ACCOUNT-NAME-FREE: PASS — 6/6 checks: 1 declared account(s) (1 reviewer and 1 assignee entries read) appear in none of the 431 corpus files (43
+scripts/gates/cm_pr_delivery_account_name_free.sh	thin	0	13	CM-PR-DELIVERY-ACCOUNT-NAME-FREE: PASS — 6/6 checks: 1 declared account(s) (1 reviewer and 1 assignee entries read) appear in none of the 435 corpus files (43
+scripts/gates/cm_carrier_script_classes.sh	full	0	8	PASS CM-CARRIER-SCRIPT-CLASSES: 335 files classified 
+scripts/gates/cm_carrier_script_classes.sh	thin	0	7	PASS CM-CARRIER-SCRIPT-CLASSES: 335 files classified 
+scripts/amendment_log/tests/test_status_summary_archive.sh	full	0	7	== RESULT: 39 passed, 0 failed == 
+scripts/amendment_log/tests/test_status_summary_archive.sh	thin	1	7	== RESULT: 37 passed, 2 failed == 
+tests/context/test_session_usage.sh	full	0	6	RESULT pass=114 fail=0 
+tests/context/test_session_usage.sh	thin	0	6	RESULT pass=114 fail=0 
+tests/docs/test_no_dead_methodology_link.sh	full	0	148	PASS: 0 dead links (17 mentions kept; inline, reference-style, href and autolink mutants detected over all tracked md/html) 
+tests/docs/test_no_dead_methodology_link.sh	thin	0	149	PASS: 0 dead links (17 mentions kept; inline, reference-style, href and autolink mutants detected over all tracked md/html) 
+tests/layout/test_templates_layout.sh	full	0	1	templates_layout: PASS=15 FAIL=0 
+tests/layout/test_templates_layout.sh	thin	0	0	templates_layout: PASS=15 FAIL=0 
+tests/layout/test_round4_hardening.sh	full	1	223	round4_hardening: PASS=12 FAIL=23 
+tests/layout/test_round4_hardening.sh	thin	1	262	round4_hardening: PASS=12 FAIL=23 
+tests/layout/test_round7_ambient.sh	full	1	892	round7_ambient: PASS=34 FAIL=7 
+tests/layout/test_round7_ambient.sh	thin	124	1500	round7_ambient: PASS=34 FAIL=7 
+tests/layout/test_round8_git_env.sh	full	1	1036	tests/layout/test_round8_git_env.sh: line 277: V1: unbound variable 
+tests/layout/test_round8_git_env.sh	thin	1	309	tests/layout/test_round8_git_env.sh: line 277: V1: unbound variable 
+tests/sync/test_full_automation.sh	full	1	20	sync-full-automation: PASS 27 FAIL 7 
+tests/sync/test_full_automation.sh	thin	1	17	sync-full-automation: PASS 27 FAIL 7 
+tests/prompts/test_setup_prompt_round4.sh	full	0	21	RESULT: round4 pass=97 fail=0 skip=1 
+tests/prompts/test_setup_prompt_round4.sh	thin	0	18	RESULT: round4 pass=97 fail=0 skip=1 
+tests/deps/test_pdftotext_setup_dependency.sh	full	0	146	RESULT: pass=259 fail=0 
+tests/deps/test_pdftotext_setup_dependency.sh	thin	0	146	RESULT: pass=259 fail=0 
+tests/test_no_head_red_builder.sh	full	0	44	PASS=7 FAIL=0 SKIP=0 
+tests/test_no_head_red_builder.sh	thin	0	59	PASS=7 FAIL=0 SKIP=0 
+tests/install/test_e2e.sh	full	0	69	e2e: PASS 31 FAIL 0 
+tests/install/test_e2e.sh	thin	0	87	e2e: PASS 31 FAIL 0 
+scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh	full	0	200	[mutation:statefields] PASS: 275 RED/BLIND cases and 8 GREEN cases (1 control + 7 golden-FALSE) behaved as required — cm_state_fields_anchor_wired.sh genuinel
+scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh	thin	0	212	[mutation:statefields] PASS: 275 RED/BLIND cases and 8 GREEN cases (1 control + 7 golden-FALSE) behaved as required — cm_state_fields_anchor_wired.sh genuinel
+scripts/gates/cm_release_gate_anchor_wired_mutation_test.sh	full	0	285	[mutation:release-gate] PASS: 342 RED/BLIND cases and 12 GREEN cases (1 control + 11 golden-FALSE) behaved as required — cm_release_gate_anchor_wired.sh genui
+scripts/gates/cm_release_gate_anchor_wired_mutation_test.sh	thin	0	279	[mutation:release-gate] PASS: 342 RED/BLIND cases and 12 GREEN cases (1 control + 11 golden-FALSE) behaved as required — cm_release_gate_anchor_wired.sh genui
+scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh	full	0	332	[mutation:pr-delivery] PASS: 376 RED/BLIND cases and 13 GREEN cases (1 control + 12 golden-FALSE) behaved as required — cm_pr_delivery_anchor_wired.sh genuine
+scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh	thin	0	357	[mutation:pr-delivery] PASS: 376 RED/BLIND cases and 13 GREEN cases (1 control + 12 golden-FALSE) behaved as required — cm_pr_delivery_anchor_wired.sh genuine
+# VERDICTS
+# VERDICT scripts/gates/cm_pr_delivery_account_name_free.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT scripts/gates/cm_carrier_script_classes.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT scripts/amendment_log/tests/test_status_summary_archive.sh: THIN-ONLY-FAIL (full rc 0, thin rc 1)
+# VERDICT tests/context/test_session_usage.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/docs/test_no_dead_methodology_link.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/layout/test_templates_layout.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/layout/test_round4_hardening.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/layout/test_round7_ambient.sh: CAPPED (full rc 1, thin rc 124)
+# VERDICT tests/layout/test_round8_git_env.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/sync/test_full_automation.sh: BOTH-FAIL-SAME-RC (full rc 1, thin rc 1)
+# VERDICT tests/prompts/test_setup_prompt_round4.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/deps/test_pdftotext_setup_dependency.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/test_no_head_red_builder.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT tests/install/test_e2e.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT scripts/gates/cm_release_gate_anchor_wired_mutation_test.sh: SAME-PASS (full rc 0, thin rc 0)
+# VERDICT scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh: SAME-PASS (full rc 0, thin rc 0)

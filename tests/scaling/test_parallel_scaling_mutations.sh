@@ -39,7 +39,7 @@
 #
 # Outputs
 #   stdout: `GOLDEN-GOOD test_parallel_scaling.sh: PASS|FAIL`, one `S<id>: KILLED|SURVIVED -- <first FAIL>`
-#           line per mutant, then `mutation: PASS <n> FAIL <m> of <t>`.
+#           line per mutant, then `RESULT: pass=<n> fail=<m> total=<t>` (pass counts the golden-good control plus every killed mutant).
 #   The mutated test's own output is captured in the scratch sandbox, not printed unless a case survives.
 #
 # Side-effects
@@ -218,7 +218,7 @@ fi
 if [ "$CTRL_RC" -ne 0 ]; then
   printf 'GOLDEN-GOOD test_parallel_scaling.sh: FAIL (exit %s)\n' "$CTRL_RC"
   grep -E '^(ok|FAIL)' "$SB/control.log" || true
-  printf 'mutation: PASS 0 FAIL 1 of 0\n'
+  printf 'RESULT: pass=0 fail=1 total=1\n'
   printf '   The unmutated test does not pass here, so a mutant failure could not be attributed to the mutation.\n'
   exit 1
 fi
@@ -240,7 +240,7 @@ for id in "${MUTANT_IDS[@]}"; do
   fi
   first_fail="$(grep -m1 '^FAIL ' "$log" || true)"
   if [ "$rc" -ne 0 ] && [ -n "$first_fail" ]; then
-    printf 'S%s: KILLED (exit %s) -- %s\n     proved: %s\n' "$id" "$rc" "$first_fail" "$(mutant_what "$id")"
+    printf 'S%s: KILLED (exit %s) -- caught by: %s\n     proved: %s\n' "$id" "$rc" "${first_fail#FAIL }" "$(mutant_what "$id")"
     PASS=$((PASS + 1))
   else
     printf 'S%s: SURVIVED (exit %s, failing assertions: %s) -- %s\n' "$id" "$rc" "${first_fail:-none}" "$(mutant_what "$id")"
@@ -249,7 +249,7 @@ for id in "${MUTANT_IDS[@]}"; do
   fi
 done
 
-printf 'mutation: PASS %s FAIL %s SKIP %s of %s\n' "$PASS" "$FAILN" "$SKIPPED" "$((PASS + FAILN + SKIPPED))"
+printf 'NOTE: skipped=%s (pass counts the golden-good control plus every killed mutant)\nRESULT: pass=%s fail=%s total=%s\n' "$SKIPPED" "$PASS" "$FAILN" "$((PASS + FAILN))"
 if [ "$FAILN" -ne 0 ]; then
   printf '   A survivor means the scaling test does not actually assert the behaviour its mutation changed.\n'
   exit 1

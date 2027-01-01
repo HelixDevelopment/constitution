@@ -1213,6 +1213,7 @@ def cmd_record(a):
             return 2
         # `_validated_binding` pairs (binding, None) with (None, reason): fail closed on a
         # None binding too, so every `binding[...]` below provably reads a mapping.
+        # not-a-guard: type-narrowing only; _validated_binding pairs None with a reason, so err above already returned
         if binding is None:
             print("review_record: --verdict-file produced no binding and no reason", file=sys.stderr)
             return 2
@@ -1656,6 +1657,7 @@ def _admit_live(rec, path, records_root):
         return None, f"verdict evidence {err}"
     # `_validated_binding` pairs (binding, None) with (None, reason): fail closed on a
     # None binding too, so every `binding[...]` below provably reads a mapping.
+    # not-a-guard: type-narrowing only; _validated_binding pairs None with a reason, so err above already returned
     if binding is None:
         return None, "verdict evidence produced no binding and no reason"
     actual_reviewer, err = _validated_reviewer(ev)

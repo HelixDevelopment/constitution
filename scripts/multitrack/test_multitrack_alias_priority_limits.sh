@@ -44,6 +44,11 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 SELF=$0; case "$SELF" in */*) DIR=${SELF%/*} ;; *) DIR=. ;; esac
 DIR=$(cd "$DIR" 2>/dev/null && pwd)
 [ -n "$DIR" ] || { echo "FATAL: cannot resolve self dir" >&2; exit 2; }
+# Operator decision D20 (2026-12-03): the orchestrator drops claude1..claude5 from EVERY roster source (an injected
+# MT_ALIAS_ROSTER included) unless MT_ALLOW_NATIVE_CLAUDE_ALIASES is exactly "1". This test is hermetic (synthetic roster, isolated
+# MT_ALIAS_DIR, no real alias launched or touched), so it sets the opt-in for its own orchestrator runs only; without it the
+# native-first scenarios run on a providers-only roster and judge nothing.
+export MT_ALLOW_NATIVE_CLAUDE_ALIASES=1
 ORCH="$DIR/multitrack_alias_orchestrator.sh"
 [ -r "$ORCH" ] || { echo "FATAL: orchestrator not found: $ORCH" >&2; exit 2; }
 bash -n "$ORCH" 2>/dev/null || { echo "FATAL: orchestrator fails bash -n" >&2; exit 2; }

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-10-23 |
-| Last modified | 2026-11-17T03:25:18Z |
+| Last modified | 2026-12-29T19:00:00Z |
 | Status | active |
 | Status summary | Symptom, cause, action, and the command that shows which it is. |
 | Authority | Constitution §11.4.279–§11.4.286. The canonical anchor texts and the scripts govern where this document and they disagree. |
@@ -77,6 +77,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 | Symptom | Cause | Action |
 | --- | --- | --- |
 | "nothing calibratable" (rc 1) | Rows lack question, criteria and state text | Needs a logging schema that records them (governance guide, limitations). |
+| rc 3 `labeler-failed` (status `result: labeler-failed`, banner and daily report say so) | Every label call failed. Cause class `authentication` (for example the labeler alias login expired) or `unavailable` (timeout, outage, no reply) | Renew the alias login (`claude auth login` for a native alias) or set `MAIN_LLM_ALIAS` in `~/.config/jev/env`, then run `jev-calibrate.sh --now`. The samples are kept (watermark not advanced). The 15-minute trigger and the stale trigger wait `JEV_CALIBRATE_FAILED_BACKOFF_S` (default 6 h) after a failed run; daily and weekly runs retry. |
 | rc 2 "no label command" | No `JEV_CALIBRATE_ALIAS_CMD` and no toolkit alias file | Set the command, or install the toolkit aliases. |
 | Many `label_errors` | The labeling reply was not JSON `{"label": …}` | Counted, never guessed; use a command that emits bare JSON. UNCONFIRMED how a given alias formats replies. |
 | Type stays shadow with `insufficient-sample` | Fewer labeled rows than `JEV_CALIBRATE_MIN_SAMPLE` | Collect more shadow decisions. |

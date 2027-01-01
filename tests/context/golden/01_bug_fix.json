@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 1,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "bug_fix",
+ "note": "",
+ "payload": {
+  "prompt": "Fix the crash in the parser: the unit test fails on empty input and I need the root cause first"
+ },
+ "required": [
+  "11.4.102",
+  "11.4.292",
+  "11.4.224"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

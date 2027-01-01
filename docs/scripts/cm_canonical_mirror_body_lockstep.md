@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-07T00:00:00Z |
+| Last modified | 2026-12-24T20:50:15Z |
 | Status | active |
 
 ## Table of contents
@@ -64,6 +64,10 @@ distinct from `CM-ANCHOR-BLOCK-INTEGRITY`, which counts block-STARTS.
 ## Related
 `cm_anchor_block_integrity.sh` (§11.4.227(B) start counting), §11.4.230(E), §11.4.157.
 Paired suite: `cm_canonical_mirror_body_lockstep_mutation_test.sh`.
+
+## Carrier full text (WP5a)
+
+This tool reads each governance carrier through `carrier_body` (`scripts/gates/lib/carrier_body.sh`, see `carrier_body.md`): the file that holds the carrier's FULL text, never a thin carrier. While a carrier is declared `full` in `config/carrier_forms.tsv` the file read is the root carrier itself, so every result is unchanged. Evidence: `docs/qa/ctx_wp5a/matrix_after.tsv`.
 
 ## Last verified
 2026-12-07 — `PASS` on this tree (§11.4.230 body sha256 868eb8c8…, 96,943 chars, identical in

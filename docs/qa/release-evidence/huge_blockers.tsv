@@ -1,0 +1,4 @@
+id	status	summary
+# Operator decision, 2026-12-23. Question put to the operator: "For the tag the engine refuses unless docs/qa/release-evidence/huge_blockers.tsv exists with no open row. May I write it from your statement that no huge blocker is open, or do you want to review the list first?" Answer given by the operator: "No blocker is open".
+# Recorded here by an agent on that answer, not asserted on the agent's own authority.
+# Maintained by hand from here on: add a row (status open or closed) the moment a huge blocker is found, and add a new dated line to change this statement.

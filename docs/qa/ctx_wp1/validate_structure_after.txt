@@ -1,0 +1,7 @@
+PASS: test_catalog_complete — 332 anchors, catalog==manifest ids, every rule file hash-verified
+PASS: test_anchor_integrity — 332 clause headings == catalog ids
+PASS: test_independent_census — canon_census: OK (every canon line after the preamble is in its own section's rule file; control needles ok)
+FAIL: test_twin_consistency — 4 defined anchor(s) are mirrored by no twin and not declared in progressive/twin_exceptions.txt: ['§11.4.137', '§11.4.139', '§11.4.149', '§11.4.163']
+PASS: test_split_reproducible — check: reproducible (334 artifact(s), byte-identical)
+FAIL: test_no_placeholders — 1 placeholder marker(s): ['progressive/evidence/STRUCTURE.json:26']
+STRUCTURE: FAIL

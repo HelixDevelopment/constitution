@@ -1,0 +1,12 @@
+ok   W1 update exits 0 despite an unsafe consumer
+ok   W1 warning names the consumer import form
+ok   W1 warning carries the fix command
+ok   W1 CLAUDE.md untouched
+ok   W2 update exits 0 on a pinned consumer
+ok   W2 reports the import form
+ok   W2 no fix command for a pinned consumer
+ok   W2 CLAUDE.md untouched
+ok   W3 thin import while carriers are full: reported ok, not unsafe
+ok   W3 no unsafe warning
+ok   W4 --dry-run skips the check
+RESULT: 11 passed, 0 failed

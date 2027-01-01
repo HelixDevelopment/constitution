@@ -10,6 +10,8 @@
 set -u
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 ROOT="${1:-$(cd "$(dirname "$0")/../.." && pwd)}"
+# shellcheck source=../../scripts/gates/lib/carrier_body.sh
+. "$(cd "$(dirname "$0")/../.." && pwd)/scripts/gates/lib/carrier_body.sh"
 PDM='PARALLEL_DEVELOPMENT_METHODOLOGY'
 # Link shapes: inline `](..PDM`, reference definition `[l]: ..PDM`, HTML href="..PDM", autolink `<..PDM..>`.
 LINK_RE="\\]\\([^)]*$PDM|^[[:space:]]*\\[[^]]+\\]:[[:space:]]*[^[:space:]]*$PDM|href=[\"'][^\"']*$PDM|<[^>[:space:]]*$PDM[^>[:space:]]*>"
@@ -29,6 +31,10 @@ scan() { # $1 root -> prints "links needle missing"
     [ -f "$r/$f" ] || { missing=$((missing+1)); continue; }
     n=$(grep -cE "$LINK_RE" "$r/$f"); links=$((links+n))
     m=$(grep -c "$PDM" "$r/$f"); needle=$((needle+m))
+    case "$f" in CLAUDE.md|AGENTS.md|GEMINI.md|QWEN.md)   # a thin root: the full text is a carrier text too
+      cb="$(carrier_body "$r" "$f")" || { missing=$((missing+1)); continue; }
+      if [ "$cb" != "$r/$f" ]; then n=$(grep -cE "$LINK_RE" "$cb"); links=$((links+n)); m=$(grep -c "$PDM" "$cb"); needle=$((needle+m)); fi ;;
+    esac
   done < <(list_files "$r")
   [ "$nfiles" -gt 0 ] || missing=$((missing+1))
   echo "$links $needle $missing"

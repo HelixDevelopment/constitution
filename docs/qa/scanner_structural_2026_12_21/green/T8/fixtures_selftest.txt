@@ -1,0 +1,26 @@
+# cmd: bash tests/security/test_scan_fixtures.sh
+PASS F1 builder add_del self-checks
+PASS F1 builder clean self-checks
+PASS F1 builder custom_ref_commit self-checks
+PASS F1 builder fifo_logs_head self-checks
+PASS F1 builder head_at_blob self-checks
+PASS F1 builder inline_allow self-checks
+PASS F1 builder line_allow_import self-checks
+PASS F1 builder line_allow_mount self-checks
+PASS F1 builder msg_token self-checks
+PASS F1 builder path_bb self-checks
+PASS F1 builder path_octokit self-checks
+PASS F1 builder ref_at_tree self-checks
+PASS F1 builder replace_ref self-checks
+PASS F1 builder tag_at_blob self-checks
+PASS F1 builder target_gitleaksignore self-checks
+PASS F1 builder type_change self-checks
+PASS F1 builder unreachable_blob self-checks
+PASS F1 builder workfile self-checks
+PASS F1 builder worktree_private_ref self-checks
+PASS F2 at least 18 builders
+PASS F3 every 'find' fixture carries a token, every 'clean' one none
+PASS F4 values are random per fixture (all distinct)
+PASS F5 self_check rejects a value that was never planted
+PASS F6 self_check rejects a clean claim over a repository holding a token
+rc=0

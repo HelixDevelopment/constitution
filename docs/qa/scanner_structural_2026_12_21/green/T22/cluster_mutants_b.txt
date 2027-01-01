@@ -1,0 +1,6 @@
+control: unmutated copy passes (RESULT: 258/258 passed (scanner: real))
+killed   CM4 (FAIL 14 A6 ordinary tags: rc=3 findings=0)
+killed   CM5 (FAIL 14 A6 ordinary tags: rc=3 findings=0)
+equiv    CM6 (behaviour-equivalent, survives as recorded)
+RESULT: killed=2 survived=0 broken=0 equivalent_ok=1 equivalent_wrong=0
+rc=0

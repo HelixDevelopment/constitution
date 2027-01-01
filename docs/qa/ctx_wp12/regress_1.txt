@@ -1,0 +1,9 @@
+== tests/extensions/test_update_agent_extensions.sh
+  ok   U8 --no-hook exits 0
+  FAIL U8 --no-hook left the extension unwired — step 8 depends on the hook
+test_update_agent_extensions.sh: PASS 22 FAIL 8
+== scripts/gates/test_carrier_body.sh
+ok   C18 carriers/full without a declaration refused
+ok   C18b --check refuses it too
+RESULT: 22 passed, 0 failed
+update_agent_extensions baseline (HEAD update.sh) PASS 22 FAIL 8 = same as with change (pre-existing, host: pi on PATH)

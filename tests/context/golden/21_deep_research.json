@@ -1,0 +1,19 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 21,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "deep_research",
+ "note": "",
+ "payload": {
+  "prompt": "Do deep web research before implementing this feature"
+ },
+ "required": [
+  "11.4.8",
+  "11.4.150"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

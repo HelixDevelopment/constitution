@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T21:20:00Z |
+| Last modified | 2026-12-23T18:15:21Z |
 | Status | active |
 
 ## Table of contents
@@ -81,3 +81,7 @@ condition), §11.4.227.
 
 2026-12-06 — added in the §11.4.18 documentation-debt remediation; the test
 itself was executed and reported green by the agent that authored the gate.
+
+## Revision note (2026-12-23)
+
+Mutants now run from a scratch layout (`gates/` plus `lib/`) holding byte-identical copies of the guard library and the extractor, so the gate's self-relative lookups resolve; before, the identity control exited 2 with `guard lib missing: fail closed`.

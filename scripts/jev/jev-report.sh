@@ -64,7 +64,7 @@ REPORT="$(
       "\n## Calibration and agreement\n",
       ($s.calibration_summary | if . == null then "- calibration status: UNKNOWN (no jev-calibration-status.json)"
          elif .schema_ok != true then "- calibration status: UNREADABLE SCHEMA (jev-calibration-status.json lacks last_run_ts/per_type; see docs/jev/calibration-state-schema.md)"
-         else "- last run \(.last_run // "?"), promoted: \((.promoted // []) | join(",")), demoted: \((.demoted // []) | join(",")), agreement \(.agreement // "n/a")" end),
+         else "- last run \(.last_run // "?"), promoted: \((.promoted // []) | join(",")), demoted: \((.demoted // []) | join(",")), agreement \(.agreement // "n/a")" + (if .result == "labeler-failed" then " - result labeler-failed (cause \(.labeler_cause // "unknown")): no labels this run, nothing re-calibrated" else "" end) end),
       ($s.thresholds.per_type // {} | to_entries | map("- type \(.key): threshold \(.value.threshold), n \(.value.n), agreement \(.value.agreement), promoted \(.value.promoted), mode \(.value.mode)") | .[]),
       "\n## Local decision models and placement\n",
       ($s.local_models | if . == null then "- UNKNOWN" else (if .status == "ok" then "- status ok: running [\((.running // []) | join(","))], fitting [\((.fitting // []) | join(","))] (source: llmctl capacity --json, \(.source_schema // "?"))" else "- status \(.status): UNKNOWN (\(.reason // "n/a")); running [\((.running // []) | join(","))], fitting UNKNOWN" end) end),

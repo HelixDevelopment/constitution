@@ -54,19 +54,19 @@ MUTATIONS = [
      '            except ():\n'),
     ("retry-ambiguous-write",
      "an ambiguous POST is retried like a read, so a create that may have landed is re-sent",
-     '                if method == "POST" and not _pre_send(e):\n                    raise AdapterError("network_ambiguous_write") from e',
-     '                if False:\n                    raise AdapterError("network_ambiguous_write") from e'),
+     '                if method == "POST" and not _pre_send(e):\n                    raise AdapterError(\n                        "network_ambiguous_write"\n                    ) from e',
+     '                if False:\n                    raise AdapterError(\n                        "network_ambiguous_write"\n                    ) from e'),
     ("follow-redirect",
      "a 3xx is returned as a status instead of refused (the token would travel with the follow)",
      '                if 300 <= e.code < 400:\n',
      '                if False:\n'),
     ("retry-403-without-retry-after",
      "403 is retried unconditionally, ignoring the Retry-After gate",
-     '(e.code == 429 or e.headers.get("Retry-After"))',
-     '(e.code in (429, 403))'),
+     'e.code == 429 or e.headers.get("Retry-After")',
+     'e.code in (429, 403)'),
     ("malformed-body-is-success",
      "a 2xx whose body is not JSON is reported as success instead of malformed_body",
-     '                        raise AdapterError("malformed_body", r.status) from None',
+     '                        raise AdapterError(\n                            "malformed_body", r.status\n                        ) from None',
      '                        return r.status, dict(r.headers), None'),
 ]
 
@@ -85,6 +85,9 @@ def main(argv):
         scripts = os.path.join(root, "scripts")
         os.makedirs(scripts)
         shutil.copytree(os.path.join(PKG_PARENT, "issue_sync"), os.path.join(scripts, "issue_sync"),
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        # the package loads scripts/net/py_encoding.py by a path relative to its parent: copy that sibling too
+        shutil.copytree(os.path.join(PKG_PARENT, "net"), os.path.join(scripts, "net"),
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         base = os.path.join(scripts, "issue_sync", "adapters", "base.py")
         with open(base) as fh:

@@ -98,7 +98,7 @@ P="$TMP/p11"; mk_unpushed "$P"; "${G[@]}" -C "$P/submodules/a" fetch -q origin 2
 expect "11 N5 --online on an unpublished commit (tips fetched) => UNPUBLISHED" 1 "$(run "$P" --online)"
 # R3-F4 NB: a foreign remote NAMED "origin/backup" (other URL) must not count through the refs/remotes/origin/ prefix
 P="$TMP/p13"; mk_unpushed "$P"; U13="$("${G[@]}" -C "$P/submodules/a" rev-parse HEAD)"
-"${G[@]}" -C "$P/submodules/a" remote add origin/backup "file://$TMP/other2.git"
+"${G[@]}" -C "$P/submodules/a" config remote.origin/backup.url "file://$TMP/other2.git"   # git >= 2.5x refuses `remote add` of a name that is a subset of an existing remote; the config key still creates the foreign remote this case needs
 "${G[@]}" -C "$P/submodules/a" update-ref refs/remotes/origin/backup/main "$U13"
 expect "13 R3-F4 NB foreign remote named origin/backup holding the unpushed commit => UNPUBLISHED" 1 "$(run "$P")"
 # R3-F5b: --online, shallow nested repo, pin = a published commit that is an ancestor of the shallow tip whose history was cut => BLIND, never a false UNPUBLISHED

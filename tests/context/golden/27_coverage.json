@@ -1,0 +1,19 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 27,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "coverage",
+ "note": "",
+ "payload": {
+  "prompt": "Raise the coverage and add mutation tests for the gate"
+ },
+ "required": [
+  "11.4.224",
+  "1.1"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

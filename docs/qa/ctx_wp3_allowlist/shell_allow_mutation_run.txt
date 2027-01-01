@@ -1,0 +1,94 @@
+ok   control (unmutated copy passes cases and fuzz)
+KILLED   unlisted-variable-allowed
+KILLED   underscore-variable-safe
+KILLED   secret-path-allowed
+KILLED   proc-path-allowed
+KILLED   path-not-collapsed
+KILLED   dotfile-glob-allowed
+KILLED   version-word-any-tool
+KILLED   version-tool-any-argument
+KILLED   gate-script-with-arguments
+KILLED   gate-script-after-cd
+KILLED   printf-takes-variable
+KILLED   dev-tcp-redirect
+KILLED   option-value-may-look-like-option
+KILLED   ps-environment-word
+KILLED   ps-any-argument
+KILLED   grep-recursive
+KILLED   rg-hidden
+KILLED   ro-option-names-a-host
+KILLED   touch-allowed
+KILLED   git-branch-name-creates
+KILLED   git-tag-name-creates
+KILLED   awk-getline-allowed
+KILLED   awk-flag-operand-allowed
+KILLED   jq-env-allowed
+KILLED   gh-jq-env-allowed
+KILLED   gh-pr-merge-allowed
+KILLED   git-config-any-argument
+KILLED   git-remote-any-subcommand
+KILLED   git-stash-any-subcommand
+KILLED   git-log-output-option
+KILLED   uniq-input-and-output
+KILLED   git-diff-ext-diff
+KILLED   sed-subst-execute-flag
+KILLED   sed-subst-write-flag
+KILLED   variable-argument-anywhere
+KILLED   find-delete-allowed
+KILLED   redirect-any-file
+KILLED   backtick-in-double-quotes
+KILLED   comment-swallows-rest
+KILLED   brace-expansion-allowed
+KILLED   sed-in-place-allowed
+KILLED   option-safe-includes-find
+KILLED   printf-v-allowed
+KILLED   printf-any-conversion
+KILLED   awk-absolute-operand-allowed
+KILLED   git-any-placeholder
+KILLED   test-v-allowed
+KILLED   systemctl-stop-allowed
+KILLED   gh-run-delete-allowed
+KILLED   hostname-any-argument
+KILLED   gate-dotdot-allowed
+KILLED   version-any-long-option
+KILLED   git-paginate-allowed
+KILLED   cat-file-textconv-allowed
+KILLED   diff-l-allowed
+KILLED   find-unlisted-option-allowed
+KILLED   git-for-each-ref-sort-allowed
+KILLED   git-branch-sort-allowed
+KILLED   git-tag-sort-allowed
+KILLED   npm-version-allowed
+KILLED   docker-top-allowed
+KILLED   git-percent-first-argument-only
+KILLED   printf-exact-v-only
+KILLED   glob-mixes-variable
+KILLED   glob-operand-any-verb
+KILLED   glob-safe-includes-uniq
+KILLED   tilde-not-glob
+KILLED   bracket-not-glob
+KILLED   date-numeric-operand
+KILLED   pip-outdated-allowed
+KILLED   npx-version-allowed
+KILLED   go-version-allowed
+KILLED   git-show-signature-allowed
+KILLED   file-decompress-allowed
+KILLED   diff-recursive-allowed
+KILLED   dollar-expansion-allowed
+KILLED   rp:git-branch-name-creates (real-program check, 300 runs)
+KILLED   rp:git-tag-name-creates (real-program check, 300 runs)
+KILLED   rp:awk-any-program (real-program check, 300 runs)
+KILLED   rp:git-config-any-argument (real-program check, 300 runs)
+KILLED   rp:git-remote-any-subcommand (real-program check, 300 runs)
+KILLED   rp:git-stash-any-subcommand (real-program check, 300 runs)
+KILLED   rp:git-log-output-option (real-program check, 300 runs)
+KILLED   rp:uniq-input-and-output (real-program check, 300 runs)
+KILLED   rp:git-diff-ext-diff (real-program check, 300 runs)
+KILLED   rp:sed-subst-execute-flag (real-program check, 300 runs)
+KILLED   rp:find-delete-allowed (real-program check, 300 runs)
+KILLED   rp:redirect-any-file (real-program check, 300 runs)
+KILLED   rp:touch-allowed (real-program check, 300 runs)
+KILLED   rp:printf-any-conversion (real-program check, 300 runs)
+KILLED   rp:glob-operand-any-verb (real-program check, 300 runs)
+KILLED   rp:go-version-allowed (real-program check, 300 runs)
+mutants: killed/other 77, failed 0; real-program-killed 16, failed 0

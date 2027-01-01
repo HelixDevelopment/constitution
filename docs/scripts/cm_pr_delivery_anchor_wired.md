@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:00Z |
+| Last modified | 2026-12-24T20:50:15Z |
 | Status | active |
 
 ## Table of contents
@@ -103,6 +103,10 @@ digests over the pinned paragraphs and compares them to the recorded pins (print
 `--print-digests`); checks the three refinement notes as whole paragraphs; checks the four mirrors for one compact
 block-start each; then the generated artefacts and the seam list including the account-name gate and its mutation
 test. Failures print one line each; exit 0 when none, else 1 (or 3 for the no-consumer-list SKIP).
+
+## Carrier full text (WP5a)
+
+This tool reads each governance carrier through `carrier_body` (`scripts/gates/lib/carrier_body.sh`, see `carrier_body.md`): the file that holds the carrier's FULL text, never a thin carrier. While a carrier is declared `full` in `config/carrier_forms.tsv` the file read is the root carrier itself, so every result is unchanged. Evidence: `docs/qa/ctx_wp5a/matrix_after.tsv`.
 
 ## Related scripts
 - `scripts/gates/cm_pr_delivery_account_name_free.sh` — the account-name seam this gate asserts is both present

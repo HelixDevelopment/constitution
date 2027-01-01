@@ -1,0 +1,56 @@
+# docs/design/scanner_class_inventory.tsv -- class inventory of the secret-scanner structural replacement (design rev 3, section 6).
+# Columns (TAB): id member disposition test_ids (test_ids separated by ';', each registered in scanner_test_ids.tsv).
+# Instrument: tests/security/test_scan_engine_inventory_census.py (both directions). A row without a test id fails.
+1	Repository config changes log output	not consulted by content printing	7.2.3
+2	Caller env	env built from empty	SM15
+3	Scanner's own log options	no --diff-filter; options pinned	SM1;SM2a;SM2c
+4	Ref enumeration incompleteness	completeness by object set	7.2.1
+5	Replace refs	all-ids want list; core.useReplaceRefs=false on upload-pack (defence in depth)	needle:replace;7.2.2
+6	Grafts	all-ids want list; hint silenced by GIT_ADVICE=0	7.2.2
+7	Shallow	read-back + no-shallow; scan continues (4.13)	SM4;SM48
+8	Alternates	objects fetched; own by reachability or in-source storage; alternate = unreachable and stored only externally	7.2.5;SM34
+9	Commit-graph forgery	all ids wanted; graph off	SM9;SM8
+10	Storage lies	receiver re-hash	7.2.2
+11	Promisor / lazy fetch	INCONCLUSIVE partial-clone-missing	7.2.2
+12	Unreachable objects	in scope; FAIL (D1)	SM3
+13	Index-only, reflog-only, stash	in O_src; reflog ids wanted as src; index-only orphan	7.2.1
+14	Sparse checkout	scope-out for history	doc
+15	Attributes	--text; mirror attributes ours	needle:attr-info;needle:attr-tree
+16	Textconv / external diff	flags + diff.external=	needle:tconv;SM2b
+17	Filters / LFS content	scope-out	doc
+18	Commit encoding	raw + re-encoded dump	needle:enc
+19	Content encodings	scanner limit; scope-out	doc
+20	Messages, headers, tags, chains	raw dump by type	needle:msg;needle:hdr;needle:mergetag;needle:tag;needle:tagger;needle:tagchain
+21	Path and ref names	dumped	needle:pathname;needle:refname
+22	Submodule gitlinks	listed; gitlink-target blobs wrapped	needle:gitlink-blob
+23	Worktrees	per-git-dir C2, capped by max_worktrees	7.2.1;7.2.8
+24	Inline allow / ignore file / config file suppression	D3 ignored; D4 explicit reviewed -i only; target-dir files neutralised in every mode	7.2.6
+25	Scanner size caps	--max-target-megabytes never passed	needle:big;needle:nul;SM24
+26	TOCTOU	snapshot compare incl. stored-id lists	SM7
+27	Non-object .git data	scope-out (D5)	doc
+28	Pack bytes outside any index	scope-out	doc
+29	Remote-side unreachable objects (H network)	scope-out	doc
+30	Foreign owner	INCONCLUSIVE source-foreign-owner	7.2.2
+31	Source-side exec-capable keys	closed call list + OV	7.2.4;SM20
+32	Source-side hangs	runner timeout + descendant kill (4.0) + safe reader (4.0a)	7.2.7;SM21;SM38
+33	Resource exhaustion	size inventory + RSS/time/disk budgets incl. source calls, mirror calls, run total	7.2.8;SM22
+34	Scanner global path allowlist	removed (D14)	needle:path-pdf;needle:path-png;needle:path-gosum;needle:path-lock;needle:path-nodemod;needle:path-cfg;SM23
+35	Scanner rule allowlists and thresholds	path entries removed; line-target entries removed (D15); entropy, secret-target regexes, stopwords, keywords kept as coverage limits	needle:path-bb;needle:path-octokit;needle:line-allow-mount;needle:line-allow-import;SM35;SM36;SM37;doc
+36	Config from target dir / env	-c trusted with sha256 check; env cleared; target root clean	7.2.6;SM25
+37	.gitleaksignore in cwd or target	explicit -i; history: mirror root clean; --no-git: cwd = staged root, root files renamed	7.2.6;SM26
+38	Scanner discards findings on git stderr	G2 exact grammar	SM27;SM41
+39	Scanner fatal exit 1 vs leaks	--exit-code 9	SM28
+40	Report missing / inconsistent	G4-G7	SM29;SM45
+41	Needle values the rule rejects	calibration with RuleID	SM30
+42	Local-transport env stripping	-c on upload-pack + all-ids want list	7.2.2
+43	Fetch side effects	--no-auto-maintenance --no-auto-gc --no-write-fetch-head --no-recurse-submodules	7.2.2
+44	Archive content	scope-out	doc
+45	Alternate store contents	class alternate, not FAIL by default (D1)	7.2.5
+46	Committer-controlled line-target allowlists (D15)	removed by the generator	needle:line-allow-mount;needle:line-allow-import;SM37
+47	match-target allowlists (key names)	kept; residual, listed (section 10 item 15)	doc;static:kept-entries
+48	In-process reads of source files (FIFO, symlink, oversized)	safe reader 4.0a	7.2.7;SM38
+49	Escaping descendants (setsid, double fork)	subreaper + descendant tracking 4.0	7.2.11;SM39
+50	Unmapped findings	ERROR finding-unmapped	SM46
+51	Redaction vs dedup	engine-side redaction, hash in $WORK only	unit:evidence-scan;SM42
+52	Enclosing-repository discovery from cwd	GIT_CEILING_DIRECTORIES; defence in depth, no killer	static:base-env
+53	--no-git fingerprints carrying the scratch path	cwd = staged root, target .	SM44

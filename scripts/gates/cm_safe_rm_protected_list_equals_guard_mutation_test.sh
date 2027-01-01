@@ -50,7 +50,11 @@ python3 - "$real_guard" "$tmp/guard.py" <<'PY'
 import sys
 src, dst = sys.argv[1], sys.argv[2]
 t = open(src, encoding='utf-8').read()
-t = t.replace('"Projects", ', '', 1)
+# the set is formatted one name per line; keep the one-line form working too
+n = t.count('    "Projects",\n')
+t = t.replace('    "Projects",\n', '', 1) if n else t.replace('"Projects", ', '', 1)
+assert t != open(src, encoding='utf-8').read(), "M2 anchor not applied"
+
 open(dst, "w", encoding='utf-8').write(t)
 PY
 [ "$(run "$real_list" "$tmp/guard.py")" -eq 1 ] \

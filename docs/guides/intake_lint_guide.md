@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-11-13 |
-| Last modified | 2026-11-16T20:40:00Z |
+| Last modified | 2026-12-23T13:50:00Z (revision 10: re-anchoring, compile-and-import check, no-op controls, real-database SKIP, skip= count, refreshed counts); 2026-11-16T20:40:00Z |
 | Status | active |
 | Status summary | User guide and manual for the read-only content lint of an intake batch of workable items (cross-references, states, sections, secrets, ephemeral locations, duplicates, cited paths). |
 | Authority | Constitution §11.4.148, §11.4.214, §11.4.215, §11.4.294, §11.4.10 — the canonical text wins where this guide and the constitution disagree. |
@@ -182,7 +182,7 @@ fixture rows of `tests/workable_items/secret_shape_fixtures_r11.py`, run by
 
 ## Tests
 
-- `tests/workable_items/test_intake_lint.sh` (283 cases): golden-good and golden-bad fixture
+- `tests/workable_items/test_intake_lint.sh` (375 cases: 331 always run, 44 in the real-database section, which is skipped and counted as `skip=44` when the batch descriptions are missing): golden-good and golden-bad fixture
   databases for every code (with variants for each member of a class), every BODY-SYNC header key in
   both directions, every STATE-EVIDENCE branch, SECRET on every surface kind, a positive and a
   negative needle for each secret pattern, the rendered documents, usage and BLIND exits (a NULL
@@ -205,10 +205,10 @@ fixture rows of `tests/workable_items/secret_shape_fixtures_r11.py`, run by
   with a control needle that must differ). The harness checks that the edit still matches the lint once
   and that the evidence was made for that exact edit (`EDIT edit_sha256=`), so a later change to the lint
   re-opens the question. RV2 and LR2 are listed so; the counts are in the round-9 evidence pack.
-- Round 8: the mutation harness holds 185 mutants (the remapped round-5 to round-7 secret mutants, the
+- Round 8: the mutation harness held 185 mutants (296 as of 2026-12-23, plus 5 equivalent edits and 2 no-op controls) (the remapped round-5 to round-7 secret mutants, the
   round-8 reviewer's RL1..RL10, ported, and the R8 mutants of the new engine); the older counts below
   are kept as written.
-- `tests/workable_items/test_intake_lint_mutations.sh`: 110 mutants of the lint and of the suite (the
+- `tests/workable_items/test_intake_lint_mutations.sh`: 110 mutants at round 4 (296 now) of the lint and of the suite (the
   round-1 and round-2 sets, the round-2 reviewer's code mutants, the round-3 checks, the round-3
   reviewer's LC1..LC11, the round-4 checks, the round-4 reviewer's LV1..LV6, the round-5 checks
   LN1..LN12, and the suite's own cleanup); each must be killed by the
@@ -219,6 +219,18 @@ fixture rows of `tests/workable_items/secret_shape_fixtures_r11.py`, run by
   so a mutant of the shared module is killed by the lint suite as well; the leak scan's harness runs
   the same module's mutants (`CANON_MUTANTS`, through `LEAK_SCAN_CANON`). The counts are in the round-11
   evidence pack.
+
+- Re-anchoring (CON-PENDING-INTAKE-LINT-ANCHORS): after `intake_lint.py` was reformatted, 71 of the 296 mutants
+  no longer matched exactly once and were re-anchored with the same meaning (the mutation was replayed on the
+  pre-format source, both were formatted, and the one resulting hunk became the new text). The harness now
+  compiles and imports every mutated copy (a mutant that does not parse or import is a failure, never a kill), requires a kill to
+  come from a failing suite case (`FAIL` line), and runs two no-op controls (a comment added to the lint and
+  to the canon) that must NOT be killed.
+- The suite's real-database section lints the tracker-intake batch (CON-540..CON-584, 45 items, re-minted
+  from CON-299..CON-344). It needs the authored descriptions; when the database does not hold them
+  (`tracker_data_damaged`, owner `CON-PENDING-MD-TO-DB-DESCRIPTION-OVERWRITE`) the section prints a
+  `SKIP` line and is not counted as a pass. `INTAKE_LINT_REAL_DB` and `INTAKE_LINT_REAL_RENDERED` run it
+  on a database copy and its rendered documents instead.
 
 ## Honest boundary
 

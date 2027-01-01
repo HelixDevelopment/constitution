@@ -86,6 +86,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
+. "$HERE/lib/carrier_body.sh"   # carrier_body (context-efficiency WP5b): sandboxes get the FULL carrier text
 for f in "$REPO/Constitution.md" "$REPO/CLAUDE.md" "$REPO/AGENTS.md" "$REPO/GEMINI.md" "$REPO/QWEN.md" \
          "$HERE/lib/covenant_propagation_engine.sh" "$HERE/lib/pointer_carrier.sh" "$REPO/scripts/lib/gate_env_override.sh" \
          "$HERE/covenant_propagation_anchors.tsv" "$HERE/covenant_clause_assertions.tsv" \
@@ -104,13 +105,27 @@ SUM_BEFORE="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md
 build() { # $1 sandbox dir -> fresh copy, clause rows of 11.4.305 removed
     local sb="$1"
     mkdir -p "$sb/scripts/gates/lib" "$sb/scripts/lib"
-    cp "$REPO/Constitution.md" "$REPO/CLAUDE.md" "$REPO/AGENTS.md" "$REPO/GEMINI.md" "$REPO/QWEN.md" "$sb/"
+    cp "$REPO/Constitution.md" "$sb/"
+    for _c in CLAUDE.md AGENTS.md GEMINI.md QWEN.md; do cp -L "$(carrier_body "$REPO" "$_c")" "$sb/$_c"; done   # FULL text, thin or not (WP5b)
     cp "$HERE/lib/covenant_propagation_engine.sh" "$HERE/lib/pointer_carrier.sh" "$sb/scripts/gates/lib/"
     cp "$REPO/scripts/lib/gate_env_override.sh" "$sb/scripts/lib/"
     cp "$HERE/covenant_propagation_anchors.tsv" "$HERE/cm_covenant_114_305_propagation.sh" \
        "$HERE/cm_covenant_114_304_propagation.sh" "$sb/scripts/gates/"
     grep -v $'^11\\.4\\.305\t' "$HERE/covenant_clause_assertions.tsv" > "$sb/scripts/gates/covenant_clause_assertions.tsv"
     [ -f "$DPACK" ] && cp "$DPACK" "$sb/scripts/gates/"
+    # The sandbox is not a git repository and holds no review files, so a real independent-review: row (bound to a tracked
+    # review file of the canon repository) would make every baseline BLIND; the sandbox copy is re-labelled producer:
+    # so this test keeps isolating the digest layer. The independent-review binding itself is tested by the F cases.
+    [ -f "$sb/scripts/gates/covenant_reviewed_digests.tsv" ] && python3 -I - "$sb/scripts/gates/covenant_reviewed_digests.tsv" <<'PYB'
+import re, sys
+f = sys.argv[1]
+L = open(f, encoding="utf-8").read().split("\n")
+for i, l in enumerate(L):
+    a = l.split("\t")
+    if len(a) == 5 and a[4].startswith("independent-review:"):
+        a[4] = "producer: sandbox relabel of an independent-review row"; L[i] = "\t".join(a)
+open(f, "w", encoding="utf-8").write("\n".join(L))
+PYB
     # This test isolates the reviewed-digest layer: the compact-excerpt call is removed from the sandbox ENGINE COPY
     # (covenant_compact_excerpts_mutation_test.sh tests that layer); a removal that does not apply fails the run.
     plant '_cpe_excerpt_rc=0; _cpe_compact_excerpts || _cpe_excerpt_rc=$?' '_cpe_excerpt_rc=0' \
@@ -420,6 +435,15 @@ S="$TMPD/f8"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git_track "$S" "$R
 set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"
 expect "F8 BOUND-REVIEW-ACCEPTED-STRICT" 0 "bound to a tracked review file holding a GO line"
 F8="$S"
+# F8R (CON-PENDING-S305-MUTTEST-SANDBOX): the REAL pack with its real independent-review rows, in a sandbox that holds the
+# real tracked review file it names: accepted under the strict switch. build() relabels the pack to producer: for the
+# other cases; this case puts the real rows back so they stay exercised here.
+S="$TMPD/f8r"; build "$S"; cp "$DPACK" "$S/$DP"
+RF="$(awk -F'\t' '$1=="11.4.305" && $5 ~ /^independent-review: / {split($5,a," "); print a[2]; exit}' "$DPACK")"
+if [ -n "$RF" ] && [ -f "$REPO/$RF" ]; then
+    mkdir -p "$S/$(dirname "$RF")"; cp "$REPO/$RF" "$S/$RF"; git_track "$S" "$RF"; run_strict "$S"
+    expect "F8R REAL-INDEPENDENT-ROWS-ACCEPTED-STRICT" 0 "bound to a tracked review file holding a GO line"
+else echo "SKIP F8R (the real pack carries no independent-review row for 11.4.305 yet)"; fi
 # F8G (CON-653): the tracked-review-file check must ask the CANON repository whatever GIT_DIR an unscrubbed caller that
 # sources the engine inherits (the gate wrappers scrub, so the engine is sourced directly here). Paired mutation: the
 # call site back to bare git, which consults the ambient repository and reports the review file as not tracked.
@@ -518,7 +542,9 @@ if [ -f "$SEAM" ] && [ -f "$RELEASE_ALL" ]; then
     # opens before the step and closes before the heavy-retest step). VM1 is reviewer mutant MR2-6 adopted verbatim: the
     # guard names a file that never exists. VM2 is the round-2 guard itself (the pack file); V1 deletes the pack.
     open_old='        if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \'
-    close_old='        if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then'
+    # the retest `if` line now occurs twice in release_all.sh (a preflight copy precedes it); the following say line makes it unique
+    close_old='        if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
+            say "heavy retest'
     vwrap() { # $1 name  $2 guarded file — wrap the step in «if [ -f <file> ]; then … fi», run step 4 on V1
         local m="$TMPD/release_all.$1.sh"; cp "$RELEASE_ALL" "$m"
         if plant "$open_old" "        if [ -f \"$2\" ]; then
@@ -537,7 +563,10 @@ $close_old" "$m" >/dev/null; then
     step4 "$S4" 1
     expect "V7 VALIDATE-CANON-PACK-AND-ENGINE-ABSENT-REFUSES" 1 "independent-review digests: FAILED"
     m="$TMPD/release_all.VM4.sh"; cp "$RELEASE_ALL" "$m"
-    if plant 'if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e' 'if [ ! -e' "$m" >/dev/null; then
+    # the condition also occurs earlier in release_all.sh (outside step 4): anchor on the step-4 indentation and its say line
+    if plant '        if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \
+            && [ ! -e "$PROJECT_ROOT/scripts/gates/lib/covenant_propagation_engine.sh" ]; then' '        if [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \
+            && [ ! -e "$PROJECT_ROOT/scripts/gates/lib/covenant_propagation_engine.sh" ]; then' "$m" >/dev/null; then
         step4 "$S4" 1 "$m"
         if [ "$RC" -eq 0 ] && grep -q "not applicable" <<<"$OUT"; then pass=$((pass + 1)); echo "PASS VM4-CANON-CONDITION-DROPPED (killed by V7)"
         else fail=$((fail + 1)); echo "FAIL VM4-CANON-CONDITION-DROPPED (rc $RC: the mutant did not change step 4)"; fi

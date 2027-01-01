@@ -1,0 +1,3 @@
+# cmd: bash tests/security/test_scan_engine_reader.sh
+FAIL R0 reader present: missing scripts/security/lib/safe_source_io.py
+rc=1

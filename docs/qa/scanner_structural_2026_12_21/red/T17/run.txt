@@ -1,0 +1,1 @@
+FAIL P0 engine has the T17 surface: AttributeError("module 'scan_engine' has no attribute 'prerun_log'")

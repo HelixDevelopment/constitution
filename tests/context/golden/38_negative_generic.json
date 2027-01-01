@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": true,
+ "forbidden": [
+  "11.4.113",
+  "11.4.224",
+  "11.4.299"
+ ],
+ "id": 38,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "negative_generic",
+ "note": "substrings of triggers must not match (contest/test, digital/git)",
+ "payload": {
+  "prompt": "Tell me about the contest, the digital cameras and the weather today"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

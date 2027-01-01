@@ -1,0 +1,18 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 30,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "pi_spinner",
+ "note": "",
+ "payload": {
+  "prompt": "The pi session looks stuck, the spinner uses a lot of cpu"
+ },
+ "required": [
+  "11.4.304"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

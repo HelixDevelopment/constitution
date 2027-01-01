@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:00:00Z |
+| Last modified | 2026-12-24T19:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -32,9 +32,13 @@ prompt, in one pass:
 2. **Appends the §11.4.208 request-history ledger row exactly once**, by calling
    `request_history_append.sh`. "Exactly once" is the load-bearing word — a hook that fires more than once
    per prompt must not duplicate history.
-3. **Emits the live (effective) label** as `additionalContext`, so the model always sees its current
-   track / alias / model / effort. Note it emits the session's **own (pinned)** binding, re-asserted in
-   the single update — not the operator-global active alias.
+3. **Emits the live (effective) label** as `additionalContext` — only when it differs from the last label
+   emitted in this session (delta-only, WP6; state file `hooks/lastctx/<sid>`, one line, 0600, per session).
+   `SessionStart` (start, resume, compaction) always emits and records its label, so the model sees the
+   current track / alias / model / effort at those points and again whenever it changes. A missing,
+   empty, unreadable or symlinked record means emit. Note it emits the session's **own (pinned)** binding,
+   re-asserted in the single update — not the operator-global active alias. The ledger row of step 2 is
+   written on every prompt regardless.
 
 ## Prerequisites
 
@@ -71,7 +75,8 @@ exit, because a non-zero exit from a `UserPromptSubmit` hook would interfere wit
 
 ## Output
 
-`additionalContext` JSON on stdout carrying the live label.
+`additionalContext` JSON on stdout carrying the live label when it changed since the last emission in the
+session (always on the first prompt of a session that has no record); otherwise nothing.
 
 ## Edge cases
 
@@ -93,7 +98,8 @@ exit, because a non-zero exit from a `UserPromptSubmit` hook would interfere wit
 2. `ls_read_payload` — reads the hook JSON once.
 3. Heartbeat: refreshes the session entity; re-registers it if missing.
 4. Calls `request_history_append.sh` to write the single ledger row for this prompt.
-5. `ls_emit_context` — prints the `additionalContext` live label.
+5. `ls_ctx_changed` compares the label with the session record; if unchanged, return silently. Otherwise
+   `ls_ctx_record` stores it and `ls_emit_context` prints the `additionalContext` live label.
 6. Exits `0`.
 
 ## Related scripts

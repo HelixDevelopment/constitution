@@ -1747,7 +1747,9 @@ VERDICTS = ("PASS", "FAIL", "SKIP", "TIMEOUT", "ERROR", "SKIPPED-heavy", "NOT-RU
 # main() returns after printing it and its class for a release entry: retest = a section 11.4.40 retest only when
 # the run had --include-heavy; fail; gap = a run that is not a full retest; gap-not-run = nothing was run. It is the
 # ONE source of the verdict words scripts/release/render_release_entry.py accepts (B-M1 of the v73.4 dry run, read
-# there with ast.literal_eval, never imported); tests/release/test_render_release_entry.sh checks it against the
+# there with ast.literal_eval, never imported); class retest-gaps = a full retest in which every SKIP unit is an
+# enumerated, reviewed topology gap of config/full_suite_topology_skips.tsv (section 11.4.135 topology map, 11.4.118
+# honest gaps; NOT a waiver, 11.4.271); tests/release/test_render_release_entry.sh checks it against the
 # RESULT lines and return codes of main(). Exit 2 (usage, configuration, results integrity, lock) has no word.
 RETEST_RESULTS = (
     ("PASS-FULL", 0, "retest"),
@@ -1761,6 +1763,7 @@ RETEST_RESULTS = (
     ("REFUSED-TOPOLOGY", 9, "gap-not-run"),
     ("PARTIAL-DIRTY-TREE", 10, "gap"),
     ("PARTIAL-EXCLUSIONS-UNACCEPTED", 11, "gap"),
+    ("PASS-FULL-WITH-TOPOLOGY-GAPS", 13, "retest-gaps"),
 )
 EXECUTED = ("PASS", "FAIL", "SKIP", "TIMEOUT", "ERROR")
 BAD = ("FAIL", "TIMEOUT", "ERROR")
@@ -1822,6 +1825,9 @@ EXCL_RATCHET = (
     "full_suite_excluded_ratchet_baseline.txt"  # monotone-decreasing ceiling (R-05)
 )
 ROSTER = "full_suite_operators.roster"
+UNIT_TIMEOUTS = "full_suite_unit_timeouts.tsv"
+# host-limit: constant operator-set upper cap of 14400 s on a declared per-unit timeout, a policy ceiling not derived from host capacity
+UNIT_TIMEOUT_MAX = 14400
 WHO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,79}$")
 # A tracked-item id (§11.4.54 shape): a project key, then dash-separated groups ending in a number —
 # CON-118, ATM-1117, R20-669, OWED-GATE-191. The grammar is decidable; whether the id NAMES a real item is
@@ -2713,6 +2719,23 @@ def verify(root, rows):
         if path in scripts and kind != scripts[path]:
             probs.append(f"{path}: kind {kind} but the census says {scripts[path]}")
         b = os.path.basename(path)
+        if kind in ("sh", "py") and path in scripts:
+            # the own-unit header (run_all.sh skips such a test) and the entry class must agree both ways (review R2-2):
+            # a header on a member would drop the test silently, an entry that claims it without the header would
+            # run twice
+            has_hdr = any(
+                x.startswith("# fastcycle-own-unit: ") and len(x) > len("# fastcycle-own-unit: ")
+                # host-limit: constant the own-unit header is read from the first 10 lines of a script, a text-format window, not a host limit
+                for x in read_text(root, path).split("\n")[:10]
+            )
+            if has_hdr and cls != "entry":
+                probs.append(
+                    f"{path}: has a `# fastcycle-own-unit:` header (run_all.sh skips it) but is class {cls}, not entry: no unit would run it"
+                )
+            if cls == "entry" and not has_hdr and "fastcycle-own-unit" in note:
+                probs.append(
+                    f"{path}: the note claims an own unit but the file has no `# fastcycle-own-unit:` header"
+                )
         if cls in ("fixture", "excluded"):
             if tier != "-" or runner != "-" or cover != "-":
                 probs.append(f"{path}: {cls} rows take tier/runner/covered_by '-'")
@@ -3857,6 +3880,31 @@ def apply_heavy_rotation(units, n, cursor_path=None):
     return [u["id"] for u in picked], nxt, pool
 
 
+# host-limit: constant the digit pattern of the shard-count line format; a text grammar, not a host limit
+SHARDS_LINE = re.compile(r"^# fastcycle-shards: ([1-9][0-9]?)$")
+
+
+def shard_count(root, path):
+    """How many shard units a heavy run starts for the run_all.sh `path`: the N of its `# fastcycle-shards: N` line
+    (first 60 lines; N 2..99), else 0 = one unit. A line that starts `# fastcycle-shards` but does not match, a
+    second such line, or N = 1 is a Fatal 3: a shard count that silently fails to apply would put the whole
+    aggregate back on one timer, which is the failure sharding exists to prevent."""
+    try:
+        with open(os.path.join(root, path)) as fh:  # io: not-gov (a run_all script's own shard-count line)
+            # host-limit: constant the shard-count line is read from the first 60 lines of the script, a text-format window, not a host limit
+            head = [next(fh, "") for _ in range(60)]
+    except OSError:
+        return 0
+    hits = [x.rstrip("\n") for x in head if x.startswith("# fastcycle-shards")]
+    if not hits:
+        return 0
+    m = SHARDS_LINE.match(hits[0])
+    if len(hits) != 1 or not m or int(m.group(1)) < 2:
+        # host-limit: constant exit code 3 and the quoted text of a refusal message, not host limits
+        raise Fatal(3, f"{path}: malformed or repeated `# fastcycle-shards: N` line (want one, N 2..99): {hits[:2]}")
+    return int(m.group(1))
+
+
 def plan(rows, heavy_mode, alone=()):
     """Units: list of dicts {id, path, runner, args, tier, run (bool), why}. `alone`: member paths whose cover
     discards their status (P5); each is also planned as its own unit."""
@@ -3943,7 +3991,13 @@ def plan(rows, heavy_mode, alone=()):
                 add(path, "bash", [] if heavy_mode else ["--quick"], tier, True)
             elif runner == "runall-members":
                 if heavy_mode:
-                    add(path, "bash", [], "heavy", True)
+                    n_shards = shard_count(globals().get("ROOT") or os.getcwd(), path)
+                    if n_shards:
+                        # one unit per shard: a run_all.sh of ~180 members does not fit one timer (B9 / review F4)
+                        for k in range(1, n_shards + 1):
+                            add(path, "bash", ["--shard", f"{k}/{n_shards}"], "heavy", True)
+                    else:
+                        add(path, "bash", [], "heavy", True)
                 else:
                     add(
                         path,
@@ -4060,7 +4114,7 @@ ESC = re.compile(
     r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P^_][^\x1b]*(?:\x1b\\)?|\x1b[@-Z\\-_]"
 )
 CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-FAILV = r"fail|fails|failed|failure|failures|failing|error|errors|errored|survivor|survivors|survived|broken"
+FAILV = r"fail|fails|failed|failure|failures|failing|error|errors|errored|survivor|survivors|survived|broken|blind"
 PASSV = (
     r"pass|passes|passed|passing|ok|killed|succeeded|success|successes|green|pass-lines"
 )
@@ -4162,6 +4216,9 @@ _CRASH_I = re.compile(
     re.IGNORECASE,
 )
 _CRASH_K = re.compile(r"(?:^\s*|\d\s+)Killed(?:\s|$)")
+# crash text that a unit with a success line must not carry above it (review round 1 of PR 193, F2); only the
+# shapes a program prints when it dies, so an ordinary description line stays description
+_CRASH_T = re.compile(r"Traceback \(most recent call last\)|(?<![\w-])panic:|(?<![\w-])FATAL:")
 
 
 class _AnyRe:
@@ -4382,6 +4439,98 @@ def summary_verdict(info):
     return "PASS", ""
 
 
+# CON-PENDING-V74-JUDGE-SUCCESS-FORMS: a CLOSED set of explicit final success lines. Mutation and meta-test
+# scripts print a long description of every planted defect (each one a fail-word line) and then one line that
+# says, in words, that every arm behaved as required; that line is not a counter line, so the summary grammar
+# cannot read it and the fail words above it made the unit ERROR unparsed_fail_signal although it exited 0.
+# A line is accepted only when ALL hold (see final_success()): it is the LAST non-empty line, the unit exited 0
+# (this function only runs then), no summary line was recognised (a recognised summary always decides), no
+# crash signal (including traceback / panic / FATAL text) or CR-painted-over fail word is in the window, the
+# line starts with one family's fixed head and matches that family's form, and it carries none of the refusal
+# words below (a survivor, mismatch, blind or failed count, a partial or zero kill count, "except", "not
+# killed / caught / proven", "still alive", "no cases", "skipped:", a zero count of mutants / mutations /
+# cases / rows / directions). The free-text tail of a family is NOT otherwise checked: this is a refusal
+# list, so a success line that contradicts itself in words the list does not name is still accepted. A line
+# that starts like a family but is refused or does not match is ERROR, never PASS.
+_FD = "\u2014"
+_FINAL_HEAD = re.compile(
+    r"^(?:MUTATION-TEST:|=== MUTATION PAIR|META:|MUT-SUMMARY\b|(?:[\w./-]+: )?\d+/\d+ mutants killed|"
+    r"\[mutation:[\w-]+\]|oracle-test:|=== SUB-SUITE WIRING PAIR|PASS: \u00a71\.1 paired mutation)"
+)
+_FINAL_BAD = re.compile(
+    r"survivor|survived|mismatch|not load-bearing|did not behave"
+    r"|(?<![\w/])[1-9]\d*\s+(?:blind|failed|failures?|errors?)(?![\w-])"
+    r"|(?<![\w-])(?:blind|failed|failures?|errors?)\s*[=:]\s*[1-9]",
+    re.IGNORECASE,
+)
+# Tail refusals (review round 1 of PR 193, F1): words and counts a family's free text can carry that say the
+# run did NOT fully succeed. Case-insensitive; digits are ASCII only.
+_FINAL_TAIL_BAD = re.compile(
+    r"(?<![\w-])(?:except|failed|skipped:|no\s+cases|still\s+alive)(?![\w-])"
+    r"|(?<![\w-])not\s+(?:killed|caught|proven)(?![\w-])"
+    r"|(?<![\w./-])0\s+(?:[\w-]+\s+){0,2}(?:mutants?|mutations?|cases|rows|directions?)(?![\w-])",
+    re.IGNORECASE | re.ASCII,
+)
+# any K/N count in the line must be complete (K == N) and non-zero
+_FINAL_RATIO = re.compile(r"(?<![\w/.-])([0-9]+)/([0-9]+)(?![\w/]|\.[0-9])", re.ASCII)
+# the forms are ASCII-only on purpose: a non-ASCII digit (for example Arabic-Indic) must not read as a count
+_FINAL_FORMS = (
+    re.compile(r"^MUTATION-TEST: PASS " + _FD + r" \S", re.ASCII),
+    re.compile(r"^MUTATION-TEST: RESULT: every sub-case behaved as required\b", re.ASCII),
+    re.compile(r"^=== MUTATION PAIR VALID(?:(?: " + _FD + r" |: ).+)? ===$", re.ASCII),
+    re.compile(r"^META: PASS " + _FD + r" \S", re.ASCII),
+    # mutated_rc: 1..125 only, the codes that mean the mutated test ran and failed (0 = the mutation was not
+    # noticed; 126 / 127 = not executable / not found; above 128 = a signal)
+    re.compile(
+        r"^MUT-SUMMARY\s+bad=0\s+baseline_rc=0\s+mutated_rc=(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-5])$",
+        re.ASCII,
+    ),
+    re.compile(r"^oracle-test: PASS " + _FD + r" every row agrees\b", re.ASCII),
+    re.compile(r"^PASS: \u00a71\.1 paired mutation " + _FD + r" \S", re.ASCII),
+    re.compile(
+        r"^\[mutation:[\w-]+\] PASS: \S+ genuinely discriminates \(GREEN genuine / RED mutated\)$",
+        re.ASCII,
+    ),
+)
+_FINAL_KILLED = re.compile(r"^(?:[\w./-]+: )?([0-9]+)/([0-9]+) mutants killed$", re.ASCII)
+_FINAL_CASES = re.compile(
+    r"^\[mutation:[\w-]+\] PASS: ([0-9]+) RED/BLIND cases and ([0-9]+) GREEN cases\b.* behaved as required\b",
+    re.ASCII,
+)
+_FINAL_SUBSUITE = re.compile(
+    r"^=== SUB-SUITE WIRING PAIR VALID: ([0-9]+) directions demonstrated\b.* ===$", re.ASCII
+)
+
+
+def final_success(line):
+    """None when `line` does not start like a final-success family; True for a line that matches a family
+    form and carries no refusal word or bad count; False for a family line that is refused or does not match
+    (partial kill, zero count, survivor, contradiction in words, ...)."""
+    line = line.strip()
+    if not _FINAL_HEAD.match(line):
+        return None
+    if _FINAL_BAD.search(line) or _FINAL_TAIL_BAD.search(line):
+        return False
+    for km in _FINAL_RATIO.finditer(line):
+        if km.group(1) != km.group(2) or int(km.group(1)) == 0:
+            return False
+    for pat in _FINAL_FORMS:
+        if pat.match(line):
+            return True
+    if _FINAL_KILLED.match(line):
+        return True  # K == N and K > 0 was enforced by the ratio loop above
+    m = _FINAL_CASES.match(line)
+    if m:
+        return int(m.group(1)) > 0 and int(m.group(2)) > 0
+    m = _FINAL_SUBSUITE.match(line)
+    if m:
+        dm = re.search(r"demonstrated of ([0-9]+)", line, re.ASCII)
+        if dm and dm.group(1) != m.group(1):
+            return False
+        return True  # a zero count was refused by _FINAL_TAIL_BAD above
+    return False
+
+
 def judge_exit0(text, kind):
     """Return (verdict, reason, source, counts) for a unit that exited 0."""
     resid = set()
@@ -4422,6 +4571,11 @@ def judge_exit0(text, kind):
         if lv == "SKIP" and any(v == "PASS" for _i, _inf, (v, _r) in sums[:-1]):
             return "ERROR", "conflicting_summary", "summary", counts
         return lv, lr, "summary", counts
+    fin = final_success(win[-1]) if win else None
+    if fin is False:
+        return "ERROR", "unparsed_fail_signal", "summary", None
+    if fin and not rw and not any(_CRASH_I.search(e) or _CRASH_K.search(e) or _CRASH_T.search(e) for e in win[:-1]):
+        return "PASS", "", "summary", None
     if fails:
         return "ERROR", "unparsed_fail_signal", "summary", None
     if cls and cls[-1][0] == "skiphead":
@@ -4512,6 +4666,101 @@ ENV_BASE = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "LOGNAME", "TZ
 # a declared root under the passwd home is accepted by design (the declaration is the consent). See docs/scripts/scratch_root.md.
 ENV_WORK = ("HELIX_WORK_DIR", "HELIX_WORK_DIR_FILE", "HELIX_WORK_VOLUMES")
 
+# Operator-declared passthrough (decision 2026-12-23, CON-PENDING-OPERATOR-DECISIONS-1223). A retest runner started from a stripped
+# environment lacks tools that live outside its PATH (sqlite3, mmdc) and Puppeteer's cache location (PUPPETEER_CACHE_DIR), so units that
+# need them fail for environment reasons. XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS are deliberately NOT shipped (they expose the user
+# session bus and keyring; an operator may opt XDG_RUNTIME_DIR in through an out-of-tree file). config/full_suite_env_passthrough.tsv (or
+# --env-passthrough FILE) names what may be passed, as DATA, one row per line, TAB separated:
+#   var<TAB>NAME        copy the variable NAME when it is set in the caller (the name is logged, never the value)
+#   tool<TAB>NAME       find the command NAME (first match on the caller PATH, then on the searchdir rows) and append its directory
+#                       to the unit PATH; a tool that is not found is skipped and reported, never an error
+#   searchdir<TAB>DIR   an absolute directory (or ~/...) searched for tool rows; it is NOT added to the unit PATH by itself
+# Fail closed: an unknown kind, a malformed row or name, a duplicate, a relative directory, or any variable name matching the deny
+# list below stops the run with exit 2; no error message echoes the rejected text (it may hold a value). The deny list also
+# applies to --env-extra. A tty is not an environment item: units have no controlling terminal by design and none is passed.
+# A tripwire over common secret-bearing names, NOT a guarantee that a name outside it is harmless: the operator who writes a row
+# owns that choice. Substrings, whole underscore-separated words and exact process-steering names are refused (case-insensitive).
+ENV_DENY = re.compile(
+    r"(TOKEN|KEY|SECRET|PASSWORD|PASSWD|PASSPHRASE|PASSFILE|CREDENTIAL|COOKIE|BEARER|AUTH)", re.I
+)
+ENV_DENY_WORDS = frozenset(("PAT", "PWD", "PW", "PASS", "DSN", "URL", "URI", "CERT", "SESSION"))
+ENV_DENY_EXACT = frozenset(
+    ("PATH", "HOME", "TMPDIR", "LD_PRELOAD", "LD_LIBRARY_PATH", "BASH_ENV", "ENV", "PYTHONPATH", "PYTHONSTARTUP", "NODE_OPTIONS", "IFS", "SHELLOPTS", "PS4")
+)
+ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+PT_KEY = []  # the bytes of the passthrough file used and the resolved directories (resume key)
+PASSTHROUGH_PATH = []  # directories appended to every unit PATH (set once by main from the tool rows)
+
+
+def env_name_ok(name, what):
+    if not ENV_NAME.match(name):
+        raise Fatal(2, f"bad {what} name (the rejected text is not echoed: it may hold a value)")
+    if (
+        ENV_DENY.search(name)
+        or name.upper() in ENV_DENY_EXACT
+        or any(w in ENV_DENY_WORDS for w in name.upper().split("_"))
+    ):
+        raise Fatal(2, f"{what} name {name!r} matches the secret deny pattern and is never passed")
+    return name
+
+
+def load_env_passthrough(path):
+    """Parse the passthrough file. Returns (vars, tools, searchdirs); raises Fatal(2) on anything not understood."""
+    try:
+        with open(path, "rb") as fh:  # io: not-gov (read-only config)
+            raw = fh.read()
+        PT_KEY.append(raw)
+        lines = raw.decode("utf-8").split("\n")
+    except OSError as e:
+        raise Fatal(2, f"cannot read --env-passthrough {path}: {e.strerror}")
+    except UnicodeDecodeError:
+        raise Fatal(2, f"{path} is not valid UTF-8")
+    vs, ts, ds = [], [], []
+    for n, line in enumerate(lines, 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != 2 or not cols[1] or cols[1] != cols[1].strip():
+            raise Fatal(2, f"{path}:{n}: want 'kind<TAB>value' with no stray blanks")
+        kind, val = cols
+        if kind == "var":
+            env_name_ok(val, f"{path}:{n} var")
+            tgt = vs
+        elif kind == "tool":
+            if not TOOL_NAME.match(val):
+                raise Fatal(2, f"{path}:{n}: bad tool name")
+            tgt = ts
+        elif kind == "searchdir":
+            val = os.path.expanduser(val) if val.startswith("~/") else val
+            if not os.path.isabs(val) or ".." in val.split("/") or ":" in val:
+                raise Fatal(2, f"{path}:{n}: searchdir must be absolute (or ~/...), no '..' and no ':'")
+            tgt = ds
+        else:
+            raise Fatal(2, f"{path}:{n}: unknown kind (var, tool, searchdir)")
+        if val in tgt:
+            raise Fatal(2, f"{path}:{n}: duplicate {kind} {val!r}")
+        tgt.append(val)
+    return vs, ts, ds
+
+
+def resolve_tool_dirs(tools, searchdirs, base_path):
+    """Directories to append to the unit PATH so each named tool resolves; returns (dirs, not_found)."""
+    have = [d for d in base_path.split(":") if d]
+    dirs, missing = [], []
+    for t in tools:
+        found = ""
+        for d in have + list(searchdirs):
+            f = os.path.join(d, t)
+            if os.path.isfile(f) and os.access(f, os.X_OK):
+                found = d
+                break
+        if not found:
+            missing.append(t)
+        elif found not in have and found not in dirs:
+            dirs.append(found)
+    return dirs, missing
+
 
 def unit_env_path():
     return os.environ.get("PATH") or "/usr/local/bin:/usr/bin:/bin"
@@ -4519,13 +4768,27 @@ def unit_env_path():
 
 def unit_env(home, token, runner, extras, gomodcache, gocache):
     env = {k: os.environ[k] for k in ENV_BASE + ENV_WORK if k in os.environ}
-    env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
+    if not env.get("PATH"):
+        env["PATH"] = "/usr/local/bin:/usr/bin:/bin"
+    if PASSTHROUGH_PATH:
+        env["PATH"] = ":".join([env["PATH"]] + [d for d in PASSTHROUGH_PATH if d not in env["PATH"].split(":")])
     for k in extras:
         if k in os.environ:
             env[k] = os.environ[k]
     tmp = os.path.join(home, "tmp")
-    for sub in ("tmp", ".config", ".cache", ".local/share", ".local/state"):
-        os.makedirs(os.path.join(home, sub), exist_ok=True)
+    # Private unit roots: every directory of the unit's HOME/TMPDIR chain is created 0700 whatever umask the runner
+    # was started under (a 0002 umask made the chain 0775 and the owner-only-chain checks of the review_record family
+    # refuse; triage batch B1). The mode is applied with chmod too because makedirs applies it under the umask only.
+    old_umask = os.umask(0o077)
+    try:
+        os.makedirs(home, mode=0o700, exist_ok=True)
+        os.chmod(home, 0o700)
+        for sub in ("tmp", ".config", ".cache", ".local", ".local/share", ".local/state"):
+            d = os.path.join(home, sub)
+            os.makedirs(d, mode=0o700, exist_ok=True)
+            os.chmod(d, 0o700)
+    finally:
+        os.umask(old_umask)
     env.update(
         {
             "HOME": home,
@@ -4547,8 +4810,6 @@ def unit_env(home, token, runner, extras, gomodcache, gocache):
                 "GOTELEMETRY": "off",
             }
         )
-        if gomodcache:
-            env["GOMODCACHE"] = gomodcache
         # The Go BUILD cache is shared with the host's own, for the same reason GOMODCACHE is: it is a cache of
         # content-addressed compile actions (the key covers toolchain + inputs + flags), never an input to the
         # verdict, so sharing it cannot change a verdict -- but a per-unit fresh GOCACHE forces a full stdlib
@@ -4556,6 +4817,16 @@ def unit_env(home, token, runner, extras, gomodcache, gocache):
         # `nice -n 15 ionice -c3`: 43.8s cold against 1.04s warm, which is what pushed the Go unit past its
         # timeout whenever the disk was busy. Falls back to the per-unit cache when the host cache is unknown.
         env["GOCACHE"] = gocache or os.path.join(home, ".cache", "go-build")
+    # Sweep finding: python/shell units that drive `go` themselves (workable-items mutation runners) need the
+    # host module cache too, or they fail "module lookup disabled by GOPROXY=off" in the fresh HOME.
+    if gomodcache:
+        env["GOMODCACHE"] = gomodcache
+    if gocache and runner != "go-test":
+        env["GOCACHE"] = gocache
+    if runner != "go-test" and (gomodcache or gocache):
+        # A non-Go unit that now sees the host caches must not be able to WRITE a download into them: with no
+        # network proxy the `go` it drives can only use what is already cached (review F2 of PR 111).
+        env["GOPROXY"] = "off"
     return env
 
 
@@ -4632,12 +4903,28 @@ def go_test_needs_network(rc, text, complete, env, vendored):
     return sorted(names)
 
 
-def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
+def unit_child_setup():
+    """Runs in the forked unit process before exec. A unit gets a deterministic process state whatever the runner
+    inherited: umask 077 (units create owner-only files) and SIGHUP / SIGINT / SIGQUIT / SIGXFSZ / SIGPIPE back at their
+    default action and an empty blocked-signal mask. A runner started under `nohup` or as a background job (`&`) has SIGHUP / SIGINT ignored, and an ignored
+    disposition survives exec, so units that test signal handling (test_check_deps, test_run_all) failed only because
+    of how the runner was launched (triage batch B1). Only async-signal-safe calls; the runner has no threads."""
+    os.umask(0o077)
+    for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE):
+        signal.signal(sig, signal.SIG_DFL)
+    signal.pthread_sigmask(signal.SIG_SETMASK, ())  # an inherited blocked-signal mask survives exec too
+
+
+def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap, token=None, home=None):
     """Run one unit; stream its output into `log` up to `cap` bytes. Returns
     (rc, timed_out, secs, leaked, env_names, tail_text, overflow, log_sha256, go_env), where go_env holds the
-    values of the GO_POLICY variables the unit really ran with (read by go_test_needs_network)."""
-    home = tempfile.mkdtemp(prefix="fsr_home.", dir=scratch)
-    token = secrets.token_hex(16)
+    values of the GO_POLICY variables the unit really ran with (read by go_test_needs_network).
+    `token` and `home` are made by the caller when it must be able to reap them itself (the pool parent: a worker that
+    dies leaves nobody else who knows them); None makes them here."""
+    if home is None:
+        home = tempfile.mkdtemp(prefix="fsr_home.", dir=scratch)
+    if token is None:
+        token = secrets.token_hex(16)
     env = unit_env(home, token, u["runner"], extras, gomodcache, gocache)
     if u["runner"] == "go-test":
         argv, cwd = ["go", "test", "-count=1", "./..."], os.path.join(ROOT, u["path"])
@@ -4655,6 +4942,7 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         start_new_session=True,
+        preexec_fn=unit_child_setup,  # preexec-ok: no threads in the runner; umask + default signal dispositions
     )
     pgid = proc.pid
     fd = proc.stdout.fileno()
@@ -4699,10 +4987,17 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
                 h.update(note)
         rc = proc.wait()
     except BaseException:
-        killpg_checked(pgid, signal.SIGKILL)
-        proc.wait()
-        reap_token(token)
-        rm_tree(home, scratch)
+        # the cleanup of an interrupted unit must not itself be interrupted: a second SIGTERM / SIGINT (the pool parent's
+        # kill_all follows a Ctrl-C) would leave the unit's HOME and its setsid grandchildren behind. Blocked signals are
+        # delivered after the cleanup, when the exception is already on its way out.
+        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT, signal.SIGHUP})
+        try:
+            killpg_checked(pgid, signal.SIGKILL)
+            proc.wait()
+            reap_token(token)
+            rm_tree(home, scratch)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
         raise
     finally:
         proc.stdout.close()
@@ -4721,6 +5016,394 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
         h.hexdigest(),
         go_env,
     )
+
+
+# ----------------------------------------------------------------------------- parallel pool (CON-PENDING-PARALLEL-RETEST)
+# `--jobs auto|N` runs the units of the `parallel` lane in worker processes while every other unit runs ALONE
+# (a serial-lane unit starts only when no other unit runs, and nothing starts while it runs). Verdict semantics are
+# unchanged: results are committed to results.jsonl and printed in MANIFEST ORDER whatever finishes first, the RESULT
+# precedence is untouched, and a unit that cannot be shown parallel-safe is serial (fail-safe, section 11.4.201(4)).
+# Workers are forked processes of a single-threaded parent (no threads: unit_child_setup's preexec_fn stays safe).
+LANES = "full_suite_parallel_lanes.tsv"
+LANE_PARALLEL, LANE_SERIAL = "parallel", "serial"
+# PSI values above which no NEW unit is dispatched while another one runs. Memory: the section 11.4.277(E)(3) start-gate
+# values. IO: this runner's own value, UNCONFIRMED against a measured stall (a stated bound, tune with evidence).
+# host-limit: constant memory PSI some avg10 pause value, the section 11.4.277(E)(3) reference value (policy, not derived)
+PSI_MEM_SOME_MAX = 10.0
+# host-limit: constant memory PSI full avg10 pause value, the section 11.4.277(E)(3) reference value (policy, not derived)
+PSI_MEM_FULL_MAX = 2.0
+# host-limit: constant IO PSI full avg10 pause value, a stated bound with no measurement behind it (UNCONFIRMED)
+PSI_IO_FULL_MAX = 60.0
+# host-limit: override per-worker memory in KiB; consumer DATA FULL_SUITE_PER_JOB_KB, default 2 GiB (UNCONFIRMED p95 unit RSS)
+DEFAULT_PER_JOB_KB = 2097152
+# host-limit: override threads one worker's unit may need; consumer DATA FULL_SUITE_THREADS_PER_JOB, default 8
+DEFAULT_THREADS_PER_JOB = 8
+# host-limit: constant seconds between two live re-derivations of the worker limit (a measurement cadence)
+REDERIVE_EVERY_S = 15
+
+
+def _hc_lib():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib", "host_capacity.sh")
+
+
+def _env_int(name, default):
+    v = os.environ.get(name, "")
+    return int(v) if re.match(r"^[1-9][0-9]{0,17}$", v) else default
+
+
+def measure_host():
+    """Live capacity from scripts/lib/host_capacity.sh (cgroup-aware) plus /proc/pressure. A value that cannot be read is
+    None, never guessed; derive_workers() and pressure() read None as 'serial' (fail-safe)."""
+    script = (
+        '. "$1" || exit 2\n'
+        'for k in cores mem_avail_kb mem_total_kb nproc_limit threads_used pids_headroom load_x100; do\n'
+        '  v=$(hc_measure_$k 2>/dev/null) || v=""\n'
+        '  printf "%s=%s\\n" "$k" "$v"\n'
+        "done\n"
+    )
+    p = subprocess.run(
+        ["bash", "-c", script, "_", _hc_lib()],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    m = {}
+    for line in p.stdout.decode(errors="replace").splitlines():  # io: not-gov (the output of the measuring subprocess, in memory)
+        k, _, v = line.partition("=")
+        m[k] = v.strip() or None
+    h = {
+        "cores": m.get("cores"),
+        "mem_avail_kb": m.get("mem_avail_kb"),
+        "mem_total_kb": m.get("mem_total_kb"),
+        "nproc_limit": m.get("nproc_limit"),
+        "threads_used": m.get("threads_used"),
+        "pids": m.get("pids_headroom"),
+        "load_x100": m.get("load_x100"),
+    }
+    for k in ("cores", "mem_avail_kb", "mem_total_kb", "threads_used", "load_x100"):
+        h[k] = int(h[k]) if h[k] and h[k].isdigit() else None
+    h.update(read_psi())
+    return h
+
+
+def read_psi(base=None):
+    """avg10 of memory some/full and io full; None when the file or the field cannot be read."""
+    base = base or os.environ.get("FULL_SUITE_PSI_DIR") or "/proc/pressure"  # FULL_SUITE_PSI_DIR: test seam, a /proc/pressure-shaped directory
+    r = {"psi_mem_some": None, "psi_mem_full": None, "psi_io_full": None}
+    for res, kind, key in (
+        ("memory", "some", "psi_mem_some"),
+        ("memory", "full", "psi_mem_full"),
+        ("io", "full", "psi_io_full"),
+    ):
+        try:
+            with open(os.path.join(base, res), "rb") as fh:  # io: not-gov (/proc/pressure)
+                text = fh.read().decode(errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():  # io: not-gov (the text of /proc/pressure, in memory)
+            f = line.split()
+            if f and f[0] == kind:
+                for tok in f[1:]:
+                    if tok.startswith("avg10="):
+                        try:
+                            r[key] = float(tok[6:])
+                        except ValueError:
+                            pass
+    return r
+
+
+def derive_workers(h, per_job_kb, threads_per_job=None):
+    """Upper bound of concurrent workers for capacity `h`: scripts/lib/host_capacity.sh hc_derive_jobs (min of cores minus
+    the reserve, min(MemAvailable, the section 12.6 60% ceiling) / per-worker memory, RLIMIT_NPROC headroom after the
+    section 12.12 reserve, cgroup pids slack). Returns (n >= 1, reason). Anything unmeasurable, or a requirement that
+    exceeds the ceiling, gives 1 (serial)."""
+    need = ("cores", "mem_avail_kb", "mem_total_kb", "nproc_limit", "threads_used", "pids")
+    if any(h.get(k) in (None, "") for k in need):
+        return 1, "capacity unmeasurable (" + ",".join(k for k in need if h.get(k) in (None, "")) + "): 1 worker"
+    tpj = threads_per_job or _env_int("FULL_SUITE_THREADS_PER_JOB", DEFAULT_THREADS_PER_JOB)
+    p = subprocess.run(
+        [
+            "bash",
+            "-c",
+            '. "$1" || exit 2; shift; hc_derive_jobs "$@"',
+            "_",
+            _hc_lib(),
+            str(h["cores"]),
+            str(h["mem_avail_kb"]),
+            str(h["mem_total_kb"]),
+            str(per_job_kb),
+            str(h["nproc_limit"]),
+            str(h["threads_used"]),
+            str(tpj),
+            str(h["pids"]),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    txt = p.stdout.decode(errors="replace").strip()
+    if p.returncode not in (0, 3) or not txt.isdigit():
+        return 1, f"hc_derive_jobs failed (rc={p.returncode}): 1 worker"
+    n = max(1, int(txt))
+    return n, ("derived from host capacity" if p.returncode == 0 else "one worker does not fit the memory/thread bounds: 1 worker")
+
+
+def pressure(h):
+    """A reason string when new dispatch must wait (host pressure, or PSI unreadable), else None."""
+    ms, mf, io = h.get("psi_mem_some"), h.get("psi_mem_full"), h.get("psi_io_full")
+    if ms is None or mf is None or io is None:
+        return "pressure (PSI) unreadable"
+    if ms > PSI_MEM_SOME_MAX:
+        return f"memory PSI some avg10 {ms} > {PSI_MEM_SOME_MAX}"
+    if mf > PSI_MEM_FULL_MAX:
+        return f"memory PSI full avg10 {mf} > {PSI_MEM_FULL_MAX}"
+    if io > PSI_IO_FULL_MAX:
+        return f"IO PSI full avg10 {io} > {PSI_IO_FULL_MAX}"
+    return None
+
+
+def read_lanes(path, rows):
+    """The declared lane table: rows `pattern<TAB>lane<TAB>evidence`. `pattern` is an entry path or a glob over entry paths
+    (fnmatch; it must match at least one entry row, so a stale row cannot silently stop applying); `lane` is parallel or
+    serial; `evidence` is non-empty. Returns ([(pattern, lane)], problems). First matching row wins. An absent file means
+    every unit is serial."""
+    table, probs = [], []
+    if not os.path.lexists(path):
+        return table, probs
+    if not os.path.isfile(path):
+        return table, [f"parallel-lanes: {path} exists but is not a readable regular file"]
+    entries = sorted(r[0] for r in rows if r[2] == "entry")
+    try:
+        lines = gov_lines(path)
+    except (GovLineError, OSError) as e:
+        return table, [f"parallel-lanes: {e}"]
+    seen = set()
+    for n, line in lines:
+        if not line or line.startswith("#"):
+            continue
+        c = line.split("\t")
+        if len(c) != 3 or not c[0] or not c[2].strip():
+            probs.append(f"parallel-lanes line {n}: want 3 TAB columns pattern, lane, evidence (all non-empty)")
+            continue
+        if c[1] not in (LANE_PARALLEL, LANE_SERIAL):
+            probs.append(f"parallel-lanes line {n}: bad lane {c[1]!r} (parallel or serial)")
+            continue
+        if c[0] in seen:
+            probs.append(f"parallel-lanes line {n}: duplicate pattern {c[0]}")
+            continue
+        seen.add(c[0])
+        if not any(fnmatch.fnmatchcase(e, c[0]) for e in entries):
+            probs.append(f"parallel-lanes line {n}: {c[0]} matches no manifest row of class entry")
+            continue
+        table.append((c[0], c[1]))
+    return table, probs
+
+
+def lane_of(u, table):
+    """Lane of a unit. FAIL-SAFE: only a table row that says `parallel` makes a unit parallel; a run_all.sh unit, a unit
+    run alone because its covering script discards its status, a unit that has no row, and a unit whose FIRST matching row
+    says serial are all serial."""
+    if u.get("alone") or u["path"].endswith("run_all.sh") or u["runner"] in ("-",):
+        return LANE_SERIAL
+    for pat, lane in table:
+        if fnmatch.fnmatchcase(u["path"], pat):
+            return lane
+    return LANE_SERIAL
+
+
+def fast_heads(root, subs):
+    """HEAD of the root and of every submodule without starting git for the submodules: read `.git` (a gitdir pointer) and
+    the HEAD file. Anything irregular (a symbolic HEAD, an unreadable file) falls back to `git rev-parse HEAD` for that
+    one repository. Same values and order as quick_ident()."""
+    heads = []
+    for rel in [None] + list(subs):
+        d = os.path.join(root, rel) if rel is not None else root
+        val = None
+        try:
+            g = os.path.join(d, ".git")
+            if os.path.isfile(g):
+                with open(g, "rb") as fh:  # io: not-gov (.git pointer file)
+                    t = fh.read().decode().strip()
+                if t.startswith("gitdir: "):
+                    gd = t[8:]
+                    g = gd if os.path.isabs(gd) else os.path.normpath(os.path.join(d, gd))
+            with open(os.path.join(g, "HEAD"), "rb") as fh:  # io: not-gov (a HEAD file)
+                h = fh.read().decode().strip()
+            if re.match(r"^[0-9a-f]{40,64}$", h):
+                val = h
+        except (OSError, UnicodeDecodeError):
+            val = None
+        if val is None:
+            q = subprocess.run(
+                ["git", "-C", d, "rev-parse", "HEAD"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            val = os.fsdecode(q.stdout).strip() if q.returncode == 0 else None
+        heads.append((rel, val))
+    return tuple(heads)
+
+
+def cheap_ident(root, subs):
+    """The per-check identity of a pooled run: every HEAD (fast_heads), the sha256 of the root `git status --porcelain=v1 -z
+    --untracked-files=all --ignore-submodules=none` (tracked, untracked and submodule changes) and the generated-set
+    fingerprint. It reads the same fields as quick_ident (same values), without 35 git processes. Returns (QuickIdent,
+    status_bytes) so a change can be named."""
+    st = subprocess.run(
+        ["git", "-C", root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    status = hashlib.sha256(st.stdout).hexdigest()[:16] if st.returncode == 0 else None
+    return QuickIdent(fast_heads(root, subs), status, gen_fingerprint(root)), (st.stdout if st.returncode == 0 else b"")
+
+
+def status_paths(raw):
+    """Paths named by a `git status --porcelain=v1 -z` byte string, as strings."""
+    out_, parts = [], raw.split(b"\0")
+    i = 0
+    while i < len(parts):
+        e = parts[i]
+        if len(e) > 3:
+            out_.append(os.fsdecode(e[3:]))
+            if e[:1] in (b"R", b"C"):
+                i += 1  # a rename or copy carries the source path as the next field
+        i += 1
+    return out_
+
+
+def pool_child(conn, payload):
+    """Runs in a forked worker: one unit, its judgement, the go-test reclassification. Sends one picklable dict and exits."""
+    try:
+        # a Ctrl-C reaches the whole foreground process group, workers included: the PARENT decides how everything ends
+        # (SIGTERM from Pool.kill_all after it has stopped scheduling), so a worker ignores SIGINT
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        (u, t, log, scratch, extras, gomodcache, gocache, cap, token, home) = payload
+        rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = run_unit(
+            u, t, log, scratch, extras, gomodcache, gocache, cap, token, home
+        )
+        notes = []
+        if overflow and not timed_out:
+            verdict, reason, source, counts = "ERROR", "log_overflow", "runner-log-cap", None
+        else:
+            verdict, reason, source, counts = judge(rc, timed_out, tail, u["runner"])
+        if u["runner"] == "go-test" and verdict == "FAIL" and not timed_out:
+            complete = not overflow and os.path.getsize(log) < TAIL_BYTES
+            vendored = os.path.isdir(os.path.join(ROOT, u["path"], "vendor"))
+            fetch = go_test_needs_network(rc, tail, complete, go_env, vendored)
+            if fetch is not None:
+                verdict, reason, source, counts = "SKIP", "network_unreachable_external", "go-test-output", None
+                notes.append(
+                    f"note: go_test_needs_network: {' '.join(fetch) or '(module not named by go)'} (GOPROXY=off by runner policy; prepare the module cache: `go -C {u['path']} mod download`, see the guide) {u['id']}"
+                )
+            elif vendored and go_test_needs_network(rc, tail, complete, go_env, False) is not None:
+                notes.append(
+                    "note: vendor/ present: the runner's GOFLAGS=-mod=readonly does not use vendor/; with "
+                    "vendor/modules.txt the module is in the repository, without it plain `go test` fails with "
+                    f"inconsistent vendoring; not reclassified {u['id']}"
+                )
+        conn.send(
+            {
+                "ok": True,
+                "verdict": verdict,
+                "reason": reason,
+                "source": source,
+                "rc": rc,
+                "secs": secs,
+                "leaked": leaked,
+                "env_names": env_names,
+                "counts": counts,
+                "logsha": logsha,
+                "timed_out": timed_out,
+                "notes": notes,
+            }
+        )
+    except BaseException as e:  # a worker that cannot report is an ERROR verdict in the parent, never a PASS
+        try:
+            conn.send({"ok": False, "why": f"{type(e).__name__}: {e}"[:300]})
+        except BaseException:
+            pass
+    finally:
+        try:
+            conn.close()
+        except BaseException:
+            pass
+
+
+class Pool:
+    """Forked workers, one per running unit; no threads. start() forks, wait() collects, kill_all() ends everything."""
+
+    def __init__(self, scratch):
+        import multiprocessing
+
+        self.mp = multiprocessing
+        self.ctx = multiprocessing.get_context("fork")
+        self.scratch = scratch
+        self.run = {}  # idx -> (process, parent conn, t0, unit token, unit home)
+
+    def start(self, idx, payload):
+        """payload = (u, timeout, log, scratch, extras, gomodcache, gocache, cap). The PARENT makes the unit's token and
+        HOME and keeps them: when the worker is killed (OOM, SIGKILL) nobody else can reap the unit it started
+        (parent-side seam of the pool, see the guide section Parallel pool)."""
+        home = tempfile.mkdtemp(prefix="fsr_home.", dir=self.scratch)
+        token = secrets.token_hex(16)
+        a, b = self.ctx.Pipe(duplex=False)
+        p = self.ctx.Process(target=pool_child, args=(b, tuple(payload) + (token, home)), daemon=False)
+        p.start()
+        b.close()
+        self.run[idx] = (p, a, time.time(), token, home)
+
+    def _reap(self, token, home):
+        """Parent-side backstop: end every own-uid process that carries the unit token (ownership proven by the token in its
+        environment, pid > 1 asserted inside reap_token) and remove the unit HOME. Idempotent."""
+        reap_token(token)
+        if os.path.lexists(home):
+            rm_tree(home, self.scratch)
+
+    def wait(self, timeout):
+        """[(idx, result dict)] of workers that finished; a worker that died without a report gives ok=False."""
+        if not self.run:
+            return []
+        conns = {v[1]: k for k, v in self.run.items()}
+        procs = {v[0].sentinel: k for k, v in self.run.items()}
+        ready = self.mp.connection.wait(list(conns) + list(procs), timeout)
+        idxs = sorted({conns.get(r, procs.get(r)) for r in ready})
+        done = []
+        for idx in idxs:
+            p, a, _t0, token, home = self.run.pop(idx)
+            res = None
+            try:
+                if a.poll(0.5):
+                    res = a.recv()
+            except (EOFError, OSError):
+                res = None
+            if res is None:
+                res = {"ok": False, "why": "worker ended without a report (rc=%r)" % (p.exitcode,)}
+            a.close()
+            p.join(10)  # host-limit: constant seconds a finished worker may take to exit (a shutdown bound)
+            if not res.get("ok"):
+                self._reap(token, home)  # a worker that died without a report: its unit must not run on beside the next one
+            done.append((idx, res))
+        return done
+
+    def kill_all(self):
+        """End every running worker AND its unit. A worker is our own forked child (pid known from the Process object, > 1
+        asserted before each signal); its unit is found by the token only the parent and the unit hold."""
+        for p, a, _t, _tok, _home in self.run.values():
+            if p.pid and p.pid > 1 and p.is_alive():
+                os.kill(p.pid, signal.SIGTERM)  # the worker's handler raises KeyboardInterrupt in run_unit, which ends the unit's group
+        end = time.time() + 15  # host-limit: constant grace seconds before a worker is killed (a shutdown bound)
+        for p, a, _t, _tok, _home in self.run.values():
+            p.join(max(0.1, end - time.time()))
+            if p.is_alive() and p.pid and p.pid > 1:
+                os.kill(p.pid, signal.SIGKILL)
+                p.join(5)  # host-limit: constant seconds after SIGKILL before the worker is given up (a shutdown bound)
+            a.close()
+        for _p, _a, _t, token, home in self.run.values():
+            self._reap(token, home)  # a worker that was SIGKILLed after its grace could not clean up
+        self.run.clear()
 
 
 # ----------------------------------------------------------------------------- results (hash chain)
@@ -4916,6 +5599,62 @@ def file_digest(p):
         return None
 
 
+def read_unit_timeouts(path, rows):
+    """The declared per-unit timeout table (CON-PENDING-MANIFEST-PER-ROW-TIMEOUT). Returns ({path: seconds}, problems).
+    Columns (TAB): path, seconds, evidence. `path` must be a manifest row of class entry (a member or fixture is not run
+    as a unit, so a timeout for it would never apply); `seconds` is a positive integer of at most UNIT_TIMEOUT_MAX;
+    `evidence` is a non-empty free-text pointer to the measurement. An absent file means no override (every unit keeps the
+    --timeout default); a malformed, duplicate or unknown-path row is a problem, never skipped, so a stale row cannot
+    silently stop applying."""
+    table, probs = {}, []
+    if not os.path.lexists(path):
+        return table, probs
+    # a dangling symlink or a directory at the path is a defect, never "absent" (review F4)
+    if not os.path.isfile(path):
+        return table, [f"unit-timeouts: {path} exists but is not a readable regular file"]
+    entries = {r[0] for r in rows if r[2] == "entry"}
+    try:
+        lines = gov_lines(path)
+    except (GovLineError, OSError) as e:
+        return table, [f"unit-timeouts: {e}"]
+    for n, line in lines:
+        if not line or line.startswith("#"):
+            continue
+        c = line.split("\t")
+        if len(c) != 3 or not c[0] or not c[2].strip():
+            probs.append(
+                f"unit-timeouts line {n}: want 3 TAB columns path, seconds, evidence (all non-empty)"
+            )
+            continue
+        if not re.match(r"^[1-9][0-9]{0,5}$", c[1]) or int(c[1]) > UNIT_TIMEOUT_MAX:
+            probs.append(
+                f"unit-timeouts line {n}: bad seconds {c[1]!r} (positive integer, at most {UNIT_TIMEOUT_MAX})"
+            )
+            continue
+        if c[0] in table:
+            probs.append(f"unit-timeouts line {n}: duplicate path {c[0]}")
+            continue
+        if c[0] not in entries:
+            probs.append(
+                f"unit-timeouts line {n}: {c[0]} is not a manifest row of class entry"
+            )
+            continue
+        table[c[0]] = int(c[1])
+    return table, probs
+
+
+def unit_timeout(u, tmo, table):
+    """The per-unit timer: the default (run_all and Go units 2x) unless the declared table gives this unit's path a
+    larger value. The table only RAISES the default, never lowers it, so a low --timeout cannot shorten a unit below
+    what was measured and a row cannot make a unit more fragile."""
+    t = (
+        tmo * 2
+        if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")
+        else tmo
+    )
+    return max(t, table.get(u["path"], 0))
+
+
 def load_known(path):
     rows = []
     if not os.path.isfile(path):
@@ -4989,6 +5728,102 @@ def match_known(known, path, reason, logtext):
                 continue
         return tid
     return ""
+
+
+# ----------------------------------------------------------------------------- topology map (section 11.4.135)
+# config/full_suite_topology_skips.tsv: the reviewed list of members that honestly SKIP on a host that lacks the
+# consumer layout they test. A run whose every SKIP unit is on the list, with the reason the unit really reported,
+# ends PASS-FULL-WITH-TOPOLOGY-GAPS (every other PASS-FULL condition unchanged); one SKIP unit that is not on the
+# list, or is on it with another reason, keeps the run at PARTIAL-SKIPS. It is not a waiver (section 11.4.271): it
+# has no expiry and no authoriser; it states a fact about the topology, and the gaps are printed in every run.
+# Reason codes: the closed set of section 11.4.69 (the file's own header names it); no code is invented here.
+TOPO_REASONS = (
+    "geo_restricted",
+    "operator_attended",
+    "hardware_not_present",
+    "topology_unsupported",
+    "network_unreachable_external",
+    "feature_disabled_by_config",
+    "artifact_not_yet_built",
+)
+TOPO_MEMBER_RE = re.compile(r"^SKIP (\S+)[ \t]*$", re.M)
+TOPO_COUNT_RE = re.compile(r"^run_all: ([0-9]+) skipped\b", re.M)
+
+
+def load_topology(path, root):
+    """{member path: (reason, evidence, tracked_id)}, state text. An absent file is an EMPTY map (nothing is
+    excused), never a refusal; a malformed row is Fatal 2 (a silently ignored row would excuse nothing while looking
+    like it did). A row for a file that does not exist under the root is Fatal 2 too: it can never match a unit, so it
+    would sit in the map as a promise nobody checks (review F7)."""
+    rows = {}
+    if not os.path.isfile(path):
+        return rows, "absent"
+    try:
+        lines = gov_lines(path)
+    except GovLineError as e:
+        raise Fatal(2, f"topology map: {e}")
+    for n, line in lines:
+        if not line or line.startswith("#"):
+            continue
+        c = line.split("\t")
+        if len(c) != 4 or not all(x.strip() for x in c):
+            raise Fatal(
+                2,
+                f"topology map {path} line {n}: want 4 non-empty TAB columns path, reason, evidence, tracked_id",
+            )
+        p_, reason, evid, tid = c
+        if p_.startswith("/") or ".." in p_.split("/") or p_ != p_.strip():
+            raise Fatal(2, f"topology map {path} line {n}: path must be repository-relative, with no `..`")
+        if not os.path.isfile(os.path.join(root, p_)):
+            raise Fatal(2, f"topology map {path} line {n}: path {p_!r} does not exist under the root {root}")
+        if reason not in TOPO_REASONS:
+            raise Fatal(
+                2,
+                f"topology map {path} line {n}: reason {reason!r} is not in the closed section 11.4.69 set ({', '.join(TOPO_REASONS)})",
+            )
+        if p_ in rows:
+            raise Fatal(2, f"topology map {path} line {n}: duplicate path {p_}")
+        rows[p_] = (reason, evid, tid)
+    return rows, f"{len(rows)} row(s)"
+
+
+def topo_classify(u, reason, body, rows):
+    """For one SKIP unit: (mapped member paths, "") when every skip it reports is on the map, else ([], why).
+    A run_all.sh style unit names its skipped members on `SKIP <file>` lines; each must have a row (the member's own
+    unit, run alone, is classified by its own reason). Any other unit needs a row for its own path, with the reason
+    the unit reported. Missing log text is never read as mapped."""
+    path = u["path"]
+    if body is None:
+        return [], "log missing or does not match its recorded sha256"
+    names = TOPO_MEMBER_RE.findall(body) if path.endswith("run_all.sh") else []
+    if names:
+        # The unit's own count line must agree with the names found: a `SKIP file` line glued to unterminated output
+        # is missed by the name scan, and a member that prints a fake `SKIP file` line adds a name (review F6).
+        cm_ = TOPO_COUNT_RE.findall(body)
+        if len(cm_) != 1 or int(cm_[0]) != len(names):
+            return [], (
+                f"skip count mismatch: {len(names)} `SKIP <file>` name(s) in the log, "
+                f"`run_all: N skipped` line(s) say {', '.join(cm_) or 'none'}"
+            )
+        d = os.path.dirname(path)
+        mem, bad = [], []
+        for nm in names:
+            mp = os.path.join(d, nm) if d else nm
+            if "/" in nm or not nm.endswith(".sh"):
+                bad.append(nm)
+            elif mp in rows:
+                mem.append(mp)
+            else:
+                bad.append(mp)
+        if bad:
+            return [], "skipped member(s) not on the map: " + ", ".join(sorted(set(bad)))
+        return sorted(set(mem)), ""
+    row = rows.get(path)
+    if row is None:
+        return [], "not on the map"
+    if row[0] != reason:
+        return [], f"reported reason {reason!r} but the map row says {row[0]!r}"
+    return [path], ""
 
 
 def check_known_open(known, db):
@@ -5087,12 +5922,63 @@ def lock_out(outdir):
     return fd
 
 
+def known_options():
+    """The options main() accepts, read from its own `x == "--opt"` / `x in ("--opt", ...)` branches."""
+    import inspect
+
+    src = inspect.getsource(main)
+    return set(re.findall(r'"(-{1,2}[A-Za-z][A-Za-z0-9-]*)"', "\n".join(l for l in src.splitlines() if l.lstrip().startswith(("if x", "elif x")))))  # io: not-gov (splits an in-memory source string, reads no file)
+
+
+CACHE_AD = None  # CACHE-ADAPTER hook: set by main(); the NullAdapter when --cache is off
+
+
+def load_cache_adapter(here, mode, cache_dir, root, outdir):
+    """CACHE-ADAPTER hook (CON-PENDING-CACHE-ADAPTER). Loads scripts/full_suite/verdict_cache_adapter.py BY PATH (this
+    engine runs with python3 -I, so no sys.path import). Mode off never imports it; any fault in loading it is a recorded
+    "adapter unavailable" (fails only a verify run), never a traceback. Logic and docs: that module."""
+
+    class _Off:
+        def __init__(self, why=None):
+            self.why = why
+
+        def before_unit(self, u): pass
+        def after_unit(self, u, v, r, s): pass
+        def abandon(self, u): pass
+        def seal(self, clean): pass
+
+        def finish(self, o):
+            if self.why:
+                o(f"cache: adapter unavailable ({self.why}); no cache record was made")
+
+        def verify_failure(self):
+            return f"adapter unavailable: {self.why}" if self.why and mode == "verify" else None
+
+    if mode == "off":
+        return _Off()
+    cd = cache_dir or os.environ.get("HELIX_FULL_SUITE_CACHE_DIR") or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "helix", "full_suite", "verdict_cache")
+    rc_ = os.path.realpath(cd)
+    rr_ = os.path.realpath(root)
+    if rc_ == rr_ or rc_.startswith(rr_ + os.sep) or rr_.startswith(rc_ + os.sep):
+        raise Fatal(2, "the verdict-cache dir must lie outside the repository (a store inside it would change the tree under test): " + cd)
+    try:
+        import importlib.util
+
+        sp = importlib.util.spec_from_file_location("verdict_cache_adapter", os.path.join(here, "verdict_cache_adapter.py"))
+        mod = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(mod)
+        return mod.make_adapter(mode, root, cd, outdir)
+    except Exception as ex:  # noqa: BLE001
+        return _Off(f"{type(ex).__name__}: {str(ex)[:120]}")
+
+
 def main(argv):
     global ROOT, SAFE_RM
     here = os.path.dirname(os.path.abspath(__file__))
     SAFE_RM = os.path.realpath(os.path.join(here, "..", "lib", "safe_rm.sh"))
     root = os.path.realpath(os.path.join(here, "..", ".."))
-    outdir = known = only = manifest = accept = accept_item = kdb = ""
+    outdir = known = only = manifest = accept = accept_item = kdb = topo_map = ""
     kopen = False
     allow_topo = False
     tmo, heavy, rerun, lst, gen, write, verify_only, sync = (
@@ -5106,10 +5992,13 @@ def main(argv):
         False,
     )
     cap_mb = 64
+    jobs_arg = ""  # "" = not given (one unit at a time, no `jobs:` line), "auto", or a positive integer
     extras = []
+    passthrough = ""
     # Seeded from the module default so the --rotate-heavy branch only OVERRIDES it; without this the name is
     # local to main() and unset on every run that does not pass the flag (the UnboundLocalError above).
     rotate_heavy = DEFAULT_ROTATE_HEAVY
+    cache_mode, cache_dir = "off", ""  # CACHE-ADAPTER hook (CON-PENDING-CACHE-ADAPTER): shadow/verify only, no `use`
     a = list(argv)
     while a:
         x = a.pop(0)
@@ -5145,8 +6034,20 @@ def main(argv):
                     raise ValueError
             except (TypeError, ValueError):
                 raise Fatal(2, "bad --rotate-heavy (non-negative integer)")
+        elif x == "--cache":  # CACHE-ADAPTER hook
+            cache_mode = val()
+            if cache_mode not in ("off", "shadow", "verify"):
+                raise Fatal(2, f"bad --cache {cache_mode!r} (off, shadow or verify; reusing a verdict is not available)")
+        elif x == "--cache-dir":  # CACHE-ADAPTER hook
+            cache_dir = val()
+        elif x == "--jobs":
+            jobs_arg = val()
+            if jobs_arg != "auto" and not re.match(r"^[1-9][0-9]{0,2}$", jobs_arg):
+                raise Fatal(2, f"bad --jobs {jobs_arg!r} (auto or a positive integer of at most 3 digits)")
         elif x == "--known":
             known = val()
+        elif x == "--topology-map":
+            topo_map = val()
         elif x == "--check-known-open":
             kopen = True
         elif x == "--db":
@@ -5162,8 +6063,11 @@ def main(argv):
         elif x == "--env-extra":
             v = val()
             if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", v):
-                raise Fatal(2, f"bad --env-extra name {v!r}")
+                raise Fatal(2, "bad --env-extra name (the rejected text is not echoed: it may hold a value)")
+            env_name_ok(v, "--env-extra")
             extras.append(v)
+        elif x == "--env-passthrough":
+            passthrough = val()
         elif x == "--generate-manifest":
             gen = True
         elif x == "--write":
@@ -5186,7 +6090,13 @@ def main(argv):
             usage()
             return 0
         else:
-            raise Fatal(2, f"unknown arg: {x}")
+            # A value can ride along (`--env-extra=NAME=value`) or arrive as a positional word (`--env-extra FOO value`): echo only
+            # the part of an option before its first `=`, and nothing of a positional word (review round 3, R2).
+            # B2 (review of PR 118): a word that starts with `-` can be a value too (`--env-extra FOO -VALUE`), so it is
+            # named only when it is a KNOWN option, read from this function's own option branches (it cannot drift).
+            name = x.split("=", 1)[0]
+            shown = name if name in known_options() else None
+            raise Fatal(2, f"unknown arg: {shown}" if shown else "unknown or unexpected argument (not echoed: it may hold a value)")
     if not os.path.isdir(root):
         raise Fatal(2, f"no such root: {root}")
     ROOT = root
@@ -5195,6 +6105,19 @@ def main(argv):
         raise Fatal(2, f"scratch dir {scratch!r} is not an existing absolute directory")
     manifest = manifest or os.path.join(root, "config", "full_suite_manifest.tsv")
     known = known or os.path.join(root, "config", "full_suite_known_failures.tsv")
+    topo_map = topo_map or os.path.join(root, "config", "full_suite_topology_skips.tsv")
+    if not (gen or verify_only or lst or sync or kopen):
+        # Operator-declared passthrough: explicit FILE must exist; the default file is used only when present.
+        ptfile = passthrough or os.path.join(root, "config", "full_suite_env_passthrough.tsv")
+        if passthrough or os.path.isfile(ptfile):
+            pvars, ptools, psearch = load_env_passthrough(ptfile)
+            extras.extend(v for v in pvars if v not in extras)
+            dirs, missing = resolve_tool_dirs(ptools, psearch, os.environ.get("PATH") or "")
+            PASSTHROUGH_PATH[:] = dirs
+            PT_KEY.append("\0".join(dirs).encode())
+            setv = [v for v in pvars if v in os.environ]
+            unsetv = [v for v in pvars if v not in os.environ]
+            out(f"env passthrough: vars={','.join(setv) or '-'} vars_unset={','.join(unsetv) or '-'} tool_dirs={len(dirs)} tools_not_found={','.join(missing) or '-'}")
     if kdb and not kopen:
         raise Fatal(2, "--db is used with --check-known-open")
     if kopen:
@@ -5272,6 +6195,17 @@ def main(argv):
         )
         eprobs = excl_check(lock_path, rows)
     probs = probs + eprobs
+    unit_tmo, tprobs = read_unit_timeouts(
+        os.path.join(os.path.dirname(manifest), UNIT_TIMEOUTS), rows
+    )
+    probs = probs + tprobs
+    lane_table, lprobs = read_lanes(os.path.join(os.path.dirname(manifest), LANES), rows)
+    probs = probs + lprobs
+    if unit_tmo and not tprobs:
+        out(
+            f"NOTE: {len(unit_tmo)} declared per-unit timer(s) in {UNIT_TIMEOUTS}, maximum {max(unit_tmo.values())} s "
+            f"(each only raises the default; a hung unit holds the run that long)"
+        )
     if verify_only and not probs:
         # review r4 K9: the pre-flight answer is the run's answer; plan() refuses two units with one key or one display
         # id, so verify asks it too, in both modes
@@ -5362,6 +6296,8 @@ def main(argv):
         (b"excluded", lock_path),
     ):
         hrec(ch, tag, file_bytes(fp))
+    if PT_KEY:
+        hrec(ch, b"passthrough", b"\0".join(PT_KEY))
     ctx = ch.hexdigest()[:16]
     if not outdir:
         base = os.environ.get("XDG_CACHE_HOME") or os.path.join(
@@ -5379,6 +6315,13 @@ def main(argv):
         _lockfd = lock_out(outdir)
     res = Results(os.path.join(outdir, "results.jsonl"))
     known_rows, known_state = load_known(known)
+    topo_rows, topo_state = load_topology(topo_map, root)
+    topo_sha = (
+        hashlib.sha256(file_bytes(topo_map) or b"").hexdigest()[:16]
+        if os.path.isfile(topo_map)
+        else "-"
+    )
+    topo_ok, topo_bad = {}, []  # mapped member path -> unit ids that reported it; unmapped SKIP units + why
     gomodcache = gocache = ""
     if any(u["runner"] == "go-test" and u["run"] for u in units):
 
@@ -5461,136 +6404,265 @@ def main(argv):
         raise KeyboardInterrupt()
 
     signal.signal(signal.SIGTERM, handler)
+    global CACHE_AD
+    CACHE_AD = load_cache_adapter(here, cache_mode, cache_dir, root, outdir)  # CACHE-ADAPTER hook
+
+    # ---- the unit loop: a pool of forked workers (CON-PENDING-PARALLEL-RETEST). With no --jobs, or --jobs 1, one unit
+    # runs at a time, exactly as before. Results are committed (results.jsonl, console) in MANIFEST ORDER.
+    lanes_of = [lane_of(u, lane_table) if u["run"] else LANE_SERIAL for u in units]
+    eff_jobs, derived_n = 1, None
+    if jobs_arg:
+        if jobs_arg == "1":  # host-limit: constant the literal request of one worker, not a limit
+            derived_n = None
+        else:
+            hm0 = measure_host()
+            derived_n, why_n = derive_workers(hm0, _env_int("FULL_SUITE_PER_JOB_KB", DEFAULT_PER_JOB_KB))
+            eff_jobs = derived_n if jobs_arg == "auto" else min(int(jobs_arg), derived_n)
+        n_par = sum(1 for k, u in enumerate(units) if u["run"] and lanes_of[k] == LANE_PARALLEL)
+        n_ser = sum(1 for k, u in enumerate(units) if u["run"] and lanes_of[k] == LANE_SERIAL)
+        out(
+            f"jobs: requested={jobs_arg} derived={'n/a' if derived_n is None else derived_n} effective={eff_jobs} "
+            f"lanes: parallel={n_par} serial={n_ser} (per unit: root HEAD, every submodule HEAD, root status hash and "
+            f"generated-set fingerprint are re-checked after each batch of finished units; the full 'identity:' above is "
+            f"read at the start and the end)"
+        )
+    pool = None
+    done_res = {}  # index -> worker result, run units only (finished, not necessarily committed yet)
+    committed = set()
+    committing = None  # the index being committed right now (an interrupt in the middle of it is not committed again)
+    running = {}  # index -> unit
+    commit = None
+    tmp_log = None
     try:
+        qc0, stat0 = cheap_ident(root, subs0)
+        # per unit: what to do with it, decided now (a record of another unit never changes it)
+        todo = []
         for n, u in enumerate(units, 1):
             if not u["run"]:
-                if not any(
-                    key_ok(o, u) and o["verdict"] == "SKIPPED-heavy" for o in res.recs
-                ):
-                    emit(
-                        u, "SKIPPED-heavy", u["why"], "plan", 0, 0, 0, [], None, "", ""
-                    )
-                out(f"[{n}/{total}] SKIPPED-heavy {u['id']}  ({u['why']})")
-                continue
-            if only and not rx.search(u["id"]):
-                continue
-            prior = [o for o in res.recs if key_ok(o, u) and o["verdict"] in EXECUTED]
-            if prior:
-                lv = prior[-1]["verdict"]
-                if not (rerun and lv != "PASS"):
-                    out(f"[{n}/{total}] resumed {u['id']} ({lv})")
-                    continue
-            if (
-                u["runner"] in ("node", "bats")
-                and shutil.which(u["runner"], path=unit_env_path()) is None
-            ):
-                emit(
-                    u,
-                    "SKIP",
-                    "runner_not_installed",
-                    "runner-absent",
-                    0,
-                    0,
-                    0,
-                    [],
-                    None,
-                    "",
-                    "",
-                )
-                out(
-                    f"[{n}/{total}] SKIP (runner_not_installed: {u['runner']}) {u['id']}"
-                )
-                continue
-            qid = quick_ident(root, subs0)
-            if qid != qid0 or ident_unknown(qid):
-                id_changed = "before unit {}: {}".format(u["id"], ident_diff(qid0, qid))
-                out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
-                break
-            t = (
-                tmo * 2
-                if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")
-                else tmo
-            )
-            u["tmo"] = t
-            logrel = f"logs/{len(res.recs):06d}.log"
-            rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = (
-                run_unit(
-                    u,
-                    t,
-                    os.path.join(outdir, logrel),
-                    scratch,
-                    extras,
-                    gomodcache,
-                    gocache,
-                    cap_mb << 20,
-                )
-            )
-            if overflow and not timed_out:
-                verdict, reason, source, counts = (
-                    "ERROR",
-                    "log_overflow",
-                    "runner-log-cap",
-                    None,
-                )
+                todo.append(("skipped-heavy", None))
+            elif only and not rx.search(u["id"]):
+                todo.append(("none", None))
             else:
-                verdict, reason, source, counts = judge(
-                    rc, timed_out, tail, u["runner"]
+                prior = [o for o in res.recs if key_ok(o, u) and o["verdict"] in EXECUTED]
+                if prior and not (rerun and prior[-1]["verdict"] != "PASS"):
+                    todo.append(("resumed", prior[-1]["verdict"]))
+                elif u["runner"] in ("node", "bats") and shutil.which(u["runner"], path=unit_env_path()) is None:
+                    todo.append(("runner-absent", None))
+                else:
+                    u["tmo"] = unit_timeout(u, tmo, unit_tmo)
+                    todo.append(("run", None))
+        pool = Pool(scratch)
+        win = []  # indexes that ran (or run) since the last identity check
+        tainted = set()  # indexes whose verdict must not be stored: they ran on a tree that moved (review r2 of PR 136, F1)
+        next_commit = next_start = 0
+        stop = False
+        started_any = False  # the first unit is checked against the start identity (below); every later start is checked too
+        last_derive = time.time()
+        limit = eff_jobs
+        pause = pressure(hm0) if jobs_arg and jobs_arg != "1" else None
+        tmp_log = lambda k: os.path.join(outdir, "logs", f".pending-{k:06d}.log")  # noqa: E731
+
+        # The identity read at the start of the loop must equal the start identity (qid0, read before anything else): a tree
+        # that moved in between is not a baseline to adopt (review r1 of PR 136, B1; the serial loop did this before).
+        # Unknown counts as changed. Nothing is started; the units that did not run are NOT-RUN in the summary.
+        def drop_pending(running_):
+            """Remove the temporary logs of units that were ended before they finished (no record refers to them)."""
+            for k_ in list(running_):
+                try:
+                    os.unlink(tmp_log(k_))
+                except OSError:
+                    pass
+
+        first_run = next((units[k]["id"] for k in range(total) if todo[k][0] == "run"), None)
+        if first_run is not None and (qc0 != qid0 or ident_unknown(qc0)):
+            id_changed = "before unit {}: {}".format(first_run, ident_diff(qid0, qc0))
+            out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
+            stop = True
+
+        def check_identity(where_idx, phase):
+            """Compare the cheap identity with the start; on a change name the unit, the window and the paths."""
+            nonlocal id_changed, stop, qc0, stat0
+            q, st = cheap_ident(root, subs0)
+            if q == qc0 and not ident_unknown(q):
+                return True
+            names = sorted(set(win + list(where_idx)))
+            # every unit of the window ran (or is about to start) on a tree that is not the one the keys name: none of them
+            # may leave a reusable verdict behind (review r2 of PR 136, F1); the summary shows them NOT-RUN
+            tainted.update(names)
+            first = units[names[0]]["id"] if names else "?"
+            extra = f" (one of {len(names)} units in the window: {', '.join(units[k]['id'] for k in names[:4])})" if len(names) > 1 else ""
+            gone = sorted((set(status_paths(st)) ^ set(status_paths(stat0))))[:8]
+            id_changed = "{} unit {}{}: {}{}".format(
+                phase, first, extra, ident_diff(qc0, q), f"; paths: {', '.join(gone)}" if gone else ""
+            )
+            out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
+            stop = True
+            return False
+
+        def commit(k):
+            u = units[k]
+            kind, lv = todo[k]
+            n = k + 1
+            if kind == "skipped-heavy":
+                if not any(key_ok(o, u) and o["verdict"] == "SKIPPED-heavy" for o in res.recs):
+                    emit(u, "SKIPPED-heavy", u["why"], "plan", 0, 0, 0, [], None, "", "")
+                out(f"[{n}/{total}] SKIPPED-heavy {u['id']}  ({u['why']})")
+            elif kind == "resumed":
+                out(f"[{n}/{total}] resumed {u['id']} ({lv})")
+            elif kind == "runner-absent":
+                emit(u, "SKIP", "runner_not_installed", "runner-absent", 0, 0, 0, [], None, "", "")
+                out(f"[{n}/{total}] SKIP (runner_not_installed: {u['runner']}) {u['id']}")
+            elif kind == "run" and k in tainted:
+                # this unit ran, or was started, while the tree differed from the start identity (F1): a verdict stored under
+                # the old key would be resumed by a rerun on the restored tree and could end PASS-FULL
+                try:
+                    os.unlink(tmp_log(k))
+                except OSError:
+                    pass
+                CACHE_AD.abandon(u)  # CACHE-ADAPTER hook: a tainted window is never stored, never recorded
+                out(f"[{n}/{total}] NOT-RUN {u['id']}  (the tree changed while it ran; no verdict is stored)")
+            elif kind == "run":
+                r = done_res[k]
+                logrel = ""
+                if r["ok"]:
+                    logrel = f"logs/{len(res.recs):06d}.log"
+                    os.replace(tmp_log(k), os.path.join(outdir, logrel))
+                    verdict, reason, source, rc, secs = r["verdict"], r["reason"], r["source"], r["rc"], r["secs"]
+                    leaked, env_names, counts, logsha = r["leaked"], r["env_names"], r["counts"], r["logsha"]
+                    for note in r["notes"]:
+                        out(f"[{n}/{total}] {note}")
+                else:
+                    verdict, reason, source, rc, secs = "ERROR", "pool_worker_failed", "runner-pool", -1, 0
+                    leaked, env_names, counts, logsha = 0, [], None, ""
+                    out(f"[{n}/{total}] note: the pool worker of {u['id']} failed: {r.get('why')}")
+                emit(u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha)
+                CACHE_AD.after_unit(u, verdict, reason, logsha)  # CACHE-ADAPTER hook: parent side, at commit, record only
+                out(
+                    f"[{n}/{total}] {verdict}{f' ({reason})' if reason else ''} {u['id']} {secs}s{f' leaked={leaked}' if leaked else ''}"
                 )
-            if u["runner"] == "go-test" and verdict == "FAIL" and not timed_out:
-                lp = os.path.join(outdir, logrel)
-                complete = not overflow and os.path.getsize(lp) < TAIL_BYTES
-                # G4-1 (review round 4): any vendor/ directory keeps the FAIL (fail-closed, section 11.4.201(4)).
-                vendored = os.path.isdir(os.path.join(ROOT, u["path"], "vendor"))
-                fetch = go_test_needs_network(rc, tail, complete, go_env, vendored)
-                if fetch is not None:
-                    # No section 11.4.69 code names "dependency not in the offline module cache"; the true one is
-                    # network_unreachable_external: Go itself said it had to reach the network (module proxy or
-                    # checksum database), which the runner's GOPROXY=off makes unreachable. A SKIP is never a PASS.
-                    verdict, reason, source, counts = (
-                        "SKIP",
-                        "network_unreachable_external",
-                        "go-test-output",
-                        None,
-                    )
+                if verdict == "TIMEOUT":
                     out(
-                        f"[{n}/{total}] note: go_test_needs_network: {' '.join(fetch) or '(module not named by go)'} (GOPROXY=off by runner policy; prepare the module cache: `go -C {u['path']} mod download`, see the guide) {u['id']}"
+                        f"[{n}/{total}] TIMEOUT: no verdict exists for {u['id']}; it ran {secs} s of its {u['tmo']} s timer and was "
+                        f"stopped (a declared timer is a row of config/{UNIT_TIMEOUTS}; the default is --timeout)"
                     )
-                elif (
-                    vendored
-                    and go_test_needs_network(rc, tail, complete, go_env, False)
-                    is not None
-                ):
-                    out(
-                        f"[{n}/{total}] note: vendor/ present: the runner's GOFLAGS=-mod=readonly does not use vendor/; with "
-                        "vendor/modules.txt the module is in the repository, without it plain `go test` fails with "
-                        f"inconsistent vendoring; not reclassified {u['id']}"
-                    )
-            emit(
-                u,
-                verdict,
-                reason,
-                source,
-                rc,
-                secs,
-                leaked,
-                env_names,
-                counts,
-                logrel,
-                logsha,
+
+        def committable(k):
+            kind = todo[k][0]
+            return kind in ("none", "skipped-heavy", "resumed", "runner-absent") or k in done_res
+
+        def pick_commit():
+            """The ONE unit to commit now: the lowest uncommitted index, and only when its result is in (manifest order)."""
+            k = next_commit
+            return k if k < total and committable(k) and (not stop or k < next_start) else None
+
+        def start_unit(k):
+            u = units[k]
+            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: parent side, key from the inputs BEFORE the unit starts
+            pool.start(
+                k,
+                (u, u["tmo"], tmp_log(k), scratch, extras, gomodcache, gocache, cap_mb << 20),
             )
-            out(
-                f"[{n}/{total}] {verdict}{f' ({reason})' if reason else ''} {u['id']} {secs}s{f' leaked={leaked}' if leaked else ''}"
-            )
-            qid = quick_ident(root, subs0)  # RULE:C02-after-unit
-            if qid != qid0 or ident_unknown(
-                qid
-            ):  # review r4 K5: on a QuickIdent, unknown is None, never "?"
-                id_changed = "after unit {}: {}".format(u["id"], ident_diff(qid0, qid))
-                out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
+            running[k] = u
+
+        while True:
+            # 1. commit, in manifest order, every unit whose result is in; after a stop only what already ran
+            while True:
+                k = pick_commit()
+                if k is None:
+                    break
+                if todo[k][0] != "none":
+                    committing = k
+                    commit(k)
+                    committing = None
+                committed.add(k)
+                while next_commit in committed:
+                    next_commit += 1
+            if next_commit >= total:
+                break
+            if stop and not running:
+                # a stop (identity changed): units that had finished are still committed, in manifest order
+                for k in range(next_commit, next_start):
+                    if k not in committed and committable(k) and todo[k][0] != "none":
+                        commit(k)
+                        committed.add(k)
+                break
+            # 2. dispatch
+            if not stop:
+                if jobs_arg and jobs_arg != "1" and time.time() - last_derive >= REDERIVE_EVERY_S:
+                    hm = measure_host()
+                    dn, _w = derive_workers(hm, _env_int("FULL_SUITE_PER_JOB_KB", DEFAULT_PER_JOB_KB))
+                    limit = dn if jobs_arg == "auto" else min(int(jobs_arg), dn)
+                    pause = pressure(hm)
+                    last_derive = time.time()
+                while next_start < total:
+                    k = next_start
+                    if todo[k][0] != "run":
+                        next_start += 1
+                        continue
+                    serial_now = lanes_of[k] == LANE_SERIAL
+                    if running:
+                        if serial_now or any(lanes_of[j] == LANE_SERIAL for j in running):
+                            break
+                        if len(running) >= limit or pause is not None:
+                            break
+                    if started_any:  # before EVERY start, while other units run too (review r2 of PR 136, F1)
+                        if not check_identity([k], "before"):
+                            if running:  # they run on a moved tree: ended, never recorded
+                                pool.kill_all()
+                                drop_pending(running)
+                                running.clear()
+                            break
+                    start_unit(k)
+                    started_any = True
+                    win.append(k)
+                    next_start += 1
+                    if serial_now:
+                        break
+            # 3. wait for a worker
+            if running:
+                finished = pool.wait(1.0)  # host-limit: constant poll interval in seconds of the scheduler, not a limit
+                for k, r in finished:
+                    done_res[k] = r
+                    running.pop(k, None)
+                if finished:
+                    clean = check_identity(sorted(running), "after")
+                    if clean:
+                        win[:] = sorted(running)  # a unit that still runs was not checked at its end: it stays in the window
+                    else:
+                        pool.kill_all()
+                        drop_pending(running)
+                        running.clear()
+            elif next_start >= total:
+                # nothing running, nothing left to start: whatever is uncommitted cannot become committable
+                for k in range(next_commit, total):
+                    if k not in committed and committable(k) and todo[k][0] != "none":
+                        commit(k)
+                        committed.add(k)
                 break
     except KeyboardInterrupt:
         interrupted = True
+        if pool is not None:
+            pool.kill_all()
+            for k_ in list(running):
+                if tmp_log is not None:
+                    try:
+                        os.unlink(tmp_log(k_))
+                    except OSError:
+                        pass
+        # a unit that FINISHED but waited for the manifest-order commit is a verdict like any other: recorded now, in index
+        # order, so a rerun resumes it (review r1 of PR 136, B3). Units that were still running have no verdict and are
+        # NOT-RUN. (A SIGKILL or crash of the runner itself cannot do this: the rerun then runs those units again.)
+        try:
+            for k in sorted(done_res):
+                if k not in committed and k != committing and commit is not None and todo[k][0] == "run":
+                    commit(k)
+                    committed.add(k)
+        except BaseException as e:  # a second signal here must not lose the summary
+            err(f"WARN: finished results could not all be recorded after the interrupt: {type(e).__name__}")
         out("INTERRUPTED: stopping; the summary below is partial")
+    finally:
+        if pool is not None:
+            pool.kill_all()  # idempotent; an exception anywhere above must not leave workers or their units behind
 
     # ---------------------------------------------------------------- summary
     cats = {v: 0 for v in VERDICTS}
@@ -5612,6 +6684,23 @@ def main(argv):
         v = o["verdict"]
         cats[v] += 1
         kid = ""
+        if v == "SKIP":
+            lp_ = os.path.join(outdir, o["log"])
+            body_ = file_bytes(lp_)
+            txt_ = (
+                body_.decode("utf-8", errors="replace")
+                if body_ is not None
+                and hashlib.sha256(body_).hexdigest() == o["log_sha256"]
+                else None
+            )
+            mem_, why_ = topo_classify(u, o["reason"], txt_, topo_rows)
+            if mem_ and not flip:
+                for m_ in mem_:
+                    topo_ok.setdefault(m_, []).append(u["id"])
+            else:
+                topo_bad.append(
+                    f"{u['id']}: " + (why_ or "the unit's records disagree (nondeterministic)")
+                )
         if v in BAD:
             lp = os.path.join(outdir, o["log"])
             body = file_bytes(lp)
@@ -5678,6 +6767,20 @@ def main(argv):
     )
     summ.append(f"leaked processes killed after their unit: {leaks}")
     summ.append(topo_line)
+    # Topology map (section 11.4.135): the gap lines are printed in EVERY run, mapped or not, so the release
+    # changelog can enumerate them; a mapped row whose unit ran and no longer skipped is STALE (listed, not fatal).
+    run_paths = {u["path"] for u in units if u["run"]}
+    stale_rows = sorted(p_ for p_ in topo_rows if p_ in run_paths and p_ not in topo_ok)
+    summ.append(
+        f"topology map: {topo_map} ({topo_state}) sha256={topo_sha}; mapped SKIP member(s)={len(topo_ok)} unmapped SKIP unit(s)={len(topo_bad)} stale row(s)={len(stale_rows)}"
+    )
+    for p_ in sorted(topo_ok):
+        r_, ev_, ti_ = topo_rows[p_]
+        summ.append(f"TOPOLOGY-SKIP  {p_}  reason={r_}  item={ti_}  evidence: {ev_}")
+    for b_ in topo_bad:
+        summ.append("UNMAPPED-SKIP  " + b_)
+    for p_ in stale_rows:
+        summ.append(f"STALE topology row (the unit ran and did not skip; remove or re-verify the row): {p_}")
     for g in gaps:
         summ.append("TOPOLOGY GAP (allowed): " + g)
     summ.append(f"identity of the code that ran: {ident}")
@@ -5715,8 +6818,20 @@ def main(argv):
         fh.write("".join(esc_out(entry) + "\n" for entry in summ))
     for entry in summ:
         out(entry)
+    try:
+        if CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree) == "interrupted":  # CACHE-ADAPTER hook (N1): the only store write, after the end-of-run identity comparison
+            interrupted = True  # r3 P1: an interrupt that stopped the seal ends the run like any other interrupt
+            out("INTERRUPTED: the cache store was not (completely) written; no verdict was reused")
+    except KeyboardInterrupt:  # backstop (r3 P1): an interrupt that reaches here still ends in the RESULT line, status of an interrupted run
+        interrupted = True
+        out("INTERRUPTED: the cache store was not (completely) written; no verdict was reused")
+    CACHE_AD.finish(out)  # CACHE-ADAPTER hook: one summary line, nothing else
+    cache_fail = CACHE_AD.verify_failure()  # CACHE-ADAPTER hook: verify mode only; decided BEFORE the RESULT line
     tail = f"SKIP={cats['SKIP']} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}"
     nf = " -- not a section 11.4.40 full retest"
+    if cache_fail:  # CACHE-ADAPTER hook: the RESULT line and the exit status must agree
+        out(f"RESULT: FAIL (verdict-cache verify: {cache_fail}; {tail})")
+        return 1
     if id_changed:
         out(
             "RESULT: FAIL ({}identity changed during the run {}; {})".format(
@@ -5749,7 +6864,8 @@ def main(argv):
             f"RESULT: PARTIAL-DEFAULT-SET ({cats['SKIPPED-heavy']} heavy unit(s) NOT run; {tail}){nf}; run with --include-heavy"
         )
         return 5
-    if cats["SKIP"]:
+    topo_gaps = bool(cats["SKIP"]) and not topo_bad and bool(topo_ok)
+    if cats["SKIP"] and not topo_gaps:
         out(
             f"RESULT: PARTIAL-SKIPS ({cats['SKIP']} unit(s) SKIPPED, listed in summary.txt; {tail}){nf}"
         )
@@ -5764,9 +6880,23 @@ def main(argv):
         return 11
     if known_n:
         out(
-            f"RESULT: PASS-FULL-WITH-KNOWN (every unit run, none skipped; {known_n} FAIL/TIMEOUT/ERROR matched to open rows of the known-failures table; {tail}){nf}"
+            f"RESULT: PASS-FULL-WITH-KNOWN (every unit run, {'none skipped' if not topo_gaps else str(len(topo_ok)) + ' mapped topology gap(s) skipped'}; {known_n} FAIL/TIMEOUT/ERROR matched to open rows of the known-failures table; {tail}){nf}"
         )
         return 7
+    if topo_gaps:
+        # Only the committed map is the reviewed one; any other file named by --topology-map is labelled external, so the
+        # release record (which reads this very wording) refuses it (review F1).
+        map_word = (
+            "reviewed"
+            if os.path.realpath(topo_map)
+            == os.path.realpath(os.path.join(root, "config", "full_suite_topology_skips.tsv"))
+            else "external"
+        )
+        map_note = "" if map_word == "reviewed" else " (NOT the committed reviewed one)"
+        out(
+            f"RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (every unit run; {cats['SKIP']} SKIP unit(s), all {len(topo_ok)} skipped member(s) on the {map_word} topology map{map_note} {topo_map} sha256={topo_sha}, each with the reported reason; {len(topo_ok)} mapped topology gap(s) listed as TOPOLOGY-SKIP lines; no unexplained FAIL/TIMEOUT/ERROR; {tail})"
+        )
+        return 13
     out(
         f"RESULT: PASS-FULL (every unit run, none skipped, no unexplained FAIL/TIMEOUT/ERROR; {tail})"
     )

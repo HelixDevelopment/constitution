@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T09:58:00Z |
+| Last modified | 2026-12-24T14:00:00Z (revision 2: gap set comparison, --gaps, --check-changelog-gaps); 2026-12-05T09:58:00Z |
 | Status | active |
 
 ## Table of contents
@@ -87,3 +87,7 @@ substitute empty FACTS values with the explicit phrase → print.
 
 2026-12-05 — docstring usage, the derived keys and the empty-value phrase read at this revision. Not
 executed.
+
+## Gap list check (PR 133 review F2/F3)
+
+A `retest_statement` that opens with a gaps verdict needs `--gaps FILE` (the `TOPOLOGY-SKIP` lines of `docs/qa/release-evidence/retest-topology-gaps.txt`) and must list exactly that set after a `Topology gaps:` line (count and members, not only a count); `--check-changelog-gaps GAPFILE CHANGELOG` makes the same comparison on the first section of a changelog (exit 3 on a mismatch) and is what the tagging gate of `release_all.sh` runs.

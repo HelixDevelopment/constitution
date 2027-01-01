@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 5 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:06Z |
+| Last modified | 2026-12-24T16:00:00Z (revision 5: the "not a full retest" phrase list corrected to the exits that print it); 2026-12-24T14:00:00Z (revision 4: exit 13 recording note, F10 order); 2026-12-24T11:05:00Z (revision 3: exit 13 PASS-FULL-WITH-TOPOLOGY-GAPS and the topology map); 2026-12-23T13:43:51Z |
 | Status | active. Reference manual for the §11.4.40 full-suite retest runner. Task-shaped: |
 
 ## Table of contents
@@ -284,8 +284,9 @@ recomputed chain is not detected (§11.4.268(C)).
 | 9 | `REFUSED-TOPOLOGY` | submodule gaps, no flag; nothing ran |
 | 10 | `PARTIAL-DIRTY-TREE` | tree differs from HEAD / recorded submodule commits |
 | 11 | `PARTIAL-EXCLUSIONS-UNACCEPTED` | excluded set last accepted by a non-rostered id |
+| 13 | `PASS-FULL-WITH-TOPOLOGY-GAPS` (recorded by `release_all.sh` as rc 13, only against the committed map) | every unit run; every SKIP unit is a member on `config/full_suite_topology_skips.tsv` with its reported reason (rows: path, closed §11.4.69 reason, evidence, tracked id); gaps printed as `TOPOLOGY-SKIP` lines and listed in the release changelog; any unmapped SKIP stays exit 6 |
 
-Exits 4–8, 10 and 11 end with the runner's own phrase "-- not a section 11.4.40 full retest". Treat
+Exits 4, 5, 6, 8, 10 and 11 end with the runner's own phrase "-- not a section 11.4.40 full retest". Treat
 that phrase as part of the contract: it is printed so that a partial run cannot be quoted as a full
 retest.
 
@@ -300,7 +301,7 @@ run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy]
 ```
 
 `--timeout` is a positive integer number of seconds per unit (default 900; `run_all` and Go units get
-2×). Output defaults to `${XDG_CACHE_HOME:-$HOME/.cache}/full_suite_runner/<repo>-<sha12>-<tree12>`;
+2×). `config/full_suite_unit_timeouts.tsv` may raise (never lower) the timer of named entry units; see the guide section "Unit timeouts". Output defaults to `${XDG_CACHE_HOME:-$HOME/.cache}/full_suite_runner/<repo>-<sha12>-<tree12>`;
 an `--out` **inside** the repository is refused. Scratch for per-unit homes is `$FULL_SUITE_TMPDIR`,
 else `$TMPDIR`, else `/tmp`.
 

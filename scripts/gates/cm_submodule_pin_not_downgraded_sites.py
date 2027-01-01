@@ -27,6 +27,7 @@ Table columns (TAB): id, anchor (a fixed string occurring in exactly one code li
 nth, class, gen (vector keys, comma list; `nc`; or inventory ids for internal classes), mutants (comma list or -),
 reason.
 """
+import os
 import re
 import sys
 
@@ -212,11 +213,15 @@ def lint(mode, gate, hook, table, test, inv, dirs=None, eqok=None):
             ok = set()
         if not D:
             bad.append('DYN BLIND: no mutant directions recorded')
+        owned = None   # MUT_SHARD (CON-PENDING-TRIAGE-B5): only the mutants this shard owns ran here
+        if os.environ.get('PIN_OWNED_FILE'):
+            with open(os.environ['PIN_OWNED_FILE'], encoding='utf-8') as fh:
+                owned = set(fh.read().split())
         for rid, anc, tok, nth, cls, gen, mut, why in rows:
             if cls not in DATA:
                 continue
             for m in [m for m in mut.split(',') if m and m != '-']:
-                if m in ok:
+                if m in ok or (owned is not None and m not in owned):
                     continue
                 if not D.get(m):
                     bad.append(f'DYN {rid}: mutant {m} was not killed (or did not run)')

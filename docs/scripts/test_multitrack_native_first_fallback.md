@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T17:00:00Z |
+| Last modified | 2026-12-24T03:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -87,3 +87,7 @@ Evidence (exit codes + captured orchestrator output per scenario) under
 
 2026-12-04 — the RED/GREEN split, the mutation marker name and the exit codes
 re-read from the working tree.
+
+## Amendment 2026-12-24 (B6, PR 126)
+
+The test exports `MT_ALLOW_NATIVE_CLAUDE_ALIASES=1` for its own runs. Operator decision D20 makes the orchestrator drop claude1..claude5 from every roster, an injected `MT_ALIAS_ROSTER` included, unless that variable is exactly `1`; the test is hermetic (synthetic roster, isolated alias dir) and touches no real alias. Note: the default `RED_MODE=1` passes with and without this fix; only `RED_MODE=0` (what the ruler suite runs) exercises it.

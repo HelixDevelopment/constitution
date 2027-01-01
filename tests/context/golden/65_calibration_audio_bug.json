@@ -1,0 +1,19 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [
+  "11.4.284",
+  "11.4.285",
+  "11.4.291"
+ ],
+ "id": 65,
+ "labelled_by": "author, negative case from the PR 169 round-1 review (F2); independent labelling owed",
+ "name": "calibration_audio_bug",
+ "payload": {
+  "prompt": "Fix the audio calibration bug and add a regression test"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

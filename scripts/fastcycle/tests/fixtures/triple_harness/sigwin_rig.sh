@@ -64,12 +64,14 @@ if [ "$mode" = postwait ]; then
     printf '#!/bin/sh\nsleep 0.3\nsleep 30 &\n' >"$W/calbin/git"; chmod +x "$W/calbin/git"
     env PATH="$W/calbin" timeout -k 2 60 "$(command -v strace)" -o "$W/cal.txt" -e trace=rt_sigprocmask,wait4,kill /bin/bash "$here/check_deps.sh" >/dev/null 2>&1
   fi
-  NSIG=$(awk '/^kill\(-[0-9]+, SIGKILL\)/ && !k {k=NR}
-    /^rt_sigprocmask/ {c++; if (!k) cnt[NR]=c}
-    /^wait4\(-1, \[.*\], 0, NULL\) = [0-9]+$/ && !k {w=NR; cw=c}
-    END { if (k && w) print cw+1 }' "$W/cal.txt" 2>/dev/null)
+  CAL=$(awk -f "$here/fixtures/triple_harness/sigwin_calib.awk" "$W/cal.txt" 2>/dev/null)
+  NSIG=${CAL#* }
   case $NSIG in ''|*[!0-9]*) echo "SKIP postwait_calibration_failed (no wait4/kill pattern in the strace of a calibration run)"; exit 0 ;; esac
-  INJ="rt_sigprocmask:delay_exit=1000000:when=$NSIG"; TR=rt_sigprocmask
+  # two reap shapes (sigwin_calib.awk): a blocking wait4 -> park at the next rt_sigprocmask; a WNOHANG poll (dash 0.5.12) -> park at the reaping wait4 itself
+  case $CAL in
+    rt\ *)   INJ="rt_sigprocmask:delay_exit=1000000:when=$NSIG"; TR=rt_sigprocmask ;;
+    wait\ *) INJ="wait4:delay_exit=1000000:when=$NSIG"; TR=wait4 ;;
+  esac
 fi
 [ "$mode" = shimord ] && { INJ="kill:delay_enter=3000000:when=3"; TR="kill"; }
 SHIM=0; { [ "$mode" = shim ] || [ "$mode" = shimord ]; } && SHIM=1

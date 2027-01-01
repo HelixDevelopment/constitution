@@ -61,9 +61,15 @@ trap lt_cleanup EXIT
 lt_git() { git -c protocol.file.allow=always -c init.defaultBranch=main -c advice.detachedHead=false "$@"; }
 
 # lt_copy REL DEST_ROOT — copy one path of LAYOUT_SRC_ROOT into DEST_ROOT.
+# A governance carrier is copied at the file holding its FULL text (carrier_body, WP5a/WP5b): the sandbox
+# constitution must carry the full text whatever form the real root carrier is in. The helper comes from the REAL tree.
+# shellcheck source=/dev/null
+. "$LAYOUT_REAL_ROOT/scripts/gates/lib/carrier_body.sh"
 lt_copy() {
+    local src="$LAYOUT_SRC_ROOT/$1"
+    case "$1" in CLAUDE.md|AGENTS.md|GEMINI.md|QWEN.md) src="$(carrier_body "$LAYOUT_SRC_ROOT" "$1")" || return 1 ;; esac
     mkdir -p "$(dirname "$2/$1")"
-    cp -a "$LAYOUT_SRC_ROOT/$1" "$2/$1"
+    cp -a "$src" "$2/$1"
 }
 
 # lt_make_const_upstream NAME -> prints the bare-repo URL (file://...).

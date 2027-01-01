@@ -1,0 +1,47 @@
+ok   control: the real tool passes the test
+ok   RED: a missing tool fails the test
+FAIL M01-root-written-before-full-text: the pattern is not in the tool (stale mutation)
+ok   M02-declaration-not-restored: killed by: FAIL C12b the failed post-check restored every carrier
+ok   M03-index-dropped: killed by: FAIL C13 the cards form holds core.md, then index.md, then cards.json verbatim
+ok   M04-qwen-body-differs: killed by: FAIL C14 the thin QWEN.md (cards form) equals the thin CLAUDE.md but for the carrier names
+ok   M05-mode-lost: killed by: FAIL C15 root modes are kept by the flip (640, 600)
+ok   M06-check-ignores-content: killed by: FAIL C16 a hand-edited thin root is drift (exit 1)
+ok   M07-cards-limit-ignored: killed by: FAIL C16b a cards form over its limit is refused (exit 1)
+ok   M08-index-inside-a-comment: killed by: FAIL C13 the cards form holds core.md, then index.md, then cards.json verbatim
+ok   M09-core-truncated: killed by: FAIL C13 the cards form holds core.md, then index.md, then cards.json verbatim
+ok   M10-cards-truncated: killed by: FAIL C13 the cards form holds core.md, then index.md, then cards.json verbatim
+ok   M11-failing-carrier-not-restored: killed by: FAIL C8b all four carriers and the declaration are unchanged after the failure
+ok   M12-extra-row-guard-off: killed by: FAIL C17 a row for a non-carrier is an error (exit 2)
+ok   M13-wrong-full-pointer: killed by: FAIL C1f the four thin carriers differ only by their own name
+ok   M14-journal-copy-not-verified: killed by: FAIL C27 a journal copy that fails its sha256 is refused (exit 2), the tree is left as it was
+ok   M15-check-ignores-recorded-sha: killed by: FAIL C23e an edited full text differs from the recorded sha256 (--check exit 1)
+ok   M17-thin-root-taken-as-full-text: killed by: FAIL C28 a thin CLAUDE.md under a full declaration (links intact) is refused (exit 1), nothing changes
+ok   M18-journal-root-copy-skipped: killed by: FAIL C8b all four carriers and the declaration are unchanged after the failure
+ok   M19-lock-removed: killed by: FAIL C25 a concurrent --write is refused with exit 75
+ok   M20-symlink-root-accepted: killed by: FAIL C24 a symlinked root carrier is refused (exit 1)
+ok   M21-sigterm-handler-removed: killed by: FAIL C20 SIGTERM during the write: exit 2 and every byte, link, declaration restored
+FAIL M22-emit-through-symlink-allowed: SURVIVED (the test passed with the defect)
+ok   M23-post-check-removed: killed by: FAIL C12 a failing carrier_body --check after the write exits 2
+ok   M24-check-ignores-journal: killed by: FAIL C19d --check refuses to report the half-done tree as in form (exit 2)
+ok   M25-two-modes-allowed: killed by: FAIL C22g --check --write is a usage error (64)
+ok   M26-timestamp-in-thin-text: killed by: FAIL C1 emit twice gives identical bytes
+ok   M27-lockstep-removed: killed by: FAIL C3 one carrier away from full is refused (exit 1)
+ok   M28-partly-full-allowed: killed by: FAIL C10c a consistent partly-full tree is refused (exit 1)
+ok   M29-link-not-restored-on-full: killed by: FAIL C6b every byte, link and the declaration equal the original
+ok   M30-recovery-not-run: killed by: FAIL C19e --form full --write recovers (exit 0)
+ok   M31-fixed-temp-name-no-excl: killed by: FAIL C35 temp files: O_EXCL + O_NOFOLLOW, a new name per call, a planted symlink at the name is not written th
+ok   M32-write-ignores-recorded-sha: killed by: FAIL C36 --write refuses a full text that differs from the recorded sha256 (exit 1), nothing changes
+ok   M33-journal-deleted-after-failed-rb: killed by: FAIL C37b the journal is kept
+ok   M34-sighup-unhandled: killed by: FAIL C20 SIGHUP during the write: exit 2 and every byte, link, declaration restored
+ok   M35-rollback-result-not-verified: killed by: FAIL C37 a failing write whose rollback also fails exits 2 and says the rollback did not finish
+ok   M36-state-check-removed: killed by: FAIL C29 --write after a kill and a later edit is refused (exit 2) and says which file
+ok   M37-emit-overwrites-foreign-file: killed by: FAIL C33 --emit into another checkout's root (full carriers there) is refused (exit 1)
+ok   M38-journal-json-dropped-last: killed by: FAIL C34d drop_journal removes journal.json FIRST (a kill never leaves a journal whose copies are gone)
+ok   M39-stale-journal-dir-kept: killed by: FAIL C34c a journal directory without journal.json is removed by --write, which then completes (exit 0)
+ok   M40-declaration-state-not-checked: killed by: FAIL C40 an edited carrier_forms.tsv after a kill is refused (exit 2), named, and left as edited
+ok   M41-rollback-backup-not-kept: killed by: FAIL C32 the rollback left a timestamped backup with the thin roots it replaced
+ok   M42-unrecorded-note-removed: killed by: FAIL C39 --check on a tree with no recorded sha256 names the gap (NOTE on stderr, exit 0 stays)
+ok   M43-write-no-state-check-at-roots: killed by: FAIL C31 an edit of a not-yet-written root during the write fails the write (exit 2)
+RESULT: 40 of 42 mutations killed
+--- M01 re-run alone after its pattern was updated for the new require_known_state line (MUT_ONLY='^M01-' MUT_SKIP_CONTROL=1):
+ok   M01-root-written-before-full-text: killed by: FAIL C4 flip all four to cards (exit 0)

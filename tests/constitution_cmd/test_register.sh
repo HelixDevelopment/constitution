@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Purpose: test skills/constitution/register.sh (-> install_cli_agent_plugins.sh --skill constitution):
 #   sandboxed, idempotent, correct link, nothing written outside the sandbox, and the refusal cases
-#   (regular file at the link path, user-owned symlink, unrelated dangling links, symlinked .claude).
+#   (regular file at the link path, foreign symlink at our path (relinked since CON-655), unrelated dangling links, symlinked .claude).
 # Env: none. Exit 0 all pass, 1 any failure. Everything runs in ONE mktemp sandbox (safe_rm_rf).
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -29,20 +29,31 @@ ck "nothing written outside the project (home + outside_target unchanged)" "[ '$
 # B1: a REGULAR file at the link path -> honest non-zero refusal, never a success line
 rm -f "$l"; printf 'mine\n' > "$l"
 run; ck "B1 regular file at link path: rc non-zero" "[ $RC -ne 0 ]"
-ck "B1 regular file: refusal message present" "grep -q 'REFUSED' '$sb/out'"
+# Since CON-655 the link is written by the one link authority and this installer reports what it verified on disk:
+# the operator-facing refusal text is "N skill(s) NOT linked into .claude/skills/ (verified on disk ...)" (the
+# authority's own CONFLICT detail is not echoed in full; that is a separate follow-up), not the old "REFUSED".
+ck "B1 regular file: refusal message present" "grep -q 'NOT linked' '$sb/out'"
 ck "B1 regular file: no false 'linked 1'" "! grep -q 'linked 1 skill' '$sb/out'"
 ck "B1 regular file left untouched" "[ \"\$(cat '$l')\" = mine ] && [ ! -L '$l' ]"
 rm -f "$l"
 
-# B2: --skill constitution must not remove unrelated dangling links, nor replace a user's symlink
+# B2: --skill constitution must not remove unrelated dangling links (a symlink at our own path IS relinked since CON-655)
 mkdir -p "$sb/proj/.claude/skills"
 ln -s "$sb/does_not_exist" "$sb/proj/.claude/skills/mine"
 run; ck "B2 unrelated dangling link kept" "[ -L '$sb/proj/.claude/skills/mine' ]"
 ck "B2 own link created next to it" "[ -L '$l' ]"
 rm -f "$l" "$sb/proj/.claude/skills/mine"
+# Operator decision 2026-12-23 (CON-PENDING-OPERATOR-DECISIONS-1223): since CON-655 the one link authority relinks ANY
+# symlink found at one of OUR skill paths, a foreign one included, so a foreign symlink at our path is REPLACED (rc 0,
+# link now points at this constitution) and its old target is left untouched. The earlier expectation (refuse, leave
+# the foreign link) described the pre-CON-655 installer. Control: a symlink at a path we do not own stays untouched.
 ln -s "$sb/outside_target" "$l"
-run; ck "B2 user symlink at our path: rc non-zero" "[ $RC -ne 0 ]"
-ck "B2 user symlink untouched" "[ \"\$(readlink '$l')\" = '$sb/outside_target' ]"
+run; ck "B2 foreign symlink at our path: relinked rc0" "[ $RC -eq 0 ] && [ \"\$(readlink -f '$l')\" = '$here/skills/constitution' ]"
+ck "B2 foreign symlink's old target left untouched" "[ \"\$(cat '$sb/outside_target/keep.txt')\" = precious ]"
+rm -f "$l"
+ln -s "$sb/outside_target" "$sb/proj/.claude/skills/mine"
+run; ck "B2 control: foreign symlink at NON-owned path untouched" "[ \"\$(readlink '$sb/proj/.claude/skills/mine')\" = '$sb/outside_target' ]"
+rm -f "$sb/proj/.claude/skills/mine"
 rm -f "$l"
 # our own stale (dangling) link IS replaced
 ln -s "$here/skills/gone_constitution_old" "$l"   # dangling target INSIDE this constitution tree (ic_link_owned proof, 210505f)

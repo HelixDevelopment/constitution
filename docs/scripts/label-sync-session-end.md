@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T08:50:00Z |
+| Last modified | 2026-12-24T19:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -25,7 +25,7 @@ Tests: `scripts/hooks/test_label_sync_hooks.sh`.
 
 A Claude Code `SessionEnd` hook. It marks the session entity **and every entity of that
 `session_id`** — subagents, streams, shells — as `done`, and removes the hook-private correlation
-state for the session. Entities stay visible as `done` for the retention window and are then reaped
+state for the session (including the delta-context record `hooks/lastctx/<sid>`). Entities stay visible as `done` for the retention window and are then reaped
 by `label-busd` (CONTRACT §6).
 
 ## Prerequisites

@@ -14,6 +14,9 @@ trap 'safe_rm_rf "$sb"' EXIT
 # the real tracked generated sets. Every installer run below uses this throw-away constitution copy instead.
 here="$sb/const"; mkdir -p "$here/scripts" "$here/docs/guides"
 cp -a "$real"/scripts/*.sh "$here/scripts/"; cp -a "$real/scripts/lib" "$real/scripts/hooks" "$here/scripts/"
+# CON-655: skills are linked by the one link authority, so the throw-away constitution must carry it (without it the
+# installer stops at "link authority missing" before it reaches the skill section).
+cp -a "$real/scripts/agent_extensions" "$here/scripts/"
 cp -a "$real/actions" "$real/plugins" "$real/skills" "$here/"
 cp -a "$real/docs/guides/constitution_command_guide.md" "$here/docs/guides/"
 fail=0; ck(){ if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
@@ -48,6 +51,19 @@ inst "$p"
 ck "own dangling command link reaped" "[ ! -L '$p/.gemini/commands/zz_removed.toml' ]"
 ck "own dangling skill link reaped" "[ ! -L '$p/.claude/skills/zz_removed_skill' ]"
 ck "user dangling still kept after 2nd run" "[ -L '$p/prompts/my_dangling.md' ] && [ -L '$p/.claude/skills/foo' ]"
+# B4 (reap must be dangling-only AND ownership-bound): a LIVE user alias into our skills dir, a LIVE foreign link and a
+# dangling link whose target only shares our path as a string prefix must all survive a run. Kills a reap that drops
+# the "dangling" test (it would delete live links) or loosens the ownership test (sibling prefix).
+mkdir -p "$p/real_x"; echo keep > "$p/real_x/f"
+ln -s "$here/skills/constitution" "$p/.claude/skills/user_live_alias"
+ln -s "$p/real_x" "$p/.claude/skills/live_foreign"
+ln -s "${here}_other/skills/zz" "$p/.claude/skills/sib_prefix"
+ln -s "$one" "$p/.gemini/commands/my_live_alias.toml"   # live user alias into our generated dir (second reap, review R2-2)
+inst "$p"
+ck "B4 live user alias into our skills kept" "[ -L '$p/.claude/skills/user_live_alias' ] && [ \"\$(readlink '$p/.claude/skills/user_live_alias')\" = '$here/skills/constitution' ]"
+ck "B4 live foreign link kept" "[ \"\$(readlink '$p/.claude/skills/live_foreign')\" = '$p/real_x' ] && [ -f '$p/real_x/f' ]"
+ck "B4 sibling-prefix dangling link kept" "[ \"\$(readlink '$p/.claude/skills/sib_prefix')\" = '${here}_other/skills/zz' ]"
+ck "B4 live user alias into our generated commands kept" "[ \"\$(readlink '$p/.gemini/commands/my_live_alias.toml')\" = '$one' ]"
 
 # B3 every target dir symlinked outside the project: nothing written outside
 for d in .gemini .qwen prompts .claude; do

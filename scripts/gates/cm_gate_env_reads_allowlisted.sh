@@ -53,7 +53,9 @@ needle_out="$(cd / && python3 -I "$CENSUS" --root "$NEEDLE_ROOT" --closure "$NEE
 [ "$rc" = 0 ] || { echo "VERDICT: BLIND $GATE: census instrument failed on the control needle (rc $rc)"; exit 2; }
 
 # 2. census of the real gates
-mapfile -t gates < <(cd "$root" && for f in scripts/gates/cm_*.sh; do case "$f" in *_mutation_test.sh|*_selftest.sh) ;; *) [ -f "$f" ] && printf '%s\n' "$root/$f" ;; esac; done)
+# N1 (round-2 review): NUL-separated, and a control character in a gate file name is refused: split at a newline the name became two paths that do not exist
+mapfile -d '' -t gates < <(cd "$root" && for f in scripts/gates/cm_*.sh; do case "$f" in *_mutation_test.sh|*_selftest.sh) ;; *) [ -f "$f" ] && printf '%s\0' "$root/$f" ;; esac; done)
+for g in "${gates[@]}"; do case "$g" in *[[:cntrl:]]*) echo "VERDICT: BLIND $GATE: a gate file name holds a control character (newline, tab or carriage return): $(printf '%q' "${g##*/}")"; exit 2 ;; esac; done
 [ "${#gates[@]}" -gt 0 ] || { echo "VERDICT: BLIND $GATE: no gate files under $root/scripts/gates"; exit 2; }
 cerr="$(mktemp "${TMPDIR:-/tmp}/cm_envcensus_err.XXXXXX")" || { echo "VERDICT: BLIND $GATE: cannot create a scratch file"; exit 2; }
 census_out="$(cd / && python3 -I "$CENSUS" --root "$root" --closure "${gates[@]}" 2>"$cerr")"; rc=$?
@@ -71,9 +73,13 @@ def rows(fd):
     out = []
     with os.fdopen(fd, encoding="utf-8") as f:
         for line in f:
+            if not line.strip():
+                continue
             p = line.rstrip("\n").split("\t")
-            if len(p) == 4:
-                out.append(tuple(p))
+            if len(p) != 4:
+                print(f"VERDICT: BLIND {gate}: a census row does not have 4 TAB fields (a tab in a path name?): {line.rstrip()!r}")
+                sys.exit(2)
+            out.append(tuple(p))
     return out
 needle, cen = rows(3), rows(4)
 # --- control needle: every form must be seen, the negatives must not be ---

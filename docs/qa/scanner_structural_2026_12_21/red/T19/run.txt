@@ -1,0 +1,1 @@
+FAIL G0 engine has the T19 surface: AttributeError("module 'scan_engine' has no attribute 'stage_worktree'")

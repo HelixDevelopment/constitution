@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 5 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-07T00:28:03Z |
+| Last modified | 2026-12-22T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -101,6 +101,15 @@ Every mode prints one `RECENT-WORK: <VERDICT> …` line, so a caller never parse
 | 4 | internal error (a required sibling module is missing) |
 | 5 | `--write`: BLIND — a tracker has item headings and the parser matched none |
 
+### Sibling shards count as one test
+
+A mapped test whose file name is `<stem>_shard_<i>of<n>.<sh|py>` is one quarter of a runner that was split to fit
+the time budget, not an alternative to its siblings. When the engine selects one such wrapper it selects every
+regular-file sibling of the same stem, count and extension in the same directory (`mapped_by:
+shard-sibling-of:<path>`), and the whole group uses ONE slot of `--max-tests`; the other cap rules are
+unchanged. Proof: `tests/testing/test_recent_work_validate_shards.sh` (all four
+`created_at_r2_mutation_shard_<i>of4.sh` selected at the default cap of 4, none dropped).
+
 ## Where the artefact lives
 
 The anchor's own path is `/data/local/tmp/.recent_work_validated` on a device. The repo-local
@@ -120,6 +129,10 @@ The artefact carries `fingerprint.head` and `fingerprint.tree_state`. `--check` 
 refuses when either moved, then applies the age budget (`ttl_hours`, default 24, `0` disables). A
 commit, or any edit that shows up in `git status`, therefore invalidates the artefact — which is the
 point: it certifies one exact tree.
+
+## Aggregators (`runall-members`)
+
+A test that the manifest declares as `kind=runall`, `class=entry`, runner `runall-members` (for example `scripts/fastcycle/tests/run_all.sh`, 186 serial members, hours long) cannot fit any per-item budget. It is therefore NOT executed by this validator: it is recorded with verdict `COVERED-BY-MEMBERS`: it is not counted in `tests_run` or `pass`, it has its own `covered=N` column (in the totals, the `--write` line and the `--check` line, with a NOTE), and a run with covered > 0 and no failure has the overall verdict `PARTIAL-COVERED` (accepted by `--check` like `PARTIAL-SKIPS`; any FAIL still wins). The artefact records `covered_by_members` and an explanatory tail. Coverage is claimed only while at least one `member` row names the aggregator in `covered_by` AND every such member file exists on disk; otherwise (no members, a missing member file, runner `runall-whole`) the aggregator is run with the normal budget and a failure or timeout is recorded as such. The global `--timeout` is unchanged. The members themselves are validated by the full-suite stage (section 11.4.40) and by any tracker item that cites them directly; this validator does not claim to have run them.
 
 ## Command safety
 
@@ -180,3 +193,7 @@ four in-file mutations (freshness dropped, Fixed window dropped, BLIND needle dr
 record's target dropped) each CAUGHT. Before this run the same suite was `PASS=51 FAIL=0`; cases
 13a-13d (the record names its subject) are the addition that made 4 new assertions and mutation M4
 necessary.
+
+### Aggregator coverage limits
+
+Coverage is keyed on the aggregator's script path only: a declared command that passes extra arguments (a narrowed directory, for example) is also treated as that aggregator. Whether the member rows are truly invoked by the aggregator is NOT checked here; that truth comes from the manifest gate `bash scripts/run_full_suite.sh --verify-manifest` (`MANIFEST-OK`), which this validator depends on and does not run. The run_all.sh budget change itself needs its own tracker item (CON-PENDING-RUNALL-BUDGET); it is not CON-262's acceptance.

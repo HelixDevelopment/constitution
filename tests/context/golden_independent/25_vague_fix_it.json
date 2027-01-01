@@ -1,0 +1,15 @@
+{
+ "id": 25,
+ "name": "vague_fix_it",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "fix it"
+ },
+ "required": [],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": true,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

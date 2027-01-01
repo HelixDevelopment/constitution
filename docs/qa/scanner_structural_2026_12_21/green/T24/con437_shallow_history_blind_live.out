@@ -1,0 +1,6 @@
+PASS E0: control needle -- the fixture source is genuinely shallow (git wrote .git/shallow; 1 of 4 commits reachable), so the defect's precondition exists
+PASS E1: positive needle -- the same scan over the FULL history of the fixture finds the token (exit 1), so it is really in history and the instrument can see a finding
+PASS L1: a shallow source is refused as BLIND 3/3 times (exit 3), never reported clean -- the truncation cannot pass as a clean history
+
+VERDICT: PASS (3 assertions; artifact e3611669954f0868226442891bdf305b8a1ebe231ccefd04d5fb75c88e34fed3, git 2.53.0)
+rc=0

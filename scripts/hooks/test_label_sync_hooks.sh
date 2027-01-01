@@ -651,6 +651,8 @@ f1_check() { # tag
   for pair in "A:$SA_ID:claude1" "B:$SB_ID:claude2"; do
     IFS=: read -r _t _sid want <<<"$pair"
     eq "F1[$1] session $_t entity alias" "$(field "session:$_sid" alias)" "$want"
+    # WP6: the context line is delta-only; drop this session's last-emitted record so the content of the label is asserted every time
+    rm -f -- "${LABEL_SYNC_DIR:?}/hooks/lastctx/${_sid:?}"
     if [ "$_t" = A ]; then run_hook label-sync-prompt.sh "$(jA UserPromptSubmit "{\"prompt\":\"f1 $1 A\"}")" CLAUDE_CONFIG_DIR="$HOME/.claude-claude1"
     else run_hook label-sync-prompt.sh "$(jB UserPromptSubmit "{\"prompt\":\"f1 $1 B\"}")" CLAUDE_CONFIG_DIR="$HOME/.claude-claude2"; fi
     ctx="$(printf '%s' "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty' 2>/dev/null)"

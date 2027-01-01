@@ -106,16 +106,18 @@ check_artifact() { # check_artifact <file> -> problems on stdout
     case "$n" in 277|278) printf '%s' "$txt" | grep -qE "$JEVRE" && printf '%s: anchor 11.4.%s wrongly carries Jev meaning\n' "${f##*/}" "$n" ;; esac
   done
 }
+. "$REPO/scripts/gates/lib/carrier_body.sh"
 for f in Constitution.md CLAUDE.md AGENTS.md QWEN.md GEMINI.md constitution_index.yaml; do
-  if [ ! -f "$REPO/$f" ]; then fail "$f missing"; continue; fi
-  pr="$(check_artifact "$REPO/$f")"
+  fp="$(carrier_body "$REPO" "$f")" || { fail "$f full text unresolvable"; continue; }
+  if [ ! -f "$fp" ]; then fail "$f missing"; continue; fi
+  pr="$(check_artifact "$fp")"
   if [ -z "$pr" ]; then ok "$f: 11.4.279..286 each defined exactly once with the Jev meaning; 277/278 keep upstream meaning"
   else fail "$f renumber problems:"; printf '%s\n' "$pr" | sed 's/^/    /'; fi
 done
 # negative controls on this checker
-cp "$REPO/CLAUDE.md" "$T/c.md"; l="$(grep -m1 -E '^\*\*§11\.4\.283 ' "$T/c.md")"; printf '%s\n' "$l" >> "$T/c.md"
+cp "$(carrier_body "$REPO" CLAUDE.md)" "$T/c.md"; l="$(grep -m1 -E '^\*\*§11\.4\.283 ' "$T/c.md")"; printf '%s\n' "$l" >> "$T/c.md"
 check_artifact "$T/c.md" | grep -q 'defined 2 times' && ok "NEG: duplicated carrier definition is detected" || fail "NEG: duplicate carrier definition NOT detected"
-cp "$REPO/CLAUDE.md" "$T/d.md"; sed -i 's/^\(\*\*§11\.4\.278 — \)/\1Jev decision-layer bootstrap wizard: /' "$T/d.md"
+cp "$(carrier_body "$REPO" CLAUDE.md)" "$T/d.md"; sed -i 's/^\(\*\*§11\.4\.278 — \)/\1Jev decision-layer bootstrap wizard: /' "$T/d.md"
 check_artifact "$T/d.md" | grep -q 'wrongly carries Jev' && ok "NEG: Jev meaning on 278 in a carrier is detected" || fail "NEG: stale Jev meaning on 278 NOT detected"
 mkdir -p "$T/idx"; cp "$REPO/constitution_index.yaml" "$T/idx/constitution_index.yaml"; sed -i '/^- id: 11\.4\.285$/d' "$T/idx/constitution_index.yaml"
 check_artifact "$T/idx/constitution_index.yaml" | grep -q '11.4.285 defined 0' && ok "NEG: missing index entry is detected" || fail "NEG: missing index entry NOT detected"

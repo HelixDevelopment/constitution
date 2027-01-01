@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2027-01-01T10:32:29Z |
 | Status | active |
 
 ## Table of contents
@@ -55,7 +55,7 @@ i.e. the sibling suite is re-run with `TMPDIR` spelled through `sub/..` and a tr
 | `0` | The sibling suite exited `0` under the non-canonical `TMPDIR` and printed no `FAIL` line. |
 | `1` | It did not: either a non-zero rc or a `^FAIL` line (both reported in the message). |
 | `2` | `mktemp -d` failed — scratch dir unusable inside the chosen base. |
-| `77` | SKIP: the top-level temp base is missing or unwritable (`reason=topology_unsupported`). |
+| `77` | SKIP, two causes, both `reason=topology_unsupported`: the top-level temp base is missing or unwritable; or the sibling suite itself exited `77` AND printed its own line `SKIP: the chain above … reason=topology_unsupported` (the `TMPDIR` chain has a group/other-writable ancestor, so the capability controls cannot hold). |
 
 Two things are checked, not one: the rc **and** the absence of a `^FAIL` line. The sibling suite ends with
 `[ "$FAIL" -eq 0 ]`, so a `FAIL` line with a zero rc is possible only if the suite is edited — the belt-and-
@@ -77,9 +77,9 @@ braces check catches exactly that edit.
   regresses is UNCONFIRMED by this suite.
 - Because it is a wrapper, a failure here always implicates the sibling suite; running that suite directly
   under the same `TMPDIR` is the diagnostic step.
-- It propagates the child's `77` as a `1`-shaped failure: a child that skipped for an unrelated reason makes
-  this wrapper report FAIL, not SKIP. That asymmetry is real and is why the wrapper's own message prints the
-  raw rc.
+- A child exit `77` is a SKIP of this wrapper only when the child also printed its own chain-skip line
+  (`^SKIP: the chain above .* reason=topology_unsupported$`); any other `77` (no such line, a different cause) is a
+  FAIL (`1`), never a SKIP. Covered by cases W1-W3 of `test_review_record_skip_status_red.sh`.
 
 ## Related scripts
 

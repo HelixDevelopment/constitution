@@ -1,0 +1,75 @@
+CONTROL   unmutated copy: suite PASS (label-sync hooks suite: 547 passed, 0 failed, 4 skipped)
+KILLED    hook_never_registers (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  session entity kind (got '' want 'session')
+KILLED    installer_duplicates_entries (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  apply x3 => byte-identical settings (idempotent) (got '28710a4356e84b1a61c7165b2d44adecea67b9a06fad188
+KILLED    installer_clobbers_hooks (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  unrelated PreToolUse * guard hook preserved
+KILLED    dry_run_writes (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  dry-run writes NOTHING (settings byte-identical) (got '57305c6afb4e965536f1faeb41f52ae28214eb6f8490d3e
+KILLED    invalid_json_accepted (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  invalid JSON refused (exit 1) (got '0' want '1')
+KILLED    ledger_double_appends (scripts/label-sync/hooks/request_history_append.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    hook_exits_nonzero (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  session-start exit 0 (got '3' want '0')
+KILLED    stop_keeps_phantoms (scripts/label-sync/hooks/label-sync-stop.sh) — first failure: ❌ FAIL  Stop reaps an UNADOPTED pending subagent (denied/never-started => no phantom) (got 'running' want 'don
+KILLED    wrapper_never_publishes (scripts/label-sync/toolkit/cma_label_hook.sh) — first failure: ❌ FAIL  wrapper: native launch published alias_switch (active alias) BEFORE the real launcher ran (got 'active
+KILLED    session_follows_active (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  session label (alias+model derived from env/transcript) (got '(T1/main - ? - ? - ?)' want '(T1/main - 
+KILLED    prompt_unpins_session (scripts/label-sync/hooks/label-sync-prompt.sh) — first failure: ❌ FAIL  additionalContext carries the live label (got: [label-sync] current work-stream label: (T1/main - ? - 
+KILLED    hook_writes_active (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  after resume: the hook did NOT touch the operator-global active alias (got 'claude2' want 'claude1')
+KILLED    ledger_shared_dedupe_key (scripts/label-sync/hooks/request_history_append.sh) — first failure: ❌ FAIL  F11 the same prompt from two DIFFERENT sessions inside the window => two rows (got '1' want '2')
+KILLED    session_end_keeps_pending (scripts/label-sync/hooks/label-sync-session-end.sh) — first failure: ❌ FAIL  SessionEnd removes the session's pending dir
+KILLED    posthook_4c_aborts_hook (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R1 a refused label-sync install is a WARNING, not a failed step (hook exit 0) (got '1' want '0')
+KILLED    run_step_propagates_failure (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R1 ...the step is reported FAILED
+KILLED    step_errexit_disabled (scripts/post_update_hook.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    step_failure_not_error (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R1 an unhandled command failing inside a step makes the hook exit 1 (got '0' want '1')
+KILLED    fault_seam_without_test_mode (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R11 the fault seams are inert without POST_UPDATE_HOOK_TEST_MODE=1 (clean run exit 0) (got '1' want '0
+KILLED    validate_stops_at_first_error (scripts/post_update_hook.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    mcp_not_wrapped (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R3 the merged MCP entry launches through sh (resolves the project root itself) (got 'constitution/scri
+KILLED    mcp_keys_word_split (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R3.5 a server key with a space is launched through sh (got 'constitution/scripts/label-sync/mcp/label-
+KILLED    mcp_walk_ignores_mcp_json (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R3.4 started below a nested constitution/ the launcher still runs the server next to .mcp.json (got 'n
+KILLED    skill_failure_not_error (scripts/post_update_hook.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    skills_stop_at_first_failure (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R3.6 EVERY changed skill is attempted: foo's failure recorded
+KILLED    skill_link_failure_ignored (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R1 skills that cannot be linked make the hook exit 1 (got '0' want '1')
+KILLED    skill_link_absolute_ln_fs (scripts/post_update_hook.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    skill_link_absolute_ln_s (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R11 ...and its link text is RELATIVE (does not start with /) and resolves (CON-655)
+KILLED    step_warnings_lost (scripts/post_update_hook.sh) — first failure: ❌ FAIL  F6 installer refusal inside step 4c is reported as a warning
+KILLED    syntax_error_downgraded (scripts/post_update_hook.sh) — first failure: ❌ FAIL  C an unparseable consumer .mcp.json: the hook still completes (exit 1 only for the planted syntax erro
+KILLED    hook_install_failure_not_error (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R3.6 a git hook that cannot be installed is an ERROR (hook exit 1), like a skill link (got '0' want '1
+KILLED    dedupe_splits_newlines (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R11 the fault seams are inert without POST_UPDATE_HOOK_TEST_MODE=1 (clean run exit 0) (got '1' want '0
+KILLED    step1_diff_quoted_names (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R3.8b a non-ASCII skill name ('ü') is detected and linked (git quotePath not fed to the classifier)
+KILLED    step1_dedupe_globs (scripts/post_update_hook.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    lib_accepts_synthetic (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  R4 a '<synthetic>' assistant entry does NOT undo the recorded switch (got 'opus' want 'sonnet')
+KILLED    labeler_accepts_synthetic (scripts/multitrack/track_branch_label.sh) — first failure: ❌ FAIL  R4 the labeler skips a trailing '<synthetic>' entry (model stays haiku) (got '<synthetic>' want 'haiku
+KILLED    uninstall_removes_foreign_statusline (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  uninstall keeps a FOREIGN statusLine (got 'null' want 'my-own')
+KILLED    subagent_pairing_newest_first (scripts/label-sync/hooks/label-sync-subagent-start.sh) — first failure: ❌ FAIL  F4 two same-type pending registrations => the SubagentStart is NOT paired (no guess)
+KILLED    nested_parent_ignored (scripts/label-sync/hooks/label-sync-agent-register.sh) — first failure: ❌ FAIL  nested dispatch (agent_id of a paired subagent) gets that subagent as parent (got 'session:66666666-aa
+KILLED    id_validation_dropped (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  F3 subagent-stop traversal agent_id leaves the victim file
+KILLED    pairing_reentrant (scripts/label-sync/hooks/label-sync-subagent-start.sh) — first failure: ❌ FAIL  F5 a DOUBLE SubagentStart never re-pairs the agent to another pending registration (got 'subagent:tool
+KILLED    pending_time_keyed (scripts/label-sync/hooks/label-sync-agent-register.sh) — first failure: ❌ FAIL  F5 double PreToolUse => exactly one pending registration (got '2' want '1')
+KILLED    ledger_failure_silent (scripts/label-sync/hooks/request_history_append.sh) — first failure: ❌ FAIL  F2 failing append => a 'lost' row is still appended (got '' want 'lost')
+KILLED    ledger_auto_creates (scripts/label-sync/hooks/request_history_append.sh) — first failure: ❌ FAIL  F7 the helper run DIRECTLY with no opt-in creates no ledger either (docs/requests exists)
+KILLED    redaction_github_dropped (scripts/label-sync/hooks/request_history_append.sh) — first failure: ❌ FAIL  F7 secret 'ghp_ABCDEFGHIJ' NOT stored in the ledger
+KILLED    md_twin_unbounded (scripts/label-sync/hooks/request_history_append.sh) — first failure: ❌ FAIL  F11 md twin larger than LABEL_SYNC_LEDGER_MD_MAX is NOT rewritten (got '7c0a9b48327bff7be3be6a2662efef
+KILLED    payload_model_ignored (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  F11 SessionStart payload model (haiku) is used, not the transcript's (opus) (got 'opus' want 'haiku')
+KILLED    lock_timeout_dropped (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  F9 prompt hook with the lock held returns within 1.2 s — ONE bounded wait (got 2096 ms; core default 2
+KILLED    posthook_hooks_unfiltered (scripts/post_update_hook.sh) — first failure: ❌ FAIL  F6 a NON-hook file (test_label_sync_hooks.sh) is NOT copied into the hooks dir
+KILLED    posthook_nongit_aborts (scripts/post_update_hook.sh) — first failure: ❌ FAIL  F6 non-git consumer: post_update_hook exits 0 (missing hooks dir is a warning, not an abort) (got '1' 
+KILLED    installer_drops_timeout (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  F8 operator-set timeout (30) preserved on refresh (got '5' want '30')
+KILLED    installer_breaks_symlink (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    installer_metachar_accepted (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  F8 constitution path with shell metacharacter (a$(touch x)b) => exit 2 (got '0' want '2')
+KILLED    installer_project_statusline_unforced (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    installer_both_scopes_allowed (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    installer_unlocked (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  F8 settings dir locked by another writer => exit 2 (got '0' want '2')
+KILLED    installer_model_switch_unchecked (scripts/label-sync/install_label_sync.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    emit_context_no_quote_escape (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  F1/F10[q"uote] SessionStart output is valid JSON
+KILLED    labeler_keeps_paren (scripts/multitrack/track_branch_label.sh) — first failure: ❌ FAIL  duplicate delivery of the same prompt within the dedupe window is NOT re-appended (got '2' want '1')
+KILLED    session_start_always_says_pinned (scripts/label-sync/hooks/label-sync-session-start.sh) — first failure: ❌ FAIL  F1 an alias-less session is NOT reported pinned (got: [label-sync] work-stream label of this session: 
+KILLED    model_switch_not_recorded (scripts/label-sync/hooks/label-sync-model-switch.sh) — first failure: ❌ FAIL  F3 the next prompt does NOT undo the switch from the pre-switch transcript (got 'opus' want 'sonnet')
+KILLED    prompt_ignores_model_switch (scripts/label-sync/hooks/label-sync-prompt.sh) — first failure: ❌ FAIL  F3 the next prompt does NOT undo the switch from the pre-switch transcript (got 'opus' want 'sonnet')
+KILLED    model_switch_never_superseded (scripts/label-sync/hooks/label-sync-lib.sh) — first failure: ❌ FAIL  F3 a NEWER assistant entry proves the live model (haiku) and wins (got 'sonnet' want 'haiku')
+KILLED    mcp_dst_parse_check_off (scripts/post_update_hook.sh) — first failure: ❌ FAIL  C the unparseable .mcp.json is reported as a warning
+KILLED    mcp_path_not_resolved (scripts/post_update_hook.sh) — first failure: ❌ FAIL  R3 the merged MCP entry launches through sh (resolves the project root itself) (got 'scripts/label-syn
+KILLED    adapters_step_missing (scripts/post_update_hook.sh) — first failure: ❌ FAIL  C every step ran despite the bad .mcp.json: STEP 4d
+KILLED    labelsync_scripts_not_syntax_checked (scripts/post_update_hook.sh) — first failure: ❌ FAIL  C an unparseable consumer .mcp.json: the hook still completes (exit 1 only for the planted syntax erro
+KILLED    bincache_key_shared (scripts/label-sync/bincache.sh) — first failure: ❌ FAIL  13 two checkouts get two different default caches (<HOME>/ls_hook
+KILLED    bincache_digest_ignored (scripts/label-sync/bincache.sh) — first failure: ❌ FAIL  R5 an UNCOMMITTED source edit makes them stale (no go => exit 2) (got '0' want '2')
+KILLED    bincache_always_stale (scripts/label-sync/bincache.sh) — first failure: ❌ FAIL  13 control: binaries the launcher just built are fresh (no go needed) (got '2' want '0')
+KILLED    bincache_mtime_only (scripts/label-sync/bincache.sh) — first failure: ❌ FAIL  R5 identical source with newer mtimes is still fresh (no go => used, not exit 2) (got '2' want '0')
+----
+mutants killed: 71 / 71
+label-sync hooks paired-mutation proof: PASS

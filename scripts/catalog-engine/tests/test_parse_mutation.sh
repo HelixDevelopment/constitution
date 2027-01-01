@@ -216,8 +216,8 @@ PY
   fi
 }
 echo "== paired mutants"
-mutant window11      's.replace("lines[lineno:lineno + 12]", "lines[lineno:lineno + 11]")'
-mutant window13      's.replace("lines[lineno:lineno + 12]", "lines[lineno:lineno + 13]")'
+mutant window11      's.replace("lines[lineno : lineno + 12]", "lines[lineno : lineno + 11]")'
+mutant window13      's.replace("lines[lineno : lineno + 12]", "lines[lineno : lineno + 13]")'
 mutant no_dedup      's.replace("        if gate_id in seen:\n            continue\n", "")'
 # Pre-existing breakage found while landing CON-085 (tracked as its own item, Constitution 11.4.302): this mutant's
 # replacement target was the `%s`-formatted assignment, but the parser now builds the id with an f-string, so the

@@ -1,6 +1,6 @@
-#!/bin/sh
+#!/bin/bash
 # Purpose: test run_all.sh (empty-glob needle, pass, fail propagation).
-# Usage: sh test_run_all.sh   Exit 0 = all assertions hold.
+# Usage: bash test_run_all.sh   Exit 0 = all assertions hold.
 # shellcheck disable=SC2015 # audited every occurrence in this file (T014 round-10 MINOR-9 sweep):
 # always the `<cond> && echo "ok ..." || { echo "NOT ok ..."; failx; }` TAP-style assertion idiom, or a
 # chain of pure `[ ]` / `grep -q` boundary conditions with no side-effecting middle command -- so the
@@ -10,6 +10,17 @@
 # single-quoted printf format string (e.g. `printf '...\necho $PPID...' >"$d8/tests/$f.sh"`); the
 # embedded $VAR MUST stay literal here so the generated script's OWN shell expands it later, not this
 # script writing it out.
+# --- sigint-reset prelude begin (triage B10, review F2) ---
+# run_all.sh starts every member as a background job of a non-interactive sh, and POSIX gives such a job SIGINT ignored; an
+# ignored-on-entry signal can neither be trapped nor reset by this shell, and `set -m` below does not undo it, so the INT cases of
+# this file could never run in the full-suite shape (observed: 7 NOT ok). Re-exec once through python3 with SIGINT/SIGQUIT back to default.
+if [ -z "${FC_TRA_REEXEC:-}" ]; then
+  _ign=$(awk '/^SigIgn/{print $2}' /proc/$$/status 2>/dev/null)
+  if [ -n "$_ign" ] && [ $((0x$_ign & 6)) -ne 0 ]; then
+    FC_TRA_REEXEC=1 exec python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT,signal.SIG_DFL); signal.signal(signal.SIGQUIT,signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' bash "$0" "$@"
+  fi
+fi
+# --- sigint-reset prelude end ---
 here=$(cd "$(dirname "$0")" && pwd)
 runner="$here/run_all.sh"
 tmp=$(mktemp -d) || exit 2
@@ -323,7 +334,8 @@ else
   else echo "ok r8b D6: no marked process survived the driver"; fi
   lo_kill "r8rb$$"
 fi
-# sig_case <label> <signal> <pid|group> [<PATH-dir prefix> [<tests dir>]]: 'group' signals the runner's whole process group
+# sig_case <label> <signal> <pid|group> [<PATH-dir prefix> [<tests dir> [<ready file>]]]: a ready file (arg 6) is waited for before
+# the signal so a test that arms a trap is signalled only once armed; 'group' signals the runner's whole process group
 # (a terminal Ctrl-C: the runner is its own group leader under job control), 'pid' only the runner.
 sig_case() {
   lbl=$1; sg=$2; tgt=$3; pd=${4-}; sdir=${5:-$tmp/sig}; rm -rf "$tmp/sigtmp"; mkdir "$tmp/sigtmp"
@@ -335,6 +347,12 @@ sig_case() {
   set +m
   i=0; while [ -z "$(lo_pids r8ra$$)" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
   [ -n "$(lo_pids r8ra$$)" ] || { echo "NOT ok r7f2 $lbl: test never started"; kill -s KILL "$rp" 2>/dev/null; wait "$rp" 2>/dev/null; failx; return 0; }
+  # triage B10: "a process exists" is not "its TERM handler is installed" -- a TERM sent in that window kills the test
+  # with no mark (observed as a flaky graceful-TERM failure). A test that needs its trap armed names a ready file (arg 6).
+  if [ -n "${6-}" ]; then
+    i=0; while [ ! -e "$6" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done  # host-limit: test-fixture ready wait, bounded at 10 s so a hang fails the test, not the suite
+    [ -e "$6" ] || { echo "NOT ok r7f2 $lbl: the test never signalled that its handler is armed"; kill -s KILL "$rp" 2>/dev/null; wait "$rp" 2>/dev/null; lo_kill "r8ra$$"; failx; return 0; }
+  fi
   if [ "$tgt" = group ]; then
     pg=$(ps -o pgid= -p "$rp" 2>/dev/null | tr -d ' ')
     if [ "$pg" != "$rp" ]; then echo "SKIP r7f2 $lbl: job control gave no own process group (pgid=$pg)"; kill -s KILL "$rp" 2>/dev/null; wait "$rp" 2>/dev/null; lo_kill "r8ra$$"; return 0; fi
@@ -355,8 +373,10 @@ sig_case() {
 }
 for sg in TERM HUP INT; do sig_case "pid-$sg" "$sg" pid; done
 # A TERM must be GRACEFUL first: the test gets its own TERM (a chance to clean up its temp files) before any KILL.
-mkdir "$tmp/sigg"; printf '#!/bin/sh\ntrap '"'"'echo term >"%s/g.mark"; exit 0'"'"' TERM\nsleep 47 &\nwait\n' "$tmp" >"$tmp/sigg/test_g.sh"
-sig_case "graceful-TERM" TERM pid "" "$tmp/sigg"
+# The test sleeps 1 s BEFORE arming its handler and then writes g.ready: without the ready wait in sig_case the TERM
+# lands before the trap exists (deterministic RED of the old harness); with it the handler always runs.
+mkdir "$tmp/sigg"; printf '#!/bin/sh\nsleep 1\ntrap '"'"'echo term >"%s/g.mark"; exit 0'"'"' TERM\n: >"%s/g.ready"\nsleep 47 &\nwait\n' "$tmp" "$tmp" >"$tmp/sigg/test_g.sh"
+sig_case "graceful-TERM" TERM pid "" "$tmp/sigg" "$tmp/g.ready"
 [ -s "$tmp/g.mark" ] && echo "ok r7f2 graceful-TERM: the test ran its own TERM handler" || { echo "NOT ok r7f2 graceful-TERM: the test never got a TERM before the KILL"; failx; }
 for sg in INT TERM; do sig_case "group-$sg" "$sg" group; done
 # A `timeout` that IGNORES TERM (a python stand-in that leads its own group, ignores TERM and lets its child inherit the

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:00:00Z |
+| Last modified | 2026-12-24T19:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -83,6 +83,11 @@ Emits the live label as **`additionalContext`** JSON on stdout, so the model its
 track / branch / alias / model / effort.
 
 ## Edge cases
+
+- **Delta record dropped first (WP6).** Right after the payload is read, the hook deletes
+  `hooks/lastctx/<sid>`, before the binary check and the registration. A start, resume or compaction
+  that then fails (no `labelctl`, state lock busy) therefore leaves the next prompt emitting the label
+  instead of staying silent on a stale record.
 
 - **`LABEL_SYNC_DISABLE=1`.** Silent no-op, exit `0`.
 - **`labelctl` missing or stale.** A single detached build is kicked off; the hook proceeds without it

@@ -14,6 +14,7 @@
 #          C4 the ambient variable alone still does not widen the base
 #   M1..M3 paired mutants: hook drops the flag / sweep stops substituting / sweep forwards the token unconditionally
 set -uo pipefail
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 for _v in $(compgen -e); do case "$_v" in GIT_*) unset "$_v" ;; esac; done
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; src="$(cd "$here/../.." && pwd)"
 sb="$(mktemp -d)"; : "${sb:?}"; trap 'rm -rf -- "${sb:?}"' EXIT
@@ -24,6 +25,7 @@ HEX40='^[0-9a-f]{40}$'
 # --- consumer-shaped fixture: A then B (HEAD, main), no ORIG_HEAD
 fx="$sb/fx"; mkdir -p "$fx/scripts" "$fx/config/host_limits"
 git -C "$fx" init -q -b main
+# host-limit: test-fixture text of a control-needle comment line inside the fixture, not a limit
 printf '# host-limit-control-needle: timeout 7 (corpus walk control)\n' >"$fx/scripts/control.sh"; printf 'x=2\n' >"$fx/scripts/a.sh"; : >"$fx/config/host_limits/baseline.tsv"
 git -C "$fx" add -A; git -C "$fx" commit -q -m A; A="$(git -C "$fx" rev-parse HEAD)"
 printf 'x=3\n' >"$fx/scripts/a.sh"; git -C "$fx" commit -q -am B; B="$(git -C "$fx" rev-parse HEAD)"
@@ -49,6 +51,7 @@ awk -F'\t' '$1=="CM-HOST-LIMITS-DERIVED"{print $7}' "$src/config/constitution_ru
 # --- hook: real post_update_hook.sh against a throwaway constitution dir whose sweep is a recorder
 mkhook() { # <dir> <hook-file>
   local c="$1/const" p="$1/proj"; mkdir -p "$c/scripts/gates" "$p"; cp "$2" "$c/scripts/post_update_hook.sh"; echo '# c' >"$c/Constitution.md"
+  # host-limit: test-fixture printed fixture value in an expected output line, not a limit
   printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >"%s/sweep_argv.txt"\necho "SWEEP-RESULT|PASS|checks=1|pass=1|fail=0|blind=0|skip=0|timeout=0|store_fail=0"\nexit 0\n' "$1" >"$c/scripts/verify-all-constitution-rules.sh"
   git -C "$c" init -q -b main; git -C "$c" add -A; git -C "$c" commit -q -m a; git -C "$c" commit -q --allow-empty -m b
 }

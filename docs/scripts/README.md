@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 33
-**Last modified:** 2026-12-20T14:27:06Z
+**Revision:** 47
+**Last modified:** 2026-12-30T00:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -37,6 +37,7 @@ state.
 | Test-catalog engine | 12 |
 | Dependency-manifest verification (§11.4.31) | 6 |
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
+| Context-efficiency measurement (WP0) | 3 |
 
 The area sections below are a hand-curated navigation aid, so the per-area counts above are not
 exhaustive and are not the completeness guarantee. Completeness is guaranteed instead by the generated
@@ -95,6 +96,7 @@ post-update hook uses to stop reporting a failed wiring as success.
 | [cm_storage_floor_and_scratch_budget](cm_storage_floor_and_scratch_budget.md) | Proves that the §12.9 DISK guard — `scripts/lib/storage_budget.sh` — is not only present but actually refuses. |
 | [gate_helix_code_home_resolves](gate_helix_code_home_resolves.md) | Pre-build gate `CM-HELIX-CODE-HOME-RESOLVES`: verifies the HelixCode home resolver exists, is parse-clean, and its companion doc is present. |
 | [run_full_suite](run_full_suite.md) | The §11.4.40 full-suite retest runner: every test entry point of the repository, outside submodule paths, that the manifest `config/full_suite_manifest.tsv` declares. |
+| [verdict_cache_adapter](verdict_cache_adapter.md) | The shadow/verify verdict-cache observer wired into the §11.4.40 full-suite runner (`--cache off\|shadow\|verify`): computes a per-unit input-hash key, records would-hit/would-miss beside the fresh result in a hash-chained store, and never supplies a result. |
 | [zero_findings_sweep](zero_findings_sweep.md) | The §11.4.261 mechanical zero-findings audit sweep, iterating the closed ten-class finding vocabulary over the repository. |
 
 ## CodeGraph — sanctioned entry points and MCP
@@ -197,6 +199,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | Guide | What it does |
 | --- | --- |
 | [track_branch_label](track_branch_label.md) | The reference §11.4.182 work-stream labeler — the single source of truth for the work-stream identity label. |
+| [guard-review-precheck](guard-review-precheck.md) | A PreToolUse guard that refuses a reviewer dispatch unless its prompt cites a receipt that verifies green for the head (shipped, not registered). |
 | [guard-track-branch-label](guard-track-branch-label.md) | PreToolUse guard hook enforcing that every agent-dispatching tool call carries a §11.4.182 work-stream label. |
 | [multitrack_work_binding](multitrack_work_binding.md) | The shared, project-agnostic resolver answering whether a changed-file set or ticket belongs to a logic-group whose canonical branch differs from the current one. |
 | [guard-work-track-binding](guard-work-track-binding.md) | The PREVENTIVE layer of §11.4.191 — a PreToolUse guard hook. |
@@ -333,6 +336,8 @@ inventory and the configuration reference.
 | --- | --- |
 | [pr_deliver](pr_deliver.md) | Deliver one unit of work through a pull request and never leave one stuck: the CLI surface, the state machine, every exit code and the full refusal inventory. |
 | [steps](steps.md) | One closed state machine, S1–S12, in which every step is idempotent, resumable, and READS ITS EFFECT BACK from the provider or from git. |
+| [precheck_run](precheck_run.md) | The implementation behind `precheck.sh`: the checks and the receipt. |
+| [precheck](precheck.md) | Run the mechanical checks a reviewer should never have to find by eye, for one head, and write a receipt bound to that head. |
 | [preflight](preflight.md) | This is the check the operator's absolute constraint depends on: the flow may be used only if a pull request can genuinely be created, reviewed AND merged. |
 | [provider](provider.md) | Decide WHICH forge answers for the configured remote, WHICH credential may be used for it, and route every provider read and write to one adapter. |
 | [provider_github](provider_github.md) | Implement the provider-neutral verb surface of `lib/provider.sh` over the `gh` CLI. |
@@ -371,6 +376,7 @@ the guide's own `## Overview` opening.
 | [hawkscan_run_scan](hawkscan_run_scan.md) | Runs a real HawkScan (StackHawk) DAST scan through StackHawk's backend, or FAILS OPEN with a loud warning when the operator-only account setup is incomplete. |
 | [hawkscan_install_check](hawkscan_install_check.md) | Reports whether the LOCAL prerequisites for HawkScan are met (a container runtime, and the image cached or pullable) and then reports — WITHOUT failing — the state of the operator-only StackHawk account setup. |
 | [gitleaks_lib](gitleaks_lib.md) | Shared helpers for the gitleaks (secrets-in-history) integration. |
+| [scan_engine](scan_engine.md) | The structural secret-scan engine behind `gitleaks_run_scan.sh` and `history_secret_scan.sh`: scans every object through a scanner-owned mirror with control needles. |
 | [gitleaks_run_scan](gitleaks_run_scan.md) | Scans the invocation project's FULL git history for secrets with `gitleaks detect`, and captures the real findings as evidence. |
 | [gitleaks_install_check](gitleaks_install_check.md) | Proves the gitleaks CLI is installed and answers before any scan is attempted, and records the observed version as evidence. |
 | [sonarqube_lib](sonarqube_lib.md) | Shared helpers for the SonarQube integration: config resolvers, a host-readiness preflight, tool presence, server-status probes, the evidence-directory layout, and the automatic registry login that must happen before the compose stack pulls its images. |
@@ -928,7 +934,93 @@ NOT follow the `4 = SKIP` convention.
 | [scanner_gate_false_positive_repairs_test](scanner_gate_false_positive_repairs_test.md) | A cross-gate behaviour suite (622 lines) that exercises a set of scanner-class gates against crafted trees and requires both directions to hold: - **golden-bad** — a planted defect must still produce a FAIL; - **golden-good** — a clean tree must still PASS (no false-positive refusal); - **determinism x3** — three runs over the same tree produce identical output; - **read-only** — the scanned tree is byte-identical after six runs. |
 | [suite_verdict_set_check](suite_verdict_set_check.md) | Given a suite's captured stdout and its exit code, asserts that the suite's reporting channel agrees with its exit status. |
 | [test_289_clause_d_not_overbroad](test_289_clause_d_not_overbroad.md) | A two-sided guard on §11.4.289 clause (D) (a live-labelled result must carry machine fields proving a real target). |
+| [test_adoption_sweep_fresh](test_adoption_sweep_fresh.md) | Proves the adoption gate produces its own fresh wiring-sweep result (no tracked copy) and refuses a stale, forged or fingerprint-less one. |
 | [test_wiring_sweep_precondition](test_wiring_sweep_precondition.md) | A behaviour test (not a static check) for the *wiring-sweep precondition* predicate. |
+
+## Context-efficiency measurement (WP0)
+
+The deterministic harness of the context-efficiency plan: exact API usage accounting, the static per-turn footprint of
+the carriers (with a stated token estimate), the frozen probe corpus and the BEFORE/AFTER comparer.
+
+| Guide | Summary |
+| --- | --- |
+| [session_usage](session_usage.md) | The measurement harness: `usage`, `footprint`, `corpus` and `compare` subcommands; token counts of files are an estimate (bytes/4), usage counts are exact API fields. |
+| [test_session_usage](test_session_usage.md) | The suite for `session_usage.py`, written before the tool; 114 cases. |
+| [test_session_usage_mutation](test_session_usage_mutation.md) | Paired mutants of `session_usage.py`; each must make the suite fail. |
+| [live_ab](live_ab.md) | The WP8 live A/B harness: `plan` (246 runs, cap 260 enforced in code), `run` (dry-run unless `--live`, subscription alias only) and `report` (provider usage only; static-proof label). |
+| [test_live_ab](test_live_ab.md) | The suite of the WP8 harness (gate-logic unit tests; no live run). |
+| [live_ab_cases](live_ab_cases.md) | The Python cases run by `test_live_ab`. |
+| [live_ab_signal_driver](live_ab_signal_driver.md) | Fixture child of the signal cases of `test_live_ab` (SIGINT, SIGTERM, SIGHUP, SIGKILL). |
+| [test_live_ab_mutation](test_live_ab_mutation.md) | Paired mutants of `live_ab.py`; each must make the suite fail. |
+| [cm_live_ab_harness](cm_live_ab_harness.md) | Gate `CM-LIVE-AB-HARNESS-GUARDED`: the harness guard values hold. |
+| [cm_live_ab_harness_mutation_test](cm_live_ab_harness_mutation_test.md) | Paired §1.1 test of the gate. |
+| [operator_trims](operator_trims.md) | WP11 operator-configuration trims: `plan` (read-only measurement), `apply` (verified timestamped backup, then guarded write) and `undo` for the user-scope `CLAUDE.md` anchor list and plugin enablement; hook texts are reported only. |
+| [operator_trims_py](operator_trims_py.md) | The engine behind `operator_trims.sh`. |
+| [pr_metrics](pr_metrics.md) | WP-S0: records PR measurement events to an append-only journal outside the tree, reports merged-PR metrics, compares with the frozen speed baseline; `UNKNOWN` for missing data. |
+| [test_pr_metrics](test_pr_metrics.md) | The golden, negative-control and real-history suite for `pr_metrics.py`. |
+| [test_pr_metrics_mutation](test_pr_metrics_mutation.md) | Ten paired mutants of `pr_metrics.py`; each must fail the suite. |
+| [test_operator_trims](test_operator_trims.md) | The suite for `operator_trims.sh`, written before the tool; fixture HOMEs only. |
+| [test_operator_trims_mutation](test_operator_trims_mutation.md) | Paired mutants of `operator_trims.py`; each must make the suite fail. |
+
+## Context-efficiency delivery layers (WP1, WP2)
+
+Generated L0 core, L1 index and L2 cards of the context-efficiency plan, the gates that keep them reproducible and inside their byte budgets.
+
+| Guide | Summary |
+| --- | --- |
+| [build_layers](build_layers.md) | Generates `progressive/index.md`, `progressive/cards.json` and the derived limits from `Constitution.md`; `--write` and `--check`. |
+| [test_build_layers](test_build_layers.md) | The suite for `build_layers.py`, written before the tool; 73 checks. |
+| [test_build_layers_mutation](test_build_layers_mutation.md) | Paired mutants of `build_layers.py`; each must make the suite fail. |
+| [cm_context_layers](cm_context_layers.md) | Gate `CM-CONTEXT-LAYERS-GENERATED`: the tracked layers equal the generated ones. |
+| [cm_context_layers_mutation_test](cm_context_layers_mutation_test.md) | Paired §1.1 test of the gate. |
+| [cm_decision_layer_rule_delivered](cm_decision_layer_rule_delivered.md) | Gate `CM-DECISION-LAYER-RULE-DELIVERED`: the always-loaded core and the router deliver the decision-layer (Jev) rule. |
+| [cm_decision_layer_rule_delivered_mutation_test](cm_decision_layer_rule_delivered_mutation_test.md) | Paired §1.1 test of the gate. |
+| [test_core_layer](test_core_layer.md) | The suite for the generated L0 core (WP2), written before the generator code; 43 checks. |
+| [test_core_layer_mutation](test_core_layer_mutation.md) | Paired mutation test for the core part of the layer builder; 15 mutants. |
+| [footprint](footprint.md) | Measures bytes and a bytes/4 token proxy per layer and carrier form, writes the JSON, judges the budgets. |
+| [cm_context_footprint_budget](cm_context_footprint_budget.md) | Gate `CM-CONTEXT-FOOTPRINT-BUDGET`: L0 and core-form budgets, core anchors present, no stale layer; BLIND never passes. |
+| [cm_context_footprint_budget_mutation_test](cm_context_footprint_budget_mutation_test.md) | Paired §1.1 test of the footprint gate, with 15 engine and wrapper mutants. |
+
+## Context-efficiency router (WP3)
+
+Deterministic task-aware router, shadow mode only, with an allow-list command analyser, its golden fixtures, gate and paired tests.
+
+| Guide | Summary |
+| --- | --- |
+| [router](router.md) | Task-aware router of the context-efficiency plan (WP3); shadow mode only; a Bash command is quiet only when the allow-list proves it. |
+| [shell_allow](shell_allow.md) | Strict allow-list parser for Bash commands; safe only when fully parsed and every command is allow-listed. |
+| [shell_allow_cases](shell_allow_cases.md) | Safe and unknown cases of the allow-list module and the router-level silence checks. |
+| [shell_allow_fuzz](shell_allow_fuzz.md) | Fuzz of the allow-list module against real bash: a safe verdict must run only listed words and write nothing. |
+| [shell_allow_realprog](shell_allow_realprog.md) | Runs the real programs over the allow-list option tables in a throw-away repository and compares directory, network and clock effects. |
+| [carrier_generate_round2_probe](carrier_generate_round2_probe.md) | WP5b structural fix, round 2: probe of the carrier generator (tests/context/carrier_generate_round2_probe.py). |
+| [router_fuzz](router_fuzz.md) | Fuzz of the router against real bash: no executed risky case may be silent. |
+| [router_golden](router_golden.md) | Golden runner and recall measurement for the router. |
+| [router_unseen](router_unseen.md) | Non-gating measured recall on the 56 unseen reviewer prompts. |
+| [test_router](test_router.md) | Suite for the router and the allow-list module. |
+| [test_shell_allow_mutation](test_shell_allow_mutation.md) | Paired mutants of `shell_allow.py`; each must make the suite fail. |
+| [test_governance_subset_bounded](test_governance_subset_bounded.md) | Suite for the bounded fallback of `governance_subset.py`. |
+| [cm_context_router](cm_context_router.md) | Gate `CM-CONTEXT-ROUTER-SHADOW`. |
+| [cm_context_router_mutation_test](cm_context_router_mutation_test.md) | Paired §1.1 test of the router gate. |
+
+### Context delivery hook (WP4)
+
+Delivery hook, ledger and blocking table of the context-efficiency plan; registered nowhere (WP10).
+
+| Script | Purpose |
+| --- | --- |
+| [context_hook](context_hook.md) | Delivery hook (`.py`) and its crash-safe wrapper (`.sh`): rule cards once per agent key, fail-closed blocking of high-risk action classes. |
+| [delivery_log](delivery_log.md) | Hash-chained per-session delivery ledger and the `report` CLI. |
+| [context_declare](context_declare.md) | Declares a phase, class or rule ids for the next hook event. |
+| [context_brief](context_brief.md) | Prints the rule-card block for a subagent brief. |
+| [hook_cases](hook_cases.md) | Behaviour cases of the hook. |
+| [test_context_hook](test_context_hook.md) | Shell entry of the hook suite. |
+| [test_context_hook_mutation](test_context_hook_mutation.md) | 55 paired mutants of the hook, ledger, wrapper and tables. |
+| [install_context_hooks](install_context_hooks.md) | WP10 installer (`.py`, `.sh`): prepare a checkout for the tracked `.claude/settings.json`, apply, undo, with a verified backup. |
+| [cm_context_hooks_registered](cm_context_hooks_registered.md) | Gate `CM-CONTEXT-HOOKS-REGISTERED`. |
+| [cm_context_hooks_registered_mutation_test](cm_context_hooks_registered_mutation_test.md) | Paired §1.1 test of the gate and the installer backup (7 mutants). |
+| [test_install_context_hooks](test_install_context_hooks.md) | 41-case suite of the installer and the registered file. |
+| [cm_context_delivery](cm_context_delivery.md) | Gate `CM-CONTEXT-DELIVERY`. |
+| [cm_context_delivery_mutation_test](cm_context_delivery_mutation_test.md) | Paired §1.1 test of the gate. |
 
 ## Link hygiene
 
@@ -1169,6 +1261,14 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_state_fields_anchor_wired_mutation_test](cm_state_fields_anchor_wired_mutation_test.md) | §11.4.294 wiring: all nine transition rows, both six-value vocabularies, the item template and both skills. |
 | [cm_storage_floor_and_scratch_budget_mutation_test](cm_storage_floor_and_scratch_budget_mutation_test.md) | The stub-that-always-returns-0 case that a presence-only gate would still pass, plus eight reviewer mutants that all survived the previous gate. |
 | [cm_submodule_pin_not_downgraded_mutation_test](cm_submodule_pin_not_downgraded_mutation_test.md) | Eleven review rounds: parallel mutant jobs, MUT_ONLY for diagnosis only, date-skew jobs declared INCONCLUSIVE never killed, and a control-needled site table. |
+| [submodule_pin_not_downgraded_mutation_shard_1of6](submodule_pin_not_downgraded_mutation_shard_1of6.md) | Shard 1 of 6 of the pin mutation proof (MUT_SHARD=1/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_2of6](submodule_pin_not_downgraded_mutation_shard_2of6.md) | Shard 2 of 6 of the pin mutation proof (MUT_SHARD=2/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_3of6](submodule_pin_not_downgraded_mutation_shard_3of6.md) | Shard 3 of 6 of the pin mutation proof (MUT_SHARD=3/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_4of6](submodule_pin_not_downgraded_mutation_shard_4of6.md) | Shard 4 of 6 of the pin mutation proof (MUT_SHARD=4/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_5of6](submodule_pin_not_downgraded_mutation_shard_5of6.md) | Shard 5 of 6 of the pin mutation proof (MUT_SHARD=5/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_6of6](submodule_pin_not_downgraded_mutation_shard_6of6.md) | Shard 6 of 6 of the pin mutation proof (MUT_SHARD=6/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_shard_lib](submodule_pin_not_downgraded_shard_lib.md) | The one hash and shard-of function the test and the partition checker share |
+| [cm_submodule_pin_not_downgraded_shards](cm_submodule_pin_not_downgraded_shards.md) | Partition map and checker for the pin mutation shards (map, names, check N) |
 | [cm_subsystem_shortcuts_mutation_test](cm_subsystem_shortcuts_mutation_test.md) | M4 keeps the WIRING call present while neutering the lookup, so only a runtime check can catch it. |
 | [cm_sync_upstreams_ff_only_mutation_test](cm_sync_upstreams_ff_only_mutation_test.md) | The git choke point cannot be bypassed: verb classification, spawn containment, killpg guards, import aliasing, and REFUSE-ALL as its own control needle. |
 | [cm_test_mock_pid_explicit_int_mutation_test](cm_test_mock_pid_explicit_int_mutation_test.md) | The BOB-126 mock-pid shape must fail, the fix idiom must pass in both assignment forms, and a never-read pid must not be flagged. |
@@ -1248,6 +1348,10 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [consumer_section](consumer_section.md)
 - [created_at_mutation_runner](created_at_mutation_runner.md)
 - [created_at_r2_mutation_runner](created_at_r2_mutation_runner.md)
+- [created_at_r2_mutation_shard_0of4](created_at_r2_mutation_shard_0of4.md)
+- [created_at_r2_mutation_shard_1of4](created_at_r2_mutation_shard_1of4.md)
+- [created_at_r2_mutation_shard_2of4](created_at_r2_mutation_shard_2of4.md)
+- [created_at_r2_mutation_shard_3of4](created_at_r2_mutation_shard_3of4.md)
 - [credential_scan_lib](credential_scan_lib.md)
 - [crush-hook](crush-hook.md)
 - [custody_sweep](custody_sweep.md)
@@ -1310,6 +1414,8 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [label-sync-subagent-stop](label-sync-subagent-stop.md)
 - [land_vehicle](land_vehicle.md)
 - [landing_drift_checks](landing_drift_checks.md)
+- [ldc_judge](ldc_judge.md)
+- [ldc_sandbox](ldc_sandbox.md)
 - [lib_calibrate_rows](lib_calibrate_rows.md)
 - [lib_decide](lib_decide.md)
 - [lib_keys](lib_keys.md)
@@ -1440,6 +1546,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_dispatch_stamp_r6_mutations](test_dispatch_stamp_r6_mutations.md)
 - [test_dispatch_stamp_r7_matrix](test_dispatch_stamp_r7_matrix.md)
 - [test_dispatch_stamp_red](test_dispatch_stamp_red.md)
+- [test_environment_skips_b10_red](test_environment_skips_b10_red.md)
 - [test_enumerate_decision_mutants](test_enumerate_decision_mutants.md)
 - [test_enumerate_decision_mutants_r2_regression](test_enumerate_decision_mutants_r2_regression.md)
 - [test_escape_classify_malformed_red](test_escape_classify_malformed_red.md)
@@ -1496,6 +1603,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_guard_evidence_store_write](test_guard_evidence_store_write.md)
 - [test_guard_forbidden_commands](test_guard_forbidden_commands.md)
 - [test_guard_nul_regression](test_guard_nul_regression.md)
+- [test_guard_review_precheck](test_guard_review_precheck.md)
 - [test_guard_track_branch_label](test_guard_track_branch_label.md)
 - [test_guard_work_track_binding](test_guard_work_track_binding.md)
 - [test_handoff_i4_regression](test_handoff_i4_regression.md)
@@ -1583,6 +1691,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_review_record_evidence_hash_r5_regression](test_review_record_evidence_hash_r5_regression.md)
 - [test_review_record_finding_layer_red](test_review_record_finding_layer_red.md)
 - [test_review_record_gate_authority_mutations](test_review_record_gate_authority_mutations.md)
+- [test_review_record_gate_authority_mutations_control_rc_red](test_review_record_gate_authority_mutations_control_rc_red.md)
 - [test_review_record_gate_authority_r1_regression](test_review_record_gate_authority_r1_regression.md)
 - [test_review_record_gate_authority_r2_regression](test_review_record_gate_authority_r2_regression.md)
 - [test_review_record_gate_authority_r3_regression](test_review_record_gate_authority_r3_regression.md)
@@ -1607,6 +1716,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_skill_activation](test_skill_activation.md)
 - [test_static_badges](test_static_badges.md)
 - [test_status_summary_archive](test_status_summary_archive.md)
+- [test_skip_t119_t116_mutation](test_skip_t119_t116_mutation.md)
 - [test_sweep_review_record_subclauses_red](test_sweep_review_record_subclauses_red.md)
 - [test_tier_route_failclosed](test_tier_route_failclosed.md)
 - [test_tier_routing_red](test_tier_routing_red.md)
@@ -1663,6 +1773,27 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [con122_skill_session_liveness_live](con122_skill_session_liveness_live.md)
 - [con312_installer_sigpipe_live](con312_installer_sigpipe_live.md)
 - [con437_shallow_history_blind_live](con437_shallow_history_blind_live.md)
+- [test_label_sync_prompt_delta](test_label_sync_prompt_delta.md)
+- [prove_prompt_delta_mutations](prove_prompt_delta_mutations.md)
+- [carrier_body](carrier_body.md)
+- [test_carrier_body](test_carrier_body.md)
+- [consumer_mode](consumer_mode.md)
+- [test_consumer_mode](test_consumer_mode.md)
+- [test_consumer_mode_safety](test_consumer_mode_safety.md)
+- [test_consumer_mode_shapes](test_consumer_mode_shapes.md)
+- [test_consumer_hook_step](test_consumer_hook_step.md)
+- [test_consumer_setup_bytes](test_consumer_setup_bytes.md)
+- [test_consumer_update_wiring](test_consumer_update_wiring.md)
+- [test_consumer_mode_mutation](test_consumer_mode_mutation.md)
+- [cm_thin_carrier_delivery](cm_thin_carrier_delivery.md)
+- [cm_thin_carrier_delivery_mutation_test](cm_thin_carrier_delivery_mutation_test.md)
+- [prove_thin_carrier_matrix](prove_thin_carrier_matrix.md)
+- [carrier_generate](carrier_generate.md)
+- [context_mode](context_mode.md)
+- [thin_tree_matrix](thin_tree_matrix.md)
+- [test_carrier_generate](test_carrier_generate.md)
+- [test_carrier_generate_interrupt](test_carrier_generate_interrupt.md)
+- [carrier_fuzz_runner](carrier_fuzz_runner.md)
 
 | Document | Purpose |
 | --- | --- |
@@ -1700,7 +1831,7 @@ mutation test and its shared ratchet library. They are listed here so that
 <!-- gen-scripts-docs-index:begin — generated by scripts/testing/gen_scripts_docs_index.py --write; do not edit by hand -->
 ## Complete index — guides not listed by area above
 
-These 238 guide(s) are not linked by the curated area sections above.
+These 257 guide(s) are not linked by the curated area sections above.
 They are listed here so that no guide under `docs/scripts/` is an orphan (§11.4.212).
 Each row is this directory's own file listing, and each description is the first
 sentence of that guide's own `## Overview`. To change a row, change its guide, or add
@@ -1710,6 +1841,7 @@ it to a curated section — never edit this block.
 | --- | --- |
 | [`anchor_block_scan`](anchor_block_scan.md) | The single anchor-link-block extractor for §11.4.227(B). |
 | [`apply_pi_render_budget`](apply_pi_render_budget.md) | Pi was killed twice by its own render cost. |
+| [`canon_census`](canon_census.md) | _no `## Overview` heading in this guide_ |
 | [`check_upstream_fork_register`](check_upstream_fork_register.md) | Checks the third-party candidate register (`docs/third_party/upstream_fork_register.md`) and the machine fork register (`docs/dependencies/upstream_forks.tsv`) … |
 | [`checker_test_entry`](checker_test_entry.md) | A test-only entry point for `scripts/upstream_forks/check_upstream_fork_register.py`. |
 | [`cm_action_prefix_system`](cm_action_prefix_system.md) | Asserts that the §11.4.140 action-prefix system is real: `actions/registry.yaml` declares at least one action in its `actions:` section, every action block … |
@@ -1732,6 +1864,8 @@ it to a curated section — never edit this block.
 | [`cm_blocked_unblock_choices_mutation_test`](cm_blocked_unblock_choices_mutation_test.md) | Asserts every `**Status:** Operator-blocked` item in `docs/Issues.md` hands the operator a DECIDABLE question rather than a dead end: the four sub-facts WHAT / … |
 | [`cm_canonical_mirror_body_lockstep`](cm_canonical_mirror_body_lockstep.md) | `CM-CANONICAL-MIRROR-BODY-LOCKSTEP` asserts §11.4.230's own gate contract, including its two golden-BAD fixtures that "pass every existing gate today": (i) a … |
 | [`cm_capability_matrix_present_and_in_sync`](cm_capability_matrix_present_and_in_sync.md) | `CM-CAPABILITY-MATRIX-PRESENT-AND-IN-SYNC` — §11.4.254(B)/(C). §11.4.254(C) requires one capability matrix declaring, per component, boot-time invariants … |
+| [`cm_carrier_script_classes`](cm_carrier_script_classes.md) | Checks that every tracked file that names a governance carrier (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) by literal name, or by bare name next to … |
+| [`cm_carrier_script_classes_mutation_test`](cm_carrier_script_classes_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_carrier_script_classes.sh`. |
 | [`cm_claim_reality_ledger_complete`](cm_claim_reality_ledger_complete.md) | every capability advertised on the declared advertised surface (the README badge row, minus `config/static_badges.list`) resolves to exactly one … |
 | [`cm_claim_reality_ledger_complete_mutation_test`](cm_claim_reality_ledger_complete_mutation_test.md) | Proves the gate is real: builds scratch roots that drop a row, add an orphan row, invent a bluff type, or point a challenge at a path that does not exist, plus … |
 | [`cm_closure`](cm_closure.md) | `CM-CLOSURE` enforces §11.4.15's closed status vocabulary on a consuming project's trackers, and §11.4.19's atomic-closure rule. |
@@ -1774,6 +1908,19 @@ it to a curated section — never edit this block.
 | [`cm_gate_mutation_class`](cm_gate_mutation_class.md) | `CM-GATE-MUTATION-CLASS` answers one question per gate: **when the paired mutation test fails the gate, what did the mutation actually change?** |
 | [`cm_gate_mutation_class_mutation_test`](cm_gate_mutation_class_mutation_test.md) | Proves `cm_gate_mutation_class.sh` is load-bearing: that it detects a mutation test which never leaves the artefact, **and that such a pair cannot be smuggled … |
 | [`cm_gate_reconciled_not_fake_passed`](cm_gate_reconciled_not_fake_passed.md) | §11.4.227(A) refuses silent gate debt: every `CM-*` gate named in the corpus is EITHER implemented OR covered by a registered deferral row. |
+| [`cm_thin_carrier_delivery`](cm_thin_carrier_delivery.md) | Checks the carrier form declaration: one row per carrier, form agrees with file, four carriers in lockstep (WP5a). |
+| [`cm_thin_carrier_delivery_mutation_test`](cm_thin_carrier_delivery_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_thin_carrier_delivery.sh` and the carrier_body wiring (WP5a). |
+| [`carrier_body`](carrier_body.md) | The one function that names the file holding a carrier's full text (WP5a). |
+| [`test_carrier_body`](test_carrier_body.md) | Test-first suite for `carrier_body` (WP5a). |
+| [`consumer_mode`](consumer_mode.md) | The consumer import forms: check, pin-full, opt-in, undo (WP12). |
+| [`test_consumer_mode`](test_consumer_mode.md) | Test-first suite for `consumer_mode` (WP12). |
+| [`test_consumer_mode_shapes`](test_consumer_mode_shapes.md) | Table-driven hook-command and fence shape suite for `consumer_mode` (WP12 follow-up round 2). |
+| [`test_consumer_mode_safety`](test_consumer_mode_safety.md) | Data-safety, check-verdict, BOM and attestation suite for `consumer_mode` (WP12 round 2). |
+| [`test_consumer_hook_step`](test_consumer_hook_step.md) | Runs the real post_update_hook STEP 4h function on a fixture (WP12). |
+| [`test_consumer_setup_bytes`](test_consumer_setup_bytes.md) | Setup and installer byte tests for the pinned import (WP12). |
+| [`test_consumer_update_wiring`](test_consumer_update_wiring.md) | The update.sh consumer-check wiring test (WP12). |
+| [`test_consumer_mode_mutation`](test_consumer_mode_mutation.md) | Paired mutation runner for WP12. |
+| [`prove_thin_carrier_matrix`](prove_thin_carrier_matrix.md) | Runs the carrier-reading gates in three carrier states and prints the matrix (WP5a). |
 | [`cm_gemini_md_lockstep`](cm_gemini_md_lockstep.md) | Implements the `CM-GEMINI-MD-LOCKSTEP` gate named by §11.4.157. |
 | [`cm_gemini_md_lockstep_mutation_test`](cm_gemini_md_lockstep_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_gemini_md_lockstep.sh` (§11.4.157). |
 | [`cm_generated_artifacts_single_writer`](cm_generated_artifacts_single_writer.md) | Six of the eight most-churned committed files in this repository are build derivatives: the same build output born, changed and re-committed 9–14 separate … |
@@ -1865,6 +2012,8 @@ it to a curated section — never edit this block.
 | [`cm_session_resumption_file_present_mutation_test`](cm_session_resumption_file_present_mutation_test.md) | The paired §1.1 proof for `CM-SESSION-RESUMPTION-FILE-PRESENT`: it demonstrates that the gate is genuinely load-bearing, not decoration. |
 | [`cm_shell_exec_redirection_scoped`](cm_shell_exec_redirection_scoped.md) | The `CM-SHELL-EXEC-REDIRECTION-SCOPED` gate for **§11.4.67(6)**, which the anchor states verbatim: a command-less `exec` *"applies EVERY redirection on its … |
 | [`cm_shell_exec_redirection_scoped_mutation_test`](cm_shell_exec_redirection_scoped_mutation_test.md) | The paired §1.1 mutation test for `cm_shell_exec_redirection_scoped.sh` (`CM-SHELL-EXEC-REDIRECTION-SCOPED`, §11.4.67(6)). |
+| [`cm_skill_surface_budget`](cm_skill_surface_budget.md) | The named gate site of the skill-surface budget (§11.4.272(F)). |
+| [`cm_skill_surface_budget_mutation_test`](cm_skill_surface_budget_mutation_test.md) | Paired §1.1 test of [cm_skill_surface_budget](cm_skill_surface_budget.md): seven verdict cases on scratch projects, then five mutants of the wrapper, each of … |
 | [`cm_status_summary_exists_for_every_status`](cm_status_summary_exists_for_every_status.md) | The `CM-STATUS-SUMMARY-EXISTS-FOR-EVERY-STATUS` gate for **§11.4.56**, which gives every integration `Status.md` a two-audience `Status_Summary.md` companion … |
 | [`cm_status_summary_exists_for_every_status_mutation_test`](cm_status_summary_exists_for_every_status_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_status_summary_exists_for_every_status.sh` (§11.4.56). |
 | [`cm_status_summary_revision_header`](cm_status_summary_revision_header.md) | Every `docs/**/Status_Summary.md` must carry the §11.4.44 revision header — a `**Revision:** <int>` line and a `**Last modified:** <ISO-8601 UTC>` line — … |
@@ -1882,6 +2031,16 @@ it to a curated section — never edit this block.
 | [`cm_wrapper_stale_lock_auto_reap`](cm_wrapper_stale_lock_auto_reap.md) | `CM-WRAPPER-STALE-LOCK-AUTO-REAP` asserts the three properties that make an owner/checkout lock usable rather than a project-wide stall. §11.4.180 requires a … |
 | [`cm_wrapper_stale_lock_auto_reap_mutation_test`](cm_wrapper_stale_lock_auto_reap_mutation_test.md) | Paired §1.1 mutation suite for `CM-WRAPPER-STALE-LOCK-AUTO-REAP` (§11.4.180). §1.1 forbids a gate that cannot fail and §11.4.115(F) forbids trusting a guard … |
 | [`cm_zero_findings_sweep_selftest`](cm_zero_findings_sweep_selftest.md) | Runs `scripts/audit/zero_findings_sweep.sh --selftest` and FAILS if the sweep cannot distinguish a clean tree from a dirty one. |
+| [`component_amendment_log`](component_amendment_log.md) | `scripts/amendment_log/` holds one tool and its tests. |
+| [`component_bench`](component_bench.md) | `scripts/bench/` holds `retrieval_bench.py`, which measures three code-retrieval routes on a repository for a fixed set of questions: (a) `rg` plus one full … |
+| [`component_catalog_engine`](component_catalog_engine.md) | `scripts/catalog-engine/` is the universal test-catalog engine (BG-006). |
+| [`component_charts_engine`](component_charts_engine.md) | `scripts/charts-engine/` generates a family of charts from a workable-items SQLite database (BG-004). |
+| [`component_firebase`](component_firebase.md) | `scripts/firebase/review_round.sh` is the §11.4.47 Firebase data review pass. |
+| [`component_host_limits`](component_host_limits.md) | `scripts/host_limits/` contains the scanner behind the `CM-HOST-LIMITS-DERIVED` gate. |
+| [`component_net`](component_net.md) | `scripts/net/` supports CON-646: use HTTP/3 and Brotli only where an endpoint really supports them, and never let a missing optimisation break a request … |
+| [`component_scheduled_work_engine`](component_scheduled_work_engine.md) | `scripts/scheduled-work-engine/` is a Go service that records background-queue work items and lets an agent, when a reminder fires, re-verify items that are … |
+| [`component_toon`](component_toon.md) | `scripts/toon/` supports using TOON (Token-Oriented Object Notation) inside prompts, where fewer input tokens mean a cheaper request. |
+| [`component_upstream_forks`](component_upstream_forks.md) | `scripts/upstream_forks/` renders and checks the third-party upstream register for §11.4.305 (fork, fix, contribute, return). |
 | [`con015_census_jq_indirection_live`](con015_census_jq_indirection_live.md) | LIVE regression guard for **CON-015** (env census F-EC1): the gate env census disarmed a quoted region whenever the word `jq` appeared anywhere in the file, so … |
 | [`con018_codegraph_guard_variable_subcommand_live`](con018_codegraph_guard_variable_subcommand_live.md) | A **LIVE regression guard** for CON-018. |
 | [`con020_live_target`](con020_live_target.md) | A **live deployment target** of the shape §11.4.289(D) names: a real, long-lived process that owns a deployment root, installs an artifact into it on request … |
@@ -1931,6 +2090,7 @@ it to a curated section — never edit this block.
 | [`msub_mutation_test`](msub_mutation_test.md) | `scripts/agent_extensions/pi-msub/msub_mutation_test.sh` drives the real `/msub` command surface (`cli.ts` — the same `runMsub()` the Pi command handler calls) … |
 | [`mutate_lumen_mcp_writer_wait`](mutate_lumen_mcp_writer_wait.md) | `scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh` applies each mutant to a scratch copy of `scripts/lumen/lumen_mcp.sh`, runs … |
 | [`owed_accounted`](owed_accounted.md) | Shared check: is a deferred gate of an anchor accounted for (§11.4.227(A))? |
+| [`r6_host_skip`](r6_host_skip.md) | _no `## Overview` heading in this guide_ |
 | [`record_custody_pairs_evidence_class_test`](record_custody_pairs_evidence_class_test.md) | The paired **end-to-end test** for the §11.4.226 evidence-class derivation in `scripts/custody/record_custody_pairs.sh`, and the §1.1 paired mutation for the … |
 | [`render_register`](render_register.md) | Renders the four generated blocks of the third-party register (`docs/third_party/upstream_fork_register.md`) from tracked data. |
 | [`run_full_suite_guarded`](run_full_suite_guarded.md) | The **recommended** entry point for the §11.4.40 full suite. |
@@ -1945,6 +2105,9 @@ it to a curated section — never edit this block.
 | [`test_real_row_judged`](test_real_row_judged.md) | The full-suite row `scripts/upstream_forks/tests/test_real_upstream_fork_register.sh` is useful only if the full-suite runner reads its outcome the way the row … |
 | [`test_real_upstream_fork_register`](test_real_upstream_fork_register.md) | Runs `scripts/upstream_forks/check_upstream_fork_register.py --offline` on this repository's real register, citation manifest, item database and TSV. |
 | [`test_render_register`](test_render_register.md) | Hermetic test of `scripts/upstream_forks/render_register.py`. |
+| [`test_skill_budget_gate`](test_skill_budget_gate.md) | The behaviour test of [skill_budget_gate](skill_budget_gate.md), written before the change (WP7 of the context-efficiency plan; RED run in … |
+| [`test_skill_budget_gate_mutation`](test_skill_budget_gate_mutation.md) | Paired mutants of [skill_budget_gate](skill_budget_gate.md): each must make [test_skill_budget_gate](test_skill_budget_gate.md) fail, so the test is not … |
 | [`tune_pi_render_budget`](tune_pi_render_budget.md) | This is the **mechanism** that bounds pi's transcript render cost (§11.4.304). |
+| [`version_grammar`](version_grammar.md) | The single implementation of the release version-id grammar, ordering and arithmetic used by `scripts/release/release_all.sh` (§11.4.151, §11.4.230(F.1) … |
 
 <!-- gen-scripts-docs-index:end -->

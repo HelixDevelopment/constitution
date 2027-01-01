@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T10:25:00Z |
+| Last modified | 2026-12-24T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -54,8 +54,16 @@ exist so the parts needing no mutant run are checked in seconds.
 
 | Status | Meaning |
 | --- | --- |
-| `0` | every enumerated mutant is KILLED or has an EQUIVALENT proof |
-| non-zero | a SURVIVED mutant (a hole in the regression tests) |
+| `0` | every enumerated mutant is KILLED or has an EQUIVALENT proof (an `unstable=N` count in the summary is not an error but must be read, see below) |
+| non-zero | a SURVIVED mutant (a hole in the regression tests), a BLIND control, or a STALE ledger entry |
+
+**Ledger kills are re-run (B8).** A KILLED or KILLED-TIMEOUT verdict of a mutant that has a ledger entry is re-run
+up to `LEDGER_KILL_RERUNS` (2) times. The entry is STALE only when every re-run also kills. When a re-run passes, the
+tool prints an `UNSTABLE` line, counts the mutant as EQUIVALENT and counts it in the `unstable=N` summary field. Measured
+cause: under host load the meta target's test intermittently failed on one mutant whose ledger proof is correct.
+Limit: one passing re-run cannot tell such a flake from a false entry whose mutant is killed only intermittently, so an
+`unstable` count above 0 is UNCONFIRMED and the entry should be re-examined. Mutants without a ledger entry are never
+re-run and never upgraded.
 
 ## The honest scope, stated by the tool itself
 

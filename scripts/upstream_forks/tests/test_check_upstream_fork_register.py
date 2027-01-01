@@ -123,6 +123,31 @@ class Suite:
         self.gitlog = os.path.join(work, "git_calls.log")
         self.real_git = shutil.which("git")
         self.real_sums = shutil.which("sha256sum")
+        self._outside_base = None
+
+    def outside_dir(self):
+        """A directory (with the fabricated ACCT segment) that is under neither $HOME nor the password-database
+        home. The checker redacts a path under a home to "<HOME>/..." (rule 2) before "<abs>/..." (rule 3), and
+        the full-suite runner puts TMPDIR under HOME, so a scratch dir under TMPDIR makes T12a/b/d, U3 and U4
+        see "<HOME>" instead of the "<abs>" they test (measured: the same 5 cases fail on the unmodified base
+        2fca6975). The suite's own scratch stays under TMPDIR; only these paths move."""
+        if self._outside_base is None:
+            import pwd
+            homes = set()
+            for h in (os.environ.get("HOME"), pwd.getpwuid(os.getuid()).pw_dir):
+                if h:
+                    homes.update({h, os.path.realpath(h)})
+            for root in ("/dev/shm", "/var/tmp", "/tmp"):
+                real = os.path.realpath(root)
+                if os.path.isdir(real) and os.access(real, os.W_OK) and not any(
+                        real == h or real.startswith(h.rstrip("/") + "/") for h in homes):
+                    self._outside_base = tempfile.mkdtemp(prefix="tp_register_outside_", dir=real)
+                    break
+            else:
+                raise RuntimeError("no writable scratch root outside every home directory")
+        d = os.path.join(self._outside_base, ACCT, "outside")
+        os.makedirs(d, exist_ok=True)
+        return d
 
     # ---- setup -------------------------------------------------------------------------------------
     def build(self):
@@ -418,7 +443,7 @@ def cases(s):
     s.case("T11k SUMS name that is a symlink resolving outside its directory", link_out, 1, "resolves outside")
 
     # T12 output sink: the fabricated account segment must never appear; positive controls prove it would
-    outside = os.path.join(s.work, ACCT, "outside")
+    outside = s.outside_dir()
     os.makedirs(outside, exist_ok=True)
     s.case("T12a absolute --db outside the repo is redacted", None, 2, "<abs>/zz.db",
            args=("--offline", "--db", os.path.join(outside, "zz.db")), absent=ACCT)
@@ -445,18 +470,18 @@ def cases(s):
 
     def unbind(d):
         c = sqlite3.connect(os.path.join(d, DB))
-        desc = c.execute("select description from items where atm_id=?", (item,)).fetchone()[0]
+        desc = c.execute("select body_md from items where atm_id=?", (item,)).fetchone()[0]
         lines = [l for l in desc.split("\n") if tp not in l or "egister row" not in l]
-        c.execute("update items set description=? where atm_id=?", ("\n".join(lines), item))
+        c.execute("update items set body_md=? where atm_id=?", ("\n".join(lines), item))
         c.commit()
         c.close()
     s.case("T13a binding line removed from the item", unbind, 1, item)
     s.case("T13b binding line duplicated",
-           lambda d: s.db(d, "update items set description = description || char(10) || "
-                             "(select description from items where atm_id=?) where atm_id=?", item, item), 1, item)
+           lambda d: s.db(d, "update items set body_md = body_md || char(10) || "
+                             "(select body_md from items where atm_id=?) where atm_id=?", item, item), 1, item)
     s.case("T13c a register-row line in an unbound item",
-           lambda d: s.db(d, "update items set description = description || ? where atm_id = "
-                             "(select atm_id from items where description not like '%egister row%' limit 1)",
+           lambda d: s.db(d, "update items set body_md = body_md || ? where atm_id = "
+                             "(select atm_id from items where body_md not like '%egister row%' limit 1)",
                           "\n**Register row:** TP-01 in `%s`" % REG), 1)
     s.case("T13d item state changed in the database (block differs)",
            lambda d: s.db(d, "update items set investigation_state='in-progress' where atm_id=?", item), 1)
@@ -563,9 +588,9 @@ def cases_r2(s, P, R):
     def bind_other(line):
         def f(d):
             c = sqlite3.connect(os.path.join(d, DB))
-            other = c.execute("select atm_id from items where description not like '%egister%row%' "
+            other = c.execute("select atm_id from items where body_md not like '%egister%row%' "
                               "order by atm_id limit 1").fetchone()[0]
-            c.execute("update items set description = description || ? where atm_id=?", ("\n" + line, other))
+            c.execute("update items set body_md = body_md || ? where atm_id=?", ("\n" + line, other))
             c.commit()
             c.close()
         return f
@@ -582,8 +607,8 @@ def cases_r2(s, P, R):
 
     def bound_variant(d):  # a bound item's binding written in the hyphen form: its exact line is then absent
         c = sqlite3.connect(os.path.join(d, DB))
-        desc = c.execute("select description from items where atm_id='CON-2002'").fetchone()[0]
-        c.execute("update items set description=? where atm_id='CON-2002'",
+        desc = c.execute("select body_md from items where atm_id='CON-2002'").fetchone()[0]
+        c.execute("update items set body_md=? where atm_id='CON-2002'",
                   (desc.replace("**Register row:**", "**Register-row:**"),))
         c.commit()
         c.close()
@@ -647,7 +672,7 @@ def cases_r2(s, P, R):
            "TSV field line for dependency is unique")
 
     # F6 argparse output goes through the sink; F7 a database path with URI-special characters
-    outside = os.path.join(s.work, ACCT, "outside")
+    outside = s.outside_dir()
     s.case("U3 unknown option carrying an absolute path is redacted", None, 64,
            args=("--zz=%s/q" % outside,), absent=ACCT)
     s.case("U4 bad --timeout value carrying an absolute path is redacted", None, 64,
@@ -709,12 +734,12 @@ def cases_r3(s, P):
         return f
 
     def desc_add(item, line):
-        return lambda d: s.db(d, "update items set description = description || ? where atm_id=?", "\n" + line, item)
+        return lambda d: s.db(d, "update items set body_md = body_md || ? where atm_id=?", "\n" + line, item)
 
     def unbound_add(line):  # the first item that is neither bound nor listed in tp_mentions.tsv
         def f(d):
             c = sqlite3.connect(os.path.join(d, DB))
-            other = c.execute("select atm_id from items where description not like '%egister%row%' "
+            other = c.execute("select atm_id from items where body_md not like '%egister%row%' "
                               "order by atm_id limit 1").fetchone()[0]
             c.close()
             desc_add(other, line)(d)
@@ -1108,15 +1133,15 @@ def cases_r5(s, P):
         return f
 
     def desc_add(item, line):
-        return lambda d: s.db(d, "update items set description = description || ? where atm_id=?", "\n" + line, item)
+        return lambda d: s.db(d, "update items set body_md = body_md || ? where atm_id=?", "\n" + line, item)
 
     big = EV + "/pi_multi_account_upstream.txt"
 
     def embed_binding(d):  # the reviewer's RM7 input: the binding line kept, but after 'Note: ' on its line
         c = sqlite3.connect(os.path.join(d, DB))
         want = "**Register row:** TP-01 in `%s`" % REG
-        desc = c.execute("select description from items where atm_id='CON-2002'").fetchone()[0]
-        c.execute("update items set description=? where atm_id='CON-2002'", (desc.replace(want, "Note: " + want),))
+        desc = c.execute("select body_md from items where atm_id='CON-2002'").fetchone()[0]
+        c.execute("update items set body_md=? where atm_id='CON-2002'", (desc.replace(want, "Note: " + want),))
         c.commit()
         c.close()
 
@@ -1233,6 +1258,8 @@ def main():
                         pass
             subprocess.run(["chmod", "-R", "u+rwX", work], capture_output=True)
             shutil.rmtree(work, ignore_errors=True)
+            if s._outside_base:
+                shutil.rmtree(s._outside_base, ignore_errors=True)
         else:
             print("kept: %s" % work)
     print("SUMMARY: passed %d failed %d skipped %d" % (s.passed, s.failed, s.skipped))

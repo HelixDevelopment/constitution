@@ -1,0 +1,5 @@
+replace refs: 0 -> history_secret_scan_2026-12-21.tsv.replace.tsv
+non-commit refs: 0
+VERDICT: FAIL
+REASON: findings src=1525 orphan=0 wrap=0 meta=33 alternate=0
+ALTERNATE-FINDINGS: 0

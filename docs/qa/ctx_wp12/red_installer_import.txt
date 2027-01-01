@@ -1,0 +1,9 @@
+== installer claude_import
+  ok   installer exit 0 on a fresh project
+  ok   control: thin import -> claude_import pass
+  ok   consumer_mode pin-full on the installed consumer: exit 0
+  FAIL installer exit 0 on a pinned consumer (expected [0] got [5])
+  FAIL pinned consumer: claude_import pass (expected [pass] got [fail])
+  ok   pinned consumer: CLAUDE.md bytes identical after the installer
+  ok   negative control: a foreign import does not pass claude_import
+consumer-setup-bytes: PASS 5 FAIL 2

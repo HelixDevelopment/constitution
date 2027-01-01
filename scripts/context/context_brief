@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# context_brief - the rule cards for a subagent brief (context-efficiency plan, WP4).
+# Purpose : when auto mode refuses the PreToolUse input rewrite on the Agent tool, the parent runs this and pastes the
+#           result into the brief. Same router, same card text as the hook.
+# Usage   : context_brief --task <text>
+# Exit    : 0 block printed (or "no rule cards selected") / 2 no --task or tables unreadable
+# Side-effects: none (reads config/context and progressive/; writes nothing).
+set -uo pipefail
+H="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$H/../.." && pwd)"
+command -v python3 >/dev/null 2>&1 || { echo "context_brief: python3 not found" >&2; exit 2; }
+exec nice -n 15 python3 -I "$H/context_hook.py" --brief --root "$ROOT" "$@"

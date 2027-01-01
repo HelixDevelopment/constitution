@@ -104,8 +104,9 @@ case "$n_block" in
 esac
 
 carriers=0; skips=0
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/lib/carrier_body.sh"
 for f in AGENTS.md CLAUDE.md QWEN.md GEMINI.md; do
-    p="$ROOT/$f"
+    p="$(carrier_body "$ROOT" "$f")" || { config_error "carrier $f full text cannot be resolved"; continue; }
     [ -e "$p" ] || { say "skip (absent): $f"; continue; }
     if [ ! -r "$p" ]; then
         config_error "carrier $f exists but cannot be read — its axis list is UNKNOWN, not empty"

@@ -2,10 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T21:39:40Z |
+| Last modified | 2026-12-21T11:05:00Z (structural replacement note); 2026-12-04T21:39:40Z |
 | Status | active |
+
+> **Structural replacement (2026-12-21, PROVISIONAL):** `gitleaks_run_scan.sh` and `history_secret_scan.sh` now delegate scanning to `scripts/security/lib/scan_engine.py`; where this guide describes this library's role in those two scripts it is superseded. See `docs/scripts/scan_engine.md`.
 
 ## Table of contents
 

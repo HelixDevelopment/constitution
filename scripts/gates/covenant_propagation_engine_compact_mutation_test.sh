@@ -30,6 +30,7 @@
 # Classification: universal (§11.4.17).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+. "$HERE/lib/carrier_body.sh"   # carrier_body (context-efficiency WP5b): sandboxes get the FULL carrier text
 ENGINE="$HERE/lib/covenant_propagation_engine.sh"
 PACK="$HERE/covenant_propagation_anchors.tsv"
 for f in "$ENGINE" "$HERE/lib/pointer_carrier.sh" "$HERE/lib/covenant_propagation_mutation_engine.sh" "$PACK"; do
@@ -125,7 +126,7 @@ pair ME6 \
 blind_case() { # $1 label -> sets brc/bout for a root holding the carriers plus an unreadable directory
     local fx="$TMPD/blindroot"
     rm -rf "${fx:?must be non-empty}"; mkdir -p "$fx/sub/locked"
-    cp "$HERE/../../CLAUDE.md" "$HERE/../../AGENTS.md" "$HERE/../../QWEN.md" "$HERE/../../GEMINI.md" "$fx/" 2>/dev/null
+    for _c in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do cp -L "$(carrier_body "$HERE/../.." "$_c")" "$fx/$_c" 2>/dev/null; done   # FULL text (WP5b)
     chmod 000 "$fx/sub/locked"
     bout="$(env -u COVENANT_PROPAGATION_CARRIERS -u COVENANT_PROPAGATION_ANCHORS bash "$SB/$(basename "$WRAP")" --root "$fx" --quiet 2>&1)"; brc=$?
     chmod 700 "$fx/sub/locked"

@@ -1,0 +1,120 @@
+CONTROL	meta	unmutated copy passes (38 s)
+KILLED	f4d47d43f2b9	meta:42	exit_flip	[ "${fail}" = 0 ] && exit 0	->	[ "${fail}" = 0 ] && exit 1
+KILLED	87724cba5f37	meta:42	str_cmp_flip	[ "${fail}" = 0 ] && exit 0	->	[ "${fail}" != 0 ] && exit 0
+KILLED	cfa586798e47	meta:43	exit_flip	exit 1	->	exit 0
+KILLED	f621605de42b	meta:46	exit_flip	W="$(mktemp -d "${TMPDIR:-/tmp}/meta_test_verification.XXXXXX")" || { echo "✗ mktemp failed"; exit 1; }	->	W="$(mktemp -d "${TMPDIR:-/tmp}/meta_test_verification.XXXXXX")" || { echo "✗ mktemp failed"; exit 0; }
+KILLED	aa6cea289a1a	meta:53	drop_trap_signal	cleanup() { trap '' HUP INT TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }	->	cleanup() { trap '' INT TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }
+KILLED	109d0f274e9f	meta:53	drop_trap_signal	cleanup() { trap '' HUP INT TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }	->	cleanup() { trap '' HUP TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }
+KILLED	977bc421cd22	meta:53	drop_trap_signal	cleanup() { trap '' HUP INT TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }	->	cleanup() { trap '' HUP INT; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }
+KILLED	1bc3ae8184b8	meta:53	drop_trap_inline	cleanup() { trap '' HUP INT TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }	->	cleanup() { [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }
+KILLED	3a45291357d0	meta:53	nz_flip	cleanup() { trap '' HUP INT TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }	->	cleanup() { trap '' HUP INT TERM; [ -z "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }
+EQUIVALENT	4eb93adc66ab	meta:53	drop_guard_conjunct	cleanup() { trap '' HUP INT TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }	->	cleanup() { trap '' HUP INT TERM; [ -d "${W}" ] && rm -rf -- "${W:?}"; }
+KILLED	7730ca956e9c	meta:53	drop_guard_conjunct	cleanup() { trap '' HUP INT TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }	->	cleanup() { trap '' HUP INT TERM; [ -n "${W:-}" ] && rm -rf -- "${W:?}"; }
+STALE	7730ca956e9c	meta	ledger entry's mutant is KILLED, so its equivalence proof is false: cleanup() { trap '' HUP INT TERM; [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"; }
+KILLED	6546ea1fce3a	meta:54	drop_trap	trap cleanup EXIT	->	:
+KILLED	af02947761ae	meta:55	drop_trap	trap 'exit 129' HUP	->	:
+KILLED	ed9be5871db2	meta:55	exit_flip	trap 'exit 129' HUP	->	trap 'exit 0' HUP
+KILLED	af163e612161	meta:55	exit_flip	trap 'exit 129' HUP	->	trap 'exit 1' HUP
+KILLED	eb0e809f7de0	meta:56	drop_trap	trap 'exit 130' INT	->	:
+KILLED	fda43442c276	meta:56	exit_flip	trap 'exit 130' INT	->	trap 'exit 0' INT
+KILLED	1662d2142a59	meta:56	exit_flip	trap 'exit 130' INT	->	trap 'exit 1' INT
+KILLED	4cf5c5240522	meta:57	drop_trap	trap 'exit 143' TERM	->	:
+KILLED	b8e5925b89b7	meta:57	exit_flip	trap 'exit 143' TERM	->	trap 'exit 0' TERM
+KILLED	d2b208b9e873	meta:57	exit_flip	trap 'exit 143' TERM	->	trap 'exit 1' TERM
+KILLED	54dcb68d8153	meta:69	drop_or_return	mkdir -p "${r}/scripts/validation" "${r}/submodules" || return 1	->	mkdir -p "${r}/scripts/validation" "${r}/submodules"
+KILLED	96fb2972d24b	meta:69	return_flip	mkdir -p "${r}/scripts/validation" "${r}/submodules" || return 1	->	mkdir -p "${r}/scripts/validation" "${r}/submodules" || return 0
+KILLED	f3eacf66c0bd	meta:70	drop_or_return	cp -- "${2:-${VERIFICATION_SCRIPT}}" "${r}/scripts/validation/run_verification.sh" || return 1	->	cp -- "${2:-${VERIFICATION_SCRIPT}}" "${r}/scripts/validation/run_verification.sh"
+KILLED	1618e9deaae3	meta:70	return_flip	cp -- "${2:-${VERIFICATION_SCRIPT}}" "${r}/scripts/validation/run_verification.sh" || return 1	->	cp -- "${2:-${VERIFICATION_SCRIPT}}" "${r}/scripts/validation/run_verification.sh" || return 0
+EQUIVALENT	a9660ab8f6d8	meta:72	drop_continue	[ -e "${s}" ] || continue	->	[ -e "${s}" ]
+KILLED	82881acbad20	meta:73	drop_continue	[ "$(basename -- "${s}")" = "${TEST_SUBMODULE}" ] && continue	->	[ "$(basename -- "${s}")" = "${TEST_SUBMODULE}" ]
+KILLED	75024a085503	meta:73	str_cmp_flip	[ "$(basename -- "${s}")" = "${TEST_SUBMODULE}" ] && continue	->	[ "$(basename -- "${s}")" != "${TEST_SUBMODULE}" ] && continue
+KILLED	78c8ffb7dc7a	meta:74	drop_or_return	ln -s -- "${s}" "${r}/submodules/$(basename -- "${s}")" || return 1	->	ln -s -- "${s}" "${r}/submodules/$(basename -- "${s}")"
+KILLED	e230b24d2f83	meta:74	return_flip	ln -s -- "${s}" "${r}/submodules/$(basename -- "${s}")" || return 1	->	ln -s -- "${s}" "${r}/submodules/$(basename -- "${s}")" || return 0
+KILLED	f7de76594680	meta:79	drop_bang	if [[ ! -f "${VERIFICATION_SCRIPT}" ]]; then	->	if [[ -f "${VERIFICATION_SCRIPT}" ]]; then
+KILLED	eaa272c3514f	meta:80	ok_notok_swap	notok "verification script not found: ${VERIFICATION_SCRIPT}"	->	ok "verification script not found: ${VERIFICATION_SCRIPT}"
+KILLED	516a083b8473	meta:81	drop_finish	finish	->	:
+KILLED	f110bf262014	meta:83	drop_bang	if [[ ! -d "${SUBMODULES_DIR}/${TEST_SUBMODULE}" ]]; then	->	if [[ -d "${SUBMODULES_DIR}/${TEST_SUBMODULE}" ]]; then
+KILLED	e8e07df82ff0	meta:84	ok_notok_swap	notok "test submodule not present: ${SUBMODULES_DIR}/${TEST_SUBMODULE} (initialise the submodules first)"	->	ok "test submodule not present: ${SUBMODULES_DIR}/${TEST_SUBMODULE} (initialise the submodules first)"
+KILLED	b006c66a06b0	meta:85	drop_finish	finish	->	:
+KILLED	f42faedad9b8	meta:90	drop_redirect	if bash "${VERIFICATION_SCRIPT}" > "${W}/verify_real.txt" 2>&1; then	->	if bash "${VERIFICATION_SCRIPT}" 2>&1; then
+KILLED	c7fec5d838b8	meta:90	drop_redirect	if bash "${VERIFICATION_SCRIPT}" > "${W}/verify_real.txt" 2>&1; then	->	if bash "${VERIFICATION_SCRIPT}" > "${W}/verify_real.txt"; then
+KILLED	84371d494cc8	meta:91	ok_notok_swap	ok "real gate passes with every submodule present"	->	notok "real gate passes with every submodule present"
+KILLED	4e601a686ed8	meta:93	ok_notok_swap	notok "real gate does not pass on the real tree; output:"	->	ok "real gate does not pass on the real tree; output:"
+KILLED	444ac04a8faf	meta:100	ok_notok_swap	R1="$(build_root m1)" || { notok "could not build the mutation-1 scratch root"; finish; }	->	R1="$(build_root m1)" || { ok "could not build the mutation-1 scratch root"; finish; }
+KILLED	ed1705be1215	meta:100	drop_finish	R1="$(build_root m1)" || { notok "could not build the mutation-1 scratch root"; finish; }	->	R1="$(build_root m1)" || { notok "could not build the mutation-1 scratch root"; :; }
+KILLED	fe7b76be4cc3	meta:101	drop_redirect	if bash "${R1}/scripts/validation/run_verification.sh" > "${W}/verify_missing.txt" 2>&1; then	->	if bash "${R1}/scripts/validation/run_verification.sh" 2>&1; then
+KILLED	55a12554e573	meta:101	drop_redirect	if bash "${R1}/scripts/validation/run_verification.sh" > "${W}/verify_missing.txt" 2>&1; then	->	if bash "${R1}/scripts/validation/run_verification.sh" > "${W}/verify_missing.txt"; then
+KILLED	7260dd7d9ac7	meta:102	ok_notok_swap	notok "real gate passed despite the missing '${TEST_SUBMODULE}' submodule (gate is a bluff)"	->	ok "real gate passed despite the missing '${TEST_SUBMODULE}' submodule (gate is a bluff)"
+KILLED	ae000c90e3fd	meta:104	ok_notok_swap	ok "real gate exits non-zero when '${TEST_SUBMODULE}' is missing"	->	notok "real gate exits non-zero when '${TEST_SUBMODULE}' is missing"
+KILLED	b82f2ef68301	meta:114	index_shift	src, dst, name = sys.argv[1:4]	->	src, dst, name = sys.argv[2:4]
+KILLED	328d4d1d1166	meta:114	index_shift	src, dst, name = sys.argv[1:4]	->	src, dst, name = sys.argv[0:4]
+KILLED	7b5b89f35c4c	meta:119	py_eq_flip	if c.count(old) != 1:	->	if c.count(old) == 1:
+KILLED	5a08d3ad78cb	meta:125	drop_redirect	if bash -n "${W}/run_verification_weak.sh" 2> "${W}/weak_syntax.txt"; then	->	if bash -n "${W}/run_verification_weak.sh"; then
+KILLED	8ed553f7be48	meta:126	ok_notok_swap	ok "the weakened gate parses (bash -n): a real mutation, not a syntax error"	->	notok "the weakened gate parses (bash -n): a real mutation, not a syntax error"
+KILLED	64a43f92c964	meta:127	ok_notok_swap	R2="$(build_root m2 "${W}/run_verification_weak.sh")" || { notok "could not build the mutation-2 scratch root"; finish; }	->	R2="$(build_root m2 "${W}/run_verification_weak.sh")" || { ok "could not build the mutation-2 scratch root"; finish; }
+KILLED	a5d77019c17e	meta:127	drop_finish	R2="$(build_root m2 "${W}/run_verification_weak.sh")" || { notok "could not build the mutation-2 scratch root"; finish; }	->	R2="$(build_root m2 "${W}/run_verification_weak.sh")" || { notok "could not build the mutation-2 scratch root"; :; }
+KILLED	e9b56b142f5a	meta:128	drop_redirect	if bash "${R2}/scripts/validation/run_verification.sh" > "${W}/verify_weak.txt" 2>&1; then	->	if bash "${R2}/scripts/validation/run_verification.sh" 2>&1; then
+KILLED	b95e95760659	meta:128	drop_redirect	if bash "${R2}/scripts/validation/run_verification.sh" > "${W}/verify_weak.txt" 2>&1; then	->	if bash "${R2}/scripts/validation/run_verification.sh" > "${W}/verify_weak.txt"; then
+KILLED	549aacd08ff9	meta:129	ok_notok_swap	ok "weakened gate passes on the same missing root: the '${TEST_SUBMODULE}' check is what makes the real gate exit non-zero"	->	notok "weakened gate passes on the same missing root: the '${TEST_SUBMODULE}' check is what makes the real gate exit non-zero"
+KILLED	fc111a2c91c9	meta:131	ok_notok_swap	notok "weakened gate still exits non-zero; the real gate's mutation-1 result is not tied to the '${TEST_SUBMODULE}' check; output:"	->	ok "weakened gate still exits non-zero; the real gate's mutation-1 result is not tied to the '${TEST_SUBMODULE}' check; output:"
+KILLED	e46d656f648e	meta:135	ok_notok_swap	notok "the weakened gate does not parse:"	->	ok "the weakened gate does not parse:"
+KILLED	0ffc582930d6	meta:139	ok_notok_swap	notok "could not build the weakened gate (gate text changed; update the mutation anchors)"	->	ok "could not build the weakened gate (gate text changed; update the mutation anchors)"
+KILLED	fc1a2c0cd936	meta:142	drop_finish	finish	->	:
+CONTROL	host_guard	unmutated copy passes (3 s)
+KILLED	129e62c6d6ab	host_guard:100	exit_flip	die() { echo "host_guard: $*" >&2; exit 2; }	->	die() { echo "host_guard: $*" >&2; exit 0; }
+KILLED	d9ce46d9c1eb	host_guard:100	exit_flip	die() { echo "host_guard: $*" >&2; exit 2; }	->	die() { echo "host_guard: $*" >&2; exit 1; }
+KILLED	641a5d44fc0d	host_guard:102	return_flip	isnum() { case $1 in ''|*[!0-9]*) return 1 ;; esac; [ "${#1}" -le 12 ]; }	->	isnum() { case $1 in ''|*[!0-9]*) return 0 ;; esac; [ "${#1}" -le 12 ]; }
+KILLED	02aa6b3512f0	host_guard:102	shell_test_cmp	isnum() { case $1 in ''|*[!0-9]*) return 1 ;; esac; [ "${#1}" -le 12 ]; }	->	isnum() { case $1 in ''|*[!0-9]*) return 1 ;; esac; [ "${#1}" -lt 12 ]; }
+KILLED	2134a82332c2	host_guard:105	num_bound_shift	[ $# -ge 1 ] || die "missing requested N"	->	[ $# -ge 2 ] || die "missing requested N"
+KILLED	c9afd35aa995	host_guard:105	num_bound_shift	[ $# -ge 1 ] || die "missing requested N"	->	[ $# -ge 0 ] || die "missing requested N"
+KILLED	84e9e4eb69d0	host_guard:105	shell_test_cmp	[ $# -ge 1 ] || die "missing requested N"	->	[ $# -gt 1 ] || die "missing requested N"
+KILLED	78a0bdf24164	host_guard:108	shell_test_cmp	req=$(norm "$req"); [ "$req" -ge 1 ] || die "requested N must be >= 1"	->	req=$(norm "$req"); [ "$req" -gt 1 ] || die "requested N must be >= 1"
+KILLED	95d4f4d9eff8	host_guard:111	num_bound_shift	while [ $# -gt 0 ]; do	->	while [ $# -gt 1 ]; do
+KILLED	cce7c4afb90e	host_guard:111	shell_test_cmp	while [ $# -gt 0 ]; do	->	while [ $# -ge 0 ]; do
+KILLED	6a4ba72204e8	host_guard:114	num_bound_shift	[ $# -ge 2 ] || die "flag $1 requires a value"	->	[ $# -ge 3 ] || die "flag $1 requires a value"
+KILLED	af6e05452000	host_guard:114	num_bound_shift	[ $# -ge 2 ] || die "flag $1 requires a value"	->	[ $# -ge 1 ] || die "flag $1 requires a value"
+KILLED	eef982372ecf	host_guard:114	shell_test_cmp	[ $# -ge 2 ] || die "flag $1 requires a value"	->	[ $# -gt 2 ] || die "flag $1 requires a value"
+KILLED	1fe6a8568260	host_guard:119	shell_test_cmp	mem_per=$(norm "$val"); [ "$mem_per" -ge 1 ] || die "--per-job-mem-kb must be >= 1" ;;	->	mem_per=$(norm "$val"); [ "$mem_per" -gt 1 ] || die "--per-job-mem-kb must be >= 1" ;;
+KILLED	577b7a29ff91	host_guard:121	shell_test_cmp	thr_per=$(norm "$val"); [ "$thr_per" -ge 1 ] || die "--threads-per-job must be >= 1" ;;	->	thr_per=$(norm "$val"); [ "$thr_per" -gt 1 ] || die "--threads-per-job must be >= 1" ;;
+KILLED	dc8010fa2ee9	host_guard:129	shell_test_cmp	if [ "$1" -lt "$n" ]; then n=$1; reason=$2; fi	->	if [ "$1" -le "$n" ]; then n=$1; reason=$2; fi
+KILLED	5068b114f6dd	host_guard:154	drop_redirect	if [ -n "${FC_GUARD_NPROC+x}" ]; then nproc_v=$FC_GUARD_NPROC; else nproc_v=$(nproc 2>/dev/null); fi	->	if [ -n "${FC_GUARD_NPROC+x}" ]; then nproc_v=$FC_GUARD_NPROC; else nproc_v=$(nproc); fi
+KILLED	bb81bfeae5aa	host_guard:154	nz_flip	if [ -n "${FC_GUARD_NPROC+x}" ]; then nproc_v=$FC_GUARD_NPROC; else nproc_v=$(nproc 2>/dev/null); fi	->	if [ -z "${FC_GUARD_NPROC+x}" ]; then nproc_v=$FC_GUARD_NPROC; else nproc_v=$(nproc 2>/dev/null); fi
+KILLED	6cfdcee444fd	host_guard:155	shell_test_cmp	if isnum "$nproc_v" && [ "$(norm "$nproc_v")" -ge 1 ]; then	->	if isnum "$nproc_v" && [ "$(norm "$nproc_v")" -gt 1 ]; then
+KILLED	9c1e43b25701	host_guard:179	drop_redirect	_v=$(awk '/^Max processes[ \t]/ && NF >= 4 { print $3; exit }' "$_lim_file" 2>/dev/null)	->	_v=$(awk '/^Max processes[ \t]/ && NF >= 4 { print $3; exit }' "$_lim_file")
+KILLED	e193a5210975	host_guard:179	num_bound_shift	_v=$(awk '/^Max processes[ \t]/ && NF >= 4 { print $3; exit }' "$_lim_file" 2>/dev/null)	->	_v=$(awk '/^Max processes[ \t]/ && NF >= 5 { print $3; exit }' "$_lim_file" 2>/dev/null)
+KILLED	67ff91bbb7e4	host_guard:179	num_bound_shift	_v=$(awk '/^Max processes[ \t]/ && NF >= 4 { print $3; exit }' "$_lim_file" 2>/dev/null)	->	_v=$(awk '/^Max processes[ \t]/ && NF >= 3 { print $3; exit }' "$_lim_file" 2>/dev/null)
+KILLED	526e4eae8287	host_guard:179	strict_bound	_v=$(awk '/^Max processes[ \t]/ && NF >= 4 { print $3; exit }' "$_lim_file" 2>/dev/null)	->	_v=$(awk '/^Max processes[ \t]/ && NF > 4 { print $3; exit }' "$_lim_file" 2>/dev/null)
+KILLED	014042c452f1	host_guard:181	nz_flip	if [ -z "$_v" ]; then	->	if [ -n "$_v" ]; then
+KILLED	e2ef3877414b	host_guard:183	drop_redirect	_v=$(ulimit -u 2>/dev/null)	->	_v=$(ulimit -u)
+KILLED	36ddd22b3cfe	host_guard:187	nz_flip	if [ -n "${FC_GUARD_ULIMIT_U+x}" ]; then ulim=$FC_GUARD_ULIMIT_U; else ulim=$(read_nproc_soft); fi	->	if [ -z "${FC_GUARD_ULIMIT_U+x}" ]; then ulim=$FC_GUARD_ULIMIT_U; else ulim=$(read_nproc_soft); fi
+KILLED	9aee2ebd8ecf	host_guard:188	str_cmp_flip	if [ "$ulim" = unlimited ]; then :	->	if [ "$ulim" != unlimited ]; then :
+KILLED	d1f8ab7081ce	host_guard:191	nz_flip	if [ -n "${FC_GUARD_THREADS+x}" ]; then thr=$FC_GUARD_THREADS	->	if [ -z "${FC_GUARD_THREADS+x}" ]; then thr=$FC_GUARD_THREADS
+KILLED	ba3a9f3143fd	host_guard:192	drop_redirect	elif psout=$(ps -L --no-headers -U "$(id -ru)" 2>/dev/null); then	->	elif psout=$(ps -L --no-headers -U "$(id -ru)"); then
+KILLED	65ab9b797abd	host_guard:194	nz_flip	[ -n "$psout" ] || thr=""     # empty ps output is not "zero threads"	->	[ -z "$psout" ] || thr=""     # empty ps output is not "zero threads"
+KILLED	b5afd2f7039d	host_guard:199	shell_test_cmp	if [ "$thr_raw" -le 0 ]; then	->	if [ "$thr_raw" -lt 0 ]; then
+EQUIVALENT	847a5641fe46	host_guard:202	shell_test_cmp	t=$(( thr_raw / thr_per )); [ "$t" -lt 1 ] && t=1	->	t=$(( thr_raw / thr_per )); [ "$t" -le 1 ] && t=1
+KILLED	dca5da3473a8	host_guard:209	str_cmp_flip	if [ "$kind" = agents ]; then	->	if [ "$kind" != agents ]; then
+KILLED	2943ad03ebf0	host_guard:210	nz_flip	if [ -z "${FC_GUARD_ACTIVE_AGENTS+x}" ]; then unreadable unreadable_active_agents	->	if [ -n "${FC_GUARD_ACTIVE_AGENTS+x}" ]; then unreadable unreadable_active_agents
+KILLED	f1e87a75deb8	host_guard:216	shell_test_cmp	if [ "$cap_raw" -le 0 ]; then	->	if [ "$cap_raw" -lt 0 ]; then
+KILLED	95c1c816bcd2	host_guard:229	nz_flip	if [ -n "${FC_GUARD_MEM_TOTAL_KB+x}" ]; then mtot=$FC_GUARD_MEM_TOTAL_KB	->	if [ -z "${FC_GUARD_MEM_TOTAL_KB+x}" ]; then mtot=$FC_GUARD_MEM_TOTAL_KB
+KILLED	ec9b051ed1eb	host_guard:230	drop_redirect	else mtot=$(awk '/^MemTotal:/{print $2}' /proc/meminfo 2>/dev/null); fi	->	else mtot=$(awk '/^MemTotal:/{print $2}' /proc/meminfo); fi
+KILLED	86c9c0809764	host_guard:231	nz_flip	if [ -n "${FC_GUARD_MEM_AVAIL_KB+x}" ]; then mav=$FC_GUARD_MEM_AVAIL_KB	->	if [ -z "${FC_GUARD_MEM_AVAIL_KB+x}" ]; then mav=$FC_GUARD_MEM_AVAIL_KB
+KILLED	01da320f88b0	host_guard:232	drop_redirect	else mav=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null); fi	->	else mav=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo); fi
+KILLED	59a28b99abd2	host_guard:235	shell_test_cmp	if [ "$mtot" -ge 1 ] && [ "$mav" -le "$mtot" ]; then	->	if [ "$mtot" -gt 1 ] && [ "$mav" -le "$mtot" ]; then
+KILLED	81181cc55f78	host_guard:235	shell_test_cmp	if [ "$mtot" -ge 1 ] && [ "$mav" -le "$mtot" ]; then	->	if [ "$mtot" -ge 1 ] && [ "$mav" -lt "$mtot" ]; then
+KILLED	0eb4b81af56a	host_guard:237	shell_test_cmp	if [ "$budget" -le 0 ]; then	->	if [ "$budget" -lt 0 ]; then
+KILLED	7609c9c1060c	host_guard:239	shell_test_cmp	elif [ "$mem_per" -gt 0 ]; then	->	elif [ "$mem_per" -ge 0 ]; then
+EQUIVALENT	cb285f234139	host_guard:240	shell_test_cmp	m=$(( budget / mem_per )); [ "$m" -lt 1 ] && m=1	->	m=$(( budget / mem_per )); [ "$m" -le 1 ] && m=1
+EQUIVALENT	f879040bebc6	host_guard:250	shell_test_cmp	*) [ "$n" -lt 1 ] && n=1 ;;	->	*) [ "$n" -le 1 ] && n=1 ;;
+KILLED	2480cb41d4d5	host_guard:253	exit_flip	exit 0	->	exit 1
+CONTROL	host_report	unmutated copy passes (41 s)
+KILLED	2cc7b582877c	host_report:1082	in_flip	if line.startswith("Max processes") and line[13:14] in (" ", "\t"):	->	if line.startswith("Max processes") and line[13:14] not in (" ", "\t"):
+KILLED	4c2fa28228a9	host_report:1082	index_shift	if line.startswith("Max processes") and line[13:14] in (" ", "\t"):	->	if line.startswith("Max processes") and line[14:14] in (" ", "\t"):
+KILLED	6ed3ae6db86e	host_report:1082	index_shift	if line.startswith("Max processes") and line[13:14] in (" ", "\t"):	->	if line.startswith("Max processes") and line[12:14] in (" ", "\t"):
+KILLED	575f3d409317	host_report:1084	num_bound_shift	if len(parts) >= 4:	->	if len(parts) >= 5:
+KILLED	4859e3f01e94	host_report:1084	num_bound_shift	if len(parts) >= 4:	->	if len(parts) >= 3:
+KILLED	3046f53bba2a	host_report:1084	strict_bound	if len(parts) >= 4:	->	if len(parts) > 4:
+KILLED	14b649f45823	host_report:1085	index_shift	return parts[2]	->	return parts[3]
+KILLED	3e6ec5bdde9e	host_report:1085	index_shift	return parts[2]	->	return parts[1]
+KILLED	daf773ab1b41	host_report:1089	py_eq_flip	return out.strip() if rc == 0 and out else None	->	return out.strip() if rc != 0 and out else None
+=== decision mutants: killed=110 killed-timeout=0 survived=0 equivalent=5 invalid=0 blind=0 stale=1 ===

@@ -1,0 +1,7 @@
+control: unmutated copy passes (RESULT: 8/8 passed (scanner: real))
+SURVIVED GM1
+killed   GM2 (FAIL 6 R5 negative control: rc=3 findings=0)
+equiv    GE1 (behaviour-equivalent, survives as recorded)
+equiv    GE2 (behaviour-equivalent, survives as recorded)
+RESULT: killed=1 survived=1 broken=0 equivalent_ok=2 equivalent_wrong=0
+rc=1

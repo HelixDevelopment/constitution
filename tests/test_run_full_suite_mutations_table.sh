@@ -70,7 +70,7 @@ cases() { # $1 harness file, $2 tag -> number of failed checks (stdout: check li
 
 H="$HERE/tests/test_run_full_suite_mutations.sh"
 cases "$H" real; n=$?
-if [ "$n" -eq 0 ]; then pass=$((pass+1)); echo "ok   real harness: all cases pass"
+if [ "$n" -eq 0 ]; then pass=$((pass+1)); echo "ok   real harness: every case holds"
 else fail=$((fail+1)); echo "FAIL real harness: $n case check(s) failed"; fi
 if [ "$(grep -cxF -- "$CHECK_LINE" "$H")" != 1 ]; then
   echo "FAIL the duplicate-id check line occurs $(grep -cxF -- "$CHECK_LINE" "$H") time(s) in $H (want 1)"; echo "passed=$pass failed=$((fail+1))"; exit 1
@@ -80,7 +80,7 @@ fi
 M="$T/mutant_harness.sh"
 grep -vxF -- "$CHECK_LINE" "$H" > "$M"
 cases "$M" mutant > "$T/mutant.out"; n=$?
-if [ "$n" -gt 0 ] && [ "$n" -ne 99 ]; then pass=$((pass+1)); echo "ok   paired mutant (duplicate-id check removed) is killed: $n case check(s) fail"
+if [ "$n" -gt 0 ] && [ "$n" -ne 99 ]; then pass=$((pass+1)); echo "ok   paired mutant (duplicate-id check removed) is killed: $n case check(s) broke"
 else fail=$((fail+1)); echo "FAIL paired mutant (duplicate-id check removed) survived (failed checks: $n)"; cat "$T/mutant.out"; fi
 
 echo "passed=$pass failed=$fail"

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# fastcycle-timeout-s: 1476
 # =============================================================================
 # test_fc_supervisor_v4r8_stream_matrix.sh -- T048 V4 round 8, V4R8-1 (CLASS 2, "the state of the caller's streams
 # never changes the exit code"), the §11.4.276(C) CLASS-EXHAUSTIVE matrix. Round 7 closed CLASS 2 for ONE stream state

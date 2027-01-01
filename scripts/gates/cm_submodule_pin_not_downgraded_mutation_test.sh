@@ -6,8 +6,9 @@
 #         reviewer mutants RM1-RM5, the round-3 reviewer mutants RV1, RV3-RV7, the round-4 reviewer mutants RM8-RM14
 #         and their killer fixtures (K1-K14), the round-5 mutants for M-1, M-2 and N-4, the round-5 reviewer mutants
 #         NM1-NM9 with their killers KNM1-KNM6, KNM9, and (round 6) one mutant per remaining guard of the gate's class
-#         inventory (fixtures in inventory()). Mutants run in parallel, MUT_JOBS at a time (default 3), each in its own
-#         temp dir. MUT_ONLY=<regex> restricts Part 2 to mutant names matching it (diagnosis only; a full proof runs all).
+#         inventory (fixtures in inventory()). Mutants run in parallel, MUT_JOBS at a time (default: hc_jobs of the host, capped at 8;
+#         1 job when the library says not even one fits; exit 2 when it cannot measure memory), each in its own temp dir. MUT_ONLY=<regex> restricts Part 2 to mutant names matching it (diagnosis only; a full proof runs all).
+#         MUT_SHARD=k/N runs the k-th of N group-closed shares of Part 2 (Part 1 and Part 3 always in full; exclusive with MUT_ONLY).
 # Round 8 (CON-146, re-minted 2026-11-11 as CON-194 and again at the merge of main f25acdee as CON-280; later mentions keep CON-146): the four round-7 reviewer probes are adopted verbatim (cm_submodule_pin_not_downgraded_probes/,
 #         members8), the "UNCONFIRMED-equivalent" category is retired (its three claims were false), the member mutants
 #         below the inventory's granularity are GENERATED (cm_submodule_pin_not_downgraded_members.py, ledger
@@ -65,6 +66,13 @@ export CM_PIN_CONFUSABLES="$here/cm_submodule_pin_not_downgraded_confusables.tsv
 hook="$here/../hooks/pre-commit-submodule-pin-not-downgraded"
 [ -r "$gate" ] || { echo "META: gate missing" >&2; exit 2; }
 [ -r "$hook" ] || { echo "META: hook missing" >&2; exit 2; }
+# CON-PENDING-TRIAGE-B5: a malformed MUT_SHARD is refused before the (long) Part 1 runs; see the shard block before Part 2.
+if [ -n "${MUT_SHARD:-}" ]; then
+  [[ "$MUT_SHARD" =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] \
+    || { echo "META: MUT_SHARD must be k/N with 1 <= k <= N <= 99, got '$MUT_SHARD'" >&2; exit 2; }
+  shK="${BASH_REMATCH[1]}"; shN="${BASH_REMATCH[2]}"
+  [ -z "${MUT_ONLY:-}" ] || { echo "META: MUT_SHARD and MUT_ONLY are exclusive (MUT_ONLY is a diagnosis filter, a shard is part of a proof)" >&2; exit 2; }
+fi
 tmp="$(mktemp -d)"; [ -n "$tmp" ] && [ -d "$tmp" ] || { echo "META: mktemp failed" >&2; exit 2; }
 trap 'rm -rf "${tmp:?}"' EXIT; mkdir -p "$tmp/home"; export HOME="$tmp/home"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_NOSYSTEM=1
@@ -73,6 +81,9 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 export TZ=UTC
 unset EMAIL
 git config --global protocol.file.allow always; git config --global init.defaultBranch main; git config --global advice.graftFileDeprecated false
+# CON-PENDING-TRIAGE-B5: the fixtures are throwaway, so git need not fsync them (core.fsync=none changes durability only, never an object or ref)
+# and background gc must not start inside a fixture; the scratch volume may be a rotating disk shared with other jobs.
+git config --global core.fsync none; git config --global gc.auto 0
 # ── round 9 (CON-146, review F3): the date implementation is PINNED. The gate needs `date -d` (GNU coreutils). The suite
 # finds GNU date (`date`, `gnudate` or `gdate`, the first whose --version says "GNU coreutils"), puts it first on PATH as
 # `date` for everything it runs, and prints its version. When the host's default `date` is NOT GNU (uutils on the
@@ -1313,7 +1324,16 @@ if mode=='dynamic':
     except OSError: D={}
     if not D: bad.append('DYN BLIND: no mutant directions recorded')
     ok=set(open(eqok).read().split()) if eqok else set()
+    import os
+    owned=None   # MUT_SHARD (CON-PENDING-TRIAGE-B5): only the rows this shard owns are judged; a row split over shards is a finding
+    if os.environ.get('PIN_OWNED_FILE'):
+        owned=set(open(os.environ['PIN_OWNED_FILE'],encoding='utf-8').read().split())
+        if not owned: bad.append('DYN BLIND: this shard owns no mutant')
     for rid,anc,mut,eq,need,why in [f for f in rows if len(f)==6]:
+        if owned is not None:
+            nm=[m for m in (mut.split(',')+eq.split(',')) if m and m!='-']; inn=[m in owned for m in nm]
+            if nm and not any(inn): continue
+            if nm and not all(inn): bad.append(f'DYN {rid}: its mutants and proofs are split over shards (a shard must own the whole row)'); continue
         got=set().union(*[D.get(m,set()) for m in mut.split(',') if m and m!='-']) if mut!='-' else set()
         wantd={'both':{'fo','fr'},'fo':{'fo'},'fr':{'fr'},'ch':set(),'none':set()}[need]
         if need=='ch' and not got: bad.append(f'DYN {rid}: no mutant changed the vector')
@@ -1389,9 +1409,52 @@ for k in set(a)|set(b):
 print(",".join(sorted(s)) or "-")' "$1" "$2"; }
 # ── Part 2: mutants (skipped under GATE_UNDER_TEST: the seds target the current gate text) ──
 # Each mutant is classified in a background job with its own temp dir; MUT_JOBS jobs at a time (bounded, §12.8).
-n=0; mj="${MUT_JOBS:-3}"; [[ "$mj" =~ ^[1-9][0-9]?$ ]] || { echo "META: MUT_JOBS must be 1..99" >&2; exit 2; }; mnames=()
+# ── CON-PENDING-TRIAGE-B5: MUT_SHARD=k/N runs 1/N of the mutants and proofs (the whole of Part 1 and Part 3 runs in every shard).
+# A mutant or proof belongs to shard pin_shard_of(root(name), N); root(name) is the smallest name of its CONNECTED GROUP
+# (the names one inventory row names together, and a generated member with its claimed proof), so a row's union of fail
+# directions, a proof a member relies on and every cross-mutant check are decided inside ONE shard. Nothing is dropped
+# and nothing is weakened: every mutant is classified by exactly one shard (proved name by name by
+# cm_submodule_pin_not_downgraded_shards.py check, tests/gates/test_pin_mutation_shards.sh), a shard that owns no mutant
+# is refused, the lints run over the rows the shard owns, and an unset MUT_SHARD is the whole run in one process.
+unset PIN_OWNED_FILE   # a stray value in the caller environment must not narrow the lints of an un-sharded run
+shK="${shK:-0}"; shN="${shN:-0}"; declare -A shroot=(); shtot=0; shown=0
+if [ -n "${MUT_SHARD:-}" ]; then
+  . "$here/submodule_pin_not_downgraded_shard_lib.sh" || { echo "META: shard library missing" >&2; exit 2; }
+  while IFS=$'\t' read -r _sn _sr; do [ -n "$_sn" ] && shroot[$_sn]="$_sr"; done < <(python3 -I "$here/cm_submodule_pin_not_downgraded_shards.py" map)
+  [ "${#shroot[@]}" -gt 0 ] || { echo "META: shard group map is empty (blind)" >&2; exit 2; }
+  : >"$tmp/owned.names"; export PIN_OWNED_FILE="$tmp/owned.names"
+  echo "shard $shK/$shN: ${#shroot[@]} names in multi-name groups"
+fi
+pin_owned() { # name: 0 when this process classifies the mutant or proof (always, without MUT_SHARD); records the question
+  shtot=$((shtot+1)); [ -z "${MUT_SHARD:-}" ] && { shown=$((shown+1)); return 0; }
+  [ -z "${MUT_SHARD_NAMES_OUT:-}" ] || printf '%s\n' "$1" >>"$MUT_SHARD_NAMES_OUT"
+  local r="${shroot[$1]:-$1}"
+  [ "$(pin_shard_of "$r" "$shN")" = "$shK" ] || return 1
+  shown=$((shown+1)); printf '%s\n' "$1" >>"$PIN_OWNED_FILE"
+}
+# CON-PENDING-TRIAGE-B5 (measured): the proof is process-creation bound. One classify is about 200 gate runs (0.2 s each on an idle
+# host, 0.5 s under contention, ~18 git processes per run) and the suite classifies about 576 mutants. Observed: a B5 run with 3 jobs hit
+# its 14400 s cap; a run with 8 jobs was stopped at 15100 s with 498 launches; shard 1 of 6 (118 of 578 names) took 7009 s with 8 jobs
+# (rc 0, load 8-33), so one process for everything is an extrapolated 9 h or more (about 56 s per name, NOT observed as one run).
+# That is why the proof runs as six shards (MUT_SHARD=k/6, see shard_lib.sh and shards.py), each its own unit of the full suite.
+# The job count is DERIVED from the host by the library's one implementation, hc_jobs (scripts/lib/host_capacity.sh: cores minus
+# the reserve, the §12.6 memory ceiling, the RLIMIT_NPROC and cgroup pids headroom; HELIX_JOBS overrides it, never above the
+# memory/thread bounds), capped at 8 because a job is process-creation bound and more jobs on a loaded host thrash (measured:
+# 8 jobs fell to 0.5 launches per minute at load above 20). An explicit MUT_JOBS still wins and keeps its 1..99 check. Each job
+# is one bash with a few children and ~128 MiB of scratch (the per-job memory input below), and a refused fork is already
+# INCONCLUSIVE and re-run (resclean), never a verdict. A refusal of the library is honoured, never turned into more jobs
+# (pin_default_jobs in the shard library): hc_jobs rc 3 (not even one job fits) gives 1 job, rc 2 (memory unmeasurable) exits 2.
+if [ -z "${MUT_JOBS:-}" ]; then
+  . "$here/submodule_pin_not_downgraded_shard_lib.sh" || { echo "META: shard library missing" >&2; exit 2; }
+  . "$here/../lib/host_capacity.sh" 2>/dev/null || :   # a missing library leaves hc_jobs undefined: 1 job
+  _mj="$(pin_default_jobs)"; _mjrc=$?   # the library's own notice stays on stderr
+  [ "$_mjrc" -eq 0 ] || { echo "META: hc_jobs refused to give a job count (memory unmeasurable, fail closed): set MUT_JOBS to force one" >&2; exit 2; }
+  _why="${_mj#*|}"; MUT_JOBS="${_mj%%|*}"; echo "mutant jobs: $MUT_JOBS ($_why; set MUT_JOBS to override)"
+fi
+n=0; mj="${MUT_JOBS:?}"; [[ "$mj" =~ ^[1-9][0-9]?$ ]] || { echo "META: MUT_JOBS must be 1..99" >&2; exit 2; }; mnames=()  # host-limit: override MUT_JOBS is the consumer override of the derived job count; 1..99 is only its syntax check
 mutant() { # name sed-expr
   if [ -n "${MUT_ONLY:-}" ] && ! [[ "$1" =~ $MUT_ONLY ]]; then return; fi
+  pin_owned "$1" || return
   local m="$tmp/m$((++n)).sh"; sed "$2" "$gate" >"$m"; mnames[n]="$1"
   if cmp -s "$m" "$gate"; then echo "BAD  mutant $1 did not change the gate"; bad=1; mnames[n]=""; return; fi
   launch "$n"
@@ -1415,6 +1478,7 @@ launch() { # k: classify job k in the background; its kind picks the subject. On
 }
 mutpath() { # name file: a generated member mutant (the whole mutated gate is written by the generator)
   if [ -n "${MUT_ONLY:-}" ] && ! [[ "$1" =~ $MUT_ONLY ]]; then return; fi
+  pin_owned "$1" || return
   local m="$tmp/m$((++n)).sh" pf; cp "$2" "$m"; mnames[n]="$1"; mkind[n]=gen
   pf="$(awk -F'\t' -v k="$1" '$1==k {print $2}' "$here/cm_submodule_pin_not_downgraded_members_eq.tsv")"
   [ -n "$pf" ] && { mkind[n]=geneq; geneqp[n]="$pf"; }
@@ -1425,6 +1489,7 @@ mkind=(); eqk=(); geneqp=()
 mutf() { mutant "$1" "$(cat)"; } # name; sed script on stdin (here-doc keeps reviewer text byte for byte)
 hkmutf() { # name; sed script on stdin, applied to the HOOK; classify runs with the mutated hook
   local s; s="$(cat)"; if [ -n "${MUT_ONLY:-}" ] && ! [[ "$1" =~ $MUT_ONLY ]]; then return; fi
+  pin_owned "$1" || return
   local mh="$tmp/h$((++n))"; sed "$s" "$hook" >"$mh"; chmod +x "$mh"; mnames[n]="$1"; mkind[n]=hook
   if cmp -s "$mh" "$hook"; then echo "BAD  mutant $1 did not change the hook"; bad=1; mnames[n]=""; return; fi
   launch "$n"
@@ -1432,9 +1497,11 @@ hkmutf() { # name; sed script on stdin, applied to the HOOK; classify runs with 
 eqn=0; eqnames=(); eqprobe=(); eqfile=(); eqctl=()
 eqp() { # name probe-fn ; stdin: eq-sed, a line `--`, control-sed
   if [ -n "${MUT_ONLY:-}" ] && ! [[ "$1" =~ $MUT_ONLY ]]; then cat >/dev/null; return; fi
+  eqnames[++eqn]="$1"   # registered in every shard: the dead-claim check of members_eq reads the whole list
+  if ! pin_owned "$1"; then cat >/dev/null; return; fi
   local all es cs m c; all="$(cat)"; es="${all%%$'\n'--$'\n'*}"; cs="${all#*$'\n'--$'\n'}"
   m="$tmp/m$((++n)).sh"; c="$tmp/c$n.sh"; sed "$es" "$gate" >"$m"; sed "$cs" "$gate" >"$c"
-  mnames[n]="$1"; mkind[n]=eq; eqnames[++eqn]="$1"; eqprobe[eqn]="$2"; eqfile[eqn]="$m"; eqctl[eqn]="$c"; eqk[eqn]=$n
+  mnames[n]="$1"; mkind[n]=eq; eqprobe[eqn]="$2"; eqfile[eqn]="$m"; eqctl[eqn]="$c"; eqk[eqn]=$n
   if cmp -s "$m" "$gate" || cmp -s "$c" "$gate" || cmp -s "$m" "$c"; then echo "BAD  eqproof $1: a sed did not change the gate"; bad=1; mnames[n]=""; return; fi
   launch "$n"
 }
@@ -2461,13 +2528,13 @@ MEOF
   # fixtures both see the skewed day, so the vector itself may even agree) MUST be judged INCONCLUSIVE, never killed
   mkdir -p "$tmp/skew"; printf '#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in -d|-d*|--date*) exec %q "$@" ;; esac; done\nexec %q -d yesterday "$@"\n' \
     "$(command -v date)" "$(command -v date)" >"$tmp/skew/date"; chmod +x "$tmp/skew/date"
-  if [ -z "${MUT_ONLY:-}" ] || [[ selftest-date-skew =~ $MUT_ONLY ]]; then n=$((n+1)); mnames[n]=selftest-date-skew; mkind[n]=dateskew; launch "$n"; fi
+  if { [ -z "${MUT_ONLY:-}" ] || [[ selftest-date-skew =~ $MUT_ONLY ]]; } && pin_owned selftest-date-skew; then n=$((n+1)); mnames[n]=selftest-date-skew; mkind[n]=dateskew; launch "$n"; fi
   # ── CON-046 round 11, screen-3 follow-up: the resource self-test. A job of the REAL gate in which one git call fails
   # the way a refused fork fails (the message git prints, exit 128) gets a different vector; it MUST be judged
   # INCONCLUSIVE, never killed (before the fix such a job read as killed: screen 3, 2026-11-13).
   mkdir -p "$tmp/resfk"; printf '#!/usr/bin/env bash\nc="${RESFK_DIR:?}/n"; i=$(( $(cat "$c" 2>/dev/null || echo 0) + 1 )); echo "$i" >"$c"\n[ "$i" = 40 ] && { echo "fatal: fork failed: Resource temporarily unavailable" >&2; exit 128; }\nexec %q "$@"\n' \
     "$realgit" >"$tmp/resfk/git"; chmod +x "$tmp/resfk/git"
-  if [ -z "${MUT_ONLY:-}" ] || [[ selftest-resource-failure =~ $MUT_ONLY ]]; then n=$((n+1)); mnames[n]=selftest-resource-failure; mkind[n]=resfault; launch "$n"; fi
+  if { [ -z "${MUT_ONLY:-}" ] || [[ selftest-resource-failure =~ $MUT_ONLY ]]; } && pin_owned selftest-resource-failure; then n=$((n+1)); mnames[n]=selftest-resource-failure; mkind[n]=resfault; launch "$n"; fi
   # ── round 7: EQUIVALENCE claims, each with a DIFFERENTIAL proof (never by reading). eqp <name> <probe> registers the
   # equivalent mutant (sed on stdin, first here-doc) and its CONTROL mutant (a mutant of the SAME member that is NOT
   # equivalent; second here-doc, separated by a line `--`). Proof holds when: the equivalent mutant's classify vector
@@ -2686,7 +2753,7 @@ MEOF
   # pinned date AND the alternative date, and the claim holds only when it holds under both (and the job survived both)
   : >"$tmp/eqok"
   for ((q=1; q<=eqn; q++)); do
-    [ -n "${mnames[${eqk[q]}]:-}" ] || continue
+    [ -n "${eqk[q]:-}" ] && [ -n "${mnames[${eqk[q]}]:-}" ] || continue   # a proof owned by another shard is not probed here
     for _ in 1 2; do t0="$(date +%F)"; setdates
       prf=0; rsafe "${eqprobe[q]}" "$gate"; pa="$RS"; prf=$((prf|RSF)); rsafe "${eqprobe[q]}" "${eqfile[q]}"; pb="$RS"; prf=$((prf|RSF))
       rsafe "${eqprobe[q]}" "${eqctl[q]}"; pc="$RS"; prf=$((prf|RSF))
@@ -2710,6 +2777,11 @@ MEOF
     printf '%s\n' "${eqnames[@]}" | grep -qx -- "$gproof" || { echo "BAD  members_eq row $gname names an unregistered proof $gproof"; bad=1; }
   done <"$here/cm_submodule_pin_not_downgraded_members_eq.tsv"
   echo "mutants: $n (killed $nk, survived $ns, equivalent-with-proof $ne, inconclusive $ni)"
+  if [ -n "${MUT_SHARD:-}" ]; then
+    echo "shard $shK/$shN: classified $shown of $shtot registered mutants and proofs (owned-names sha256 $(sort "$PIN_OWNED_FILE" | sha256sum | cut -c1-16))"
+    [ "$shown" -gt 0 ] || { echo "BAD  shard $shK/$shN owns no mutant or proof (blind shard)"; bad=1; }
+  else echo "whole run: classified $shown of $shtot registered mutants and proofs"; fi
+  [ -n "${MUT_ONLY:-}" ] || [ "$n" -eq "$shown" ] || { echo "BAD  classified $shown names but launched $n mutants: a registered mutant was never launched"; bad=1; }
   if [ -z "${MUT_ONLY:-}" ]; then
     lint dynamic "$tmp/dirs.tsv" "$tmp/eqok" || bad=1
     # control needle for the dynamic lint's own zero (R7-4): every mutant observed only as `ch` must leave fo / fr needs

@@ -1,0 +1,223 @@
+ok [SM] TERM-main-quick: stopped in 1.26s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-supervisor-quick: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-quick: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-group-quick: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-group-quick: stopped in 0.34s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-quick: stopped in 0.34s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-supervisor-quick: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-quick: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-group-quick: stopped in 0.34s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-group-quick: stopped in 0.34s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-quick: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-supervisor-quick: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-quick: stopped in 0.34s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-group-quick: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-group-quick: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-quick: stopped in 0.33s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-supervisor-quick: stopped in 0.33s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-quick: stopped in 0.33s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-group-quick: stopped in 0.33s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-group-quick: stopped in 0.33s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-quick: stopped in 0.16s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-supervisor-quick: stopped in 0.19s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-quick: stopped in 0.11s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-group-quick: stopped in 0.16s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-group-quick: stopped in 0.11s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-never: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-supervisor-never: stopped in 0.34s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-never: stopped in 0.79s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-group-never: stopped in 0.84s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-group-never: stopped in 0.35s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-never: stopped in 0.34s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-supervisor-never: stopped in 0.34s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-never: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-group-never: stopped in 0.34s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-group-never: stopped in 0.34s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-never: stopped in 0.38s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-supervisor-never: stopped in 0.39s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-never: stopped in 0.47s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-group-never: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-group-never: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-never: stopped in 0.34s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-supervisor-never: stopped in 0.50s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-never: stopped in 0.35s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-group-never: stopped in 0.37s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-group-never: stopped in 0.39s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-never: stopped in 0.42s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-supervisor-never: stopped in 0.11s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-never: stopped in 0.13s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-group-never: stopped in 0.16s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-group-never: stopped in 0.11s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-ignterm: stopped in 2.26s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-supervisor-ignterm: stopped in 2.30s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-ignterm: stopped in 2.22s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-group-ignterm: stopped in 2.25s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-group-ignterm: stopped in 2.18s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-ignterm: stopped in 2.31s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-supervisor-ignterm: stopped in 2.18s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-ignterm: stopped in 2.14s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-group-ignterm: stopped in 2.31s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-group-ignterm: stopped in 2.20s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-ignterm: stopped in 2.25s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-supervisor-ignterm: stopped in 2.19s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-ignterm: stopped in 2.20s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-group-ignterm: stopped in 2.51s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-group-ignterm: stopped in 2.36s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-ignterm: stopped in 2.30s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-supervisor-ignterm: stopped in 2.50s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-ignterm: stopped in 2.28s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-group-ignterm: stopped in 2.41s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-group-ignterm: stopped in 2.26s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-ignterm: stopped in 2.48s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-supervisor-ignterm: stopped in 2.17s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-ignterm: stopped in 2.16s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-group-ignterm: stopped in 2.70s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-group-ignterm: stopped in 0.21s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-ownsess: stopped in 2.44s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-supervisor-ownsess: stopped in 2.86s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-ownsess: stopped in 2.36s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-group-ownsess: stopped in 2.27s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-group-ownsess: stopped in 2.22s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-ownsess: stopped in 2.27s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-supervisor-ownsess: stopped in 2.19s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-ownsess: stopped in 2.14s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-group-ownsess: stopped in 2.15s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-group-ownsess: stopped in 2.44s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-ownsess: stopped in 2.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-supervisor-ownsess: stopped in 2.43s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-ownsess: stopped in 2.42s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-group-ownsess: stopped in 2.37s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-group-ownsess: stopped in 2.30s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-ownsess: stopped in 2.21s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-supervisor-ownsess: stopped in 2.22s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-ownsess: stopped in 2.13s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-group-ownsess: stopped in 2.30s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-group-ownsess: stopped in 2.20s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-ownsess: stopped in 2.26s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-supervisor-ownsess: stopped in 2.13s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-ownsess: stopped in 2.21s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-group-ownsess: stopped in 2.20s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-group-ownsess: stopped in 2.12s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-nested: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-supervisor-nested: stopped in 0.34s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-nested: stopped in 0.57s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-group-nested: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-group-nested: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-nested: stopped in 0.42s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-supervisor-nested: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-nested: stopped in 0.34s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-group-nested: stopped in 0.77s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-group-nested: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-nested: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-supervisor-nested: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-nested: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-group-nested: stopped in 1.26s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-group-nested: stopped in 0.61s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-nested: stopped in 0.34s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-supervisor-nested: stopped in 0.33s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-nested: stopped in 0.35s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-group-nested: stopped in 0.46s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-group-nested: stopped in 0.39s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-nested: stopped in 0.39s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-supervisor-nested: stopped in 0.45s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-nested: stopped in 0.25s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-group-nested: stopped in 0.24s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-group-nested: stopped in 0.12s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-daemon: only the supervisor holds the replay lock (holders [1749179, 1749664])
+ok [SM] TERM-main-daemon: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-supervisor-daemon: only the supervisor holds the replay lock (holders [1761765, 1762242])
+ok [SM] TERM-supervisor-daemon: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-daemon: only the supervisor holds the replay lock (holders [1773608, 1774006])
+ok [SM] TERM-worker-daemon: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-main-group-daemon: only the supervisor holds the replay lock (holders [1784893, 1785281])
+ok [SM] TERM-main-group-daemon: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] TERM-worker-group-daemon: only the supervisor holds the replay lock (holders [1795598, 1795892])
+ok [SM] TERM-worker-group-daemon: stopped in 0.37s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-daemon: only the supervisor holds the replay lock (holders [1808259, 1808621])
+ok [SM] INT-main-daemon: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-supervisor-daemon: only the supervisor holds the replay lock (holders [1818267, 1818651])
+ok [SM] INT-supervisor-daemon: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-daemon: only the supervisor holds the replay lock (holders [1828593, 1828958])
+ok [SM] INT-worker-daemon: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-main-group-daemon: only the supervisor holds the replay lock (holders [1838926, 1839289])
+ok [SM] INT-main-group-daemon: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] INT-worker-group-daemon: only the supervisor holds the replay lock (holders [1849351, 1849811])
+ok [SM] INT-worker-group-daemon: stopped in 0.33s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-daemon: only the supervisor holds the replay lock (holders [1860760, 1861206])
+ok [SM] HUP-main-daemon: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-supervisor-daemon: only the supervisor holds the replay lock (holders [1870681, 1870987])
+ok [SM] HUP-supervisor-daemon: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-daemon: only the supervisor holds the replay lock (holders [1880915, 1881163])
+ok [SM] HUP-worker-daemon: stopped in 0.43s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-group-daemon: only the supervisor holds the replay lock (holders [1894305, 1894647])
+ok [SM] HUP-main-group-daemon: stopped in 0.48s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-worker-group-daemon: only the supervisor holds the replay lock (holders [1905829, 1906061])
+ok [SM] HUP-worker-group-daemon: stopped in 0.33s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-daemon: only the supervisor holds the replay lock (holders [1915209, 1915524])
+ok [SM] QUIT-main-daemon: stopped in 0.36s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-supervisor-daemon: only the supervisor holds the replay lock (holders [1925433, 1925609])
+ok [SM] QUIT-supervisor-daemon: stopped in 0.33s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-daemon: only the supervisor holds the replay lock (holders [1936022, 1936328])
+ok [SM] QUIT-worker-daemon: stopped in 0.34s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-group-daemon: only the supervisor holds the replay lock (holders [1945825, 1946250])
+ok [SM] QUIT-main-group-daemon: stopped in 0.33s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-worker-group-daemon: only the supervisor holds the replay lock (holders [1955085, 1955364])
+ok [SM] QUIT-worker-group-daemon: stopped in 0.33s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-daemon: only the supervisor holds the replay lock (holders [1964159, 1964511])
+ok [SM] KILL-main-daemon: stopped in 0.47s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-supervisor-daemon: only the supervisor holds the replay lock (holders [1974431, 1974699])
+ok [SM] KILL-supervisor-daemon: stopped in 0.11s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-daemon: only the supervisor holds the replay lock (holders [1985365, 1985678])
+ok [SM] KILL-worker-daemon: stopped in 0.11s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-main-group-daemon: only the supervisor holds the replay lock (holders [1994360, 1994617])
+ok [SM] KILL-main-group-daemon: stopped in 0.15s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] KILL-worker-group-daemon: only the supervisor holds the replay lock (holders [2003951, 2004155])
+ok [SM] KILL-worker-group-daemon: stopped in 0.11s, rc=137, nothing left (processes, temp dir, worktree, locks), no further run
+SKIP [SM] HUP-main-never-nohup: SIGHUP is ignored at entry on main pid 2013402 (nohup) -- the signal cannot stop the tool; not counted as a pass
+ok [SM] HUP-main-never-nohup: nohup respected (the tool kept running after SIGHUP), then TERM stopped it cleanly
+SKIP [SM] HUP-supervisor-never-nohup: SIGHUP is ignored at entry on supervisor (keeper) pid 2025626 (nohup) -- the signal cannot stop the tool; not counted as a pass
+ok [SM] HUP-supervisor-never-nohup: nohup respected (the tool kept running after SIGHUP), then TERM stopped it cleanly
+SKIP [SM] HUP-worker-never-nohup: SIGHUP is ignored at entry on worker pid 2039700 (nohup) -- the signal cannot stop the tool; not counted as a pass
+ok [SM] HUP-worker-never-nohup: nohup respected (the tool kept running after SIGHUP), then TERM stopped it cleanly
+SKIP [SM] HUP-main-group-never-nohup: SIGHUP is ignored at entry on main's process group 2050262 (nohup) -- the signal cannot stop the tool; not counted as a pass
+ok [SM] HUP-main-group-never-nohup: nohup respected (the tool kept running after SIGHUP), then TERM stopped it cleanly
+SKIP [SM] HUP-worker-group-never-nohup: SIGHUP is ignored at entry on worker's process group 2061442 (nohup) -- the signal cannot stop the tool; not counted as a pass
+ok [SM] HUP-worker-group-never-nohup: nohup respected (the tool kept running after SIGHUP), then TERM stopped it cleanly
+ok [SM] TERM-main-never-nohup: stopped in 0.33s, rc=143, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] selfcheck-TERM-main: selfcheck stopped, rc=143, nothing left
+ok [SM] selfcheck-TERM-worker: selfcheck stopped, rc=143, nothing left
+ok [SM] selfcheck-HUP-main: selfcheck stopped, rc=129, nothing left
+ok [SM] selfcheck-HUP-worker: selfcheck stopped, rc=129, nothing left
+ok [SM] selfcheck-KILL-main: selfcheck stopped, rc=137, nothing left
+ok [SM] selfcheck-KILL-worker: selfcheck stopped, rc=137, nothing left
+ok [SM] doublekill-main+supervisor-quick: worker, run supervisor and gate died with their parents, no further run (honest boundary, reported not hidden: temp dir ['fc_baseline_replay.H95t8y6rMF', 'fc_baseline_replay.state.7c9c674be601.2117482.49911999.5vU4C7FuOF'] and the worktree stay behind -- nothing alive can process the ledger)
+ok [SM] sigchld-caller-quick: caller with SIGCHLD ignored (needle 0000000000010006): 3 runs PASS, rc 0 in 5.8s, nothing left
+ok [SM] wtaddkill-worker-KILL: worker SIGKILLed inside `git worktree add` (needle: `locked initializing`, the add dead): the locked worktree is gone from disk AND from `git worktree list`, rc=137, nothing left
+ok [SM] nochildren-blind: without the children file the tool refused to start (exit 4, BLIND named), no gate ran, nothing left
+ok [SM] runsig-TERM-fcrun-never: a TERM to each of the two run supervisors recorded both runs UNMEASURED 'stopped', the replay finished rc 0, nothing left
+ok [SM] INT-main-never-termign: stopped in 2.47s, rc=130, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] QUIT-main-never-termign: stopped in 2.21s, rc=131, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] HUP-main-never-termign: stopped in 2.31s, rc=129, nothing left (processes, temp dir, worktree, locks), no further run
+ok [SM] runkill-KILL-fcrun-daemon: fc-run SIGKILLed (needle: the daemon was its adopted orphan): the replay aborted (exit 4, said so), the daemon was stopped before the worktree was removed, no further run, no report, nothing left
+SMCOUNT 196 0 5
+SM: 196 ok, 0 NOT ok, 5 SKIP (skips are never counted as passes)
+ok [LOCKHOOK] a hook's background process neither holds the replay lock (the next replay ran, rc=0) nor outlives the replay
+ok [PERRUN] a daemon left by gate run 1 is stopped before run 2 starts (run 2 saw it dead) and nothing outlives the replay
+ok [V4-2] a gate that itself exits 255 is a FAIL ('exit 255 (the gate exited 255 itself, or was killed from outside this harness -- the status cannot tell which; this harness sent it nothing)'), never an invented signal
+ok [V4-2] a gate that itself exits 130 is a FAIL ('exit 130 (the gate exited 130 itself, or was killed from outside this harness -- the status cannot tell which; this harness sent it nothing)'), never an invented signal
+ok [V4-2] a gate that itself exits 137 is a FAIL ('exit 137 (the gate exited 137 itself, or was killed from outside this harness -- the status cannot tell which; this harness sent it nothing)'), never an invented signal
+ok [V4-2] an always-255 gate is deterministically FAIL (exit 0, deterministic=true)
+ok [V4-5] --min-free-kb above the free space is refused (exit 4) with the real df numbers (5414361912KB available), no worktree or log dir created
+ok [V4-4] the object-store floor measures the object store's OWN filesystem (shim: 111KB there, 999999999KB elsewhere) and refuses naming it
+ok [V4-5] the worktree-root floor measures the worktree root's own filesystem (shim: 222KB there) and refuses naming it
+ok [V4-5] control: with both floors at 0 the same replay runs (exit 0)
+ok [V4-4] a second replay of the same repository is refused while the first holds the lock (exit 4, nothing created)
+ok [V4-4] a replay whose --repo-root is a LINKED worktree of the same repository is refused too (the lock is the common git dir's)
+ok [V4-4] control: once the lock is released the replay runs (exit 0)
+ok [V4-4] a replay of a DIFFERENT repository on the same filesystem is refused while that filesystem's lock is held
+ok [V4-10] 3 cold + 2 warm runs cite 5 distinct logs, each holding exactly its own run's output
+ok [N6] an exact author-time tie keeps the first-listed (most recently committed) commit
+ok [N10] an id with regex metacharacters (ATM[7]) is matched literally to its own commit
+ok [WS] whitespace-only / whitespace-carrying item ids (space, TAB) are refused (freeze exit 2, replay-sample exit 4)
+----
+SUMMARY pass=214 fail=0

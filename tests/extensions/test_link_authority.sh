@@ -173,6 +173,60 @@ else
     F "LA-T6 .claude/ is NOT gitignored — a project-scope agent link could be committed"
 fi
 
+# ── LA-T7 file-writing axes (MCP / instructions / hooks) refuse an escaping WRITE TARGET ────────────────
+# LA-T4 covers one shape (an escaping agent DIRECTORY on the MCP axis). The three file-writing axes also write
+# LEAF files (AGENTS.md, CLAUDE.md, .mcp.json, .claude/settings.json); a leaf that is a symlink out of the project,
+# live or dangling, in a sibling directory sharing the project's name as a prefix, or an escaping .claude directory
+# must be REFUSED and leave the outside tree byte-identical (review R2-1 of PR 111: four mutants of
+# ae_write_target_contained survived LA-T4 alone).
+export CODEGRAPH_BIN=/bin/true     # the MCP axis must not skip on a host without the codegraph CLI
+t7_run() { bash "$AUTH" --project-root "$1" --home "$HOME" --scope project --platforms claude,pi --only mcp,instructions,hooks --non-interactive --quiet 2>&1; }
+t7_sum() { ( cd "$1" && find . -mindepth 1 \( -type f -o -type l -o -type d \) -printf '%y %p\n' | LC_ALL=C sort; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum ) | sha256sum | cut -c1-16; }
+t7_case() { # t7_case <n> <live|dangling> <out|evil> <leaf relative path>
+    local kind=$2 where=$3 leaf=$4 pr out o before after said
+    pr="$TMP/t7_$1"; mkdir -p "$pr/.claude"
+    if [ "$where" = evil ]; then o="$pr-evil"; else o="$TMP/out_t7_${1}"; fi
+    mkdir -p "$o"
+    [ "$kind" = live ] && printf '{}\n' > "$o/target"
+    ln -s "$o/target" "$pr/$leaf"
+    before=$(t7_sum "$o"); out=$(t7_run "$pr"); after=$(t7_sum "$o")
+    case "$out" in *REFUSED*) said=1 ;; *) said=0 ;; esac
+    if [ "$before" = "$after" ] && [ "$said" -eq 1 ]; then
+        P "LA-T7 $leaf ($kind leaf link, outside=$where) REFUSED and the outside tree is unchanged"
+    else
+        F "LA-T7 $leaf ($kind leaf link, outside=$where): refused=$said outside-unchanged=$([ "$before" = "$after" ] && echo yes || echo NO)"
+    fi
+}
+n=0
+for where in out evil; do
+    for kind in live dangling; do
+        for leaf in CLAUDE.md AGENTS.md .claude/settings.json; do
+            n=$((n + 1)); t7_case "$n" "$kind" "$where" "$leaf"
+        done
+    done
+done
+# (c) .claude is an escaping DIRECTORY link; .claude/settings.json is checked OUTSIDE
+pr="$TMP/t7_cdir"; o="$TMP/t7_cdir_out"; mkdir -p "$pr" "$o"; printf '{"keep":1}\n' > "$o/settings.json"
+ln -s "$o" "$pr/.claude"
+before=$(t7_sum "$o"); out=$(t7_run "$pr"); after=$(t7_sum "$o")
+case "$out" in *REFUSED*) said=1 ;; *) said=0 ;; esac
+if [ "$before" = "$after" ] && [ "$said" -eq 1 ]; then
+    P "LA-T7 an escaping .claude directory link is REFUSED and its outside settings.json is unchanged"
+else
+    F "LA-T7 escaping .claude directory: refused=$said outside-unchanged=$([ "$before" = "$after" ] && echo yes || echo NO)"
+fi
+# (d) positive control: CLAUDE.md -> AGENTS.md INSIDE the project is still written (the guard is not a blanket refusal)
+pr="$TMP/t7_pos"; mkdir -p "$pr"; printf 'doc\n' > "$pr/AGENTS.md"; ln -s AGENTS.md "$pr/CLAUDE.md"
+# claude ALONE: with pi in the run, the pi row writes AGENTS.md first and the claude row reports already-present,
+# so the marker would be there even if CLAUDE.md were refused (review R3-1 of PR 111). Also fail on any REFUSED row.
+d_out=$(bash "$AUTH" --project-root "$pr" --home "$HOME" --scope project --platforms claude --only mcp,instructions,hooks --non-interactive --quiet 2>&1)
+case "$d_out" in *REFUSED*) d_refused=1 ;; *) d_refused=0 ;; esac
+if [ "$d_refused" -eq 0 ] && grep -q 'helix-agent-extensions:begin' "$pr/AGENTS.md" 2>/dev/null && [ -L "$pr/CLAUDE.md" ] && [ "$(readlink "$pr/CLAUDE.md")" = AGENTS.md ]; then
+    P "LA-T7 positive control: CLAUDE.md -> AGENTS.md inside the project is still written through"
+else
+    F "LA-T7 positive control: an in-project CLAUDE.md -> AGENTS.md link was refused or not written"
+fi
+
 printf '\n== link-authority: PASS=%s FAIL=%s SKIP=%s ==\n' "$pass_n" "$fail_n" "$skip_n"
 [ "$fail_n" -eq 0 ] || exit 1
 exit 0

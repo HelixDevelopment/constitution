@@ -1,0 +1,5 @@
+# SM39 mutant (descendant tracking disabled => group kill only): bash tests/security/test_scan_engine_runner.sh <mutant>
+FAIL T4 a setsid grandchild is killed with the child (descendant walk, not process group): gpid=3396437 RunResult(rc=-9, timed_out=True, killed_reason='timeout', peak_rss_mb=1, stdout_bytes=0, stderr_bytes=0, wall_s=2.099452005000785, descendants_seen=0, leftovers_killed=0, internal=None)
+FAIL T5 a leftover after a normal exit is killed, counted, and reported as internal leftover-process: g2=3397804 RunResult(rc=0, timed_out=False, killed_reason=None, peak_rss_mb=0, stdout_bytes=0, stderr_bytes=0, wall_s=0.1401445379597135, descendants_seen=0, leftovers_killed=0, internal=None)
+FAIL T6 memory hog in a grandchild is killed (RSS summed over descendants, reason rss): RunResult(rc=-9, timed_out=True, killed_reason='timeout', peak_rss_mb=1, stdout_bytes=0, stderr_bytes=0, wall_s=20.091376605036203, descendants_seen=0, leftovers_killed=0, internal=None)
+rc=1

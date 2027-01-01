@@ -175,9 +175,18 @@ NAMEGATE=""
 [ -f "$ROOT/$NAMEGATE_FILE" ] && NAMEGATE="$(sed -n 's/^GATE="\(CM-[A-Z0-9-]*\)"$/\1/p' "$ROOT/$NAMEGATE_FILE" | head -n 1)"
 NAMEGATE="${NAMEGATE:-<account-name gate token unreadable>}"
 [ "$(count_heads "$CANON" 286)" = 1 ]             || blind "real-file control needle: expected exactly one §11.4.286 heading in Constitution.md"
+# carrier_body (WP5a): read each carrier through the one function that names its full text.
+# shellcheck source=lib/carrier_body.sh
+_cb_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$_cb_dir/lib/carrier_body.sh" ]; then . "$_cb_dir/lib/carrier_body.sh"
+elif [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then . "$ROOT/scripts/gates/lib/carrier_body.sh"   # a mutation harness runs a copy of this gate
+elif [ -e "$ROOT/config/carrier_forms.tsv" ] || [ -d "$ROOT/carriers/full" ]; then
+  echo "${GATE}: BLIND -- $ROOT declares carrier forms (config/carrier_forms.tsv or carriers/full) but carrier_body.sh is missing: a carrier cannot be read at its full text (never a fall-back to the root file)" >&2; exit 2
+else cbp() { printf '%s\n' "$1/$2"; }; carrier_forms_check() { return 0; }; fi
+carrier_forms_check "$ROOT" || { echo "${GATE}: BLIND -- the carrier declaration at $ROOT does not resolve (reason above); refusing to read a carrier at a guessed path" >&2; exit 2; }
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
-    [ -f "$ROOT/$f" ] || continue
-    [ "$(count_blockstarts "$ROOT/$f" 286)" = 1 ] || blind "real-file control needle: expected exactly one §11.4.286 block-start in $f"
+    [ -f "$(cbp "$ROOT" "$f")" ] || continue
+    [ "$(count_blockstarts "$(cbp "$ROOT" "$f")" 286)" = 1 ] || blind "real-file control needle: expected exactly one §11.4.286 block-start in $f"
 done
 
 # ── 0. text pins: the whole wording of each rule text, not only its markers ───
@@ -220,7 +229,7 @@ pin_chk() { # pin_chk <label> <pinned digest> <text file>
 note_pin() { case "$1" in 288) printf '%s' "$PIN_NOTE_288" ;; 292) printf '%s' "$PIN_NOTE_292" ;; 293) printf '%s' "$PIN_NOTE_293" ;; esac; }
 block_of "$CANON" "$N" >"$TMP/pin_canon.txt"
 for n in 288 292 293; do block_of "$CANON" "$n" | note_para '**Refinement note (2026-11-07).**' >"$TMP/pin_note_$n.txt"; done
-for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do [ -f "$ROOT/$f" ] && carrier_block "$ROOT/$f" "$N" >"$TMP/pin_car_$f.txt"; done
+for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do [ -f "$(cbp "$ROOT" "$f")" ] && carrier_block "$(cbp "$ROOT" "$f")" "$N" >"$TMP/pin_car_$f.txt"; done
 if [ "$PRINT" = 1 ]; then
     printf "PIN_CANON='%s'\n" "$(digest <"$TMP/pin_canon.txt")"
     for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do [ -f "$TMP/pin_car_$f.txt" ] && printf "PIN_CARRIER='%s'  # %s\n" "$(digest <"$TMP/pin_car_$f.txt")" "$f"; done
@@ -229,7 +238,7 @@ if [ "$PRINT" = 1 ]; then
 fi
 pin_chk "pinned: the §11.4.$N block of Constitution.md matches PIN_CANON" "$PIN_CANON" "$TMP/pin_canon.txt"
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
-    [ -f "$ROOT/$f" ] || continue
+    [ -f "$(cbp "$ROOT" "$f")" ] || continue
     pin_chk "pinned: mirror $f §11.4.$N block matches PIN_CARRIER" "$PIN_CARRIER" "$TMP/pin_car_$f.txt"
 done
 for n in 288 292 293; do
@@ -435,7 +444,7 @@ chk "refined §11.4.293: the note states the generated-regeneration reading as a
 
 # ── 3. the four context mirrors ──────────────────────────────────────────────
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
-    P="$ROOT/$f"
+    P="$(cbp "$ROOT" "$f")"
     if [ ! -f "$P" ]; then fail "mirror $f: file missing"; continue; fi
     CB="$TMP/car_$f.txt"; carrier_block "$P" "$N" >"$CB"
     chk "mirror $f: exactly one §11.4.$N block-start" [ "$(count_blockstarts "$P" "$N")" = 1 ]

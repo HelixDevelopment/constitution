@@ -1,0 +1,23 @@
+ok   C1 full form returns the carrier file
+ok   C2 core form returns the full text, not the thin file
+ok   C3 missing row fails (rc 2)
+ok   C4 missing target fails (rc 2)
+ok   C5 dangling link fails (rc 2)
+ok   C6 core row with a full file fails
+ok   C7 full row with a different file fails
+ok   C8 unknown form fails
+ok   C9 no config: root file
+ok   C10 non-carrier passes through
+ok   C11 duplicate row fails
+ok   C12 path outside the root refused
+ok   C13 sourced function
+ok   C14 a row naming another carrier's full text is refused
+ok   C15 absolute symlink out of the root refused
+ok   C16 relative symlink escape refused
+ok   C17a --check on a good tree
+ok   C17b --check names a broken carrier (rc 2)
+ok   C17c --check with no declaration passes through
+ok   C17d carrier_forms_check function (rc 2)
+ok   C18 carriers/full without a declaration refused
+ok   C18b --check refuses it too
+RESULT: 22 passed, 0 failed

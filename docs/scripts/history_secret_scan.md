@@ -2,10 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T21:39:40Z |
+| Last modified | 2026-12-21T11:05:00Z (structural replacement note); 2026-12-20T20:00:00Z (revision 2: scanner cluster round 2, F2/F3/F6; PROVISIONAL, fake-scanner evidence only); 2026-12-04T21:39:40Z |
 | Status | active |
+
+> **Structural replacement (2026-12-21, PROVISIONAL):** this script is now a thin caller of `scripts/security/lib/scan_engine.py`; the description below of the old per-script internals (branch-list dump, fake-scanner legs, `$GITLEAKS_*` shims) is superseded where it differs. Behaviour changes D1/D3/D4/D14/D15, finding classes, exit codes and the scope-out list are in `docs/scripts/scan_engine.md`.
 
 ## Table of contents
 
@@ -36,7 +38,7 @@ other URL into `refs/fetched/r<n>/*`), plants needles in that same object store 
 and ref set as the real history, runs ONE `gitleaks git` pass over it, reads the needle results out of the same
 report, and writes a value-free TSV of the findings for human classification.
 
-Five needles, each proving one option is really applied:
+Seven needles, each proving one option is really applied:
 
 | Needle | Proves |
 | --- | --- |
@@ -45,6 +47,8 @@ Five needles, each proving one option is really applied:
 | `neg` — a plain text file | the scanner does not hallucinate findings |
 | `attr` — a token in a path the mirror's `info/attributes` marks `-diff` | `--text` is applied |
 | `tconv` — a token in a path whose diff driver has a textconv printing nothing | `--no-textconv` is applied |
+| `msgc` — a token in a commit message | commit messages are scanned (F3) |
+| `msgt` — a token in an annotated-tag message | tag messages are scanned (F3) |
 
 Any needle failing makes the run BLIND (exit 3), never a pass. Needle values are random per run and never printed.
 
@@ -90,6 +94,7 @@ $ bash history_secret_scan.sh --help | head -1
 | --- | --- |
 | `$OUT` | value-free TSV: rule, `file:line`, commit, entropy — for hand classification |
 | `$OUT.keys.tsv` | with `--keys-file`: variable NAMES and blob counts only (never values) |
+| `$OUT.noncommit.tsv` | refs that point straight at a blob or a tree (ref, object id, type — ids only); they are wrapped in synthetic commits so the scan reads them |
 | `$OUT.replace.tsv` | any `refs/replace/*` found in the mirror or a fetched remote (ref, object id, type — ids only) |
 | `$WORK/…` | the scanner's own console output (file paths, commits, rule ids), kept inside the scratch workspace |
 
@@ -104,7 +109,7 @@ $ bash history_secret_scan.sh --help | head -1
 | 4 | no scanner (`$GITLEAKS`/`PATH` absent) and not `--exact-only` |
 | 5 | missing prerequisite (`git`, `jq`, `python3`, `safe_rm.sh`) |
 | 6 | SCANNER-ERROR: exit not 0/1, report missing, unparseable, or inconsistent with the exit code |
-| 7 | git or internal error (including a `--exact-only` blob read that returns a missing/malformed reply) |
+| 7 | git or internal error (a ref colliding with the reserved `refs/fetched/noncommit/` or `refs/fetched/messages/` names; including a `--exact-only` blob read that returns a missing/malformed reply) |
 
 ## Edge cases — what a reader gets wrong
 
@@ -113,6 +118,17 @@ $ bash history_secret_scan.sh --help | head -1
 - **URLs carrying credentials are refused outright** (`https://user:pass@host/…`, `scheme://user@host`), and the URL
   is not printed when refused.
 - **A shallow remote makes the mirror shallow → BLIND (exit 3)**, not a partial pass: older history cannot be scanned.
+- **A replace ref (or any ref) that points at a blob or a tree is READ, not skipped (round 2, F2).** `git log --all`
+  walks commits only, so such an object used to be invisible. It is wrapped in a synthetic commit under
+  `refs/fetched/noncommit/*` before the scan. Replace refs are still listed and counted as findings.
+- **Commit and tag objects are scanned raw (F3, round 3).** Every commit object (all headers incl. author, `mergetag`, unknown
+  headers; message) and every annotated-tag object is read with `git cat-file --batch`, with object-count and empty-stderr
+  checks; a tag chain deeper than 1000 is BLIND (exit 3). Needles `msgc`, `msgt` and a header needle prove it. They are written as text files of a synthetic commit; real gitleaks
+  behaviour on messages is UNCONFIRMED, which is why the scripts scan them themselves and prove it with the `msgc` and
+  `msgt` needles.
+- **No ambient setting selects the rules or the output (F6).** Every `GITLEAKS_*` variable is removed and `--config`
+  is explicit; `GIT_DIFF_OPTS`, `GIT_EXTERNAL_DIFF` and `GIT_PAGER` are unset, and `--no-color --no-ext-diff` are
+  forced.
 - **`refs/replace/*` is a finding in its own right.** Replace refs can hide a secret blob behind a clean one, so the
   script exports `GIT_NO_REPLACE_OBJECTS=1` for every git call it makes (and for the scanner, which inherits the
   environment) and still LISTS every replace ref it finds, counting them as findings (exit 1).
@@ -138,7 +154,7 @@ output TSVs and the scanner log, then removes the mirror. It never writes to any
 Clear the caller's git env vars → export `GIT_NO_REPLACE_OBJECTS=1` → parse args and validate `SCRATCH`/URLs →
 `git clone --mirror` the first URL, `git fetch` the others into `refs/fetched/r<n>/*` → build the needle commits
 (blob → tree → commit, including a real two-parent merge) under `refs/fetched/needle/*` → one `gitleaks git
---redact --log-opts="--all -m --text --no-textconv"` pass → read the needles out of the report and fail BLIND when
+--redact --config <toml> --log-opts="--all -m --text --no-textconv --no-color --no-ext-diff"` pass → read the needles out of the report and fail BLIND when
 any is missing → strip needle findings and write `$OUT` → optional exact-match pass → list replace refs → cleanup.
 
 ## Related scripts

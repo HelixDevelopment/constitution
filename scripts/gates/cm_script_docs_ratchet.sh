@@ -268,7 +268,7 @@ cat > "$awk_prog" <<'AWK_EOF'
 function flush() { if (cur != "") printf "%s\t%d\t%d\n", cur, n, gen }
 FNR == 1 {
     flush()
-    cur = FILENAME; n = 0; seen = 0; done = 0; mode = ""; q = ""; gen = 0
+    cur = FILENAME; n = 0; seen = 0; done = 0; mode = ""; q = ""; gen = 0; sc = 0
     if ($0 ~ /^#!/) next
 }
 FNR <= 5 && ($0 ~ /Code generated .* DO NOT EDIT/ || $0 ~ /@generated/ || $0 ~ /THIS FILE IS GENERATED/) { gen = 1 }
@@ -295,6 +295,10 @@ done { next }
             next
         }
         if (line ~ /^#/) { mode = "sh"; seen = 1; n++; next }
+        # CON-653 git-env scrub: the generated one-line `for _ge_v in GIT_DIR ...; done` guard sits between the
+        # shebang and the header block of ~235 scripts; it is code, not documentation, but it must not end the
+        # header search (measured: without this skip 203 documented scripts read as having no header block).
+        if (!sc && line ~ /^for _ge_v in GIT_DIR /) { sc = 1; next }
         done = 1; next
     }
     if (mode == "py") { if (index(line, q) > 0) { done = 1; next } if (line != "") n++; next }

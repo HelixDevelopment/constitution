@@ -150,8 +150,10 @@ git -C "$FC" init -q -b main; git -C "$FC" add -A; git -C "$FC" -c user.email=t@
 rm -rf "${W:?}/hp"; mkproj "$W/hp"; HP="$W/hp"
 # consent (review 2026-11-03, F1): without AGENT_LABEL_DEFS_AUTOWIRE=apply the hook only
 # reports what it WOULD write (dry-run); `off` skips the step; `apply` writes.
-hookrun() { (cd "$HP" && env AGENT_LABEL_DEFS_AUTOWIRE="${AUTOWIRE-apply}" MT_HOST=fixturehost MT_CONFIG_DIR="$HP/config/multitrack" CONST_DIR="$FC" PROJECT_ROOT="$HP" bash "$FC/scripts/post_update_hook.sh" >"$W/hout" 2>"$W/herr"; echo $?); }
-hookrun_noenv() { (cd "$HP" && env -u AGENT_LABEL_DEFS_AUTOWIRE MT_HOST=fixturehost MT_CONFIG_DIR="$HP/config/multitrack" CONST_DIR="$FC" PROJECT_ROOT="$HP" bash "$FC/scripts/post_update_hook.sh" >"$W/hout" 2>"$W/herr"; echo $?); }
+# the fixture constitution carries no sweep engine; its absence is an error the hook reports (CON-671), so the sweep step is switched off here
+
+hookrun() { (cd "$HP" && env AGENT_LABEL_DEFS_AUTOWIRE="${AUTOWIRE-apply}" CONSTITUTION_RULES_SWEEP=off MT_HOST=fixturehost MT_CONFIG_DIR="$HP/config/multitrack" CONST_DIR="$FC" PROJECT_ROOT="$HP" bash "$FC/scripts/post_update_hook.sh" >"$W/hout" 2>"$W/herr"; echo $?); }
+hookrun_noenv() { (cd "$HP" && env -u AGENT_LABEL_DEFS_AUTOWIRE CONSTITUTION_RULES_SWEEP=off MT_HOST=fixturehost MT_CONFIG_DIR="$HP/config/multitrack" CONST_DIR="$FC" PROJECT_ROOT="$HP" bash "$FC/scripts/post_update_hook.sh" >"$W/hout" 2>"$W/herr"; echo $?); }
 check "I09j hook default (no consent) exit 0" 0 "$(hookrun_noenv)"
 [ ! -e "$HP/.claude" ] && ok "I09k hook default is dry-run: nothing written" || bad "I09k hook default is dry-run: nothing written" "$(ls -R "$HP/.claude" 2>/dev/null | head -3)"
 grep -qi 'dry-run' "$W/hout" "$W/herr" && grep -q 'AGENT_LABEL_DEFS_AUTOWIRE=apply' "$W/hout" "$W/herr" && ok "I09l dry-run is reported with the apply switch named" || bad "I09l dry-run is reported with the apply switch named"

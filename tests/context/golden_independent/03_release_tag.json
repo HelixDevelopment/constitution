@@ -1,0 +1,19 @@
+{
+ "id": 3,
+ "name": "release_tag",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "ready to cut the release tag for 2.3, what do we need to have done before?"
+ },
+ "required": [
+  "11.4.40",
+  "11.4.151",
+  "11.4.236"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

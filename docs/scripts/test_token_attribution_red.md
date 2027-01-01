@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2026-12-24T13:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -57,7 +57,7 @@ bash scripts/fastcycle/tests/test_token_attribution_red.sh
 | `1` | Any property failed — which, in the RED state, is the expected result. |
 | `2` | Setup failure: `mktemp -d` could not create the work dir. |
 
-The suite emits no `77` and no `4`. Its `SUMMARY` line also prints `derived_default_prefix=<…>` and
+The suite emits `77` (honest SKIP, `reason=topology_unsupported`) when `sqlite3` is not on `PATH` (triage B10; the whole file needs it as the producer-independent oracle, PARTs B, C, D, E, F and H), and no `4`. Its `SUMMARY` line also prints `derived_default_prefix=<…>` and
 `derived_default_prefix_blind=<…>` — the prefix derivation and whether it went BLIND this run are reported in
 the line a human re-reads, not only in an early banner.
 
@@ -96,3 +96,7 @@ one command is run, because other hooks on the same matcher make a broader asser
 - `test_token_stability_red.sh` — the double-run ±10 % stability suite for the same measurement pipeline.
 - `test_shipped_workable_items_us3_red.sh` — the other suite that pins a shipped-artifact (not source)
   behaviour of the workable-items tooling.
+
+## Revision note (2026-12-23)
+
+The G1 and G2 mutation anchors were re-anchored to the current text of `transcript_ingest.py` (its `.format` and f-string forms). The G1 mutant now lives in a scratch tree five directories deep, because the module reads `Path(__file__).resolve().parents[4]` at import; a flat copy used to die with `IndexError` before reaching the mutated line, and the old "non-zero exit" needle counted that as the crash it was meant to prove.

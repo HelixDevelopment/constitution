@@ -278,10 +278,10 @@ mut_allows MR19_1_dir_symlink_check_removed \
                         dfull = os.path.join(dirpath, d)
                         if os.path.islink(dfull):
                             drel = os.path.relpath(dfull, admin).replace(os.sep, "/")
-                            problems.append("%s: unexpected symlinked admin entry (refused; a symlinked "
+                            problems.append(f"{drel}: unexpected symlinked admin entry (refused; a symlinked "
                                             "subdirectory under logs/ or refs/ is never descended into by "
                                             "this walk, so a commit anchored only through it would be "
-                                            "silently missed)" % drel)' \
+                                            "silently missed)")' \
 '                    for d in sorted(dirs):
                         pass' \
   "$S1/main" worktree wt retire "$S1/wt.patch"
@@ -339,8 +339,8 @@ fi
 # never goes through) so a true hang cannot wedge this test suite itself.
 m=$(mk_mutant MR19_2_nonregular_check_removed \
 '                        if not stat.S_ISREG(lst.st_mode):
-                            problems.append("%s: unexpected non-regular admin entry (refused; e.g. a FIFO "
-                                            "could block indefinitely outside any git timeout)" % rel)
+                            problems.append(f"{rel}: unexpected non-regular admin entry (refused; e.g. a FIFO "
+                                            "could block indefinitely outside any git timeout)")
                             continue
 ' \
 '')

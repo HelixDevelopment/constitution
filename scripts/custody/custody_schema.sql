@@ -171,6 +171,10 @@ CREATE TABLE IF NOT EXISTS verdicts (
     written_by             TEXT NOT NULL DEFAULT 'harness'
                            CHECK (written_by = 'harness'),
     at                     TEXT NOT NULL DEFAULT (datetime('now')),
+    -- sha256 of the evidence file at record time (nullable: rows recorded before
+    -- the column existed carry NULL). The live store gained this column by ALTER;
+    -- the recorder inserts it and the sweep reads it, so a fresh store MUST have it.
+    evidence_sha256        TEXT,
 
     -- polarity/exit-code agreement, as a row-level constraint
     CHECK ((polarity = 'RED' AND exit_code <> 0)

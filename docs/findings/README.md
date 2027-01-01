@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 18
-**Last modified:** 2026-12-20T22:50:00Z
+**Revision:** 29
+**Last modified:** 2026-12-29T17:48:30Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,16 +9,26 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**37 documents.** (Counted 2026-12-20 on the merge of `main` 95d3cd4c into `task/triage-g6-ledger-v2`: 38 `.md`
-files minus this index; each is linked below.)
+**50 documents.** (Counted 2026-12-29 on `task/v74-docs-sync2`: 51 `.md` files under `docs/findings/` minus this index, including the unfiled follow-up register; the older per-branch counts quoted after this one are history, not the current figure.) (2026-12-21, `task/con537-s1`: +2 CON-537 documents on the merge of `main` 497dc7bd.) (2026-12-21, `task/v74-scanner-cluster`: +1 for the scanner structural owed-items note.) (2026-12-21, `task/v74-cycle-time`: +1 for the parked base-sweep cache note.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
 
 | Document | What it holds |
 | --- | --- |
+| [Unfiled follow-up register — CON-PENDING placeholders (2026-12-29)](unfiled_followup_register_2026-12-29.md) | Generated list of every CON-PENDING placeholder the docs name and the documents that cite it; whether a real id was minted is UNCONFIRMED per row. |
+| [CON-537 sync-engine forward fix](con537_sync_engine_forward_fix_2026-12-18.md) | Review findings, fixes and owed items of the failed-write work-tree compare. |
+| [CON-537 settle-decision inventory](con537_settle_decision_inventory.md) | Every member of the "is this path provably not the write's" decision, with its test and breaking mutant. |
+| [Base-sweep verdict cache — parked (CON-PENDING-CYCLE-TIME-CACHE)](cycle_time_cache_parked_2026-12-21.md) | Review findings F2/F3/F4/F5/F9/F10 that a safe redo of the base-sweep cache must satisfy; the code is in commit 67aa66cd. |
+| [Two heavy mutation tests red on base (CON-PENDING-CYCLE-TIME-REDBASE)](covenant_suite_mutation_tests_red_on_base_2026-12-21.md) | Measured red on base d15431ca, also in the ambient env; placeholder, not fixed in the cycle-time PR. |
+| [Git-env class (CON-402) — owed follow-ups from review round 2 (2026-12-21)](git_env_class_review_followups_2026-12-21.md) | Placeholders CON-PENDING-GIT-ENV-SOURCED-DATA, -R2-4, -R2-5, -TS-FORM, -CENSUS-SEAM and B4 TMPDIR fragility; the R2-5 landing condition (full host_limits mutation rc UNCONFIRMED). |
+| [Main-spotted-fixes — owed follow-ups from review round 3 (2026-12-21)](mainfix_review_followups_2026-12-21.md) | Placeholders CON-PENDING-MAINFIX-R3-1, -R3-2 and -R3-6: the DAA-A7 mutation pair, the stale-leftover and produce-fingerprint mutants, the interrupted-TG3 cleanup. |
+| [README badge row — owed follow-ups from review round 1 (2026-12-21)](readme_badges_followups_2026-12-21.md) | Placeholders for the Version-badge regex, count-drift design, stale root twins, the gate-counter fix (N2), the Twins content-identity gap (N3) and missing open-defects/readiness badges. |
 | [`cm_agent_type_label.sh` hangs on a pipe read, blocking its own mutation test](agent_type_label_gate_hang.md) | The gate blocks on an orphaned pipe read: not slow, CANNOT finish. |
 | [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |
 | [Header and manifest gates: follow-ups and open items (2026-12-18)](header_manifest_gates_followups_2026-12-18.md) | CON-678 link, the `doc_revision_bump.sh` trailing-text defect, owed load failures and review observations O1 to O5. |
+| [CON-446/516/517 round 2: follow-ups (2026-12-20)](con446_516_517_round2_followups_2026-12-20.md) | CON-PENDING-README-BADGE-DRIFT (main badge check red) and the stated limits of the trusted-runner check. |
+| [CON-446/516/517 round 3: follow-ups and open items (2026-12-20)](con446_516_517_round3_followups_2026-12-20.md) | Round 3 follow-ups and open items of the CON-446/516/517 landing-check work. |
+| [CON-446/516/517 structural landing-check judge (2026-12-21)](con446_516_517_structural_2026-12-21.md) | Structural landing-check judge: findings, break-glass and post-landing steps. |
 | [Generated-artefact churn — causal chains and the single-writer gate](generated_artifacts_churn_2026-12-08.md) | Which of the audit's "generated" files really have a writer, the export-twin churn the audit missed, and the decidable gate that enforces cause-in-the-same-commit. |
 | [GitVerse HTTP 415 — root cause, measured 13 ways](gitverse_415_root_cause.md) | The measured root cause of the GitVerse HTTP 415 response, established by 13 independent probes. |
 | [HelixQA incorporation gap — 6 of 8 `replace` targets missing, and no QA bank runs](helixqa_gap.md) | The `HelixQA` test type (§11.4.27(B)) as incorporated at `submodules/helixqa`: the incorporation gap and the absent bank runs. |
@@ -27,6 +37,7 @@ files minus this index; each is linked below.)
 | [`release_all.sh --record-retest-evidence` — owed items not yet filed (UNFILED - owed), 2026-12-15](s1_retest_evidence_unfiled_2026-12-15.md) | Two pre-existing record-mode defects from the CON-2022 review round 4 (a failing `git status` read as clean; the log path written into the JSON unescaped) and one index gap, each with no tracker row, held here until the id allocator lands on `main`. |
 | [Phantom clause citations — 6 measured, not 17, not 0](phantom_clause_citations_2026-12-03.md) | The measured count of clause citations that resolve to no defined clause: 6, with the measurement that establishes it. |
 | [Phantom clause citations — per-citation analysis and mechanical repair plan](phantom_clause_citations_analysis.md) | Per-citation analysis of the six phantom citations measured on 2026-12-03, with the mechanical repair plan. |
+| [CON-654 oracle annotation — review round 1 follow-ups (UNFILED - owed), 2026-12-21](con654_oracle_review_followups_2026-12-21.md) | Seven minor-class review findings (F1-F7) and five author proposals of the CON-654 oracle-annotation change, each with a `CON-PENDING-CON654-*` placeholder and no tracker row. |
 | [Release-tag readers — owed items not yet filed (UNFILED - owed), 2026-12-15](release_tag_readers_unfiled_2026-12-15.md) | Owed work from rounds 4 and 5 of the `-pre-N` grammar item: four round-4 items, two tag readers the round-4 inventory missed, the twelve round-5 findings, three surviving reviewer mutants, an id collision, two stale tracker rows and a gap in this index, plus the placeholders for the two operator decisions and the canon amendment, each with no tracker row, held here until the id allocator lands on `main`. |
 | [Dynamic host limits, review r2 — owed items not yet filed (UNFILED - owed), 2026-12-15](dynamic_limits_r2_unfiled_2026-12-15.md) | Three owed items found while fixing review r2 of `vehicle/dynamic-limits`: an unimplemented documented override, cgroup v1 not read, and one preflight branch no fixture can reach. |
 | [v74 wrap-up — owed items not yet filed (UNFILED - owed), 2026-12-09](v74_wrapup_unfiled_items_2026-12-09.md) | Twelve owed items with no tracker row, held here until the id allocator lands on `main`; deduplicated against the main DB. |
@@ -51,6 +62,7 @@ files minus this index; each is linked below.)
 | [TUI glitchiness — measured cause and the only real fix](tui_glitch_root_cause_measured.md) | The measured cause of the glitchy TUI when active-agent counts change, and the only real fix. |
 | [Warning triage — every warning emitted this cycle, classified](warning-triage.md) | Every warning emitted during the cycle, each classified (real and misdirecting, real and informational, cosmetic, false, or pre-existing advisory). |
 | [Scratch-root library: decision inventory](scratch_root_decision_inventory_2026-12-18.md) | The decisions, mutant count and mutation-run evidence behind `scratch_root.sh` / `scratch_root.py` and the signal-guarded mutation runner. |
+| [Scanner structural replacement — owed items not yet filed (UNFILED - owed), 2026-12-21](scanner_structural_owed_2026-12-21.md) | Acceptance-run triage (1558 findings, no bulk allow list) and the owed needles, fixtures, reasons, mutants and custody items. |
 
 
 ## Machine-readable companions

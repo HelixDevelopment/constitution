@@ -48,12 +48,12 @@ if ! grep -q '// MUTATION' "$TARGET"; then
 	exit 1
 fi
 
-echo "[meta]   asserting the suite now FAILs"
+echo "[meta]   asserting the suite now goes RED"
 if go test ./internal/store/ ./test/ >/dev/null 2>&1; then
 	echo "FAIL: tests still PASSED with a broken mark-done handler — BLUFF GATE"
 	exit 1
 fi
-echo "[meta]   suite correctly FAILed on the broken handler"
+echo "[meta]   suite correctly went RED on the broken handler"
 
 echo "[meta] 3/3 restore + re-verify GREEN"
 cleanup

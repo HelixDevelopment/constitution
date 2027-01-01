@@ -49,6 +49,12 @@ case "$_self" in */*) _dir=${_self%/*} ;; *) _dir=. ;; esac
 _dir=$(cd "$_dir" 2>/dev/null && pwd)
 [ -n "$_dir" ] || { echo "FATAL: cannot resolve self dir" >&2; exit 2; }
 
+# Operator decision D20 (2026-12-03): the orchestrator drops claude1..claude5 from EVERY roster source (an injected
+# MT_ALIAS_ROSTER included) unless MT_ALLOW_NATIVE_CLAUDE_ALIASES is exactly "1". This test is hermetic: it injects a
+# synthetic roster into an isolated MT_ALIAS_DIR and never launches or touches a real alias, so it sets the opt-in for ITS
+# OWN orchestrator runs only. Without it every scenario silently runs against a providers-only roster and the native-first
+# claims below are judged on a roster that has no native in it (observed: 'deepseek' picked, fallback target empty).
+export MT_ALLOW_NATIVE_CLAUDE_ALIASES=1
 ORCH="$_dir/multitrack_alias_orchestrator.sh"
 [ -r "$ORCH" ] || { echo "FATAL: orchestrator not found at $ORCH" >&2; exit 2; }
 

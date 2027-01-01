@@ -1,0 +1,19 @@
+{
+ "id": 19,
+ "name": "repro_crash",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "users report a crash on startup. before fixing anything reproduce it"
+ },
+ "required": [
+  "11.4.292",
+  "11.4.102",
+  "11.4.115"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

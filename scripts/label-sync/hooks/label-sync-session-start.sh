@@ -31,6 +31,9 @@ main() {
   LS_EVENT=SessionStart
   ls_init || return 0
   ls_read_payload || return 0
+  # Drop the delta record FIRST: a SessionStart (start, resume, compaction) that
+  # fails below must leave the next prompt emitting, never silent on a stale record.
+  ls_valid_id "${LS_SID:-}" && rm -f -- "${LS_HOOKSTATE:?}/lastctx/$LS_SID" 2>/dev/null
   ls_have_bin || return 0
   LS_PAYLOAD_MODEL="$LS_TOMODEL"            # SessionStart's own `model` (string only)
   # a SessionStart carrying its own model is fresher than any earlier switch record
@@ -42,6 +45,7 @@ main() {
   # derived from this process; otherwise the session follows the active alias.
   local how="follows the operator's active alias: no alias could be derived for this process"
   [ -n "${LS_SESSION_PINNED:-}" ] && how="pinned to the alias this session runs under"
+  ls_ctx_record "$lbl"   # start/compaction emits in full; prompts then emit only changes
   ls_emit_context SessionStart "[label-sync] work-stream label of this session: $lbl ($how)"
 }
 ls_hook_run main

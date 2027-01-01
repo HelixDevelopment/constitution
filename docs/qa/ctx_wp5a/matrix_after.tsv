@@ -1,0 +1,39 @@
+after-r1	full	cm_canonical_mirror_body_lockstep	0	PASS CM-CANONICAL-MIRROR-BODY-LOCKSTEP — every one of the 2 declared row(s) satisfies its declared form; bodie
+after-r1	full	cm_gemini_md_lockstep	0	✅ CM-GEMINI-MD-LOCKSTEP: PASS — GEMINI.md is in lockstep with every mirror (same anchors, no depth lag)
+after-r1	full	cm_anchor_block_integrity	0	✅ CM-ANCHOR-BLOCK-INTEGRITY: PASS — every declared governance carrier defines each anchor at most once, needle
+after-r1	full	cm_repro_first_anchor_wired	0	CM-REPRO-FIRST-ANCHOR-WIRED: PASS — 174/174 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/full)
+after-r1	full	cm_state_fields_anchor_wired	0	CM-STATE-FIELDS-ANCHOR-WIRED: PASS — 242/242 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/full)
+after-r1	full	cm_provisional_done_anchor_wired	0	CM-PROVISIONAL-DONE-ANCHOR-WIRED: PASS — 117/117 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/full)
+after-r1	full	cm_scope_and_image_noworse_anchor_wired	0	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED: PASS — 171/171 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/fu
+after-r1	full	cm_pr_delivery_anchor_wired	0	CM-PR-DELIVERY-ANCHOR-WIRED: PASS — 307/307 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/full)
+after-r1	full	cm_release_gate_anchor_wired	0	CM-RELEASE-GATE-ANCHOR-WIRED: PASS — 273/273 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/full)
+after-r1	full	cm_geo_substitute_anchor_wired	0	CM-GEO-SUBSTITUTE-ANCHOR-WIRED: PASS — 137/137 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/full)
+after-r1	full	cm_github_issues_source_anchor_wired	0	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED: PASS — 161/161 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/full)
+after-r1	full	cm_covenant_114_230_propagation	0	✅ CM-COVENANT-114-230-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.230 blo
+after-r1	full	cm_covenant_114_286_propagation	0	✅ CM-COVENANT-114-286-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.286 blo
+after-r1	thin	cm_canonical_mirror_body_lockstep	0	PASS CM-CANONICAL-MIRROR-BODY-LOCKSTEP — every one of the 2 declared row(s) satisfies its declared form; bodie
+after-r1	thin	cm_gemini_md_lockstep	0	✅ CM-GEMINI-MD-LOCKSTEP: PASS — GEMINI.md is in lockstep with every mirror (same anchors, no depth lag)
+after-r1	thin	cm_anchor_block_integrity	0	✅ CM-ANCHOR-BLOCK-INTEGRITY: PASS — every declared governance carrier defines each anchor at most once, needle
+after-r1	thin	cm_repro_first_anchor_wired	0	CM-REPRO-FIRST-ANCHOR-WIRED: PASS — 174/174 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/thin)
+after-r1	thin	cm_state_fields_anchor_wired	0	CM-STATE-FIELDS-ANCHOR-WIRED: PASS — 242/242 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/thin)
+after-r1	thin	cm_provisional_done_anchor_wired	0	CM-PROVISIONAL-DONE-ANCHOR-WIRED: PASS — 117/117 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/thin)
+after-r1	thin	cm_scope_and_image_noworse_anchor_wired	0	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED: PASS — 171/171 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/th
+after-r1	thin	cm_pr_delivery_anchor_wired	0	CM-PR-DELIVERY-ANCHOR-WIRED: PASS — 307/307 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/thin)
+after-r1	thin	cm_release_gate_anchor_wired	0	CM-RELEASE-GATE-ANCHOR-WIRED: PASS — 273/273 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/thin)
+after-r1	thin	cm_geo_substitute_anchor_wired	0	CM-GEO-SUBSTITUTE-ANCHOR-WIRED: PASS — 137/137 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/thin)
+after-r1	thin	cm_github_issues_source_anchor_wired	0	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED: PASS — 161/161 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/thin)
+after-r1	thin	cm_covenant_114_230_propagation	0	✅ CM-COVENANT-114-230-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.230 blo
+after-r1	thin	cm_covenant_114_286_propagation	0	✅ CM-COVENANT-114-286-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.286 blo
+after-r1	mixed	cm_canonical_mirror_body_lockstep	0	PASS CM-CANONICAL-MIRROR-BODY-LOCKSTEP — every one of the 2 declared row(s) satisfies its declared form; bodie
+after-r1	mixed	cm_gemini_md_lockstep	0	✅ CM-GEMINI-MD-LOCKSTEP: PASS — GEMINI.md is in lockstep with every mirror (same anchors, no depth lag)
+after-r1	mixed	cm_anchor_block_integrity	0	✅ CM-ANCHOR-BLOCK-INTEGRITY: PASS — every declared governance carrier defines each anchor at most once, needle
+after-r1	mixed	cm_repro_first_anchor_wired	0	CM-REPRO-FIRST-ANCHOR-WIRED: PASS — 174/174 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/mixed)
+after-r1	mixed	cm_state_fields_anchor_wired	0	CM-STATE-FIELDS-ANCHOR-WIRED: PASS — 242/242 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/mixed)
+after-r1	mixed	cm_provisional_done_anchor_wired	0	CM-PROVISIONAL-DONE-ANCHOR-WIRED: PASS — 117/117 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/mixed)
+after-r1	mixed	cm_scope_and_image_noworse_anchor_wired	0	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED: PASS — 171/171 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/mi
+after-r1	mixed	cm_pr_delivery_anchor_wired	0	CM-PR-DELIVERY-ANCHOR-WIRED: PASS — 307/307 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/mixed)
+after-r1	mixed	cm_release_gate_anchor_wired	0	CM-RELEASE-GATE-ANCHOR-WIRED: PASS — 273/273 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/mixed)
+after-r1	mixed	cm_geo_substitute_anchor_wired	0	CM-GEO-SUBSTITUTE-ANCHOR-WIRED: PASS — 137/137 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/mixed)
+after-r1	mixed	cm_github_issues_source_anchor_wired	0	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED: PASS — 161/161 checks (root: /mnt/DATA7TB/claude-tmp/thinmx.be3qxw/mixed
+after-r1	mixed	cm_covenant_114_230_propagation	0	✅ CM-COVENANT-114-230-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.230 blo
+after-r1	mixed	cm_covenant_114_286_propagation	0	✅ CM-COVENANT-114-286-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.286 blo

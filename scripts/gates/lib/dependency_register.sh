@@ -44,7 +44,10 @@
 # ── Usage ───────────────────────────────────────────────────────────────────
 #   dependency_register.sh validate <register.jsonl>
 #   dependency_register.sh resolve  <name> <description> <candidates.tsv>
-#   dependency_register.sh adopt    <register.jsonl> <name> <gaps.tsv> <sweep_result>
+#   dependency_register.sh adopt    <register.jsonl> <name> <gaps.tsv> <sweep_result> [<current-fingerprint>]
+#     With <current-fingerprint> the result must carry BOTH a `sweep-verdict` row and a `tree-fingerprint`
+#     row equal to it: a stale, forged or fingerprint-less result is refused (round mainfix; the adoption
+#     gate always passes it). Without it only the existence and the verdict are decided (fixture use).
 #   dependency_register.sh --selftest
 #
 #   register line (E6):
@@ -212,8 +215,8 @@ dr_resolve() {  # <name> <description> <candidates.tsv>
         "$NAME" "$DESC" "$cand_desc"
     return 0
 }
-dr_adopt() {  # <register> <name> <gaps.tsv> <sweep_result>
-    REG=${1:?}; NAME=${2:?}; GAPS=${3:?}; SWEEP=${4:-}
+dr_adopt() {  # <register> <name> <gaps.tsv> <sweep_result> [<current-fingerprint>]
+    REG=${1:?}; NAME=${2:?}; GAPS=${3:?}; SWEEP=${4:-}; FPWANT=${5:-}
     if [ ! -r "$REG" ]; then
         printf 'REFUSE store_UNREADABLE(%s)\n' "$REG" >&2
         return 2
@@ -242,6 +245,30 @@ dr_adopt() {  # <register> <name> <gaps.tsv> <sweep_result>
             "$NAME" "$_sv" "$SWEEP" >&2
         return 1
     fi                                                                           # ADOPT-SWEEP-VERDICT
+
+    # ---- FR-021, third part: the result is for THIS tree (round mainfix) ----
+    # When the caller states the current tree fingerprint the result must carry a
+    # verdict row AND a fingerprint row equal to it. A hand-written ALLOW with
+    # another fingerprint, or one with no fingerprint at all, is a forged or
+    # stale result and is refused; absence of a row is never read as a match.
+    if [ -n "$FPWANT" ]; then                                                    # ADOPT-SWEEP-FINGERPRINT
+        if [ -z "$_sv" ]; then
+            printf 'REFUSE %s — the wiring sweep result at %s carries no `sweep-verdict` row, so it cannot be shown to have ALLOWed anything (a fingerprint was demanded; FR-021, §11.4.201(6)).\n' \
+                "$NAME" "$SWEEP" >&2
+            return 1
+        fi
+        _fg=$(awk -F'\t' '$1=="tree-fingerprint"{print $2; exit}' "$SWEEP" 2>/dev/null)
+        if [ -z "$_fg" ]; then
+            printf 'REFUSE %s — the wiring sweep result at %s carries no `tree-fingerprint` row, so it cannot be tied to the current tree (a fingerprint was demanded; FR-021).\n' \
+                "$NAME" "$SWEEP" >&2
+            return 1
+        fi
+        if [ "$_fg" != "$FPWANT" ]; then
+            printf 'REFUSE %s — the wiring sweep result at %s was computed against a DIFFERENT tree state (recorded=%s current=%s): stale or forged. A result for another state is not a result for this one (FR-021).\n' \
+                "$NAME" "$SWEEP" "$_fg" "$FPWANT" >&2
+            return 1
+        fi
+    fi                                                                           # ADOPT-SWEEP-FINGERPRINT
 
     row=$(grep -F "\"name\":\"${NAME}\"" -- "$REG" 2>/dev/null | head -n 1)
     if [ -z "$row" ]; then

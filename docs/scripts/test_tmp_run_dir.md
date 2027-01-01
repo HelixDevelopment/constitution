@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T00:00:00Z |
+| Last modified | 2027-01-01T09:59:00Z |
 | Status | active |
 
 ## Table of contents
@@ -99,8 +99,9 @@ variables.
 
 `PASS <name>` / `FAIL <name>` per assertion, then
 `RESULT: test_tmp_run_dir pass=<n> fail=<n>`. Mutation failures read
-`PASS mutation <name> is caught: <n> assertion(s) fail` — the wording is inverted on purpose, because
-for a mutation "the suite fails" is the success condition.
+`PASS mutation <name> is caught: the mutated copy tripped <n> assertion(s) (want >= <k>)` — for a
+mutation "the suite fails" is the success condition, and the line avoids the word fail so the full-suite
+judge (`scripts/full_suite/run_full_suite.py`) does not read it as a failing counter.
 
 ## Sharp edges — these look like bugs and are not
 

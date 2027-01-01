@@ -1,0 +1,8 @@
+✅ PASS  C0 control needle: good tree resolves, three bad trees are refused
+✅ PASS  C1 one row per carrier, no extras
+✅ PASS  C2 CLAUDE.md form=full full text at CLAUDE.md
+✅ PASS  C2 AGENTS.md form=full full text at AGENTS.md
+✅ PASS  C2 GEMINI.md form=full full text at GEMINI.md
+✅ PASS  C2 QWEN.md form=full full text at QWEN.md
+✅ PASS  C4 lockstep: 4 of 4 carriers are full (all or none)
+✅ CM-THIN-CARRIER-DELIVERY: PASS

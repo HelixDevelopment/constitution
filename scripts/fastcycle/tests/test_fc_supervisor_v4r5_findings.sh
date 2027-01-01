@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# fastcycle-timeout-s: 600
+# (measured serial 194 s at load ~20; the 240 s default times out at retest load 25-35. 600 s = ~3x, operator-tunable, not a data-derived bound)
 # =============================================================================
 # test_fc_supervisor_v4r5_findings.sh -- permanent regression guard for the
 # independent line-by-line review of committed b61583e (T048 V4, round 5:
@@ -647,7 +649,7 @@ if want("F2WORKER"):
 if want("F3"):
     d = os.path.join(WORK, "f3"); os.makedirs(os.path.join(d, "tmp"))
     src = open(SUP).read()
-    mut = src.replace('"/proc/%d/task/%s/children"', '"/proc/%d/task/%s/children_absent_v5"')
+    mut = src.replace('/task/{tid}/children"', '/task/{tid}/children_absent_v5"')
     blindcopy = os.path.join(d, "fc_supervisor_nochildren.py")
     open(blindcopy, "w").write(mut)
     swapped = mut != src

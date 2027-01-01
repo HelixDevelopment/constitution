@@ -66,7 +66,9 @@ def table_blocks(lines):
     for lineno, line in enumerate(lines, 1):
         s = line.strip()
         if s.startswith('|'):
-            block.append((lineno, [c.strip() for c in s.strip('|').split('|')]))
+            # split on UNESCAPED pipes only: the generators write a literal | inside a
+            # cell as \| (e.g. a Title quoting a table separator), which is NOT a cell edge.
+            block.append((lineno, [c.strip().replace('\\|', '|') for c in re.split(r'(?<!\\)\|', s.strip('|'))]))
             continue
         if block:
             yield block

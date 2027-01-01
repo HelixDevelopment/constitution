@@ -114,7 +114,7 @@ if t_want G10; then
     tree g10
     mkdir -p "$W/scripts/tests"
     cp "$REAL_SCRIPTS/codegraph/tests/test_mcpro1_shape.sh" "$W/scripts/tests/mcpro1.sh"
-    want=$(grep -n 'codegraph-guard: allow red-test of the built runner' "$W/scripts/tests/mcpro1.sh" | cut -d: -f1)
+    want=$(grep -n 'codegraph-guard: allow S5 invokes the built read-only runner' "$W/scripts/tests/mcpro1.sh" | cut -d: -f1)
     guard; r1=$RC
     sed -i 's/[[:space:]]*# codegraph-guard: allow.*$//' "$W/scripts/tests/mcpro1.sh"
     guard; r2=$RC

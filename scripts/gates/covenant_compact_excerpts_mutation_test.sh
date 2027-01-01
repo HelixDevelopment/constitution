@@ -70,6 +70,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 XPACK="$HERE/covenant_compact_excerpt_anchors.tsv"
 XAWK="$HERE/lib/compact_excerpts.awk"
+. "$HERE/lib/carrier_body.sh"   # carrier_body (context-efficiency WP5b): sandboxes get the FULL carrier text
 for f in "$REPO/Constitution.md" "$REPO/CLAUDE.md" "$REPO/AGENTS.md" "$REPO/GEMINI.md" "$REPO/QWEN.md" \
          "$HERE/lib/covenant_propagation_engine.sh" "$HERE/lib/pointer_carrier.sh" "$REPO/scripts/lib/gate_env_override.sh" \
          "$HERE/covenant_propagation_anchors.tsv" "$HERE/covenant_clause_assertions.tsv" "$HERE/covenant_reviewed_digests.tsv" \
@@ -90,8 +91,9 @@ SUM_BEFORE="$(tracked_sum)"
 build() { # $1 sandbox dir -> fresh copy, clause rows of 11.4.305 removed
     local sb="${1:?}"
     mkdir -p "$sb/scripts/gates/lib" "$sb/scripts/lib"
-    cp "$REPO/Constitution.md" "$REPO/CLAUDE.md" "$REPO/AGENTS.md" "$REPO/GEMINI.md" "$REPO/QWEN.md" "$sb/"
-    cp "$HERE/lib/covenant_propagation_engine.sh" "$HERE/lib/pointer_carrier.sh" "$XAWK" "$sb/scripts/gates/lib/"
+    cp "$REPO/Constitution.md" "$sb/"
+    for _c in CLAUDE.md AGENTS.md GEMINI.md QWEN.md; do cp -L "$(carrier_body "$REPO" "$_c")" "$sb/$_c"; done   # FULL text, thin or not (WP5b)
+    cp "$HERE/lib/covenant_propagation_engine.sh" "$HERE/lib/pointer_carrier.sh" "$XAWK" "$HERE/lib/carrier_body.sh" "$sb/scripts/gates/lib/"
     cp "$REPO/scripts/lib/gate_env_override.sh" "$sb/scripts/lib/"
     cp "$HERE/covenant_propagation_anchors.tsv" "$HERE/covenant_reviewed_digests.tsv" "$HERE/cm_covenant_114_305_propagation.sh" \
        "$HERE/cm_covenant_114_304_propagation.sh" "$HERE/print_compact_excerpts.sh" "$XPACK" "$sb/scripts/gates/"
@@ -105,6 +107,17 @@ run_raw() { # $1 sandbox  [$2 slug]  [$3 root]
 }
 rerecord() { # $1 sandbox — re-record the 11.4.305 digests from the gate's own computed values (digest step neutral)
     local sb="$1" pack="$1/scripts/gates/covenant_reviewed_digests.tsv"
+    # the real rows are independent-review rows bound to a tracked review file whose GO lines name the REAL digests; a
+    # sandbox that edits the text and re-records the digest cannot satisfy that binding, so its rows become producer-recorded
+    python3 -I - "$pack" <<'PY2' || true
+import sys
+L = open(sys.argv[1], encoding="utf-8").read().split("\n")
+for i, l in enumerate(L):
+    a = l.split("\t")
+    if len(a) == 5 and a[0] == "11.4.305" and a[4].startswith("independent-review:"):
+        a[4] = "producer: mutation sandbox"; L[i] = "\t".join(a)
+open(sys.argv[1], "w", encoding="utf-8").write("\n".join(L))
+PY2
     run_raw "$sb"
     printf '%s' "$OUT" > "$sb/gate_out.txt"
     python3 -I - "$pack" "$sb/gate_out.txt" <<'PY' || true

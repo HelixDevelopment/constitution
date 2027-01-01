@@ -219,6 +219,13 @@ printf '%s' "$BADEXC" > "$OW/submodules/mine/m.py"; printf '%s' "$BADEXC" > "$OW
 expect_rc "dcfc own-org violation flagged" 1 "$DCFC" --root "$OW" --quiet
 expect_out "…dcfc names submodules/mine/m.py" 'submodules/mine/m\.py'
 expect_out "…dcfc names submodules/gm_only/g.py" 'submodules/gm_only/g\.py'
+# kills m25 (reader marks an explicit `third_party: false` as true): the entry is a RECORDED gitlink, so only a reader that
+# turns the false into a mark can prune it. gitify records marks with the REAL reader, hence the explicit update-index.
+mkdir -p "$OW/submodules/mine2"; printf '%s' "$BADTEST" > "$OW/submodules/mine2/test_m2.py"
+printf '  - name: mine2\n    ssh_url: git@example.invalid:x/mine2.git\n    ref: b\n    why: "x"\n    layout: grouped\n    third_party: false\n' >> "$OW/helix-deps.yaml"
+gitify "$OW"; env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null git -C "$OW" update-index --add --cacheinfo "160000,0123456789abcdef0123456789abcdef01234567,submodules/mine2" 2>/dev/null
+expect_rc "explicit third_party:false own-org gitlink scanned (golden-FALSE of the prune)" 1 "$ORACLE" --root "$OW" --quiet
+expect_out "…explicit third_party:false entry file reported" 'submodules/mine2/test_m2\.py'
 # lib unit: exact prune list
 . "$GD/../lib/third_party_prune.sh"
 eval "_real_$(declare -f cm_third_party_prune_paths)"
@@ -230,6 +237,9 @@ PL2="$(cm_third_party_prune_paths "$OW" | LC_ALL=C sort | tr '\n' ' ')"
 # round 4: explicit `third_party: false` stays scanned; a trailing-slash path is normalised (reader + lib unit)
 TF="$TMP/tfalse"; mkdir -p "$TF"
 printf 'schema_version: 1\ndeps:\n  - name: mine\n    path: own/dir\n    third_party: false\n  - name: slashy\n    path: ext/baz/\n    third_party: true\n' > "$TF/helix-deps.yaml"
+# lib unit with own/dir recorded as a gitlink explicitly: an explicit `third_party: false` must stay scanned even when recorded
+# (m25 itself is killed by the end-to-end fixture above: this unit sources the real reader through gitify)
+gitify "$TF"; env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null git -C "$TF" update-index --add --cacheinfo "160000,0123456789abcdef0123456789abcdef01234567,own/dir" 2>/dev/null
 TFL="$(cm_third_party_prune_paths "$TF" | LC_ALL=C sort | tr '\n' ' ')"
 [ "$TFL" = "ext/baz site-packages third_party " ] && ok "lib unit: explicit third_party:false not pruned; trailing slash normalised" || bad "lib unit false/slash list: '$TFL'"
 # nested: own-org submodule's OWN manifest marks third_party (operator decision 2026-11-01)
@@ -336,6 +346,13 @@ printf 'schema_version: 1\ndeps: []\n' > "$L/helix-deps.yaml"
 ln -s "$TMP/lnk_out/helix-deps.yaml" "$L/submodules/real/helix-deps.yaml"
 LL="$(cm_third_party_prune_paths "$L" | LC_ALL=C sort | tr '\n' ' ')"
 [ "$LL" = "site-packages third_party " ] && ok "F1 symlinked submodule dir and symlinked manifest are never followed" || bad "F1 symlink guard: '$LL'"
+# kills m29 (symlink guard on the pruned path): a manifest-marked, RECORDED gitlink whose worktree path is a symlink must
+# not be emitted as a prune (the symlink would let a prune hide a tree outside the submodule)
+SY="$TMP/symgl"; mkdir -p "$SY/ext"
+printf 'schema_version: 1\ndeps:\n  - name: symdep\n    path: ext/sym\n    third_party: true\n' > "$SY/helix-deps.yaml"
+ln -s "$TMP/lnk_out" "$SY/ext/sym"
+SYL="$(cm_third_party_prune_paths "$SY" | LC_ALL=C sort | tr '\n' ' ')"
+[ "$SYL" = "site-packages third_party " ] && ok "F1 a marked gitlink path that is a symlink is never emitted as a prune" || bad "F1 symlinked marked gitlink path: '$SYL'"
 # depth cap: manifests read at depth 0..3 only
 D="$TMP/depth"; p="$D"
 for lvl in root a b c d; do

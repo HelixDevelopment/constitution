@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:06Z |
+| Last modified | 2026-12-24T21:29:34Z |
 | Status | active. Answers derived from the actual failure and refusal paths in |
 
 ## Table of contents
@@ -26,6 +26,7 @@
   - [`gc` removed claim directories. Could it remove a live session's claim?](#gc-removed-claim-directories-could-it-remove-a-live-sessions-claim)
 - [The budget gate](#the-budget-gate)
   - [`skill_budget_gate.sh` FAILs on the description render when nothing is wrong with my session.](#skill_budget_gatesh-fails-on-the-description-render-when-nothing-is-wrong-with-my-session)
+  - [`skill_budget_gate.sh` exits 2 and says BLIND. Is my project broken?](#skill_budget_gatesh-exits-2-and-says-blind-is-my-project-broken)
   - [Can I raise the limits?](#can-i-raise-the-limits)
 - [Modes and hosts](#modes-and-hosts)
   - [`resolve_engine.sh` exits 3. What exactly does 3 mean?](#resolve_enginesh-exits-3-what-exactly-does-3-mean)
@@ -168,6 +169,14 @@ a platform choice you do not control — name-only versus name+description is ro
 A surface that is safe today can be one upstream release away from catastrophe, so the gate refuses
 to certify it. Either reduce the active set (`session-init`, then deactivate what you do not need) or
 raise `HELIX_SKILL_BUDGET_DESC_BYTES` deliberately and record why.
+
+### `skill_budget_gate.sh` exits 2 and says BLIND. Is my project broken?
+
+The gate could not measure the skill surface: `<root>/.claude/skills` is missing, is not a directory, cannot be read,
+holds a `SKILL.md` or a skill subdirectory it cannot read, a limit variable (`HELIX_SKILL_BUDGET_*_BYTES`) is not a plain integer, or its own counter failed its control needle. It used to print `0` and PASS for a
+root with no skills directory, which looked the same as a project with a minimal core. Run `skill_activate.sh session-init`
+in the project (or fix the permissions) and run the gate again. `scripts/gates/cm_skill_surface_budget.sh` reports SKIP (3)
+for an absent directory unless `HELIX_SKILL_SURFACE_REQUIRED=1`.
 
 ### Can I raise the limits?
 

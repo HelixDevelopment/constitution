@@ -145,13 +145,14 @@ import sys
 p = sys.argv[1]
 with open(p, encoding="utf-8") as fh:
     c = fh.read()
-old = ('    stream = kwargs.get("file", sys.stdout)\n'
-       '    try:\n'
+# Anchor tracks lib/fc_entry.py diag() (the _safe_print successor).
+old = ('    try:\n'
        '        _real_print(*args, **kwargs)\n'
        '        stream.flush()\n'
-       '    except Exception:\n'
+       '    except Exception:  # noqa: BLE001, S110 -- best-effort teardown: a failed flush must not mask the real exit path\n'
        '        pass\n')
-new = '    _real_print(*args, **kwargs)  # R9 GUARD-VIABILITY MUTATION: guard removed\n'
+new = ('    _real_print(*args, **kwargs)  # R9 GUARD-VIABILITY MUTATION: guard removed\n'
+       '    stream.flush()\n')
 if c.count(old) != 1:
     sys.exit(1)
 c = c.replace(old, new, 1)
@@ -481,7 +482,7 @@ with open(badname, "wb") as fh:
     fh.write(content)
 outname = os.path.join(tmp.encode(), b"g_out.json")
 cmd = [sys.executable.encode(), impl.encode(), b"validate", b"--handoff", badname, b"--out", outname]
-proc = subprocess.run(cmd, capture_output=True)
+proc = subprocess.run(cmd, capture_output=True, env=dict(os.environ, PYTHONIOENCODING="utf-8:strict"))
 ok = False
 if os.path.exists(outname):
     import json
@@ -522,7 +523,7 @@ with open(badname, "wb") as fh:
     fh.write(content)
 outname = os.path.join(tmp.encode(), b"h_out.json")
 cmd = [sys.executable.encode(), impl.encode(), b"validate", b"--handoff", badname, b"--out", outname]
-proc = subprocess.run(cmd, capture_output=True)
+proc = subprocess.run(cmd, capture_output=True, env=dict(os.environ, PYTHONIOENCODING="utf-8:strict"))
 ok = False
 if os.path.exists(outname):
     import json

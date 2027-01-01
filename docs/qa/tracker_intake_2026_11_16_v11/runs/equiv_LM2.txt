@@ -1,7 +1,8 @@
-EDIT edit_sha256=9d3e6aa49d237e45680df11eb3c949a8515f907d73db801cf8dacfddc621f43c
-EDIT edit_sha256=9d3e6aa49d237e45680df11eb3c949a8515f907d73db801cf8dacfddc621f43c
+EDIT edit_sha256=eed12ebab754008f631b69981a3f40b4d4ec9673273cffe12a41cc140b0355de
+EDIT edit_sha256=eabe95ae4120fb4b2fd20abe023be09eb7a82eeac319e6580fb5d1944f7f5068
 CONTROL needle (SECRET_FOLD off): hit_differences>=1 ok
 RESULT corpus=2743655 view_differences=0 hit_differences=0 fuzz=200000 codepoints=True
 rc=0
-LINT intake_lint.py sha256=765fbe13b7753ebaa1fb149bd4bb41eda198b9553acdf42c070c086eb531cf3f
-CANON secret_canon.py sha256=42595b5543d92754f92b08397d75a564f28a2120604ae7a4da6f196c0122bb13
+LINT intake_lint.py sha256=0fcb27dd36d526723e0c95618fb1b87e9909c7c08ef59e5721eb94d84ce8a3dc
+CANON secret_canon.py sha256=640104caed6dee060311b357dc3d5d5d773fa24c8876ddd8bc40ae7e73d06379
+NOTE line 1 is the harness hash (sha256 of the escaped OLD|||NEW text); line 2 is the hash equiv_check.py prints (of the unescaped text); re-run 2026-12-23 after the lint reformat

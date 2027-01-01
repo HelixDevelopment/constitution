@@ -74,10 +74,13 @@ FILES=(
     scripts/gates/cm_github_issues_source_anchor_wired_mutation_test.sh
     scripts/post_update_hook.sh
 )
+# carriers: the sandbox gets the FULL text even when the root files are thin (context-efficiency WP5b)
+. "$ROOT/scripts/gates/lib/carrier_body.sh"
+copy_in() { case "$1" in CLAUDE.md|AGENTS.md|QWEN.md|GEMINI.md) cp -L "$(carrier_body "$ROOT" "$1")" "$BASE/$1" ;; *) (cd "$ROOT" && cp --parents "$1" "$BASE/") ;; esac; }
 mkdir -p "$BASE"
 for f in "${FILES[@]}"; do
     [ -f "$ROOT/$f" ] || { say "SETUP FAILURE: input missing: $f"; exit 2; }
-    (cd "$ROOT" && cp --parents "$f" "$BASE/") || { say "SETUP FAILURE: copy failed: $f"; exit 2; }
+    copy_in "$f" || { say "SETUP FAILURE: copy failed: $f"; exit 2; }
 done
 
 # ── mutation operators (python; every operator fails loudly on a no-op) ──────

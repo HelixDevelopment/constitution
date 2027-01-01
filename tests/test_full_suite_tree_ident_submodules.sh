@@ -84,7 +84,7 @@ import sys, importlib.util
 s = importlib.util.spec_from_file_location("e", sys.argv[1])
 m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 ident, _dirty = m.tree_ident(sys.argv[2])
-print(ident.split("dirty=")[-1])
+print(ident.split("dirty=")[-1].split(" ign=")[0])
 PY
 }
 chk "GREEN: tree_ident on a clean checkout with an initialised submodule reads dirty=clean (not unknown)" \
@@ -108,10 +108,12 @@ mkdir -p "$(dirname "$MUT")"
 python3 -I - "$ENGINE" "$MUT" <<'PY'
 import sys
 src = open(sys.argv[1], encoding="utf-8").read()
-one = ("                         ('o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; '\n"
-       "                          + '[ -z \"$o\" ] || printf \"%s\\\\n\" \"$o\" | sed \"s|^|$displaypath: |\"')],")
-two = ("                         ('o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; '),\n"
-       "                         ('[ -z \"$o\" ] || printf \"%s\\\\n\" \"$o\" | sed \"s|^|$displaypath: |\"')],")
+one = ('            (\n'
+       '                "o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; "\n'
+       '                + \'[ -z "$o" ] || printf "%s\\\\n" "$o" | sed "s|^|$displaypath: |"\'\n'
+       '            ),')
+two = ('            "o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; ",\n'
+       '            \'[ -z "$o" ] || printf "%s\\\\n" "$o" | sed "s|^|$displaypath: |"\',')
 if src.count(one) != 1:
     sys.exit("PREMISE GONE: the single-argv-entry command was not found exactly once")
 open(sys.argv[2], "w", encoding="utf-8").write(src.replace(one, two))

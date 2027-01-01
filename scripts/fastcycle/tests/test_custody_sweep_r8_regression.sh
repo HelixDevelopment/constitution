@@ -144,7 +144,7 @@ import sys
 p = sys.argv[1]
 with open(p, encoding="utf-8") as fh:
     c = fh.read()
-old = "    except Exception as exc:\n        # T140 Round 7 review, the ONE top-level dispatch boundary"
+old = "    except Exception as exc:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises\n        # T140 Round 7 review, the ONE top-level dispatch boundary"
 new = "    except fc_common.SAFE_EXCEPTIONS as exc:\n        # T140 Round 7 review, the ONE top-level dispatch boundary"
 if c.count(old) != 1:
     sys.exit(1)
@@ -401,7 +401,7 @@ if revert_func:
 if strip_files:
     # the CON-402 file-level scrub pair (scripts/validation/git_env_class_census.py, python form): exactly one per
     # file, in the tool AND in the library it imports
-    pair = re.compile(r'^import os as _ge_os[^\n]*\nfor _ge_v in "[A-Z_ ]+"\.split\(\): _ge_os\.environ\.pop\(_ge_v, None\)\n', re.M)
+    pair = re.compile(r'^import os as _ge_os[^\n]*\n\nfor _ge_v in "[A-Z_ ]+"\.split\(\):[^\n]*\n    _ge_os\.environ\.pop\(_ge_v, None\)\n', re.M)
     for f in strip_files:
         with open(f, encoding="utf-8") as fh:
             t = fh.read()

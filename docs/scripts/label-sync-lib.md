@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:00:00Z |
+| Last modified | 2026-12-24T19:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -122,6 +122,8 @@ exit 0                     # hooks ALWAYS exit 0
 | Function | Contract |
 | --- | --- |
 | `ls_emit_context` | Emits the `additionalContext` JSON for the model (stdout, hook exits `0`). |
+| `ls_ctx_changed <label>` | Delta-only context (WP6). Returns `0` (emit) when the label differs from the record `hooks/lastctx/<sid>`, or when the record is missing, empty, unreadable or a symlink; `1` (suppress) when identical. |
+| `ls_ctx_record <label>` | Records the label just emitted: temp file (0600, dir 0700) then `mv -fT`. On a failed write the old record is removed (or blanked in place when the directory is not writable) so a stale record cannot suppress a later emission. |
 | `ls_flock` | Bounded writer-lock helper (uses `flock -w` when available). |
 | `ls_hook_run` | The standard fail-soft hook wrapper. |
 | `ls_dbg` | Debug line, only when `LABEL_SYNC_HOOK_DEBUG=1`; never stdout, never stderr. |

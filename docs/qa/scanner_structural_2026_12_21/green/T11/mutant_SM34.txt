@@ -1,0 +1,5 @@
+# SM34 mutant: ownership by storage only (rev-2 rule); expected: A0 and A(f) fail
+FAIL A0 ownership: own = REACH u L_src, A_src = the rest; reachable-and-external stays own: {'b'} {'a', 'c', 'd'}
+   note A(e) outcome: source-call-stderr
+FAIL A(f) --reference clone: every object external or reachable, A_src empty, |L_src| small (SM34 rev-2 rule gave A_src > 0): alt=6 L=3 O=9
+rc=1

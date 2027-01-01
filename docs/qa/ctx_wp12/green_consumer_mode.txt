@@ -1,0 +1,99 @@
+== layout: sub
+ok   sub check thin import + full constitution: exit 0
+ok   sub check thin import + core constitution + NO hooks: exit 1
+ok   sub check prints the fix command
+ok   sub check thin import + core constitution + hooks registered: exit 0
+ok   sub check with only SessionStart registered (PreToolUse missing): exit 1
+ok   sub control: the thin import is accepted by the gate
+ok   sub pin-full exit 0
+ok   sub pin-full result bytes (heading kept, import swapped, rest kept)
+ok   sub pinned consumer passes cm_canonical_root_clarity
+ok   sub check on a pinned consumer (core constitution, no hooks): exit 0
+ok   sub pin-full keeps the file mode
+ok   sub pin-full again: exit 0, unchanged
+ok   sub pin-full again leaves identical bytes
+ok   sub undo exit 0
+ok   sub undo restores the exact original bytes
+ok   sub undo restores the mode
+ok   sub undo with nothing to undo: exit 1
+ok   sub pin-full on an import without heading: exit 0
+ok   sub heading added directly above the import
+ok   sub user text kept
+ok   sub gate passes after the heading was added
+ok   sub negative control: pinned import alone FAILS the gate
+ok   sub check refuses a pinned import without the heading: exit 1
+ok   sub pin-full to a missing path: exit 2
+ok   sub pin-full to a missing path leaves the file
+ok   sub check: a pin whose target is missing: exit 1
+ok   sub pin-full inside a setup block: exit 0
+ok   sub block markers kept
+ok   sub exactly one heading
+ok   sub the import is the pinned one, once
+ok   sub no thin import is left
+ok   sub CRLF and missing final newline are kept
+ok   sub undo of a file changed after pin-full: exit 1
+ok   sub that refusal leaves the file alone
+ok   sub opt-in without registered hooks: exit 1
+ok   sub that refusal leaves the pin
+ok   sub opt-in without live evidence: exit 1
+ok   sub that refusal leaves the pin
+ok   sub opt-in with evidence lacking the ACTIVE line: exit 1
+ok   sub opt-in with hooks and the live line: exit 0
+ok   sub opt-in points the import at the thin file, heading kept
+ok   sub gate passes after opt-in
+ok   sub undo of opt-in restores the pin
+== layout: legacy
+ok   legacy check thin import + full constitution: exit 0
+ok   legacy check thin import + core constitution + NO hooks: exit 1
+ok   legacy check prints the fix command
+ok   legacy check thin import + core constitution + hooks registered: exit 0
+ok   legacy check with only SessionStart registered (PreToolUse missing): exit 1
+ok   legacy control: the thin import is accepted by the gate
+ok   legacy pin-full exit 0
+ok   legacy pin-full result bytes (heading kept, import swapped, rest kept)
+ok   legacy pinned consumer passes cm_canonical_root_clarity
+ok   legacy check on a pinned consumer (core constitution, no hooks): exit 0
+ok   legacy pin-full keeps the file mode
+ok   legacy pin-full again: exit 0, unchanged
+ok   legacy pin-full again leaves identical bytes
+ok   legacy undo exit 0
+ok   legacy undo restores the exact original bytes
+ok   legacy undo restores the mode
+ok   legacy undo with nothing to undo: exit 1
+ok   legacy pin-full on an import without heading: exit 0
+ok   legacy heading added directly above the import
+ok   legacy user text kept
+ok   legacy gate passes after the heading was added
+ok   legacy negative control: pinned import alone FAILS the gate
+ok   legacy check refuses a pinned import without the heading: exit 1
+ok   legacy pin-full to a missing path: exit 2
+ok   legacy pin-full to a missing path leaves the file
+ok   legacy check: a pin whose target is missing: exit 1
+ok   legacy pin-full inside a setup block: exit 0
+ok   legacy block markers kept
+ok   legacy exactly one heading
+ok   legacy the import is the pinned one, once
+ok   legacy no thin import is left
+ok   legacy CRLF and missing final newline are kept
+ok   legacy undo of a file changed after pin-full: exit 1
+ok   legacy that refusal leaves the file alone
+ok   legacy opt-in without registered hooks: exit 1
+ok   legacy that refusal leaves the pin
+ok   legacy opt-in without live evidence: exit 1
+ok   legacy that refusal leaves the pin
+ok   legacy opt-in with evidence lacking the ACTIVE line: exit 1
+ok   legacy opt-in with hooks and the live line: exit 0
+ok   legacy opt-in points the import at the thin file, heading kept
+ok   legacy gate passes after opt-in
+ok   legacy undo of opt-in restores the pin
+ok   no arguments: exit 2
+ok   unknown operation: exit 2
+ok   no --root: exit 2
+ok   missing root: exit 2
+ok   root without a constitution: exit 3 (not applicable)
+ok   pin-full through a symlinked CLAUDE.md: exit 2
+ok   pin-full with no import to pin: exit 2
+ok   pin-full with two thin imports (ambiguous): exit 2
+ok   a declared hook marker is honoured
+ok   the default marker does not match another marker
+RESULT: 96 passed, 0 failed

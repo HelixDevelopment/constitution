@@ -34,7 +34,7 @@ if [ -f "$PLUGIN_JSON" ]; then
   PJ_DESC=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("description",""))' "$PLUGIN_JSON")
   PJ_MAIN=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("main",""))' "$PLUGIN_JSON")
   eq "plugin.json name" "pi-constitution" "$PJ_NAME"
-  eq "plugin.json version" "1.0.0" "$PJ_VER"
+  eq "plugin.json version" "1.1.0" "$PJ_VER"
   eq "plugin.json schema" "pi.extension.v1" "$PJ_SCHEMA"
   has "plugin.json description non-empty" "Pi extension" "$PJ_DESC"
   eq "plugin.json main" "pi-constitution.ts" "$PJ_MAIN"

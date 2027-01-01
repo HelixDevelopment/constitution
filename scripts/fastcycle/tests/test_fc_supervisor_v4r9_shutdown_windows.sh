@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# fastcycle-timeout-s: 3800
 # =============================================================================
 # test_fc_supervisor_v4r9_shutdown_windows.sh -- T048 V4 round 9 (round-2 review of the round-8 pack, V4R9-1, the
 # V4R8-2 CLASS "was the report written is decided from durable state, and nothing after the rename may change the

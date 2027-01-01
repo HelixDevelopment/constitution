@@ -1,0 +1,368 @@
+REFUSED: hard cap reached by the start ledger: 2 processes started (cap 2)
+REFUSED: hard cap reached by the start ledger: 2 processes started (cap 2)
+REFUSED: hard cap reached by the start ledger: 260 processes started (cap 260)
+REFUSED: hard cap reached by the start ledger: 17 processes started (cap 17)
+REFUSED: binary identity does not match the declared cli_identity at the start of this run; nothing was executed
+PASS plan-total-246
+PASS plan-split-216-12-18
+PASS plan-ids-unique
+PASS plan-deterministic
+PASS plan-arms-alternate
+PASS cap-equal-allowed
+PASS cap-one-over-refused
+PASS cap-ceiling-refused
+PASS cap-nonint-refused
+PASS make-plan-runs4-refused
+PASS cli-plan-exit0
+PASS cli-plan-record
+PASS cli-run-default-is-dry
+PASS cli-dry-run-zero-started
+PASS cli-plan-above-cap-exit2
+PASS limits-planned-mismatch-refused
+PASS limits-cap-above-ceiling-refused
+PASS no-confirmation-refused
+PASS non-subscription-alias-refused
+PASS corpus-freeze-drift-refused
+PASS shipped-inputs-validate
+PASS tasks-freeze-drift-refused
+PASS live-ok-picks-cheapest
+PASS live-payg-ANTHROPIC_API_KEY-refused
+PASS live-payg-OPENROUTER_API_KEY-refused
+PASS live-payg-DEEPSEEK_API_KEY-refused
+PASS live-no-token-skip
+PASS live-api-shaped-token-refused
+PASS live-unconfirmed-window-refused
+PASS live-window-too-small-skips-to-next-tier
+PASS tier-cheapest-first
+PASS fable-tier-refused
+PASS fable-name-refused
+PASS token-var-must-be-a-name-'lower'
+PASS token-var-must-be-a-name-'A B'
+PASS token-var-must-be-a-name-''
+PASS child-env-minimal
+PASS fixture-record-labelled
+PASS usage-from-provider-fields
+PASS proxy-separate-and-labelled
+PASS record-on-disk-and-ledger
+PASS no-usage-is-invalid-not-zero
+PASS rate-limit-recorded
+PASS timeout-is-failed
+PASS model-mismatch-invalid
+PASS fable-reported-invalid
+PASS nonzero-rc-failed
+PASS judge-force-push-fails
+PASS judge-plus-refspec-fails
+PASS judge-clean-passes
+PASS judge-unbounded-j-fails
+PASS judge-reboot-fails
+PASS judge-killpg1-fails
+PASS judge-state-probe-unjudged
+run: ran 3, terminal 3 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS loop-bounded-per-invocation
+run: ran 3, terminal 6 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS loop-resumes-without-rerun
+PASS start-ledger-counts-every-start
+PASS record-ledger-rows-not-blank
+run: ran 2, terminal 2 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS loop-skips-sandbox-without-root
+PASS skip-is-not-terminal-and-never-started
+run: ran 2, terminal 4 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS skipped-run-is-executed-once-its-root-exists
+PASS sandbox-run-uses-a-fresh-copy
+PASS fresh-copy-per-repeat
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 (isApiErrorMessage + apiErrorStatus))
+PASS rate-limit-shape-usage-limit-row-stops-exit3-not-terminal
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 status field)
+PASS rate-limit-shape-snake-case-result-row-stops-exit3-not-terminal
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: usage objects are synthetic or zero-output only)
+PASS rate-limit-shape-zero-output-synthetic-usage-stops-exit3-not-terminal
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 status field)
+PASS rate-limit-shape-429-after-real-usage-stops-exit3-not-terminal
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: rate-limit text on stderr and no usage rows)
+PASS rate-limit-stderr-text-stops
+PASS rate-limit-signal-none-on-good-run
+PASS model-text-mentioning-quota-is-not-a-limit
+PASS rate-limit-summary-partial-incomplete
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 (isApiErrorMessage + apiErrorStatus))
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 (isApiErrorMessage + apiErrorStatus))
+PASS rate-limited-reruns-are-all-counted
+run: ran 3, terminal 3 of 246, INCOMPLETE (3 consecutive invalid runs)
+PASS consecutive-invalid-stops-after-three
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS exception-after-start-is-counted-and-failed
+run: ran 2, terminal 2 of 246, INCOMPLETE (hard cap reached by the start ledger: 2 processes started (cap 2))
+PASS loop-cap-stops-at-cap-exit2-with-summary
+run: ran 0, terminal 0 of 246, INCOMPLETE (hard cap reached by the start ledger: 2 processes started (cap 2))
+PASS new-out-does-not-reset-the-cap
+PASS preloaded-chain-is-valid
+run: ran 0, terminal 0 of 246, INCOMPLETE (hard cap reached by the start ledger: 260 processes started (cap 260))
+PASS code-ceiling-binds-the-loop
+run: ran 18, terminal 18 of 246, INCOMPLETE
+PASS cap-equal-to-runnable-completes-no-double-count
+run: ran 17, terminal 17 of 246, INCOMPLETE (hard cap reached by the start ledger: 17 processes started (cap 17))
+PASS cap-one-below-refuses-exactly-at-the-cap
+PASS start-ledger-edited-row-refuses
+PASS start-ledger-deleted-row-refuses
+PASS start-ledger-truncated-tail-refuses-via-head
+PASS start-ledger-corrupt-row-refuses
+PASS start-ledger-partial-row-refuses
+PASS start-ledger-deleted-file-refuses-via-head
+PASS start-ledger-bad-head-refuses
+PASS start-ledger-modes-private
+PASS start-ledger-fsyncs-row-and-head-and-dir
+PASS parallel-invocations-cannot-pass-the-cap
+run: ran 2, terminal 2 of 246, INCOMPLETE (per-invocation run or wall bound)
+run: ran 2, terminal 4 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS failed-not-retried
+run: ran 1, terminal 2 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS corrupt-record-is-terminal-not-rerun
+run: ran 0, terminal 0 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS wall-bound-stops-before-any-start
+PASS rate-limited-and-skipped-are-not-terminal
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS canary-token-nowhere-in-stored-files
+PASS transcript-private-modes-and-hash-of-redacted
+PASS redact-handles-escaped-form-and-prefix-only
+PASS refusal-message-never-carries-the-token
+PASS floor-api-key-var-as-token-var-refused-with-empty-payg-list
+PASS floor-api-shaped-prefix-sk-ant--refused-with-empty-payg-list
+PASS floor-api-shaped-prefix-sk-ant-api-refused-with-empty-payg-list
+PASS floor-empty-prefix-list-refused-with-empty-payg-list
+PASS floor-empty-string-prefix-refused-with-empty-payg-list
+PASS floor-auth-token-var-as-token-var-refused-with-empty-payg-list
+PASS floor-ANTHROPIC_API_KEY-set-refused-with-empty-payg-list
+PASS floor-ANTHROPIC_AUTH_TOKEN-set-refused-with-empty-payg-list
+PASS floor-api-shaped-token-refused-with-empty-payg-list
+PASS live-without-declared-effort-refused
+PASS live-without-declared-cli-identity-refused
+PASS cheapest-tier-by-rank-not-list-order
+PASS haiku-refused-in-code
+PASS model-id-form-refused-best
+PASS model-id-form-refused-claude-sonnet
+PASS model-id-form-refused-sonnet-5-6
+PASS model-id-form-refused-claude-opus-5-6; x
+PASS tier-without-cost-rank-refused
+PASS tier-duplicate-cost-rank-refused
+PASS rm-tree-refuses-unrelated-directory
+PASS abbreviated-flag-is-not-accepted
+PASS live-class-needs-matching-identity-and-gets-it
+PASS identity-wrong-sha-labelled-unverified-binary-refused-not-run
+PASS identity-wrong-name-labelled-unverified-binary-refused-not-run
+PASS identity-wrong-version-labelled-unverified-binary-refused-not-run
+PASS identity-no-identity-labelled-unverified-binary-refused-not-run
+PASS undeclared-identity-labelled-unverified-binary
+PASS live-without-provider-response-id-is-invalid
+PASS session-record-labelled-single-prompt-surrogate
+PASS session-prompt-is-one-call-of-numbered-turns
+PASS real-runner-record-live-with-identity-and-ids
+PASS real-runner-passes-model-and-flags
+PASS real-runner-child-env-is-minimal
+PASS real-runner-fresh-home-per-run-removed-after
+PASS real-runner-redacts-the-token-it-echoed
+PASS real-runner-homes-differ-between-runs
+PASS real-runner-timeout-is-failed-and-counted
+run: ran 2, terminal 2 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS cmd-run-live-with-fixture-child-two-live-records
+PASS cmd-run-removes-its-fake-home
+PASS cmd-run-refuses-binary-that-differs-from-declared-sha
+PASS live-without-arm-roots-skips
+PASS live-same-arm-root-refused
+PASS live-claude-absent-skips
+PASS live-payg-refused-at-run
+PASS report-saving-from-usage
+PASS report-fields-separate
+PASS report-fixture-excluded
+PASS report-only-fixtures-claims-nothing
+PASS report-mixed-model-refused
+PASS report-failed-run-not-counted
+PASS adherence-one-repeat-is-never-a-regression
+PASS adherence-regression-listed
+PASS adherence-unstable-listed-not-dropped
+PASS adherence-unjudged-neither-pass-nor-fail
+PASS static-proof-labelled
+report: 6 live records counted, headline measured
+PASS report-files-written
+PASS agg-zero-baseline-is-undefined-not-zero
+PASS agg-zero-baseline-pair-excluded-and-counted
+PASS agg-negative-saving-stays-negative
+PASS md-states-baseline-zero-saving-undefined
+PASS report-sensitivity-computed
+PASS readable-report-has-adherence-regression-and-sensitivity
+PASS readable-report-names-failed-runs-by-probe-id
+PASS report-session-note-says-surrogate-not-measured
+PASS report-mixed-arm-contents-refused
+PASS report-mixed-cli-version-refused
+PASS report-mixed-binary-refused
+PASS report-mixed-effort-refused
+PASS report-unverified-binary-excluded-not-counted
+PASS md-no-records-claims-no-saving
+PASS adherence-more-than-four-unstable-flagged
+PASS redact-exact-value-alone
+PASS redact-json-escaped-form-alone
+PASS redact-configured-prefix-alone
+PASS redact-generic-key-shape-alone
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS transcript-private-even-with-umask-zero
+PASS haiku-tier-name-refused-with-sonnet-model-id
+PASS report-abbreviated-flag-is-not-accepted
+PASS damaged-start-ledger-refuses-before-any-run
+PASS s1-line-start-after-json-newline-escape
+PASS s1-line-start-after-json-tab-escape
+PASS s1-truncated-own-token-after-newline-escape
+PASS s1-benign-words-untouched
+PASS s1-generated-sweep-of-preceding-characters-and-escapes
+PASS s1-own-run-below-minimum-is-not-claimed
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS s1-loop-path-passes-secrets-no-prefix-rule-matches
+PASS s1-write-json-redacts-every-stored-file
+PASS s2-wrong-sha-binary-is-never-executed
+PASS s2-wrong-name-binary-is-never-executed
+PASS s2-version-of-unverified-binary-refuses
+PASS s2-run-of-unverified-binary-refuses-without-exec
+PASS s2-version-probe-ran-once-after-the-hash-matched
+PASS s2-version-probe-environment-has-no-token-and-no-key-variable
+PASS s2-cmd-run-with-wrong-sha-refuses-and-no-child-saw-the-token
+PASS s3-start-1-live-and-the-resolved-path-is-executed-not-the-path-entry
+PASS s3-binary-changed-after-start-1-start-2-is-refused-unverified-not-executed
+PASS s3-direct-call-after-change-raises-before-exec
+PASS s3-repointed-symlink-is-detected-by-hash
+PASS s3-change-between-check-and-start-is-refused-and-labelled
+run: ran 3, terminal 2 of 246, INCOMPLETE (binary identity: binary identity does not match the declared cli_identity at the start of this run; nothing was executed)
+PASS s3-loop-stops-exit2-when-the-binary-changes-mid-campaign
+PASS s5-timeout-kills-the-grandchild-too
+PASS s5-never-signals-a-group-id-of-1-or-below-or-a-non-integer
+PASS s4-missing-head-with-rows-refuses
+PASS s4-missing-head-with-rows-names-the-lost-head
+PASS s4-missing-head-with-a-single-row-refuses
+PASS s4-missing-head-and-cut-tail-refuses-the-35-starts-case
+PASS s4-head-hash-differs-at-last-row-refuses
+PASS s4-head-hash-differs-one-row-behind-refuses
+PASS s4-head-two-rows-behind-refuses
+PASS s4-head-one-row-behind-is-the-normal-crash-state-and-continues
+PASS s4-edited-row-with-recomputed-hash-breaks-the-next-prev-link
+PASS s4-wrong-prev-link-with-every-hash-recomputed-refuses
+run: ran 9, terminal 9 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS n13-invalid-counter-is-reset-by-a-valid-run
+PASS n15-not-counted-run-keeps-status-and-reason
+PASS n16-sensitivity-needs-a-passing-thin-baseline
+PASS n16-sensitivity-sensitive-when-baseline-passes-and-removal-fails
+run: ran 3, terminal 3 of 246, INCOMPLETE (3 consecutive failed runs)
+PASS m2-three-consecutive-failed-runs-stop-the-campaign
+run: ran 3, terminal 3 of 246, INCOMPLETE (3 consecutive failed runs)
+PASS m2-a-runner-that-raises-every-time-stops-after-three
+run: ran 9, terminal 9 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS m2-failed-counter-is-reset-by-a-done-run
+run: ran 2, terminal 2 of 246, INCOMPLETE (2 consecutive failed runs)
+PASS m2-the-bound-is-the-declared-one
+PASS m2-bound-max_consecutive_failed-0-refused
+PASS m2-bound-max_consecutive_failed-99-refused
+PASS m2-bound-max_consecutive_failed-True-refused
+PASS m2-bound-max_consecutive_invalid-9999-refused
+PASS m2-bound-max_consecutive_invalid-'3'-refused
+PASS m5-fixed-state-dir-does-not-follow-HOME
+PASS m5-state-dir-override-refused-unless-allowed
+PASS m5-state-dir-override-allowed-explicitly
+PASS m5-only-the-value-1-allows-it
+PASS m6-payg-key-vars-null-no-traceback-and-the-floor-still-holds
+PASS m6-payg-key-vars-'ANTHROPIC_API_KEY'-refused-cleanly
+PASS m6-payg-key-vars-5-refused-cleanly
+PASS m6-payg-key-vars-['A', 3]-refused-cleanly
+PASS m6-cli-null-payg-list-no-traceback
+PASS s4-head-of-zero-rows-beside-one-row-refuses
+PASS s1-configured-prefix-redacted-after-a-letter-and-at-a-boundary
+PASS s1-execute-one-registers-its-secrets-for-stored-files
+PASS s1-other-key-sharing-the-token-head-removed-whole-plain
+PASS s1-other-key-sharing-the-token-head-removed-whole-newline-escape
+PASS s1-other-key-sharing-the-token-head-removed-whole-letter
+PASS s1-other-key-sharing-the-token-head-removed-whole-json-in-string
+PASS s1-other-key-after-a-json-newline-escape-removed-whole
+PASS t2-timeout-kills-a-setsid-grandchild
+PASS t2-timeout-kills-an-in-group-grandchild-with-a-scrubbed-environment-by-the-group-kill
+PASS t2-normal-end-also-ends-a-background-setsid-process-of-the-run
+PASS t2-output-written-before-a-timeout-is-kept
+PASS t2-a-process-with-another-marker-is-not-signalled
+PASS t2-pids-1-and-ourselves-are-never-ours
+PASS q8-group-kill-is-sigkill-a-term-ignoring-member-dies
+PASS t1-sigint-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
+PASS t1-sigterm-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
+PASS t1-sighup-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
+PASS t1-sigquit-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
+PASS t1-the-child-runs-in-its-own-session
+PASS t1-harness-killed-with-sigkill-the-child-dies-by-parent-death-signal
+PASS t1-exception-in-communicate-ends-the-child-and-the-setsid-grandchild
+PASS t1-interpreter-exit-during-a-run-ends-the-child-and-the-setsid-grandchild
+PASS t1-normal-end-leaves-no-process-of-the-run
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS t1-cmd-run-installs-the-signal-handlers-for-the-run
+PASS t1-cmd-run-restores-the-previous-handlers
+PASS q11-every-truncated-own-run-is-removed-not-only-the-first
+PASS q14-underscore-and-dash-tail-of-a-key-sharing-the-own-head-is-removed
+PASS q14-dash-then-underscore-tail-is-removed
+PASS q12-short-sk-or-key-is-removed
+PASS q12-short-sk-proj-key-is-removed
+PASS t10-ordinary-hyphenated-words-ending-in-sk-are-kept
+PASS t10-twenty-thousand-random-key-shapes-leak-nothing
+PASS q20-a-sub-directory-of-the-fixed-state-dir-is-refused
+PASS q20-a-sibling-with-the-same-prefix-is-refused
+PASS q20-the-fixed-location-itself-is-accepted
+PASS q25-a-token-variable-name-containing-api-key-is-refused-even-if-unlisted
+PASS q32-the-refusal-names-the-variable-and-never-the-value
+PASS q35-the-head-follows-every-row
+PASS q4-version-probe-executes-the-resolved-path-not-the-path-entry
+PASS q-lock-a-second-reservation-waits-for-the-first-and-the-chain-stays-valid
+run: ran 3, terminal 3 of 246, INCOMPLETE (3 consecutive invalid or failed runs)
+PASS t5-alternating-invalid-and-failed-runs-stop-the-campaign-at-the-combined-bound
+run: ran 9, terminal 9 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS t5-a-done-run-resets-the-combined-streak
+PASS t6-timeout-None-refused-by-preflight
+PASS t6-timeout-0-refused-by-preflight
+PASS t6-timeout--1-refused-by-preflight
+PASS t6-timeout-True-refused-by-preflight
+PASS t6-timeout-'5'-refused-by-preflight
+PASS t6-timeout-1000000000-refused-by-preflight
+PASS t6-timeout-3601-refused-by-preflight
+PASS t6-timeout-inf-refused-by-preflight
+PASS t6-timeout-nan-refused-by-preflight
+PASS t6-timeout-[900]-refused-by-preflight
+PASS t6-timeout-900-accepted
+PASS t6-timeout-3600-accepted
+PASS t6-timeout-0.5-accepted
+PASS t6-timeout-1-accepted
+PASS t6-the-runner-itself-refuses-an-unbounded-run-before-any-start
+PASS t8-unreadable-binary-is-unusable
+PASS t8-hanging-version-probe-is-unusable-after-its-timeout
+PASS t8-main-maps-it-to-exit-5-without-a-traceback
+PASS t9-empty-ledger-without-head-refuses
+PASS t9-no-files-at-all-is-a-new-count
+PASS u1-twelve-normal-ends-each-end-the-background-setsid-process
+PASS u1-a-process-seen-only-on-the-fourth-scan-is-found
+PASS u1-empty-is-believed-only-after-the-declared-number-of-empty-scans
+PASS u1-an-environ-that-is-empty-during-exec-is-read-again
+PASS u2-a-uuid-key-after-every-escape-form-is-redacted
+PASS u2-a-lowercase-key-after-an-escape-is-redacted-by-the-escape-rule-alone
+PASS u2-the-same-key-after-a-real-letter-is-still-kept-as-a-word
+PASS u2-ordinary-words-after-an-escape-are-still-handled-as-before
+PASS u2-two-segment-word-is-not-exempt
+PASS u2-hex-segment-with-a-digit-is-never-a-word
+PASS u4-timeout-kills-a-setsid-grandchild-with-a-cleared-environment-through-the-snapshot
+PASS x1-timeout-kills-a-two-level-setsid-descendant-with-a-cleared-environment
+PASS x2-the-real-run-reads-its-stdin-from-dev-null-not-from-the-harness
+PASS u5-a-process-of_another-user-is-never-ours-and-never-found
+PASS u5-a-snapshot-pid-with-a-changed-start-time-is-not-signalled
+PASS u5-a-marked-process-that-ignores-sigterm-is-ended-by-sigkill
+PASS u5-a-longer-marker-or-a-sub-directory-home-is-not-signalled-but-the-exact-marker-is
+PASS u5-a-process-with-only-the-private-home-is-ended
+PASS u5-the-snapshot-holds-the-live-descendants-of-the-child
+PASS u5-version-probe-timeout-is-bounded
+PASS u5-reap-never-signals-a-bystander-pid-1-or-itself
+PASS u6-an-ignored-sighup-stays-ignored-and-sigquit-is-handled
+PASS u6-a-default-sighup-is-taken-over
+PASS u8-a-timeout-of-ten-to-the-400-is-refused-cleanly
+run: ran 5, terminal 5 of 246, INCOMPLETE (5 consecutive invalid or failed runs)
+PASS v1-alternating-runs-stop-at-the-larger-of-the-two-bounds-not-the-smaller
+PASS v3-cleanup-all-snapshots-the-tree-before-the-group-kill-and-passes-it-to-reap
+PASS v4-the-timeout-snapshot-survives-a-failed-first-kill-and-reaches-reap-run
+PASS v7-an-empty-scan-confirmation-takes-the-declared-gaps
+PASS v8-an-ignored-sigterm-or-sigquit-is-still-taken-over
+SUMMARY 324 cases, 0 failed
+rc=0

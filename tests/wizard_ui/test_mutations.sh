@@ -92,7 +92,7 @@ if mutate M5 "if [ -z \"\$why\" ]; then why='no reason given'; fi" "why=''"; the
 else nok "M5 could not be applied"; fi
 
 # ── M6: --quiet still prints a banner ───────────────────────────────────────
-if mutate M6 '  [ "$WU_QUIET" = 1 ] && { printf '"'"'none'"'"'; return 0; }' '  :'; then
+if mutate M6 '  [ "${WU_QUIET:-0}" = 1 ] && { printf '"'"'none'"'"'; return 0; }' '  :'; then
   WIZ_OVERRIDE=$MUT wu_sh 'WU_QUIET=1; WU_COLOR=never; WU_BANNER=auto; WU_ART_FILE="'"$ART"'"; ui_init; ui_banner'
   if [ -n "$WU_OUT" ]; then ok "M6 killed: quiet printed a banner under the mutation (assertion is load-bearing)"
   else nok "M6 SURVIVED: quiet still printed nothing"; fi
@@ -104,7 +104,7 @@ cp "$ROOT/scripts/setup.sh" "$WORK/setup.mut.sh"
 python3 - "$WORK/setup.mut.sh" <<'PY'
 import sys
 p=sys.argv[1]; s=open(p,encoding="utf-8").read()
-old="ui_info()   { [ \"$WU_QUIET\" = 1 ] && return 0; ui__emit info \"$*\"; }"
+old="ui_info()   { [ \"${WU_QUIET:-0}\" = 1 ] && return 0; ui__emit info \"$*\"; }"
 if old not in s: raise SystemExit("M7: anchor missing")
 open(p,"w",encoding="utf-8").write(s.replace(old, old.replace('ui__emit info','ui__emit skip'),1))
 PY

@@ -1,0 +1,50 @@
+control ok   gitleaks
+control ok   classify
+control ok   needles
+control ok   discovery
+control ok   cli
+control ok   validate
+control ok   h
+control ok   runner
+control ok   verdict
+control ok   wrap
+control ok   alternates
+control ok   transfer
+SURVIVED SM1 (killers tried: needles cli h)
+killed   SM2a by gitleaks
+EQUIV-WRONG SM2b killed by gitleaks
+killed   SM2c by gitleaks
+SURVIVED SM4 (killers tried: transfer h)
+killed   SM5 by transfer
+killed   SM6 by transfer
+killed   SM7 by transfer
+killed   SM11 by wrap
+killed   SM12a by needles
+killed   SM12b by wrap
+SURVIVED SM13 (killers tried: wrap needles)
+killed   SM15 by runner
+killed   SM16 by gitleaks
+killed   SM17 by verdict
+killed   SM17b by verdict
+killed   SM18 by needles
+SURVIVED SM19 (killers tried: needles cli)
+killed   SM20 by runner
+killed   SM23 by gitleaks
+killed   SM24 by gitleaks
+killed   SM28 by gitleaks
+SURVIVED SM31 (killers tried: alternates classify h)
+killed   SM32 by gitleaks
+killed   SM33 by classify
+killed   SM42 by classify
+SURVIVED SM45 (killers tried: validate)
+killed   SM41 by validate
+killed   SM-LT by cli
+NOT-RUN (design 7.4 rows without a row above; nothing counted as killed for them):
+  SM2b           in the table as E (recorded equivalent).
+  SM3, SM8b, SM9, SM48                  need a source fixture class (unreachable cell, forged commit-graph, swapped object, shallow source with a token) that T10 left OWED.
+  SM8, SM43, upload-pack OV row         recorded EQUIVALENT / defence in depth in the design: no killer exists.
+  SM10, SM21, SM22, SM26, SM38, SM39    need the runner matrices with a trusted-git wrapper, hang, budget and setsid harnesses; the engine matrices cover those paths but no mutant row was built this round.
+  SM14, SM25, SM27, SM29, SM30, SM35-37, SM40, SM44, SM46, SM47   anchors for the mutation were not built this round (generator, calibration, G5 text, needle-report identity).
+  RV3-7 / RV3-8  need the refs/custom needle cells (real binary), OWED with the needle kinds.
+RESULT: killed=22 survived=6 broken=0 equivalent_ok=0 equivalent_wrong=1
+rc=1

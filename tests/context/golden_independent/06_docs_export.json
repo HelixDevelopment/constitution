@@ -1,0 +1,19 @@
+{
+ "id": 6,
+ "name": "docs_export",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "update the README and regenerate the pdf and docx export of the user guide"
+ },
+ "required": [
+  "11.4.65",
+  "11.4.12",
+  "11.4.212"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

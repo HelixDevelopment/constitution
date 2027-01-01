@@ -266,7 +266,11 @@ def main():
                     return True
         return False
     if not already():
-        ups.append({"hooks": [{"type": "command", "command": cmd, "timeout": int(os.environ.get("ACTION_PREFIX_HOOK_TIMEOUT", "10"))}]})
+        # the timeout is carried as a number MARKER like every other number, so the merge result compares equal to
+        # its own re-parse below (a plain int here made `back != data` true on every fresh install: the python
+        # fallback refused with "does not round-trip" whenever jq was absent)
+        tmo = int(os.environ.get("ACTION_PREFIX_HOOK_TIMEOUT", "10"))
+        ups.append({"hooks": [{"type": "command", "command": cmd, "timeout": num(str(tmo))}]})
     hooks["UserPromptSubmit"] = ups
     data["hooks"] = hooks
     if not already():

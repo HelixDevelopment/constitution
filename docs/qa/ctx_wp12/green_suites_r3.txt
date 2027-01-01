@@ -1,0 +1,12 @@
+== test_consumer_mode
+RESULT: 96 passed, 0 failed
+== test_consumer_mode_safety
+RESULT: 136 passed, 0 failed, 0 skipped
+== test_consumer_hook_step
+RESULT: 26 passed, 0 failed
+== test_consumer_update_wiring
+RESULT: 15 passed, 0 failed
+== setup_bytes A
+consumer-setup-bytes: PASS 34 FAIL 0
+== setup_bytes B
+consumer-setup-bytes: PASS 7 FAIL 0

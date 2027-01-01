@@ -38,5 +38,5 @@ mutate M6 "blind scan accepted (no refusal on zero tools)" '    if not tools:
         refuse(' '    if False:
         refuse('
 mutate M7 "runner patches not discovered" 'for f in list_files(os.path.join(cg, "runner_patches"), (".py",)):' 'for f in []:'
-mutate M8 "test-name rule loosened to any prefix" 'pat = r"^(?:test_%s(?:_mutate|_mutations)?|t_%s)\.(?:sh|py|js|bats)$" % (re.escape(stem), re.escape(stem))' 'pat = r"^.*%s.*$" % re.escape(stem)'
+mutate M8 "test-name rule loosened to any prefix" 'pat = rf"^(?:test_{re.escape(stem)}(?:_mutate|_mutations)?|t_{re.escape(stem)})\.(?:sh|py|js|bats)$"' 'pat = rf"^.*{re.escape(stem)}.*$"'
 exit $fail

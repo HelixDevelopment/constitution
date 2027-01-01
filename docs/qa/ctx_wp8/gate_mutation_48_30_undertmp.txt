@@ -1,0 +1,83 @@
+ok   untouched tree -> PASS                         rc=0 | VERDICT	PASS
+ok   hard_cap 261 -> FAIL                           rc=1 | VERDICT	FAIL
+ok   planned_runs 245 -> FAIL                       rc=1 | VERDICT	FAIL
+ok   fable tier listed -> FAIL                      rc=1 | VERDICT	FAIL
+ok   alias class payg -> FAIL                       rc=1 | VERDICT	FAIL
+ok   api-key credential variable -> FAIL            rc=1 | VERDICT	FAIL
+ok   engine code ceiling removed -> FAIL            rc=1 | VERDICT	FAIL
+ok   a test passes the live flag -> FAIL            rc=1 | VERDICT	FAIL
+ok   haiku tier listed -> FAIL                      rc=1 | VERDICT	FAIL
+ok   opus ranked before sonnet -> FAIL              rc=1 | VERDICT	FAIL
+ok   api-key shaped token prefix -> FAIL            rc=1 | VERDICT	FAIL
+ok   payg list without the anthropic variables -> FAIL rc=1 | VERDICT	FAIL
+ok   engine code floor removed -> FAIL              rc=1 | VERDICT	FAIL
+ok   engine accepts abbreviations -> FAIL           rc=1 | VERDICT	FAIL
+ok   unquoted live flag in test_live_ab.sh -> FAIL  rc=1 | VERDICT	FAIL
+ok   quoted live flag in another test file -> FAIL  rc=1 | VERDICT	FAIL
+ok   abbreviated live flag -> FAIL                  rc=1 | VERDICT	FAIL
+ok   comment mention + --live-evidence elsewhere -> PASS rc=0 | VERDICT	PASS
+ok   --live-evidence in another test -> PASS        rc=0 | VERDICT	PASS
+ok   gate-level: hard_cap 261 (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   gate-level: fable tier (stub engine) -> FAIL   rc=1 | VERDICT	FAIL
+ok   gate-level: tiers without cost_rank (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   gate-level: API-shaped prefix (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   split-quote live flag -> FAIL                  rc=1 | VERDICT	FAIL
+ok   concatenated live flag -> FAIL                 rc=1 | VERDICT	FAIL
+ok   spaced plus live flag -> FAIL                  rc=1 | VERDICT	FAIL
+ok   adjacent literals live flag -> FAIL            rc=1 | VERDICT	FAIL
+ok   joined list live flag -> FAIL                  rc=1 | VERDICT	FAIL
+ok   format-string live flag -> FAIL                rc=1 | VERDICT	FAIL
+ok   backslash-newline live flag -> FAIL            rc=1 | VERDICT	FAIL
+ok   backslash-newline indented live flag (no space before the backslash) -> FAIL rc=1 | VERDICT	FAIL
+ok   dash-dash fragment in a harness test -> FAIL   rc=1 | VERDICT	FAIL
+ok   dash-dash literal in a file that does not name the harness -> PASS rc=0 | VERDICT	PASS
+ok   engine timeout ceiling removed -> FAIL         rc=1 | VERDICT	FAIL
+ok   per-run timeout null -> FAIL                   rc=1 | VERDICT	FAIL
+ok   per-run timeout 1000000000 -> FAIL             rc=1 | VERDICT	FAIL
+ok   gate-level: per-run timeout 1000000000 (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   limits without the sonnet tier -> FAIL         rc=1 | VERDICT	FAIL
+ok   consecutive-invalid bound 9999 -> FAIL         rc=1 | VERDICT	FAIL
+ok   consecutive-failed bound 0 -> FAIL             rc=1 | VERDICT	FAIL
+ok   gate-level: consecutive bound 9999 (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   gate-level: no sonnet tier (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   unreadable plan record -> BLIND                rc=2 | VERDICT	BLIND
+ok   ambient engine override, no test mode, broken tree -> still FAIL rc=1 | VERDICT	FAIL
+ok   ambient engine override, test mode on, path outside the temp root, broken tree -> still FAIL rc=1 | VERDICT	FAIL
+ok   ambient engine override, test mode on, broken tree, plan of a good engine under the temp root -> honoured (the declared seam) rc=0 | VERDICT	PASS
+ok   limits file missing -> BLIND                   rc=2 | VERDICT	BLIND
+ok   engine missing -> BLIND                        rc=2 | VERDICT	BLIND
+SURVIVED(expected, control) control-unmutated-copy
+SURVIVED(expected, control) control-noop-extra-space
+KILLED   fail-mapped-to-pass
+KILLED   blind-mapped-to-pass
+KILLED   ceiling-check-dropped
+KILLED   cap-range-widened
+KILLED   fable-check-dropped
+KILLED   live-flag-check-dropped
+KILLED   live-flag-spaced-variant-dropped
+KILLED   live-flag-joined-variant-dropped
+KILLED   live-flag-normalisation-dropped
+KILLED   sonnet-tier-required-dropped
+KILLED   consecutive-bounds-check-dropped
+KILLED   live-flag-comment-skip-dropped
+KILLED   live-flag-only-quoted
+KILLED   live-flag-evidence-flagged
+KILLED   tests-walk-not-recursive
+KILLED   rank-check-dropped
+KILLED   sonnet-opus-order-dropped
+KILLED   payg-list-check-dropped
+KILLED   prefix-shape-check-dropped
+KILLED   floor-check-dropped
+KILLED   abbrev-check-dropped
+KILLED   engine-check-dropped
+KILLED   live-flag-join-stage-dropped
+KILLED   live-flag-continuation-stage-dropped
+KILLED   live-flag-fragment-check-dropped
+KILLED   live-flag-fragment-check-everywhere
+KILLED   timeout-bound-dropped
+KILLED   timeout-ceiling-check-dropped
+KILLED   plan-step-ignored
+KILLED   engine-override-read-raw
+
+48 passed/killed, 0 failed
+rc=0

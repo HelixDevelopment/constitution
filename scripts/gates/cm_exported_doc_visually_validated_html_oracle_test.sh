@@ -17,6 +17,7 @@
 # Side effects: one 0700 scratch directory, removed on exit. No network. Needs python3 (builder) and the gate's own tools.
 # Dependencies: bash >= 4.4, python3, awk, sha256sum, mktemp.
 set -u
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 GATE="$HERE/cm_exported_doc_visually_validated.sh"
 TSV="$HERE/cm_exported_doc_visually_validated_html_expect.tsv"
@@ -45,6 +46,7 @@ if [ -n "$only" ]; then
 fi
 gate_sha="$(sha256sum <"$GATE" | cut -d' ' -f1)"
 # the gate is run ONCE over every fixture; each FAIL line names the offending twin, so each pair's verdict is read from it
+# host-limit: test-fixture per-command wall-clock cap of 1800 s on this one fixture invocation so a hang fails the test, not the suite
 timeout 1800 env -i PATH="$PATH" HOME="$T" LC_ALL=C TMPDIR="$T" \
     bash "$GATE" --root "$T/root" --no-pdf >"$T/gate.out" 2>&1; grc=$?
 gate_verdict="$(tail -1 "$T/gate.out" | cut -c1-120)"

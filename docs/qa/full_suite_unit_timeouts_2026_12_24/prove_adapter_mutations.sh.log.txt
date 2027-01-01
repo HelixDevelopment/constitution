@@ -1,0 +1,9 @@
+CONTROL FAILED
+FAIL run: TERM really forwarded (the child trapped it and exited 7) (want '7' got '143')
+FAIL run: the child recorded the forwarded TERM
+FAIL run: a child that exits while the forwarding handler still runs gives ITS status (7) (want '7' got '143')
+FAIL run: the forwarding-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc 143, 737 ms; the seam would add 5000)
+FAIL run: a TERM in the spawn window still stops the agent (took 9s, rc 143; the agent sleeps 8)
+ok   install: poisoned real HOME still untouched at the end
+---
+test_adapters: 217 passed, 5 failed

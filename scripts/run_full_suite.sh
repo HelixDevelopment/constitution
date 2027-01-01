@@ -57,6 +57,9 @@
 #   included) ends the run PARTIAL-DIRTY-TREE (exit 10), never PASS-FULL.
 #   The identity (HEAD of root and submodules, root status) is re-checked before every unit and
 #   at the end; any change stops the run and ends FAIL (exit 1). Roster and lock: no symlinks.
+# CACHE  --cache {off,shadow,verify} [--cache-dir DIR] (default off). shadow records, next to each REAL result, whether the unit's input-hash key
+#   would have been a verdict-cache hit; verify also fails the run (exit 1) when a would-hit's cached result differs from the fresh one
+#   or the store is tampered. NO verdict is ever reused (section 11.4.40); `--cache use` is refused. docs/guides/full_suite_verdict_cache_adapter.md.
 # SNAPSHOT  --snapshot runs the SAME suite against a FROZEN COPY of the tracked tree instead of the
 #   live checkout, so a concurrent writer can no longer invalidate the run mid-flight. The freeze is
 #   `git archive HEAD` extracted into
@@ -119,7 +122,9 @@
 #   denied, Killed) is a fail signal; so is a fail word painted over by a CR progress update.
 #   Output over --log-cap-mb (default 64) => ERROR log_overflow; streamed, 1 MiB tail kept.
 # ISOLATION  `nice -n 15 ionice -c3`, own session, stdin /dev/null, clean environment
-#   (PATH LANG LC_ALL LC_CTYPE TERM USER LOGNAME TZ + --env-extra NAMEs), fresh HOME /
+#   (PATH LANG LC_ALL LC_CTYPE TERM USER LOGNAME TZ + --env-extra NAMEs + the operator-declared
+#   passthrough file config/full_suite_env_passthrough.tsv or --env-passthrough FILE: var/tool/searchdir
+#   rows, secret-looking names refused; see the runner guide), fresh HOME /
 #   TMPDIR / XDG_* per unit, per-unit token; leaked token-holding processes are killed and
 #   counted; process-group signals assert pgid > 1 (section 11.4.263); per-unit dirs are
 #   removed with safe_rm_rf (section 11.4.287).
@@ -162,11 +167,16 @@
 #                          --allow-unvalidated-recent-work runs anyway and labels the run
 #                          PARTIAL-RECENT-WORK (the decision is announced, recorded in the RESULT
 #                          line and never counted as a section 11.4.40 full retest).
-#   Exits 4-8, 10, 11, 12 end with "-- not a section 11.4.40 full retest". Only exit 0 of a run with
-#   --include-heavy is a section 11.4.40 retest.
-# USAGE  run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy]
+#  13 PASS-FULL-WITH-TOPOLOGY-GAPS  every unit run, every SKIP is a member of the reviewed topology map
+#                          config/full_suite_topology_skips.tsv with its reported reason (section 11.4.135); gaps are
+#                          printed as TOPOLOGY-SKIP lines; one unmapped SKIP keeps exit 6. --topology-map FILE.
+#   Exits 4-8, 10, 11, 12 end with "-- not a section 11.4.40 full retest". Exit 0 of a run with
+#   --include-heavy is a section 11.4.40 retest; exit 13 is the same full run with honest, listed topology gaps
+#   (every unit run, the SKIP members named): release_all.sh records it as rc 13 and the release changelog must list every gap.
+# USAGE  run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy] [--preflight]
+#   --preflight: run only the cheap refusals (recent-work artefact exit 12, manifest classification exit 3), no unit.
 #          [--known FILE] [--manifest FILE] [--rerun-nonpass] [--only REGEX]
-#          [--log-cap-mb N] [--env-extra NAME]... [--list] [--allow-topology-gaps]
+#          [--jobs auto|N] [--log-cap-mb N] [--env-extra NAME]... [--env-passthrough FILE] [--list] [--allow-topology-gaps]
 #          [--allow-unvalidated-recent-work]
 #          [--verify-manifest [--accept-excluded-change WHO [--accept-excluded-item ID]]]] [--sync-guide]
 #          [--generate-manifest [--write]] [--check-known-open [--known FILE] [--db FILE]]
@@ -176,7 +186,8 @@
 #   --snapshot-refresh: rebuild an existing snapshot directory instead of refusing it.
 #   --snapshot-keep: leave the snapshot on disk when the run ends (its path is printed), for a re-run
 #   or a post-mortem.
-#   --timeout: positive integer seconds per unit (default 900; run_all and Go units 2x).
+#   --timeout: positive integer seconds per unit (default 900; run_all and Go units 2x). A unit listed in
+#   config/full_suite_unit_timeouts.tsv (path, seconds, evidence) gets max(that default, its row): the table only raises.
 #   Scratch for per-unit homes: $FULL_SUITE_TMPDIR, else $TMPDIR, else /tmp.
 # SELFTEST  bash tests/test_run_full_suite.sh ; paired mutations:
 #   bash tests/test_run_full_suite_mutations.sh [ID ...]
@@ -200,7 +211,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 2
 #   * THE TREE THAT IS VALIDATED IS THE TREE THAT RUNS. Under --snapshot both are the freeze, because
 #     the validator is invoked with --root <snapshot>: the artefact binds to the snapshot's own HEAD and
 #     tree state, which no concurrent writer can move.
-rws_run=1 root_opt="" allow_rw=0 snap_mode=0 snap_refresh=0 snap_keep=0 help_opt=0
+rws_run=1 root_opt="" allow_rw=0 snap_mode=0 snap_refresh=0 snap_keep=0 help_opt=0 preflight=0
 rws_prev=""
 for a in "$@"; do
     case "$a" in
@@ -208,6 +219,7 @@ for a in "$@"; do
         -h|--help) rws_run=0; help_opt=1 ;;
         --allow-unvalidated-recent-work) allow_rw=1 ;;
         --snapshot) snap_mode=1 ;;
+        --preflight) preflight=1 ;;
         --snapshot-refresh) snap_refresh=1 ;;
         --snapshot-keep) snap_keep=1 ;;
     esac
@@ -215,6 +227,12 @@ for a in "$@"; do
     rws_prev="$a"
 done
 unset rws_prev
+# F1 (review): --preflight answers "the recent-work check and the manifest check pass"; a mode that skips the
+# recent-work check (rws_run=0) would make that claim without running it, so the combination is refused.
+if [ "$preflight" -eq 1 ] && [ "$rws_run" -eq 0 ]; then
+    printf 'run_full_suite: --preflight cannot be combined with --list, --verify-manifest, --sync-guide, --generate-manifest, --check-known-open or --help (those skip the recent-work check, so an OK answer would be false).\n' >&2
+    exit 2
+fi
 
 # ── --snapshot: run the same suite against a FROZEN copy of the tracked tree (section 11.4.40) ──
 # WHY, as measured (2026-12-06): the section 11.4.46 marker binds to `HEAD + working-tree status`
@@ -225,6 +243,10 @@ unset rws_prev
 # The refusal itself is CORRECT and STAYS -- a live-tree retest must prove the tree it tests. What was
 # missing is a TARGET THAT CANNOT MOVE UNDER THE RUN, which --snapshot supplies; the marker then keys
 # to the snapshot's fingerprint because the validator runs with --root <snapshot>.
+if [ "$preflight" -eq 1 ] && [ "$snap_mode" -eq 1 ]; then
+    printf 'run_full_suite: --preflight inspects the live tree and cannot be combined with --snapshot (the snapshot validates its own freeze).\n' >&2
+    exit 2
+fi
 if [ "$snap_refresh" -eq 1 ] && [ "$snap_mode" -eq 0 ]; then
     printf 'run_full_suite: --snapshot-refresh needs --snapshot.\n' >&2
     exit 2
@@ -454,10 +476,28 @@ if [ -n "$snap_root" ]; then
     rws_argv=(--root "$snap_root" "${rws_argv[@]+"${rws_argv[@]}"}")
 else
     for a in "$@"; do
-        [ "$a" = "--allow-unvalidated-recent-work" ] || rws_argv+=("$a")
+        [ "$a" = "--allow-unvalidated-recent-work" ] || [ "$a" = "--preflight" ] || rws_argv+=("$a")
     done
 fi
 unset a
+
+# --preflight (CON-PENDING-CYCLE-TIME): the two cheap refusals of a multi-hour retest, answered in seconds and
+# BEFORE any unit runs: the section 11.4.46 recent-work artefact (exit 12, checked above) and the manifest
+# classification (--verify-manifest of the engine: census, manifest, excluded lock, plan in both modes; exit 3).
+# It weakens nothing: the real run repeats both checks unchanged. Exit 0 prints PREFLIGHT-OK and means only
+# "these two refusals will not fire now" -- never that the retest would pass.
+if [ "$preflight" -eq 1 ]; then
+    python3 -I -B "$HERE/full_suite/run_full_suite.py" --verify-manifest "${rws_argv[@]+"${rws_argv[@]}"}"
+    pf_rc=$?
+    if [ "$pf_rc" -eq 0 ] && [ "$allow_rw" -eq 1 ]; then
+        printf 'run_full_suite: PREFLIGHT-OVERRIDDEN -- the manifest classification passes, but the recent-work check was SKIPPED by --allow-unvalidated-recent-work; this is NOT a pass of the recent-work precondition; no unit was run.\n'
+    elif [ "$pf_rc" -eq 0 ]; then
+        printf 'run_full_suite: PREFLIGHT-OK -- recent-work precondition and manifest classification pass; no unit was run (the retest itself is unchanged).\n'
+    else
+        printf 'run_full_suite: PREFLIGHT REFUSED (exit %s) -- NOTHING WAS RUN; fix this before starting the multi-hour retest.\n' "$pf_rc" >&2
+    fi
+    exit "$pf_rc"
+fi
 
 if [ -n "$snap_root" ]; then
     # The freeze's OWN engine, so the retest exercises the snapshot's code, not the live checkout's.

@@ -1,0 +1,142 @@
+{
+ "absent": [],
+ "controls": {
+  "negative": {
+   "expect_status": "absent",
+   "ok": true
+  },
+  "positive": {
+   "expect_bytes": 4000,
+   "expect_est_tokens": 1000,
+   "ok": true
+  }
+ },
+ "determinism": {
+  "body_sha256": "a26ca7605ea591163020657963133625458597d5f9ed57499dd8f3b0e22c7a39",
+  "identical": true,
+  "runs": 3
+ },
+ "imports": [],
+ "items": {
+  "AGENTS.md": {
+   "bytes": 809130,
+   "cls": "carrier",
+   "est_tokens": 202283,
+   "sha256": "27d7bb67124f7172ebf57a94338bbd6195f4ed034f172ad4569ef2d94022540e",
+   "status": "present"
+  },
+  "CLAUDE.md": {
+   "bytes": 746803,
+   "cls": "carrier",
+   "est_tokens": 186701,
+   "sha256": "c716b220ed1ac5f82d01485d0955ecf0551cd4b0be4ac109590ce07f9e16e8de",
+   "status": "present"
+  },
+  "Constitution.md": {
+   "bytes": 2476445,
+   "cls": "reference",
+   "est_tokens": 619112,
+   "sha256": "95cadbe6f0bb038e2a31e56e4df6cc931307c9268dc0e2c83af28c86f6c5c16a",
+   "status": "present"
+  },
+  "GEMINI.md": {
+   "bytes": 746264,
+   "cls": "carrier",
+   "est_tokens": 186566,
+   "sha256": "d81e1956f9fa0e1b9e3c78ec16d67b8844c653b52609b8695295071b74635d77",
+   "status": "present"
+  },
+  "QWEN.md": {
+   "bytes": 739353,
+   "cls": "carrier",
+   "est_tokens": 184839,
+   "sha256": "a36ddbe5f51bd56dc6e1e7d30556a7f33f76e06548da6e6297a092fb398d36f8",
+   "status": "present"
+  },
+  "extra:l1_index": {
+   "bytes": 4792,
+   "cls": "extra",
+   "est_tokens": 1198,
+   "sha256": "bc53ec38397daa2bb62d14b46a59920e672a117df336540054972e4313dd8d4f",
+   "status": "present"
+  },
+  "extra:l2_cards": {
+   "bytes": 113934,
+   "cls": "extra",
+   "est_tokens": 28484,
+   "sha256": "a34f08c642d271b60b20ad8e2541dffa0452c90e9a628e76390c9d28519df11a",
+   "status": "present"
+  }
+ },
+ "kind": "footprint",
+ "schema": 1,
+ "skipped_imports": {
+  "already_an_item": 0,
+  "not_a_file": 8,
+  "outside_root": 0
+ },
+ "tokenizer": {
+  "estimate": "bytes/4 (ceil), estimate not a model tokenizer",
+  "real": {
+   "available": false,
+   "name": null,
+   "reason": "ModuleNotFoundError"
+  }
+ },
+ "totals": {
+  "all_files_bytes": 5636721,
+  "all_files_est_tokens": 1409181,
+  "all_files_note": "sum of every present file, loaded in one session or not; not a per-turn cost",
+  "all_files_with_imports_bytes": 5636721,
+  "all_files_with_imports_est_tokens": 1409181,
+  "by_class": {
+   "carrier": {
+    "bytes": 3041550,
+    "est_tokens": 760388
+   },
+   "extra": {
+    "bytes": 118726,
+    "est_tokens": 29682
+   },
+   "reference": {
+    "bytes": 2476445,
+    "est_tokens": 619112
+   }
+  },
+  "not_loaded_reference": [
+   "Constitution.md"
+  ],
+  "per_session_load": {
+   "agents": {
+    "bytes": 809130,
+    "est_tokens": 202283,
+    "items": [
+     "AGENTS.md"
+    ]
+   },
+   "claude": {
+    "bytes": 865529,
+    "est_tokens": 216383,
+    "items": [
+     "CLAUDE.md",
+     "extra:l1_index",
+     "extra:l2_cards"
+    ]
+   },
+   "gemini": {
+    "bytes": 746264,
+    "est_tokens": 186566,
+    "items": [
+     "GEMINI.md"
+    ]
+   },
+   "qwen": {
+    "bytes": 739353,
+    "est_tokens": 184839,
+    "items": [
+     "QWEN.md"
+    ]
+   }
+  }
+ }
+}

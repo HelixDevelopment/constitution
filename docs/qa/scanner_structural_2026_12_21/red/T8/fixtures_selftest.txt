@@ -1,0 +1,3 @@
+# cmd: bash tests/security/test_scan_fixtures.sh (library absent)
+FAIL F0 scan_fixtures.py exists
+rc=1

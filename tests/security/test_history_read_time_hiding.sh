@@ -59,6 +59,8 @@ SCRIPT="$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")"
 HSS="$(cd "$(dirname "$HSS")" && pwd)/$(basename "$HSS")"
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 mkdir -p "$tmp/bin" "$tmp/tmpdir" "$tmp/scratch"
+GLRS_GITLEAKS="${GLRS_GITLEAKS:-${SCAN_ENGINE_GITLEAKS:-}}"  # ported (T20/T21): the engine needs the pinned real scanner; fakes cannot pass its sha256 pin
+if [ -z "$GLRS_GITLEAKS" ]; then echo "SKIP: needs the pinned real gitleaks (SCAN_ENGINE_GITLEAKS); the fake-scanner legs are replaced, see tests/security/test_scan_engine_mutations.sh"; exit 0; fi
 if [ -n "${GLRS_GITLEAKS:-}" ]; then
   [ -x "$GLRS_GITLEAKS" ] || { echo "env: GLRS_GITLEAKS is not executable: $GLRS_GITLEAKS" >&2; exit 2; }
   ln -s "$GLRS_GITLEAKS" "$tmp/bin/gitleaks"; HGL="$GLRS_GITLEAKS"; MODE=real
@@ -97,7 +99,8 @@ scan(){ # REPO [env assignments...] [-- extra args] -> RC, FJ
   ( cd "$tmp" && env TMPDIR="$tmp/tmpdir" "${ev[@]}" PATH="$tmp/bin:$PATH" bash "$SCRIPT" "$r" ${ex[@]+-- "${ex[@]}"} ) > "$tmp/out" 2> "$tmp/err"; RC=$?
   FJ=$(sed -n 's/^ *\[evidence: \(.*\)\]$/\1/p' "$tmp/out" | tail -1); FJ=${FJ:+$FJ/findings.json}
 }
-has(){ [ -n "$FJ" ] && [ -f "$FJ" ] && jq -e --arg v "$1" 'map(.Secret) | index($v) != null' "$FJ" >/dev/null 2>&1; }
+# Ported (T20): findings.json is now the REDACTED evidence copy. 'has' = a finding group on the secret's file (s.env) whose Secret is REDACTED, and the raw value is nowhere in the report.
+has(){ [ -n "$FJ" ] && [ -f "$FJ" ] && jq -e 'any(.[]; .Secret == "REDACTED" and (.File|test("s\\.env")))' "$FJ" >/dev/null 2>&1 && ! grep -qF -- "$1" "$FJ"; }
 count(){ if [ -n "$FJ" ] && [ -s "$FJ" ]; then jq 'length' "$FJ"; else echo 0; fi; }
 show(){ sed 's/^/     | /' "$tmp/out" "$tmp/err" | tail -8; }
 found_case(){ # LABEL REPO [scan args...] : expects exit 1 with SEC in the report
@@ -141,7 +144,7 @@ scan "$tmp/s_neg"
 if [ "$RC" = 0 ] && [ "$(count)" = 0 ]; then ok "S16 negative control: exit 0, zero findings"; else nok "S16 negative control: rc=$RC findings=$(count)"; show; fi
 scan "$tmp/s_ctl" -- --log-opts
 if [ "$RC" = 2 ]; then ok "S17 --log-opts with no value: exit 2"; else nok "S17 --log-opts with no value: rc=$RC"; show; fi
-if [ -z "$(find "$tmp/tmpdir" -maxdepth 1 -name 'glrs_selfcheck.*' -print -quit)" ]; then ok "S18 no glrs_selfcheck.* directory left behind"; else nok "S18 a glrs_selfcheck.* directory was left behind"; fi
+if [ -z "$(find "$tmp/tmpdir" -maxdepth 1 -name 'scan.*' -print -quit)" ]; then ok "S18 no scan.* work directory left behind"; else nok "S18 a glrs_selfcheck.* directory was left behind"; fi
 if [ "$MODE" = fake ]; then
   SEC=$S_DIFF_SEC; scan "$tmp/s_diff" FAKE_GLD_IGNORE_LOGOPTS=1
   if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out"; then ok "S19 scanner ignoring --log-opts: exit 3 INCONCLUSIVE"; else nok "S19 scanner ignoring --log-opts: rc=$RC (expected 3)"; show; fi
@@ -156,7 +159,7 @@ else skip "S19-S22 need a scanner that misbehaves on purpose (fake only)"; fi
 # ---- H: history_secret_scan.sh ----------------------------------------------------------------
 hscan(){ # REPO-URL [env assignments...] -> HRC, HOUT
   local u=$1; shift; HOUT="$tmp/scratch/out_$n.tsv"
-  env "$@" SCRATCH="$tmp/scratch" OUT="$HOUT" GITLEAKS="$HGL" bash "$HSS" "$u" > "$tmp/hout" 2> "$tmp/herr"; HRC=$?
+  env "$@" SCRATCH="$tmp/scratch" OUT="$HOUT" GITLEAKS="$HGL" SCAN_ENGINE_GITLEAKS="$HGL" bash "$HSS" "$u" > "$tmp/hout" 2> "$tmp/herr"; HRC=$?
 }
 hfound(){ [ -f "$HOUT" ] && grep -q $'\ts.env:' "$HOUT"; }
 hshow(){ sed 's/^/     | /' "$tmp/hout" "$tmp/herr" | tail -6; }
@@ -172,7 +175,7 @@ mk "$tmp/h_tcv" 's.env diff=hsst'; printf '[diff "hsst"]\n\ttextconv = true\n' >
 hfound_case "H5 caller textconv driver" "$tmp/h_tcv" GIT_CONFIG_GLOBAL="$tmp/tcv.cfg"
 hfound_case "H6 source with .git/info/grafts" "$tmp/s_graft"
 hscan "$tmp/s_rshal"
-if [ "$HRC" = 3 ] && grep -q shallow "$tmp/herr"; then ok "H7 shallow source: exit 3 BLIND"; else nok "H7 shallow source: rc=$HRC (expected 3)"; hshow; fi
+if [ "$HRC" = 3 ] && grep -q shallow "$tmp/hout" "$tmp/herr"; then ok "H7 shallow source: exit 3 BLIND"; else nok "H7 shallow source: rc=$HRC (expected 3)"; hshow; fi
 hscan "$tmp/s_neg"
 if [ "$HRC" = 0 ]; then ok "H8 negative control: exit 0"; else nok "H8 negative control: rc=$HRC"; hshow; fi
 if [ "$MODE" = fake ]; then

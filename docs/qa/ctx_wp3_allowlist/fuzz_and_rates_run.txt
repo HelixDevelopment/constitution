@@ -1,0 +1,33 @@
+# round 4 repair run, one test at a time, nice 15
+RED (old module, classifier): git for-each-ref --sort=signature, git branch --sort=signature --list, git tag --sort=signature -l, npm --help, docker top c auxe all safe. GREEN: unknown (957 cases).
+False-unknown rates (corp/rate.py): router_ordinary 79/151 = 52.3 %, reviewer benign 171/261 = 65.5 %
+== rp3000
+network isolation: NO: network verbs (docker gh npm npx pip pip3 podman systemctl) were not run (671 skipped)
+pinned effect shapes the analyser called safe (each was run): 14
+analysed 1181664, safe 33026, executed 3013, skipped 14 (program absent), violations 0
+== fuzz1
+generated 20000, safe 1931, executed 1931, violations 0
+== fuzz2
+generated 20000, safe 1980, executed 1980, violations 0
+== fuzz3
+generated 20000, safe 1900, executed 1900, violations 0
+== rfuzz_base
+executed 2845 of 3000, silent 0
+== rfuzz_ext
+executed 2778 of 3000, silent 0
+== rfuzz_ext3
+executed 2872 of 3000, silent 0
+== router
+SUMMARY {"gating": false, "overall": {"flagged": 15, "found": 23, "labels": 63, "met": 22, "prompts": 56, "recall": 0.3651, "silent": 19}, "sets": {"A-unpinned-plain": {"flagged": 7, "found": 6, "labels": 26, "met": 6, "prompts": 24, "recall": 0.2308, "silent": 11}, "B-paraphrase-of-pinned": {"flagg
+
+62 passed, 0 failed
+== cases
+cases 957, failed 0
+== gate
+SUMMARY {"avg_extra_ids_per_fixture": 2.41, "failed": 0, "fixtures": 59, "found": 71, "latency_p95_s": 0.1246, "recall": 1.0, "recall_by_split": {"dev": 1.0, "holdout": 1.0, "independent": null}, "recall_in_budget_should": 0.9577, "required_labels": 71, "runs_each": 3}
+SUMMARY {"avg_extra_ids_per_fixture": 2.81, "failed": 0, "fixtures": 36, "found": 70, "latency_p95_s": 0.1174, "recall": 1.0, "recall_by_split": {"dev": null, "holdout": null, "independent": 1.0}, "recall_in_budget_should": 0.9714, "required_labels": 70, "runs_each": 3}
+VERDICT	PASS
+== subset
+ok   determinism-check passes for the bounded select
+
+12 passed, 0 failed

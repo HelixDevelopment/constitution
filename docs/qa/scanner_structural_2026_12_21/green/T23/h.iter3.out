@@ -1,0 +1,14 @@
+PASS H1 clean repository -> 0
+PASS H2 planted token -> 1, TSV written and value-free
+PASS H3 second remote's history is scanned too -> 1
+PASS H4 a URL with credentials is refused (2), not printed
+PASS H5 no SCRATCH -> 2
+PASS H6 a replace ref is a finding -> 1 with REASON replace-refs
+PASS H7 a ref at a tree is a finding -> 1 with REASON noncommit-refs
+PASS H8 --keys-file --exact-only finds the value (1), names+counts only, no scanner needed
+PASS H8b exact-only on a clean repository -> 0 even with no scanner
+PASS H8c a keys file readable by others is refused (2)
+PASS H8d --exact-only without --keys-file -> 2
+PASS H9 a shallow source is INCONCLUSIVE (3) with REASON shallow-source
+PASS H10 scanner missing -> 4
+RESULT 13/13

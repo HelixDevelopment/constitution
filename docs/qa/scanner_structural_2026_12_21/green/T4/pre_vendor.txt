@@ -1,0 +1,20 @@
+# cmd: SCAN_ENGINE_GITLEAKS=... bash tests/security/test_scan_engine_generator.sh (before the vendored files exist)
+PASS G1 deterministic (two runs byte-identical, returned sha256 equals file)
+PASS G2 output parses and equals the independently computed expected dict
+PASS G3 no paths key, no line target, no empty allowlist entry
+PASS G4 dropped entries are the line, AND and path-only ones (13 in, 9 kept for 8.30.1)
+PASS G5 kept_entries() reports exactly the kept entries
+PASS G6 real binary loads the generated config (clean dir rc 0, no stderr, report [])
+FAIL G7 embedded default config finds only sub/a.txt (the five allow-listed needles are missed): files=['@octokit/auth-token/README.md', 'sub/a.txt'] rc=9
+PASS G8 generated config finds all six with the expected RuleIDs
+PASS SM35 mutant is caught by the six-needle table (missing ['x.bb'])
+FAIL SM36 mutant is caught by the six-needle table (missing ['@octokit/auth-token/README.md']): missing=[] rc=9
+PASS SM37 mutant is caught by the six-needle table (missing ['n_import.js', 'n_mount.txt'])
+PASS SM47 an empty allowlist entry makes the real binary refuse the config (rc 1)
+PASS G9 no-header refused
+PASS G9 two-headers refused
+PASS G10a unknown section header refused
+PASS G10b commits key refused
+PASS G10c unknown allowlist key refused
+FAIL G11 vendored config present: missing config/security/gitleaks_history.toml
+rc=1

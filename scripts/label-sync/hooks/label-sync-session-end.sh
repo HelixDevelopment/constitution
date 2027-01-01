@@ -40,7 +40,7 @@ main() {
     s2=""; { IFS= read -r _; IFS= read -r s2; } <"$m" 2>/dev/null
     [ "$s2" = "$LS_SID" ] && rm -f -- "$m"
   done
-  rm -f -- "$LS_HOOKSTATE/ledger-last/$LS_SID"
+  rm -f -- "$LS_HOOKSTATE/ledger-last/$LS_SID" "$LS_HOOKSTATE/lastctx/$LS_SID"
   ls_drop_model_switch "$LS_SID"
   return 0
 }

@@ -37,7 +37,7 @@ description: Load any Helix Constitution rule on demand (progressive disclosure)
 
 ## Level 3 — just-in-time files
 
-- `constitution/progressive/core.md` — lean core (always loaded).
+- `constitution/progressive/core.md` — lean core (L0, generated). It is meant to be always loaded only once a router prints a `HELIX-CTX ACTIVE` or `HELIX-CTX MONOLITH` line (not built yet); until then a skill user reads it on request and its status check cannot be satisfied.
 - `constitution/progressive/catalog.json` — searchable index.
 - `constitution/progressive/rules/<id>.md` — one file per anchor.
 - `constitution/Constitution.md` — canonical full text (fallback, unmodified).

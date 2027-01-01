@@ -97,6 +97,7 @@
 set -u
 # hermetic: no caller GIT_* variable reaches the fixtures' git calls or the gate runs (review r6 G-3); the cases that
 # test the gate's own cleanup export theirs explicitly
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 while IFS= read -r _v; do case "$_v" in GIT_*) unset "$_v" ;; esac; done < <(compgen -e); unset _v
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 src="$(cd "$here/../.." && pwd)"
@@ -416,7 +417,7 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G40 (G5 and G36 have m
   for a in --root --baseline --base-ref; do timeout 20 bash "$g" "$a" >/dev/null 2>&1; o="$o $?"; done   # host-limit: test-fixture hang bound of the F5 probe
   timeout 20 bash "$g" --root "" >/dev/null 2>&1; o="$o $?"   # host-limit: test-fixture hang bound of the F5 probe
   GIT_DIR="$sb/f35/.git" bash "$g" --root "$sb/f33" >/dev/null 2>&1; o="$o $?"   # G37
-  GIT_DIR="$sb/f38/.git" GIT_INDEX_FILE="$sb/f38/.git/index" python3 "$1/scripts/host_limits/scan_host_literals.py" \
+  GIT_DIR="$sb/f38/.git" GIT_INDEX_FILE="$sb/f38/.git/index" GIT_CONFIG_PARAMETERS="'index.threads'='abc'" python3 "$1/scripts/host_limits/scan_host_literals.py" \
     --gate --root "$sb/f1" --baseline "$sb/empty.tsv" >/dev/null 2>&1; o="$o $?"   # G38
   r --root "$sb/f39" --baseline "$sb/empty.tsv"                                  # G39
   r --root "$sb/f40" --baseline "$sb/empty.tsv"                                  # G40

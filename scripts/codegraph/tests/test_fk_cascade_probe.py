@@ -636,9 +636,9 @@ class Measured(Base):
         self.assertGreater(sr, 0, "control: the step counter sees the safe-target REPLACE")
         # a full scan of 150000 child rows per REPLACE; measured 2026-11-03: hazard ref ~1049792 steps, indexed parse
         # 560, safe ref 112 (two runs, identical). The floor stays 10x and is also tied to the child-row count.
-        self.assertGreater(hr, 150000, f"hazard ref window {hr:d} steps: fewer than one step per child row")
-        self.assertGreater(hr, 10 * hp, f"hazard ref window {hr:d} steps vs same-run indexed parse window {hp:d}")
-        self.assertGreater(hr, 10 * sr, f"hazard ref window {hr:d} steps vs safe target ref window {sr:d}")
+        self.assertGreater(hr, 150000, f"hazard ref window {hr:.0f} steps: fewer than one step per child row")
+        self.assertGreater(hr, 10 * hp, f"hazard ref window {hr:.0f} steps vs same-run indexed parse window {hp:.0f}")
+        self.assertGreater(hr, 10 * sr, f"hazard ref window {hr:.0f} steps vs safe target ref window {sr:.0f}")
 
 
 class Cli(Base):

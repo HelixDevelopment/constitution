@@ -112,16 +112,16 @@ mutant() { # label sed-expression
   local r; r="$(classify "$m/verify_helix_deps_manifests.sh")"
   if [ "$r" = "$got" ]; then echo "BAD  mutant $1 SURVIVED ($r)"; bad=1; else echo "ok   mutant $1 killed"; fi
 }
-mutant M1-missing-manifest-passes 's/reasons.append("helix-deps.yaml missing at the repository root/pass  # (/'
+mutant M1-missing-manifest-passes 's/reasons.append(f"helix-deps.yaml missing at the repository root/pass  # (/'
 mutant M2-untracked-accepted 's/if not is_tracked(d, "helix-deps.yaml"):/if False:/'
 mutant M3-ssh-regex-accepts-https 's/^SSH_RE = .*/SSH_RE = re.compile(r".+")/'
 mutant M4-third-party-required 's/if not is_own(p\[1\], own_orgs) and not is_hub_name(url):/if False:/'
-mutant M5-uninit-reads-as-pass 's/rep.add("BLIND", lab, role, "own-org repository not checked out/rep.add("PASS", lab, role, "(/'
+mutant M5-uninit-reads-as-pass 's/rep.add("BLIND", lab, role, f"own-org repository not checked out/rep.add("PASS", lab, role, "(/'
 mutant M6-nesting-ignored 's/elif own_ents:/elif False:/'
-mutant M7-undeclared-ignored 's/reasons.append("undeclared own-org submodule/pass  # (/'
+mutant M7-undeclared-ignored 's/reasons.append(f"undeclared own-org submodule/pass  # (/'
 mutant M9-single-segment-url-unparseable 's/return (host, segs\[0\] if len(segs) > 1 else host, repo)/return None if len(segs) < 2 else (host, segs[0], repo)/'
 mutant M10-https-not-parsed 's#https?|ssh|git#ssh|git#'
-mutant M11-unparseable-reads-as-third-party 's/rep.add("BLIND", lab, role, "remote URL unknown or unparseable/rep.add("SKIP(third_party)", lab, role, "(/'
+mutant M11-unparseable-reads-as-third-party 's/rep.add("BLIND", lab, role, f"remote URL unknown or unparseable/rep.add("SKIP(third_party)", lab, role, "(/'
 mutant M12-https-ownorg-reads-as-third-party 's/    return (host, segs\[0\] if len(segs) > 1 else host, repo)/    return (host, host if host.startswith("github") else segs[0] if len(segs) > 1 else host, repo)/'
 mutant M8-hub-leaves-not-walked 's/for hlabel, hdir, _ in hubs\[1:\]:/for hlabel, hdir, _ in []:/'
 
@@ -129,5 +129,5 @@ mutant M13-hub-name-dropped-from-nesting-filter 's/ or is_hub_name(u)\]$/]/'
 mutant M14-conflict-resolution-unchecked 's/if th.get("conflict_resolution") != "operator-required":/if False:/'
 mutant M15-is-checkout-no-toplevel-comparison 's/    return rc == 0 and os.path.realpath(out.strip()) == os.path.realpath(d)/    return rc == 0/'
 mutant M16-is-checkout-no-realpath 's/    return rc == 0 and os.path.realpath(out.strip()) == os.path.realpath(d)/    return rc == 0 and out.strip() == d/'
-mutant M17-relative-urls-unresolved 's/    return u.startswith("\.\/") or u.startswith("\.\.\/")/    return False/'
+mutant M17-relative-urls-unresolved 's/    return u.startswith(("\.\/", "\.\.\/"))/    return False/'
 [ "$bad" = 0 ] && echo "META PASS — CM-HELIX-DEPS-MANIFEST-PRESENT classifies every fixture and kills every mutant" || { echo "META FAIL"; exit 1; }

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# fastcycle-timeout-s: 804
 # =============================================================================
 # test_collect_baseline_red.sh -- first regression guard for
 # cycle/collect_baseline.py (T045). T048 restart round 1 review R6 (F14) found

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2026-12-24T13:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -30,7 +30,7 @@ sharpest example — an empty directory must make the runner FAIL with a `zero t
 
 ## Prerequisites
 
-- `sh`, `timeout` (coreutils), and the sibling `run_all.sh`.
+- `bash` (the file has a `#!/bin/bash` shebang; run it with `bash`, a `sh` run without a tty is not supported), `awk`, `python3` (the SIGINT-reset prelude re-execs through it), `timeout` (coreutils), and the sibling `run_all.sh`.
 - Fixture scripts are generated into `$tmp` with `printf`; no repository fixtures are needed.
 - `FC_TEST_FAILFAST`, when set to any non-empty value, makes the suite stop at the first failure instead of
   running the remaining cases — used by mutation sweeps.
@@ -38,12 +38,12 @@ sharpest example — an empty directory must make the runner FAIL with a `zero t
 ## Usage examples
 
 ```bash
-sh scripts/fastcycle/tests/test_run_all.sh
+bash scripts/fastcycle/tests/test_run_all.sh
 ```
 
 ```bash
 # mutation sweeps: first failure wins
-FC_TEST_FAILFAST=1 sh scripts/fastcycle/tests/test_run_all.sh
+FC_TEST_FAILFAST=1 bash scripts/fastcycle/tests/test_run_all.sh
 ```
 
 ## Exit codes

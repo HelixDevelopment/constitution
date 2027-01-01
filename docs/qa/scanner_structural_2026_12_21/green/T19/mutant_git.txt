@@ -1,0 +1,1 @@
+FAIL G2 every path component named .git is left out (root and nested): ['.git/config', '.gitleaks.toml.scanned

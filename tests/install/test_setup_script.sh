@@ -1386,6 +1386,7 @@ t58_m2_signals_clean_up() {
   local p out="$SB/t58.out" tdir="$SB/t58tmp" spid cpid zpid i srv="$SB/t58srv"
   # (a) install.sh: piped form, setup.sh downloaded into a private temp dir; TERM mid-run
   newp; p="$NEWP"; mkdir -p "$tdir" "$srv"; cp "$SETUP" "$srv/setup.sh"; rm -f -- "${SB:?}/t58.pids" "${SB:?}/t58.bash"
+  # host-limit: test-fixture fixture hook sleep that the test kills, not a host limit
   ( cd "$p" || exit 1; TMPDIR="$tdir" HELIX_SETUP_SHA256="$(sha256sum "$SETUP" | cut -d" " -f1)" HELIX_SETUP_BASE_URL="file://$srv" HELIX_FIXTURE_HOOK_SLEEP=30 HELIX_FIXTURE_PIDFILE="$SB/t58.pids" PATH="$SAFE_PATH" bash -s -- --repo-url "$UP_F" --no-index <"$INSTALL_SH" >"$out" 2>&1 & echo $! >"$SB/t58.bash" )
   for i in $(seq 1 200); do [ -s "$SB/t58.pids" ] && break; sleep 0.2; done
   check "t58a control: the slow hook installer is running" test -s "$SB/t58.pids"

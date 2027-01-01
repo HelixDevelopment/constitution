@@ -1,0 +1,6 @@
+control: unmutated copy passes (RESULT: 258/258 passed (scanner: real))
+killed   CM1 (FAIL 2 A light-blob: rc=3 (expected 1, FAIL))
+killed   CM2 (FAIL 14 A6 ordinary tags: rc=3 findings=0)
+SURVIVED CM3
+RESULT: killed=2 survived=1 broken=0 equivalent_ok=0 equivalent_wrong=0
+rc=1

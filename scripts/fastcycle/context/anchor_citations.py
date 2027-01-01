@@ -752,9 +752,9 @@ def scan_closure_fixed_md(repo, item_id, live_ids, tally=None):
         raise SourceError(_site("E_FIXED_READ", f"cannot read {err}"))
     # `_read_text_strict` pairs (text, None) with (None, reason), so `text` is not None
     # here; guard it anyway so a reader that ever broke that contract raises a named
-    # E_FIXED_READ instead of an AttributeError from the `.split()` below.
+    # E_FIXED_CONTRACT instead of an AttributeError from the `.split()` below.
     if text is None:
-        raise SourceError(_site("E_FIXED_READ", "the reader returned no text and no reason"))
+        raise SourceError(_site("E_FIXED_CONTRACT", "the reader returned no text and no reason"))
     bracket_re = re.compile(rf"\[{re.escape(item_id)}\]", re.IGNORECASE)
     bare_re = re.compile(rf"^#{{2,3}}\s+{re.escape(item_id)}\b", re.IGNORECASE)
     sections = []

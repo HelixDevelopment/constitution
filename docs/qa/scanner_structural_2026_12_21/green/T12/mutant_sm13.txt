@@ -1,0 +1,22 @@
+PASS W-msg the needle is a `+` line of the mirror log after wrap+dump
+PASS W-hdr the needle is a `+` line of the mirror log after wrap+dump
+PASS W-mergetag the needle is a `+` line of the mirror log after wrap+dump
+PASS W-tag the needle is a `+` line of the mirror log after wrap+dump
+PASS W-tagger the needle is a `+` line of the mirror log after wrap+dump
+PASS W-tagchain the needle is a `+` line of the mirror log after wrap+dump
+PASS W-refblob the needle is a `+` line of the mirror log after wrap+dump
+PASS W-reftree the needle is a `+` line of the mirror log after wrap+dump
+PASS W-orphan the needle is a `+` line of the mirror log after wrap+dump
+PASS W-pathname the needle is a `+` line of the mirror log after wrap+dump
+FAIL W-refname the needle is a `+` line of the mirror log after wrap+dump: 
+PASS W-enc the needle is a `+` line of the mirror log after wrap+dump
+PASS W-gitlink-blob the needle is a `+` line of the mirror log after wrap+dump
+PASS W-custom-commit the needle is a `+` line of the mirror log after wrap+dump
+PASS W-batch 2500 unreachable blobs wrap into 3 trees of at most 1000 entries
+PASS W-ns only engine namespaces under refs/scan/
+PASS W-shard the commits dump is split into several meta/commits-NNNN.txt files
+PASS W-shard no shard exceeds the shard budget by more than one record
+PASS W-prefix a dump record line starts with the 40-hex source object id
+PASS W-closure the mirror passes assert_complete after wrapping and dumping
+PASS W-clean a plain repository needs no blob wrapping
+RESULT 20/21

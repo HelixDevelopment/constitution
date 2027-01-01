@@ -1,0 +1,19 @@
+ok   real tree -> PASS                                  rc=0 | VERDICT	PASS
+ok   hook where a card satisfies a high-risk check -> FAIL rc=1 | VERDICT	FAIL
+ok   class without a blocking row -> FAIL               rc=1 | VERDICT	FAIL
+ok   suite missing -> BLIND                             rc=2 | VERDICT	BLIND
+ok   agent type naming an unknown anchor -> FAIL        rc=1 | VERDICT	FAIL
+ok   suite that crashes before its summary -> BLIND     rc=2 | VERDICT	BLIND
+ok   non-deterministic suite output (2 runs) -> FAIL    rc=1 | VERDICT	FAIL
+ok   hook missing -> BLIND                              rc=2 | VERDICT	BLIND
+ok   hook crash (exit 7) -> BLIND                       rc=2 | VERDICT	BLIND
+ok   hook that never blocks (blind instrument) -> not PASS rc=2 | VERDICT	BLIND
+ok   hook that blocks everything -> FAIL                rc=1 | VERDICT	FAIL
+KILLED   suite-failure-ignored
+KILLED   unfinished-suite-not-blind
+KILLED   determinism-not-compared
+KILLED   runs-forced-to-one
+KILLED   positive-needle-dropped
+KILLED   negative-needle-dropped
+
+11 passed/killed, 0 failed

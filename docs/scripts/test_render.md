@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T08:25:27Z |
+| Last modified | 2026-12-24T03:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -96,3 +96,7 @@ PASS/FAIL.
 ## Last verified date
 
 2026-12-05 — header, the TDD claim and the output-or-delta rule read at this revision. Not executed.
+
+## Amendment 2026-12-24 (B6, PR 126)
+
+The test now exports `TERM=xterm-256color`. With no TERM (`env -i`, the full-suite runner) bash supplies `TERM=dumb`, and `title.sh` then writes nothing, which failed every title case (B1, B2, B5, B6, C2, C4, G4, G7). B4/B4b still set `TERM=dumb` per command.

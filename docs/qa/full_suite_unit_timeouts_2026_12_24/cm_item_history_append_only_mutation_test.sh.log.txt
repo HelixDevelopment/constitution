@@ -1,0 +1,253 @@
+PASS: needle preflight: MUTANTS 197 — every needle occurs exactly once in its target
+H17 fixture: row 1310 on_date 2026-12-08T05:25:16Z -> 2026-12-08
+PASS: H1 expected exit 0, got 0
+PASS: H2 expected exit 1, got 1
+PASS: H3 expected exit 1, got 1
+PASS: H4 expected exit 1, got 1
+PASS: H5 expected exit 0, got 0
+PASS: H6 expected exit 1, got 1
+PASS: H7 expected exit 1, got 1
+PASS: H8 expected exit 0, got 0
+PASS: H9 expected exit 1, got 1
+PASS: H10 expected exit 1, got 1
+PASS: H11 expected exit 3, got 3
+PASS: H12 expected exit 2, got 2
+PASS: H13 expected exit 2, got 2
+PASS: H14 expected exit 1, got 1
+PASS: H15 expected exit 1, got 1
+PASS: H16 expected exit 0, got 0
+PASS: H18 expected exit 2, got 2
+PASS: H20 expected exit 1, got 1
+PASS: H21 expected exit 1, got 1
+PASS: H22 expected exit 1, got 1
+PASS: H23 expected exit 2, got 2
+PASS: H24 expected exit 3, got 3
+PASS: H25 expected exit 2, got 2
+PASS: H26 expected exit 2, got 2
+PASS: H27 expected exit 1, got 1
+PASS: H28 expected exit 1, got 1
+PASS: H29 expected exit 1, got 1
+PASS: H30 expected exit 1, got 1
+PASS: H31 expected exit 1, got 1
+PASS: H32 expected exit 1, got 1
+PASS: H33 expected exit 1, got 1
+PASS: H34 expected exit 1, got 1
+PASS: H35a expected exit 0, got 0
+PASS: H35b expected exit 0, got 0
+PASS: H35c expected exit 0, got 0
+PASS: H36 expected exit 1, got 1
+PASS: H37 expected exit 0, got 0
+PASS: H38 expected exit 1, got 1
+PASS: H39 expected exit 1, got 1
+PASS: H40 expected exit 1, got 1
+PASS: H41 expected exit 1, got 1
+PASS: H41s expected exit 1, got 1
+PASS: H41x expected exit 0, got 0
+PASS: H42 expected exit 2, got 2
+PASS: H43 expected exit 1, got 1
+PASS: H44 expected exit 0, got 0
+PASS: H45 expected exit 1, got 1
+PASS: H46 expected exit 0, got 0
+PASS: H48 expected exit 1, got 1
+PASS: H49 expected exit 1, got 1
+PASS: H50 expected exit 0, got 0
+PASS: H51 expected exit 1, got 1
+PASS: H52 expected exit 1, got 1
+PASS: H53 expected exit 2, got 2
+PASS: H54 expected exit 1, got 1
+PASS: H55 expected exit 1, got 1
+PASS: H56 expected exit 1, got 1
+PASS: H57 expected exit 1, got 1
+PASS: H58 expected exit 0, got 0
+PASS: H59 expected exit 2, got 2
+PASS: H60 expected exit 1, got 1
+PASS: H61 expected exit 2, got 2
+PASS: H62 expected exit 0, got 0
+PASS: H63 expected exit 0, got 0
+PASS: H64 expected exit 0, got 0
+PASS: H65 expected exit 0, got 0
+PASS: H66 expected exit 0, got 0
+PASS: H67 expected exit 0, got 0
+PASS: H68 expected exit 1, got 1
+PASS: H69 expected exit 1, got 1
+PASS: FAC expected exit 0, got 0
+PASS: FA1 expected exit 1, got 1
+PASS: FA2 expected exit 1, got 1
+PASS: FA3 expected exit 1, got 1
+PASS: FA5 expected exit 1, got 1
+PASS: FA6 expected exit 0, got 0
+PASS: FA7 expected exit 0, got 0
+PASS: FA8 expected exit 1, got 1
+PASS: FA9 expected exit 1, got 1
+PASS: FA10 expected exit 1, got 1
+PASS: FA11 expected exit 0, got 0
+PASS: FA12 expected exit 0, got 0
+PASS: FA14 expected exit 0, got 0
+PASS: FU1g expected exit 0, got 0
+PASS: FU1h expected exit 0, got 0
+PASS: FU2 expected exit 0, got 0
+PASS: FU3 expected exit 1, got 1
+PASS: FU4 expected exit 0, got 0
+PASS: FU5 expected exit 0, got 0
+PASS: FU6 expected exit 1, got 1
+PASS: EA expected exit 0, got 0
+PASS: EB expected exit 0, got 0
+PASS: EF expected exit 0, got 0
+PASS: EV expected exit 0, got 0
+PASS: ET expected exit 0, got 0
+PASS: EBS expected exit 0, got 0
+PASS: EQ expected exit 0, got 0
+PASS: EX1 expected exit 0, got 0
+PASS: EX7 expected exit 0, got 0
+PASS: EU1 expected exit 0, got 0
+PASS: EU2 expected exit 0, got 0
+PASS: EXS expected exit 0, got 0
+PASS: FA13 expected exit 1, got 1
+PASS: EN1 expected exit 1, got 1
+PASS: EN2 expected exit 1, got 1
+PASS: EN3 expected exit 1, got 1
+PASS: H80 expected exit 1, got 1
+PASS: H81 expected exit 1, got 1
+PASS: H82 expected exit 1, got 1
+PASS: H83 expected exit 1, got 1
+PASS: H84 expected exit 1, got 1
+PASS: H85 expected exit 1, got 1
+PASS: H86 expected exit 0, got 0
+PASS: H87 expected exit 0, got 0
+PASS: H88 expected exit 1, got 1
+PASS: H89 expected exit 1, got 1
+PASS: H90 expected exit 1, got 1
+PASS: H91 expected exit 1, got 1
+PASS: H92 expected exit 1, got 1
+PASS: H93 expected exit 1, got 1
+PASS: H94 expected exit 1, got 1
+PASS: H95 expected exit 0, got 0
+PASS: H96 expected exit 1, got 1
+PASS: H97 expected exit 0, got 0
+PASS: H98 expected exit 1, got 1
+PASS: H99 expected exit 1, got 1
+PASS: H99b expected exit 0, got 0
+PASS: H99c expected exit 0, got 0
+PASS: RX1 expected exit 1, got 1
+PASS: RX1c expected exit 0, got 0
+PASS: RX2 expected exit 1, got 1
+PASS: RX3 expected exit 1, got 1
+PASS: RX4 expected exit 1, got 1
+PASS: RX6 expected exit 1, got 1
+PASS: RX7 expected exit 0, got 0
+PASS: RX8 expected exit 0, got 0
+PASS: H100 expected exit 0, got 0
+PASS: H101 expected exit 1, got 1
+PASS: MV1 expected exit 1, got 1
+PASS: MV2 expected exit 0, got 0
+PASS: MV3 expected exit 2, got 2
+PASS: MV4 expected exit 0, got 0
+PASS: MV5 expected exit 0, got 0
+PASS: SY1 expected exit 2, got 2
+PASS: SY2 expected exit 2, got 2
+PASS: H102 expected exit 0, got 0
+PASS: H103 expected exit 1, got 1
+PASS: H104 expected exit 1, got 1
+PASS: H105 expected exit 2, got 2
+PASS: H106 expected exit 2, got 2
+PASS: H107 expected exit 2, got 2
+PASS: H108 expected exit 2, got 2
+PASS: H109 expected exit 2, got 2
+PASS: H110 expected exit 1, got 1
+PASS: H111 expected exit 2, got 2
+PASS: H112 expected exit 2, got 2
+PASS: H113 expected exit 2, got 2
+PASS: H114 expected exit 2, got 2
+PASS: H120 expected exit 1, got 1
+PASS: H121 expected exit 1, got 1
+PASS: H17 expected exit 1, got 1
+PASS: H17b expected exit 0, got 0
+PASS: H70 failing for-each-ref is BLIND (2), names the cause
+PASS: H70 control: same repo without the shim is not BLIND (exit 0)
+PASS: R510 mutant (for-each-ref status ignored) killed by H70 (exit 0)
+FAIL: the workable-items engine did not build: go: downloading github.com/mattn/go-sqlite3 v1.14.48
+cmd/workable-items/db.go:19:2: module lookup disabled by GOPROXY=off
+PASS: GM0 equivalent as recorded: no case changes
+PASS: GMN equivalent as recorded: no case changes
+PASS: GM1 killed by H2(1->2)
+PASS: GM1N killed by H2(1->0)
+PASS: GM1N killed by H3(1->0)
+PASS: GM1N killed by H14(1->0)
+PASS: GM1N killed by H15(1->0)
+PASS: GM1N killed by H17(1->0)
+PASS: GM2N killed by H4(1->0)
+PASS: GM3N killed by H9(1->0)
+PASS: GM4N killed by H10(1->0)
+PASS: GM5N killed by H33(1->0)
+PASS: GM5N killed by H89(1->0)
+PASS: GM5N killed by H90(1->0)
+PASS: GM5N killed by H91(1->0)
+PASS: GM6N killed by H7(1->0)
+PASS: GM7N killed by H5(0->1)
+PASS: GM8N killed by H16(0->2)
+PASS: GM9 killed by H3(1->0)
+PASS: GM9 killed by H20(1->3)
+PASS: GM9 killed by H21(1->3)
+PASS: GM10 killed by H21(1->0)
+PASS: GM11 killed by H2(1->0)
+PASS: GM12 killed by H54(1->0)
+PASS: GM12 killed by H55(1->0)
+PASS: GM12 killed by H56(1->0)
+PASS: GM12 killed by H57(1->0)
+PASS: GM13 killed by H11(3->0)
+PASS: GM14 killed by H15(1->0)
+PASS: GM14 killed by H18(2->0)
+PASS: GM15 killed by H22(1->0)
+PASS: GM16 killed by H20(1->0)
+PASS: GM17 killed by H23(2->0)
+PASS: GM18 killed by H53(2->0)
+PASS: GM19 killed by H22(1->3)
+PASS: GM20 killed by H25(2->3)
+PASS: GM21 killed by H24(3->2)
+PASS: GM22 killed by H25(2->3)
+PASS: GM22 killed by H26(2->0)
+PASS: AHR1N killed by H27(1->0)
+PASS: AHR2N killed by H28(1->0)
+PASS: AHR3N killed by H29(1->0)
+PASS: AHR3N killed by H38(1->0)
+PASS: AHR4N equivalent as recorded: no case changes
+PASS: AHR5N killed by H30(1->0)
+PASS: AHR6N killed by H31(1->0)
+PASS: AHM1N killed by H32(1->0)
+PASS: AHM2N killed by H89(1->0)
+PASS: AHM3N killed by H35a(0->1)
+PASS: AHM3N killed by H35b(0->1)
+PASS: AHM3N killed by H35c(0->1)
+PASS: AHM7N killed by H34(1->0)
+PASS: AHM7N killed by H5(0->1)
+PASS: AHM4N killed by H35c(0->1)
+PASS: AHM5N killed by H36(1->0)
+PASS: AHM5N killed by H5(0->1)
+PASS: GG13 killed by H120(1->0)
+PASS: GG14 killed by H121(1->0)
+PASS: CW2N killed by H5(0->1)
+PASS: CW2N killed by H37(0->1)
+PASS: CW3N killed by H39(1->2)
+PASS: GM23 equivalent as recorded: no case changes
+PASS: GM24N killed by H51(1->2)
+PASS: AHM6N killed by H52(1->2)
+PASS: GM2324 killed by H51(1->0)
+PASS: GM23AHM6 killed by H52(1->0)
+PASS: EP1 killed by H80(1->0)
+PASS: EP1 killed by H81(1->0)
+PASS: EP1 killed by H82(1->0)
+PASS: EP2 killed by H88(1->0)
+PASS: EP3 killed by H90(1->0)
+PASS: EP4 killed by H91(1->0)
+PASS: EP5 killed by H92(1->0)
+PASS: EP6 killed by H93(1->0)
+PASS: EP7 killed by H94(1->0)
+PASS: EP8 killed by H83(1->0)
+PASS: EP8 killed by H84(1->0)
+PASS: EP8 killed by H85(1->0)
+PASS: EP8 killed by H103(1->0)
+PASS: EP9 killed by H85(1->0)
+PASS: EP10 killed by H84(1->0)
+PASS: EP11 killed by H96(1->0)
+PASS: EP11 killed by H98(1->0)
+PASS: EP11 killed by H101(1->0)

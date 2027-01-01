@@ -1,0 +1,290 @@
+scanner: real
+ok   1 N0 precondition: git log -p --all does not show the secret behind a tag at a blob (the blob holds it)
+ok   2 A light-blob: exit 1 FAIL, the secret is found through the wrapper, never PASS
+ok   3 A light-blob: the secret value is not printed
+ok   4 A light-tree: exit 1 FAIL, the secret is found through the wrapper, never PASS
+ok   5 A light-tree: the secret value is not printed
+ok   6 A ann-blob: exit 1 FAIL, the secret is found through the wrapper, never PASS
+ok   7 A ann-blob: the secret value is not printed
+ok   8 A ann-tree: exit 1 FAIL, the secret is found through the wrapper, never PASS
+ok   9 A ann-tree: the secret value is not printed
+hint: You have created a nested tag. The object referred to by your new tag is
+hint: already a tag. If you meant to tag the object that it points to, use:
+hint:
+hint: 	git tag -f canary inner^{}
+hint: Disable this message with "git config set advice.nestedTag false"
+ok   10 A tag-of-tag: exit 1 FAIL, the secret is found through the wrapper, never PASS
+ok   11 A tag-of-tag: the secret value is not printed
+ok   12 A custom-ref: exit 1 FAIL, the secret is found through the wrapper, never PASS
+ok   13 A custom-ref: the secret value is not printed
+ok   14 A6 ordinary tags at commits, no secret: exit 0, zero findings
+ok   15 A7 ordinary tags with a secret in history: found (exit 1)
+ok   16 A8 a refs/replace entry at a COMMIT is not a non-commit ref: exit 0
+ok   17 A9 refs/replace at a blob holding a secret: exit 1 FAIL, never PASS, value not printed
+ok   18 A9 refs/replace at a tree holding a secret: exit 1 FAIL, never PASS, value not printed
+ok   19 B1 light-blob: secret found through the wrapper (exit 1)
+ok   20 B1 light-blob: non-commit refs counted (1)
+ok   21 B2 light-tree: secret found through the wrapper (exit 1)
+ok   22 B2 light-tree: non-commit refs counted (1)
+ok   23 B3 ann-blob: secret found through the wrapper (exit 1)
+ok   24 B3 ann-blob: non-commit refs counted (0)
+ok   25 B4 tag-of-tag: secret found through the wrapper (exit 1)
+ok   26 B4 tag-of-tag: non-commit refs counted (0)
+ok   27 B5 custom-ref: secret found through the wrapper (exit 1)
+ok   28 B5 custom-ref: non-commit refs counted (1)
+ok   29 B9 a ref at a harmless blob is counted (exit 1, reason noncommit-refs) without a scanner finding
+ok   30 B9b (F12) a ref at a harmless TREE is listed and counted (exit 1)
+ok   31 B10 (F2) a refs/replace entry at a blob is a FAIL reason (exit 1) and listed in the replace list
+ok   32 B6 ordinary tags: exit 0 and no non-commit ref
+ok   33 B7 a source that already holds the scanner namespace refs/scan/: exit 7
+SKIP B8 needs a scanner that misbehaves on purpose (fake only)
+ok   34 C1.1 --log-opts [--all --since=2999-01-01] refused: exit 2, no PASS
+ok   35 C1.1= --log-opts=[--all --since=2999-01-01] refused: exit 2, no PASS
+ok   36 C1.2 --log-opts [--all  --  x] refused: exit 2, no PASS
+ok   37 C1.2= --log-opts=[--all  --  x] refused: exit 2, no PASS
+ok   38 C1.3 --log-opts [--] refused: exit 2, no PASS
+ok   39 C1.3= --log-opts=[--] refused: exit 2, no PASS
+ok   40 C1.4 --log-opts [main] refused: exit 2, no PASS
+ok   41 C1.4= --log-opts=[main] refused: exit 2, no PASS
+ok   42 C1.5 --log-opts [side] refused: exit 2, no PASS
+ok   43 C1.5= --log-opts=[side] refused: exit 2, no PASS
+ok   44 C1.6 --log-opts [--branches] refused: exit 2, no PASS
+ok   45 C1.6= --log-opts=[--branches] refused: exit 2, no PASS
+ok   46 C1.7 --log-opts [--tags] refused: exit 2, no PASS
+ok   47 C1.7= --log-opts=[--tags] refused: exit 2, no PASS
+ok   48 C1.8 --log-opts [--remotes] refused: exit 2, no PASS
+ok   49 C1.8= --log-opts=[--remotes] refused: exit 2, no PASS
+ok   50 C1.9 --log-opts [--full-history] refused: exit 2, no PASS
+ok   51 C1.9= --log-opts=[--full-history] refused: exit 2, no PASS
+ok   52 C1.10 --log-opts [--branches=nomatch] refused: exit 2, no PASS
+ok   53 C1.10= --log-opts=[--branches=nomatch] refused: exit 2, no PASS
+ok   54 C1.11 --log-opts [--tags=nomatch] refused: exit 2, no PASS
+ok   55 C1.11= --log-opts=[--tags=nomatch] refused: exit 2, no PASS
+ok   56 C1.12 --log-opts [--remotes=nomatch] refused: exit 2, no PASS
+ok   57 C1.12= --log-opts=[--remotes=nomatch] refused: exit 2, no PASS
+ok   58 C1.13 --log-opts [--glob=refs/nomatch/*] refused: exit 2, no PASS
+ok   59 C1.13= --log-opts=[--glob=refs/nomatch/*] refused: exit 2, no PASS
+ok   60 C1.14 --log-opts [HEAD] refused: exit 2, no PASS
+ok   61 C1.14= --log-opts=[HEAD] refused: exit 2, no PASS
+ok   62 C1.15 --log-opts [HEAD~1..HEAD] refused: exit 2, no PASS
+ok   63 C1.15= --log-opts=[HEAD~1..HEAD] refused: exit 2, no PASS
+ok   64 C1.16 --log-opts [HEAD^!] refused: exit 2, no PASS
+ok   65 C1.16= --log-opts=[HEAD^!] refused: exit 2, no PASS
+ok   66 C1.17 --log-opts [v1] refused: exit 2, no PASS
+ok   67 C1.17= --log-opts=[v1] refused: exit 2, no PASS
+ok   68 C1.18 --log-opts [--no-patch] refused: exit 2, no PASS
+ok   69 C1.18= --log-opts=[--no-patch] refused: exit 2, no PASS
+ok   70 C1.19 --log-opts [-s] refused: exit 2, no PASS
+ok   71 C1.19= --log-opts=[-s] refused: exit 2, no PASS
+ok   72 C1.20 --log-opts [--stat] refused: exit 2, no PASS
+ok   73 C1.20= --log-opts=[--stat] refused: exit 2, no PASS
+ok   74 C1.21 --log-opts [--first-parent] refused: exit 2, no PASS
+ok   75 C1.21= --log-opts=[--first-parent] refused: exit 2, no PASS
+ok   76 C1.22 --log-opts [--no-merges] refused: exit 2, no PASS
+ok   77 C1.22= --log-opts=[--no-merges] refused: exit 2, no PASS
+ok   78 C1.23 --log-opts [-n1] refused: exit 2, no PASS
+ok   79 C1.23= --log-opts=[-n1] refused: exit 2, no PASS
+ok   80 C1.24 --log-opts [--max-count=1] refused: exit 2, no PASS
+ok   81 C1.24= --log-opts=[--max-count=1] refused: exit 2, no PASS
+ok   82 C1.25 --log-opts [--diff-filter=A] refused: exit 2, no PASS
+ok   83 C1.25= --log-opts=[--diff-filter=A] refused: exit 2, no PASS
+ok   84 C1.26 --log-opts [--since=2999-01-01] refused: exit 2, no PASS
+ok   85 C1.26= --log-opts=[--since=2999-01-01] refused: exit 2, no PASS
+ok   86 C1.27 --log-opts [--author=nobody] refused: exit 2, no PASS
+ok   87 C1.27= --log-opts=[--author=nobody] refused: exit 2, no PASS
+ok   88 C1.28 --log-opts [-Gnothing] refused: exit 2, no PASS
+ok   89 C1.28= --log-opts=[-Gnothing] refused: exit 2, no PASS
+ok   90 C1.29 --log-opts [--grep=nothing] refused: exit 2, no PASS
+ok   91 C1.29= --log-opts=[--grep=nothing] refused: exit 2, no PASS
+ok   92 C1.30 --log-opts [--name-only] refused: exit 2, no PASS
+ok   93 C1.30= --log-opts=[--name-only] refused: exit 2, no PASS
+ok   94 C1.31 --log-opts [--pretty=oneline] refused: exit 2, no PASS
+ok   95 C1.31= --log-opts=[--pretty=oneline] refused: exit 2, no PASS
+ok   96 C1.32 --log-opts [--format=x] refused: exit 2, no PASS
+ok   97 C1.32= --log-opts=[--format=x] refused: exit 2, no PASS
+ok   98 C1.33 --log-opts [--skip=100] refused: exit 2, no PASS
+ok   99 C1.33= --log-opts=[--skip=100] refused: exit 2, no PASS
+ok   100 C1.34 --log-opts [--simplify-by-decoration] refused: exit 2, no PASS
+ok   101 C1.34= --log-opts=[--simplify-by-decoration] refused: exit 2, no PASS
+ok   102 C1.35 --log-opts [--ancestry-path] refused: exit 2, no PASS
+ok   103 C1.35= --log-opts=[--ancestry-path] refused: exit 2, no PASS
+ok   104 C1.36 --log-opts [--output=/dev/null] refused: exit 2, no PASS
+ok   105 C1.36= --log-opts=[--output=/dev/null] refused: exit 2, no PASS
+ok   106 C1.37 --log-opts [--exclude=*] refused: exit 2, no PASS
+ok   107 C1.37= --log-opts=[--exclude=*] refused: exit 2, no PASS
+ok   108 C1.w --log-opts with white space/control [$'--all\t--no-patch'] refused: exit 2, no PASS
+ok   109 C1.w --log-opts with white space/control [$'--all\n--no-patch'] refused: exit 2, no PASS
+ok   110 C1.w --log-opts with white space/control [$'--all\r'] refused: exit 2, no PASS
+ok   111 C1.w --log-opts with white space/control [\ --all] refused: exit 2, no PASS
+ok   112 C1.w --log-opts with white space/control [--all\ ] refused: exit 2, no PASS
+ok   113 C2 --log-opts --all (sep): secret found (exit 1)
+ok   114 C2 --log-opts --all (eq): secret found (exit 1)
+ok   115 C2b secret only on an unmerged branch: found by default (exit 1)
+ok   116 C2c --log-opts [main] on a repository whose secret is on an unmerged branch is never PASS: exit 2, no PASS
+ok   117 C2c --log-opts [--] on a repository whose secret is on an unmerged branch is never PASS: exit 2, no PASS
+ok   118 C2c --log-opts [--full-history] on a repository whose secret is on an unmerged branch is never PASS: exit 2, no PASS
+ok   119 C2c --log-opts [--branches=nomatch] on a repository whose secret is on an unmerged branch is never PASS: exit 2, no PASS
+ok   120 C2c --log-opts [--glob=refs/nomatch/*] on a repository whose secret is on an unmerged branch is never PASS: exit 2, no PASS
+ok   121 C2c --log-opts [HEAD] on a repository whose secret is on an unmerged branch is never PASS: exit 2, no PASS
+ok   122 C2c --log-opts [HEAD~1..HEAD] on a repository whose secret is on an unmerged branch is never PASS: exit 2, no PASS
+ok   123 P1 the PASS output states what was read (objects, refs, content hashes)
+ok   124 P2 --no-git: the PASS output lists files and no objects (no history read)
+ok   125 P3 the FAIL output states the finding classes
+ok   126 C3 --log-opts with an empty value refused: exit 2, no PASS
+ok   127 C3= --log-opts= refused: exit 2, no PASS
+ok   128 C4 extra arguments [--exit-code 0] refused: exit 2, no PASS
+ok   129 C4 extra arguments [--exit-code=0] refused: exit 2, no PASS
+ok   130 C4 extra arguments [--baseline-path /dev/null] refused: exit 2, no PASS
+ok   131 C4 extra arguments [--source /nonexistent] refused: exit 2, no PASS
+ok   132 C4 extra arguments [--config /dev/null] refused: exit 2, no PASS
+ok   133 C4 extra arguments [-c /dev/null] refused: exit 2, no PASS
+ok   134 C4 extra arguments [--report-path /dev/null] refused: exit 2, no PASS
+ok   135 C4 extra arguments [--report-format csv] refused: exit 2, no PASS
+ok   136 C4 extra arguments [--max-target-megabytes 1] refused: exit 2, no PASS
+ok   137 C4 extra arguments [--gitleaks-ignore-path /dev/null] refused: exit 2, no PASS
+ok   138 C4 extra arguments [--ignore-gitleaks-allow] refused: exit 2, no PASS
+ok   139 C4 extra arguments [--enable-rule nothing] refused: exit 2, no PASS
+ok   140 C4 extra arguments [--max-decode-depth 0] refused: exit 2, no PASS
+ok   141 C4 extra arguments [--unknown-option] refused: exit 2, no PASS
+ok   142 C5 --redact accepted (exit 1, a finding)
+ok   143 C5 --verbose --no-color accepted (exit 1)
+SKIP D1-D6 need a scanner that logs its arguments (fake only)
+SKIP E1-E5 need a scanner that misbehaves on purpose (fake only)
+SKIP K1-K2, R1 need a scanner that misbehaves on purpose (fake only)
+ok   144 G1 S: a secret only in a commit message is found (exit 1), value not printed
+ok   145 G2 S: a secret only in an annotated tag message is found (exit 1)
+hint: You have created a nested tag. The object referred to by your new tag is
+hint: already a tag. If you meant to tag the object that it points to, use:
+hint:
+hint: 	git tag -f outer inner^{}
+hint: Disable this message with "git config set advice.nestedTag false"
+ok   146 G3 S: a secret in the INNER tag of a tag chain is found (exit 1)
+hint: You have created a nested tag. The object referred to by your new tag is
+hint: already a tag. If you meant to tag the object that it points to, use:
+hint:
+hint: 	git tag -f outer inner^{}
+hint: Disable this message with "git config set advice.nestedTag false"
+ok   147 G3b S: a secret in an inner tag reachable only through the outer tag is found (exit 1)
+SKIP G4-G5 need a scanner that misbehaves on purpose (fake only)
+ok   148 G6 H: a secret only in a commit message is found (exit 1)
+ok   149 G7 H: a secret only in an annotated tag message is found (exit 1)
+ok   150 G8 H: a secret in the inner tag of a chain is found (exit 1)
+ok   151 G8b H: a secret in an inner tag reachable only through the outer tag is found (exit 1)
+SKIP G9 needs a scanner that misbehaves on purpose (fake only)
+ok   152 H1 allow-listed repository-local color.ui always: the root-commit secret is found (exit 1)
+ok   153 H2 allow-listed repository-local color.diff always: the root-commit secret is found (exit 1)
+ok   154 H3 allow-listed repository-local color.diff.new red: the root-commit secret is found (exit 1)
+ok   155 H4 allow-listed repository-local user.name somebody: the root-commit secret is found (exit 1)
+ok   156 H5 allow-listed repository-local alias.zz status: the root-commit secret is found (exit 1)
+ok   157 H6 allow-listed repository-local diff.drv.textconv true: the root-commit secret is found (exit 1)
+ok   158 H7 allow-listed repository-local diff.drv.binary true: the root-commit secret is found (exit 1)
+ok   159 H8 allow-listed repository-local remote.origin.url /nonexistent/x: the root-commit secret is found (exit 1)
+ok   160 H9 allow-listed repository-local branch.main.remote origin: the root-commit secret is found (exit 1)
+ok   161 H10 allow-listed repository-local commit.gpgsign false: the root-commit secret is found (exit 1)
+ok   162 H11 allow-listed repository-local pull.rebase true: the root-commit secret is found (exit 1)
+ok   163 H-refuse log.diffMerges off (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   164 H-refuse log.diffMerges off: the key is not consulted (its name appears in no output)
+ok   165 H-refuse log.showRoot false (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   166 H-refuse log.showRoot false: the key is not consulted (its name appears in no output)
+ok   167 H-refuse log.showSignature true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   168 H-refuse log.showSignature true: the key is not consulted (its name appears in no output)
+ok   169 H-refuse log.abbrevCommit true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   170 H-refuse log.abbrevCommit true: the key is not consulted (its name appears in no output)
+ok   171 H-refuse log.decorate full (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   172 H-refuse log.decorate full: the key is not consulted (its name appears in no output)
+ok   173 H-refuse log.follow true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   174 H-refuse log.follow true: the key is not consulted (its name appears in no output)
+ok   175 H-refuse log.mailmap true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   176 H-refuse log.mailmap true: the key is not consulted (its name appears in no output)
+ok   177 H-refuse format.pretty oneline (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   178 H-refuse format.pretty oneline: the key is not consulted (its name appears in no output)
+ok   179 H-refuse format.signoff true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   180 H-refuse format.signoff true: the key is not consulted (its name appears in no output)
+ok   181 H-refuse i18n.logOutputEncoding utf-16 (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   182 H-refuse i18n.logOutputEncoding utf-16: the key is not consulted (its name appears in no output)
+ok   183 H-refuse i18n.commitEncoding utf-16 (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   184 H-refuse i18n.commitEncoding utf-16: the key is not consulted (its name appears in no output)
+ok   185 H-refuse diff.noprefix true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   186 H-refuse diff.noprefix true: the key is not consulted (its name appears in no output)
+ok   187 H-refuse diff.srcPrefix x/ (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   188 H-refuse diff.srcPrefix x/: the key is not consulted (its name appears in no output)
+ok   189 H-refuse diff.dstPrefix y/ (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   190 H-refuse diff.dstPrefix y/: the key is not consulted (its name appears in no output)
+ok   191 H-refuse diff.mnemonicPrefix true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   192 H-refuse diff.mnemonicPrefix true: the key is not consulted (its name appears in no output)
+ok   193 H-refuse diff.relative true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   194 H-refuse diff.relative true: the key is not consulted (its name appears in no output)
+ok   195 H-refuse diff.orderFile /nonexistent (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   196 H-refuse diff.orderFile /nonexistent: the key is not consulted (its name appears in no output)
+ok   197 H-refuse diff.renames copies (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   198 H-refuse diff.renames copies: the key is not consulted (its name appears in no output)
+ok   199 H-refuse diff.algorithm patience (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   200 H-refuse diff.algorithm patience: the key is not consulted (its name appears in no output)
+ok   201 H-refuse diff.context 0 (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   202 H-refuse diff.context 0: the key is not consulted (its name appears in no output)
+ok   203 H-refuse diff.external /bin/true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   204 H-refuse diff.external /bin/true: the key is not consulted (its name appears in no output)
+ok   205 H-refuse notes.displayRef refs/notes/x (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   206 H-refuse notes.displayRef refs/notes/x: the key is not consulted (its name appears in no output)
+ok   207 H-refuse core.quotePath true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   208 H-refuse core.quotePath true: the key is not consulted (its name appears in no output)
+ok   209 H-refuse core.abbrev 4 (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   210 H-refuse core.abbrev 4: the key is not consulted (its name appears in no output)
+ok   211 H-refuse core.pager true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   212 H-refuse core.pager true: the key is not consulted (its name appears in no output)
+ok   213 H-refuse core.attributesFile /nonexistent (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   214 H-refuse core.attributesFile /nonexistent: the key is not consulted (its name appears in no output)
+ok   215 H-refuse core.notesRef refs/notes/x (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   216 H-refuse core.notesRef refs/notes/x: the key is not consulted (its name appears in no output)
+ok   217 H-refuse merge.renames true (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   218 H-refuse merge.renames true: the key is not consulted (its name appears in no output)
+ok   219 H-refuse zzz.unknownkey 1 (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   220 H-refuse zzz.unknownkey 1: the key is not consulted (its name appears in no output)
+ok   221 H-refuse zzz.sub.unknownkey 1 (repository-local): the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   222 H-refuse zzz.sub.unknownkey 1: the key is not consulted (its name appears in no output)
+Automatic merge went well; stopped before committing as requested
+ok   223 H-R2-3 evil merge + repository-local log.diffMerges=off: the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   224 H-R2-3 control: the same evil merge without the key is found (exit 1)
+ok   225 H-R2-4 root=subdirectory + diff.relative=true: the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   226 H-R2-4 control: the subdirectory root without the key finds the secret (exit 1)
+ok   227 H-inc include.path to a file that sets log.diffMerges: the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   228 H-wt worktree-scope config (config.worktree) with log.showRoot=false: the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   229 H-wt2 extensions.worktreeConfig alone is allow-listed (exit 1)
+ok   230 H-novalue a config key written with no value is outside the allow-list: the key cannot hide the secret (exit 1 FAIL, never PASS)
+ok   231 H-badcfg an unparseable repository config is never PASS (exit 2)
+ok   232 H-nogit --no-git: config not consulted, no history read READ
+ok   233 H8 GIT_CONFIG_PARAMETERS from the caller does not hide the secret (exit 1)
+ok   234 H9 GIT_CONFIG_COUNT from the caller does not hide the secret (exit 1)
+ok   235 H10 a caller GIT_CONFIG_GLOBAL file with hiding keys is not read (exit 1)
+ok   236 H11 a caller GIT_CONFIG_SYSTEM file with hiding keys is not read (exit 1)
+ok   237 H12 an XDG git config with hiding keys is not read (exit 1)
+ok   238 H13 any caller GIT_* variable (trace, pager, diff options, external diff, namespace) is removed (exit 1)
+ok   239 H14 a command diff driver does not hide the secret (exit 1)
+SKIP L1-L2 need a scanner that logs its arguments (fake only)
+Automatic merge went well; stopped before committing as requested
+ok   240 F1 CON-454: a secret only in a merge commit is found (exit 1)
+ok   241 F2 CON-455: .git/info/grafts does not hide the secret (exit 1)
+ok   242 F3 CON-455: .git/shallow does not hide the secret (exit 1)
+ok   243 X0 precondition: the secret is in a commit HEADER only, not in the message
+ok   244 X1 S: a secret only in an extra commit header is found (exit 1), value not printed
+ok   245 X2 H: a secret only in an extra commit header is found (exit 1)
+ok   246 X3 S: a secret in an author name is found (exit 1)
+ok   247 X4 H: a secret in an author name is found (exit 1)
+ok   248 X5 precondition: the secret is only in a mergetag header
+ok   249 X6 S: a secret only in a mergetag header is found (exit 1)
+ok   250 X7 H: a secret only in a mergetag header is found (exit 1)
+ok   251 T1 S: a 6-deep tag chain, secret in the innermost message: found (control)
+ok   252 T2 S: a 102-deep tag chain, secret in the innermost message: found (exit 1), no silent depth limit
+ok   253 T3 H: a 102-deep tag chain: secret found (exit 1)
+ok   254 T4 S: a chain past the old hard limit is never PASS (exit 1, the innermost secret is found)
+ok   255 T5 H: a chain past the old hard limit is never clean (exit 1, the tag-message finding is listed)
+SKIP Y1 S git warn_revlist/warn_catfile/fewer_objects shims: the engine uses an absolute trusted git; covered by test_scan_engine_reader/transfer/wrap
+ok   256 Y1c control: the shim without a mode changes nothing (exit 0)
+SKIP Y2-Y5 need a scanner that misbehaves on purpose (fake only)
+SKIP Y7 H types_wrong shim: replaced, the engine reads object types from its own mirror with an absolute trusted git (test_scan_engine_reader)
+ok   257 Y7c control: the shim without a mode changes nothing for H (exit 0)
+SKIP Y8 H warn_catfile shim: replaced, see Y1 (absolute trusted git; test_scan_engine_reader)
+SKIP Y7 S types_wrong shim: replaced, see Y1
+ok   258 Y6 H: a source that already holds refs/scan/ (the message namespace): exit 7
+RESULT: 258/258 passed (scanner: real)
+rc=0

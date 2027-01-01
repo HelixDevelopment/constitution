@@ -1,0 +1,4 @@
+# cmd: SCAN_ENGINE_GITLEAKS=/mnt/DATA7TB/claude-tmp/gitleaks_live/bin/gitleaks bash tests/security/test_scan_engine_real_gitleaks.sh
+tests/security/test_scan_engine_real_gitleaks.sh: line 13: /mnt/DATA7TB/helix-work/wt-scanner/tests/security/lib/real_gitleaks.sh: No such file or directory
+env: lib missing
+rc=2

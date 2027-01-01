@@ -346,6 +346,7 @@ if [ "$HAVE_JQ" = "1" ]; then
          agreement: (if $ok then ([.per_type[] | select((.n | type) == "number" and (.agreement | type) == "number" and .n > 0)]
                                   | if length == 0 then null else (((map(.n * .agreement) | add) / (map(.n) | add)) * 10000 | round) / 10000 end) else null end),
          types: (if $ok then (.per_type | length) else 0 end)}
+         + (if .result == "labeler-failed" then {labeler_cause: (.labeler.cause // null)} else {} end)
     end' <<<"$CALSTAT" 2>/dev/null)" || CALSUM=null
   [ -n "$CALSUM" ] || CALSUM=null
   if [ "$LIGHT" = 1 ]; then LOCALM="$(local_models_cached)"; else LOCALM="$(local_models_json)"; fi

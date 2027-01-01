@@ -20,6 +20,26 @@
 #        found (cannot even attempt the self-test).
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
+# Launch-environment hygiene (triage B4, CON-PENDING-TRIAGE-B4): the signal assertions below measure the library's own
+# behaviour from a DEFAULT signal disposition. A launcher that leaves HUP/INT ignored (nohup, a `&` job in a shell
+# without job control, a python parent that ignores XFSZ/PIPE) makes them fail for a reason that is not a defect of
+# fc_timer.sh -- POSIX forbids a shell to un-ignore a signal ignored on entry, so no trap here can repair it. Re-exec
+# once through python3 with every signal reset to SIG_DFL; FC_TIMER_SELFTEST_SIGRESET marks the second pass.
+if [ -z "${FC_TIMER_SELFTEST_SIGRESET:-}" ]; then
+  _ign=$(sed -n 's/^SigIgn:[[:space:]]*//p' /proc/self/status 2>/dev/null)
+  case $_ign in ''|0|00|000|0000|00000|000000|0000000|00000000|0000000000000000) ;; *)
+    if command -v python3 >/dev/null 2>&1; then
+      echo "NOTE: SigIgn=$_ign on entry; re-executing with all signals at SIG_DFL (launcher hygiene)"
+      FC_TIMER_SELFTEST_SIGRESET=1 exec python3 -I -c 'import os, signal, sys
+for n in range(1, signal.NSIG):
+    if n not in (signal.SIGKILL, signal.SIGSTOP):
+        try: signal.signal(n, signal.SIG_DFL)
+        except (OSError, ValueError, RuntimeError): pass
+os.execvp(sys.argv[1], sys.argv[1:])' bash "$0" "$@"
+    fi ;;
+  esac
+  unset _ign
+fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # CON-583: the root the candidate fingerprint is EXPECTED to name, derived INDEPENDENTLY of the
 # library (git, never the library's own resolver -- an expectation computed by the code under

@@ -1,0 +1,39 @@
+BEFORE	full	cm_canonical_mirror_body_lockstep	0	PASS CM-CANONICAL-MIRROR-BODY-LOCKSTEP — every one of the 2 declared row(s) satisfies its declared form; bodie
+BEFORE	full	cm_gemini_md_lockstep	0	✅ CM-GEMINI-MD-LOCKSTEP: PASS — GEMINI.md is in lockstep with every mirror (same anchors, no depth lag)
+BEFORE	full	cm_anchor_block_integrity	0	✅ CM-ANCHOR-BLOCK-INTEGRITY: PASS — every declared governance carrier defines each anchor at most once, needle
+BEFORE	full	cm_repro_first_anchor_wired	0	CM-REPRO-FIRST-ANCHOR-WIRED: PASS — 174/174 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.oTQa4j/ful
+BEFORE	full	cm_state_fields_anchor_wired	0	CM-STATE-FIELDS-ANCHOR-WIRED: PASS — 242/242 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.oTQa4j/fu
+BEFORE	full	cm_provisional_done_anchor_wired	0	CM-PROVISIONAL-DONE-ANCHOR-WIRED: PASS — 117/117 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.oTQa4
+BEFORE	full	cm_scope_and_image_noworse_anchor_wired	0	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED: PASS — 171/171 checks (root: /home/milosvasic/.cache/claude-tmp/thinm
+BEFORE	full	cm_pr_delivery_anchor_wired	0	CM-PR-DELIVERY-ANCHOR-WIRED: PASS — 307/307 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.oTQa4j/ful
+BEFORE	full	cm_release_gate_anchor_wired	0	CM-RELEASE-GATE-ANCHOR-WIRED: PASS — 273/273 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.oTQa4j/fu
+BEFORE	full	cm_geo_substitute_anchor_wired	0	CM-GEO-SUBSTITUTE-ANCHOR-WIRED: PASS — 137/137 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.oTQa4j/
+BEFORE	full	cm_github_issues_source_anchor_wired	0	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED: PASS — 161/161 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.o
+BEFORE	full	cm_covenant_114_230_propagation	0	✅ CM-COVENANT-114-230-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.230 blo
+BEFORE	full	cm_covenant_114_286_propagation	0	✅ CM-COVENANT-114-286-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.286 blo
+BEFORE	thin	cm_canonical_mirror_body_lockstep	1	FAIL CM-CANONICAL-MIRROR-BODY-LOCKSTEP — the declared mirror scope diverges from the canonical anchor body; se
+BEFORE	thin	cm_gemini_md_lockstep	2	CM-GEMINI-MD-LOCKSTEP: BLIND -- C2 GEMINI.md yields ZERO block-starts — blindness, never a clean lockstep (§11
+BEFORE	thin	cm_anchor_block_integrity	2	CM-ANCHOR-BLOCK-INTEGRITY: BLIND -- C3 AGENTS.md yields ZERO 'bold'-form block-starts — that is blindness (or 
+BEFORE	thin	cm_repro_first_anchor_wired	2	CM-REPRO-FIRST-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start in C
+BEFORE	thin	cm_state_fields_anchor_wired	2	CM-STATE-FIELDS-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start in 
+BEFORE	thin	cm_provisional_done_anchor_wired	2	CM-PROVISIONAL-DONE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start
+BEFORE	thin	cm_scope_and_image_noworse_anchor_wired	2	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 bloc
+BEFORE	thin	cm_pr_delivery_anchor_wired	2	CM-PR-DELIVERY-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start in C
+BEFORE	thin	cm_release_gate_anchor_wired	2	CM-RELEASE-GATE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start in 
+BEFORE	thin	cm_geo_substitute_anchor_wired	2	CM-GEO-SUBSTITUTE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start i
+BEFORE	thin	cm_github_issues_source_anchor_wired	2	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-s
+BEFORE	thin	cm_covenant_114_230_propagation	1	❌ CM-COVENANT-114-230-PROPAGATION: FAIL — anchor-block integrity violated for §11.4.230
+BEFORE	thin	cm_covenant_114_286_propagation	1	❌ CM-COVENANT-114-286-PROPAGATION: FAIL — anchor-block integrity violated for §11.4.286
+BEFORE	mixed	cm_canonical_mirror_body_lockstep	1	FAIL CM-CANONICAL-MIRROR-BODY-LOCKSTEP — the declared mirror scope diverges from the canonical anchor body; se
+BEFORE	mixed	cm_gemini_md_lockstep	2	CM-GEMINI-MD-LOCKSTEP: BLIND -- C2 CLAUDE.md yields ZERO block-starts — blindness, never a clean lockstep
+BEFORE	mixed	cm_anchor_block_integrity	2	CM-ANCHOR-BLOCK-INTEGRITY: BLIND -- C3 CLAUDE.md yields ZERO 'bold'-form block-starts — that is blindness (or 
+BEFORE	mixed	cm_repro_first_anchor_wired	2	CM-REPRO-FIRST-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start in C
+BEFORE	mixed	cm_state_fields_anchor_wired	2	CM-STATE-FIELDS-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start in 
+BEFORE	mixed	cm_provisional_done_anchor_wired	2	CM-PROVISIONAL-DONE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start
+BEFORE	mixed	cm_scope_and_image_noworse_anchor_wired	2	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 bloc
+BEFORE	mixed	cm_pr_delivery_anchor_wired	2	CM-PR-DELIVERY-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start in C
+BEFORE	mixed	cm_release_gate_anchor_wired	2	CM-RELEASE-GATE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start in 
+BEFORE	mixed	cm_geo_substitute_anchor_wired	2	CM-GEO-SUBSTITUTE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-start i
+BEFORE	mixed	cm_github_issues_source_anchor_wired	2	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED: BLIND — real-file control needle: expected exactly one §11.4.286 block-s
+BEFORE	mixed	cm_covenant_114_230_propagation	1	❌ CM-COVENANT-114-230-PROPAGATION: FAIL — anchor-block integrity violated for §11.4.230
+BEFORE	mixed	cm_covenant_114_286_propagation	1	❌ CM-COVENANT-114-286-PROPAGATION: FAIL — anchor-block integrity violated for §11.4.286

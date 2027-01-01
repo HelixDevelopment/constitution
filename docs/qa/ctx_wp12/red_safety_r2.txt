@@ -1,0 +1,114 @@
+== F1 write failures (PATH shims)
+FAIL F1 head_c: pin-full does not exit 0 (both '0')
+FAIL F1 head_c: CLAUDE.md is byte-identical to the original (want '5c1708786746d252d1040444250c047c1e87aba5e90dbd6ece2d63f35b530763', got '41ef8ee7c1eab40e1b1613bdc15c08a356c82ca44e6e3f06cd4a52e37bafcc56')
+ok   F1 head_c: no temporary file is left
+ok   F1 head_c: the message names the backup
+FAIL F1 tail_c: pin-full does not exit 0 (both '0')
+FAIL F1 tail_c: CLAUDE.md is byte-identical to the original (want '5c1708786746d252d1040444250c047c1e87aba5e90dbd6ece2d63f35b530763', got '41ef8ee7c1eab40e1b1613bdc15c08a356c82ca44e6e3f06cd4a52e37bafcc56')
+ok   F1 tail_c: no temporary file is left
+ok   F1 tail_c: the message names the backup
+FAIL F1 tail_short: pin-full does not exit 0 (both '0')
+FAIL F1 tail_short: CLAUDE.md is byte-identical to the original (want '5c1708786746d252d1040444250c047c1e87aba5e90dbd6ece2d63f35b530763', got '41ef8ee7c1eab40e1b1613bdc15c08a356c82ca44e6e3f06cd4a52e37bafcc56')
+ok   F1 tail_short: no temporary file is left
+ok   F1 tail_short: the message names the backup
+ok   F1 corrupt backup: pin-full does not exit 0
+ok   F1 corrupt backup: CLAUDE.md untouched
+ok   F1 corrupt backup: reported
+== F1 post-check and restore
+FAIL F1 post-check failure after the rename: exit 1 (restored) (want '1', got '0')
+FAIL F1 post-check failure: the original bytes are back (want '61b079bbcac384007fd977382f9d1697cf6d8491e51266a1edd15145805b528b', got '29787608d7c34d0f0fe7a389783fb4211634ca2065cb438a03d874ae99bc7da4')
+FAIL F1 post-check failure says it restored (missing [restored] in: pin-full: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c5/CLAUDE.md changed (backup /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c5/.git/helix-consumer-mode/CLAUDE.md.20261225T111459Z.pin-full); undo with: bash /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c5/submodules/constitution/scripts/context/consumer_mode.sh undo --root /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c5)
+FAIL F1 failing restore: exit 4 (want '4', got '0')
+FAIL F1 failing restore: says RESTORE FAILED (missing [RESTORE FAILED] in: pin-full: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c6/CLAUDE.md changed (backup /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c6/.git/helix-consumer-mode/CLAUDE.md.20261225T111459Z.pin-full); undo with: bash /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c6/submodules/constitution/scripts/context/consumer_mode.sh undo --root /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c6)
+ok   F1 failing restore: prints the backup path
+ok   F1 failing restore: the backup is the original
+FAIL F1 opt-in post-check failure is not exit 0 (both '0')
+FAIL F1 opt-in post-check failure is reported (missing [post-check failed] in: opt-in: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c7/CLAUDE.md changed (backup /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c7/.git/helix-consumer-mode/CLAUDE.md.20261225T111500Z.opt-in); undo with: bash /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c7/submodules/constitution/scripts/context/consumer_mode.sh undo --root /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c7)
+ok   F1 the file is replaced by a rename (new inode), not rewritten in place
+ok   F1 backup directory mode
+ok   F1 backup file mode
+ok   F1 undo with a tampered backup: exit 1
+ok   F1 that refusal leaves CLAUDE.md
+ok   F1 undo through a symlinked CLAUDE.md: exit 1
+ok   F1 the symlink is still a symlink
+FAIL F1 undo when the file already equals the backup (killed between rename and state): exit 0 (want '0', got '1')
+== F1 real ENOSPC sweep (size-limited tmpfs)
+     pin-full free=4p: rc=2 state=CORRUPT litter=0 :: consumer_mode.sh: post-check failed (state none); restoring
+     pin-full free=5p: rc=2 state=CORRUPT litter=0 :: consumer_mode.sh: post-check failed (state none); restoring
+     pin-full free=6p: rc=2 state=CORRUPT litter=0 :: consumer_mode.sh: post-check failed (state none); restoring
+     pin-full free=7p: rc=2 state=CORRUPT litter=0 :: consumer_mode.sh: post-check failed (state none); restoring
+FAIL F1 ENOSPC pin-full: no free-space value leaves a corrupt CLAUDE.md (want '0', got '4')
+ok   F1 ENOSPC pin-full: exit 0 only when the file is the complete new file
+ok   F1 ENOSPC pin-full: the sweep reached refusals (4) and successes (10)
+     opt-in free=4p: rc=0 state=CORRUPT litter=0 :: opt-in: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/small/r/CLAUDE.md changed (backup /mnt/DATA7TB/claude-
+     opt-in free=4p: rc=0 state=CORRUPT litter=0 :: opt-in: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/small/r/CLAUDE.md changed (backup /mnt/DATA7TB/claude-
+     opt-in free=5p: rc=0 state=CORRUPT litter=0 :: opt-in: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/small/r/CLAUDE.md changed (backup /mnt/DATA7TB/claude-
+     opt-in free=5p: rc=0 state=CORRUPT litter=0 :: opt-in: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/small/r/CLAUDE.md changed (backup /mnt/DATA7TB/claude-
+     opt-in free=6p: rc=0 state=CORRUPT litter=0 :: opt-in: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/small/r/CLAUDE.md changed (backup /mnt/DATA7TB/claude-
+     opt-in free=6p: rc=0 state=CORRUPT litter=0 :: opt-in: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/small/r/CLAUDE.md changed (backup /mnt/DATA7TB/claude-
+     opt-in free=7p: rc=0 state=CORRUPT litter=0 :: opt-in: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/small/r/CLAUDE.md changed (backup /mnt/DATA7TB/claude-
+     opt-in free=7p: rc=0 state=CORRUPT litter=0 :: opt-in: /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/small/r/CLAUDE.md changed (backup /mnt/DATA7TB/claude-
+FAIL F1 ENOSPC opt-in: no free-space value leaves a corrupt CLAUDE.md (want '0', got '4')
+FAIL F1 ENOSPC opt-in: exit 0 only when the file is the complete new file (want '0', got '4')
+ok   F1 ENOSPC opt-in: the sweep reached refusals (4) and successes (10)
+== F3 check verdicts
+FAIL F3 a hook command that only mentions the marker in a shell comment: unsafe (want '1', got '0')
+ok   F3 control: a real hook command is accepted
+FAIL F3 disableAllHooks true: unsafe (want '1', got '0')
+FAIL F3 disableAllHooks true in settings.local.json: unsafe (want '1', got '0')
+FAIL F3 the hook file does not exist: unsafe (want '1', got '0')
+FAIL F3 carrier_forms.tsv without a CLAUDE.md row: unsafe (not 'still full') (want '1', got '0')
+FAIL F3 ... and the message says unknown (missing [unknown] in: ok: thin import, and this constitution's CLAUDE.md is still the full text; run 'bash /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c14/submodules/constitution/scripts/context/consumer_mode.sh pin-full --root /mnt/DATA7TB/claude-tmp/cmsafe.fNBDH8/c14' before the carriers are flipped)
+FAIL F3 unreadable carrier_forms.tsv: unsafe (want '1', got '0')
+ok   F3 a form outside {full,core,cards}: unsafe
+ok   F3 an absent table (an old checkout) stays full: ok
+FAIL F3 a FIFO as carrier_forms.tsv does not hang and is unsafe (want '1', got '124')
+FAIL F3 the import only inside a code fence: not an import (unsafe) (want '1', got '0')
+FAIL F3 pin-full finds nothing to pin in a code fence: exit 2 (want '2', got '0')
+FAIL F3 ... and leaves the file (want '945f2fe5d1049975dc2e9e3a8ea6572237ac27cc90cea5b8ade671d03e293c77', got '111cd0d2f4d0c1ec054342c1e17286a240a35d338b17bceef036e5ffa7ad21df')
+FAIL F3 a real import after a closed fence counts (want '0', got '1')
+FAIL F3 an empty full text under a pin: unsafe (want '1', got '0')
+FAIL F3 pin-full refuses an empty full text: exit 2 (want '2', got '0')
+FAIL F3 thin import while the constitution CLAUDE.md is empty: unsafe (want '1', got '0')
+ok   F3 a look-alike heading is not the heading: unsafe
+ok   F3 hooks registered in settings.local.json count
+ok   F3 SessionStart without PreToolUse: unsafe
+ok   F3 PreToolUse without SessionStart: unsafe
+== F4 BOM
+ok   F4 pin-full with a BOM on the import line: exit 0
+FAIL F4 the BOM is the first three bytes of the result (want 'efbbbf232320494e484552495445442046524f4d207375626d6f64756c65732f636f6e737469747574696f6e2f434c415544452e6d640a407375626d6f64756c65732f636f6e737469747574696f6e2f63617272696572732f66756c6c2f434c415544452e66756c6c2e6d640a726573740a', got '232320494e484552495445442046524f4d207375626d6f64756c65732f636f6e737469747574696f6e2f434c415544452e6d640a407375626d6f64756c65732f636f6e737469747574696f6e2f63617272696572732f66756c6c2f434c415544452e66756c6c2e6d640a726573740a')
+ok   F4 undo restores the BOM
+ok   F4 a BOM on the heading line is kept
+== F6 evidence
+FAIL F6 a bare 'HELIX-CTX ACTIVE' line (the old evidence) is refused (want '1', got '0')
+FAIL F6 a forged prefix is refused (want '1', got '0')
+FAIL F6 the line must start at column 1 (anchored) (want '1', got '0')
+FAIL F6 evidence for another project is refused (want '1', got '0')
+FAIL F6 an old timestamp is refused (want '1', got '0')
+FAIL F6 a timestamp in the future is refused (want '1', got '0')
+FAIL F6 an old evidence FILE is refused (want '1', got '0')
+FAIL F6 a line without ts is refused (want '1', got '0')
+FAIL F6 every refusal left the pin (want '29787608d7c34d0f0fe7a389783fb4211634ca2065cb438a03d874ae99bc7da4', got '61b079bbcac384007fd977382f9d1697cf6d8491e51266a1edd15145805b528b')
+ok   F6 a valid attestation line (CRLF, among other lines) is accepted
+FAIL F6 a valid line does not rescue hooks that are not runnable (want '1', got '0')
+== F7 F8 F9
+FAIL F7 opt-in on an already thin but unsafe consumer: exit 1 (same verdict as check) (want '1', got '0')
+ok   F8 state none: unsafe
+FAIL F8 state none does not recommend pin-full (unexpected [pin-full])
+ok   F8 check printed a fix command
+FAIL F8 the printed fix command works when pasted (project path with a space) (want '0', got '127')
+FAIL F8 ... and pinned the import (want '1', got '0')
+ok   F8 the undo hint is printed
+FAIL F9 check accepts: a trailing space on the import line (want '0', got '1')
+FAIL F9 check accepts: a ./ prefix (want '0', got '1')
+FAIL F9 check accepts: an absolute path to the checkout (want '0', got '1')
+FAIL F9 check accepts: CLAUDE.md as a symlink to an AGENTS.md that imports (want '0', got '1')
+FAIL F9 check accepts: a symlink to an AGENTS.md with setup's text pointer (carriers still full) (want '0', got '1')
+FAIL F9 ... without the untrue 'does not import' message (unexpected [does not import])
+ok   F9 pin-full still refuses to write through the symlink: exit 2
+ok   F9 ... and leaves the target
+== F11
+FAIL F11 --help exits 0 (want '0', got '2')
+FAIL F11 --help prints the usage (missing [Usage] in: consumer_mode.sh: unknown operation: --help (check | pin-full | opt-in | undo))
+ok   F11 check --help exits 0
+RESULT: 38 passed, 55 failed, 0 skipped

@@ -137,7 +137,7 @@ def main():
                               ev, h])
 
         def p12():
-            sub(reg, "| Fork pins | 0 |", "| Fork pins | 1 |")
+            sub(reg, "Fork pins: 0 (", "Fork pins: 1 (")
             open(os.path.join(d, TSV), "a").write(tsv_row() + "\n")
             regen()
 
@@ -171,12 +171,12 @@ def main():
             ("P9 inline link with a title to a missing file", lambda: add_prose(
                 'See [the run log](../qa/zz_fabricated_run.md "run log").')),
             ("P10 Upstream host 'evil-github.com'", lambda: sub(
-                reg, "| github.com/Sarrius/pi-multi-account | Enhancement",
-                "| evil-github.com/Sarrius/pi-multi-account | Enhancement")),
+                reg, "| `github.com/Sarrius/pi-multi-account` | Enhancement",
+                "| `evil-github.com/Sarrius/pi-multi-account` | Enhancement")),
             ("P11 glob with a range in Evidence", lambda: sub(
-                reg, "docs/findings/msub-identity-defect.md; docs/findings/anthropic",
-                "docs/findings/msub-identity-defect.md; scripts/codegraph/runner_patches/*.py:1-2; "
-                "docs/findings/anthropic")),
+                reg, "`docs/findings/msub-identity-defect.md`; `docs/findings/anthropic",
+                "`docs/findings/msub-identity-defect.md`; `scripts/codegraph/runner_patches/*.py:1-2`; "
+                "`docs/findings/anthropic")),
             ("P12 Fork pins 1 + TSV row with a fabricated fork URL", p12),
             ("P13 SUMS name 'zz/../name' for a cited file", p13),
             ("P14 second SUMS line with the tampered hash", p14),

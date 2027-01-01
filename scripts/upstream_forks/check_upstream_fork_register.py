@@ -1037,7 +1037,13 @@ def check_bindings(args, tree, data, conn, report):
         listed[i] = r["reason"]
     binding_lines = {rr.binding_line(t, rr.REGISTER) for t in rows_by_tp}
     seen = set()
-    for atm_id, desc in conn.execute("select atm_id, description from items order by atm_id"):
+    # The item text is read from body_md, NOT from the `description` column. `description` is a DERIVED
+    # column: `workable-items sync md-to-db` rewrites it from the title (deriveDescription: a title of
+    # >= 6 words or >= 40 chars becomes the description), so after any md-to-db it no longer holds the
+    # authored text (measured 2026-12-09: 26 items cut). body_md is what the tracker renders from and
+    # what md-to-db never cuts, so it is the authoritative item text. The messages below keep the word
+    # "description" for the item's text (their wording is asserted by tests and mutation tools).
+    for atm_id, desc in conn.execute("select atm_id, body_md from items order by atm_id"):
         lines = fold(desc or "").split("\n")
         hits = [(n, l[m.start():m.end() + 2], TP_CANON.match(l, m.start()))
                 for n, l in enumerate(lines) for m in TP_TRIGGER.finditer(l)]
@@ -1321,7 +1327,7 @@ def main(argv=None):
         try:
             n_items = conn.execute("select count(*) from items").fetchone()[0]
             fab = conn.execute("select 1 from items where atm_id='ZZQ-999999'").fetchone()
-            conn.execute("select reproduction_state, reproduction_surface, investigation_state, description "
+            conn.execute("select reproduction_state, reproduction_surface, investigation_state, body_md "
                          "from items limit 1").fetchall()
         except sqlite3.Error as exc:
             raise Blind("database unreadable: %s" % exc)

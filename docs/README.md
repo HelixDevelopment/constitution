@@ -1,7 +1,7 @@
 # Documentation map — every document under `docs/`
 
-**Revision:** 6
-**Last modified:** 2026-12-20T14:45:00Z
+**Revision:** 10
+**Last modified:** 2026-12-27T01:00:00Z
 
 This is the map of the documentation tree. §11.4.212 makes the repository-root `README.md` the entry
 point for every project document and forbids an orphan — a document no chain of links from the README
@@ -26,6 +26,7 @@ clean zero).
 | [changelogs/](changelogs/README.md) | Per-release change logs, generated from git history by `release_changelog.py`. |
 | [diagrams/](diagrams/README.md) | The §11.4.258 diagram set: architecture, data flow, lifecycles and sequences. |
 | [faq/](faq/README.md) | Frequently asked questions for a specific subsystem. |
+| [audit/](audit/README.md) | Audit records: the prompt-history gap register (requests not fully incorporated, with re-runnable pointers). |
 | [findings/](findings/README.md) | Measured findings: each one a defect or divergence found by measurement, with the evidence that established it. |
 | [guides/](guides/README.md) | Operator and developer guides: task-oriented walkthroughs for a specific workflow. |
 | [host_limits/](host_limits/README.md) | Enumeration and classification of host-dependent limits, with the review evidence of the dynamic-limits work. |
@@ -83,6 +84,9 @@ that live in their own subdirectory are listed here too. The table also lists im
 | Record | What it holds |
 | --- | --- |
 | [v74 Production Release Implementation Plan](superpowers/plans/2026-12-07-v74-production-release.md) | The task-by-task implementation plan for shipping v74 as a production release with the four CLI agents proven live. |
+| [Release tag before the human manual-QA record: design note](superpowers/plans/2026-12-20-release-tag-before-qa.md) | The design note and review-round record for cutting the production tag before the human QA record (`--qa-after-tag`), including the evidence census refresh of round 5. |
+| [Context Efficiency Implementation Plan](superpowers/plans/2026-12-24-context-efficiency.md) | DRAFT plan for sending only the governance text each step needs: layered core, router, delivery hooks, thin carriers and live verification. |
+| [Speed waves after V74](superpowers/plans/2026-12-30-speed-waves-post-v74.md) | DRAFT sequenced plan for the remaining review and delivery speed waves (S1a to S14), starting only after the V74 tag. |
 | [Release entry template — helixconstitution v73.4](release/helixconstitution-v73.4_entry.template.md) | Template of the CHANGELOG entry for the PROVISIONAL pre-release helixconstitution-v73.4 — not a CHANGELOG entry yet. |
 | [Multiforge P4 patch proposal](release/multiforge_p4_patch_proposal.md) | P4 proposal: wire `scripts/forge/forge.sh` into `scripts/release/tag_and_release.sh`. |
 | [CON-312 verification](qa/con-312/VERIFICATION.md) | Installer SIGPIPE behaviour under `set -o pipefail`: RED on the pre-fix artifact, GREEN at HEAD, host-only. |

@@ -26,7 +26,7 @@ run_case() {
 w="$(mkwrap kill9 'kill -9 $$')"
 run_case "$w" 3
 eq "P1 instant SIGKILL: pi_ran returns 1" 1 "$CASE_RC"
-has "P1 instant SIGKILL: reported FAIL" "FAIL" "$CASE_OUT"
+has "P1 instant SIGKILL: reported red" "FAIL" "$CASE_OUT"
 hasnt "P1 instant SIGKILL: not a SKIP" "skip " "$CASE_OUT"
 has "P1 crash reason names the signal/kill" "killed" "$CASE_OUT"
 # PI_RC for a self-SIGKILL is 137 via the shell: prove the ambiguous rc really occurred (else the test is vacuous)
@@ -38,14 +38,14 @@ run_case "$w" 2
 eq "P2 genuine timeout: pi_ran returns 1" 1 "$CASE_RC"
 has "P2 genuine timeout: reported skip" "skip " "$CASE_OUT"
 has "P2 genuine timeout: reason" "did not answer within 2s" "$CASE_OUT"
-hasnt "P2 genuine timeout: not a FAIL" "FAIL" "$CASE_OUT"
+hasnt "P2 genuine timeout: not red" "FAIL" "$CASE_OUT"
 case "$PI_RC" in 124|137) ok "P2 precondition: rc is 124/137 ($PI_RC)";; *) nok "P2 precondition: rc [$PI_RC]";; esac
 
 # --- P3: other non-zero rc stays FAIL; rc 0 stays ok -----------------------------------
 w="$(mkwrap fail3 'exit 3')"
 run_case "$w" 3
 eq "P3 rc 3: pi_ran returns 1" 1 "$CASE_RC"
-has "P3 rc 3: FAIL" "FAIL" "$CASE_OUT"
+has "P3 rc 3: red" "FAIL" "$CASE_OUT"
 w="$(mkwrap ok0 'echo hi')"
 run_case "$w" 3
 eq "P3 rc 0: pi_ran returns 0" 0 "$CASE_RC"
@@ -58,8 +58,8 @@ has "P3 rc 0: ok" "ok " "$CASE_OUT"
 w="$(mkwrap fail1 'echo "Error: Model absent-from-catalog not found."; exit 1')"
 run_case "$w" 3
 eq "P4 rc 1: pi_ran returns 1 (verdict unchanged)" 1 "$CASE_RC"
-has "P4 rc 1: FAIL" "FAIL" "$CASE_OUT"
-has "P4 rc 1: FAIL carries the real pi output" "absent-from-catalog" "$CASE_OUT"
+has "P4 rc 1: red" "FAIL" "$CASE_OUT"
+has "P4 rc 1: red carries the real pi output" "absent-from-catalog" "$CASE_OUT"
 hasnt "P4 rc 1: not a SKIP" "skip " "$CASE_OUT"
 
 finish

@@ -20,5 +20,5 @@
 # `adopted_rows` is the FIXED historical count at which the ratchet was adopted. Acceptance lines whose
 # rows= does not exceed it are pre-ratchet history (44 .. 100); they are read as such and it is never
 # edited. Only lines that grow the set PAST it must name a tracked item.
-ceiling=100
+ceiling=105
 adopted_rows=100

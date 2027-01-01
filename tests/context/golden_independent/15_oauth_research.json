@@ -1,0 +1,18 @@
+{
+ "id": 15,
+ "name": "oauth_research",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "before implementing the oauth device flow do some web research on the current best practice"
+ },
+ "required": [
+  "11.4.8",
+  "11.4.150"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

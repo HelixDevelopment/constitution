@@ -658,3 +658,39 @@ func TestCON339_CallerSnapshotReachesTheInsert(t *testing.T) {
 			got, con339Sentinels["WIT-002"])
 	}
 }
+
+// TestCON339_SyncMDToDBKeepsCreatedAtOfRowDeletedInSnapshotWindow drives the
+// real `sync md-to-db` entry point (CON-313, PR 102 review F2): a concurrent
+// writer deletes a row after sync took its created_at snapshot and before the
+// rebuild transaction takes its own. The row is then known only to the
+// caller's snapshot, so the wiring in sync.go (taking the snapshot and passing
+// it to replaceDocumentsAtomic) is load-bearing: the mutants that drop the
+// snapshot (RM04) or pass a nil prior (VE02) make the item lose its creation
+// time, so they are not equivalent and this test kills both.
+func TestCON339_SyncMDToDBKeepsCreatedAtOfRowDeletedInSnapshotWindow(t *testing.T) {
+	dbPath, _ := con339Fixture(t)
+	dir := t.TempDir()
+	iss, fix := filepath.Join(dir, "Issues.md"), filepath.Join(dir, "Fixed.md")
+	if rc := syncDBToMD([]string{"--db", dbPath, "--out-issues", iss, "--out-fixed", fix}); rc != exitOK {
+		t.Fatalf("db-to-md exited %d", rc)
+	}
+	hits := 0
+	afterSnapshotHook = func(db *sql.DB) {
+		hits++
+		if _, err := db.Exec(`DELETE FROM items WHERE atm_id=? AND current_location='Issues' AND representation=?`,
+			"WIT-002", "section"); err != nil {
+			t.Errorf("concurrent delete: %v", err)
+		}
+	}
+	defer func() { afterSnapshotHook = nil }()
+	if rc := syncMDToDB([]string{"--db", dbPath, "--issues", iss, "--fixed", fix}); rc != exitOK {
+		t.Fatalf("md-to-db exited %d", rc)
+	}
+	if hits != 1 {
+		t.Fatalf("control: the snapshot-window hook ran %d times, want 1 (the window is not exercised)", hits)
+	}
+	after := con339Rows(t, dbPath)
+	if got := after["WIT-002|Issues|section"]; got != con339Sentinels["WIT-002"] {
+		t.Errorf("WIT-002 created_at %q after sync, want %q (the caller's snapshot must reach the rebuild)", got, con339Sentinels["WIT-002"])
+	}
+}

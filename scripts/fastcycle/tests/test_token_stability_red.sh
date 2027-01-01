@@ -101,7 +101,7 @@
 #
 # ============================================================================
 # Usage: bash test_token_stability_red.sh   Exit 0 = every check below held
-#        (today: RED by design -- T119 has not run, Section 1 documents
+#        (today: the Section-1 evidence check is an honest SKIP, exit 77, while T119 has not run (CON-PENDING-T119-T116-IMPL); Section 1 documents
 #        this honestly); nonzero = FAIL count > 0.
 #        bash test_token_stability_red.sh --single-verdict RUN1 RUN2 CFG
 #        (hidden subprocess-mode entry point; see Section 2). Exit 0=PASS,
@@ -184,6 +184,27 @@ trap 'reap_children; rm -rf "$TMP"; exit 143' TERM
 FAIL=0; N=0
 chk() { N=$((N+1)); if [ "$2" = "1" ]; then echo "PASS[$N]: $1"; else echo "FAIL[$N]: $1"; FAIL=$((FAIL+1)); fi; }
 info() { echo "INFO: $1"; }
+. "$HERE/lib/consumer_section.sh"
+CANON_ROOT="$(cd "$FC/../.." && pwd)"
+# art_state <relpath> <dir|file>: prints present | absent | empty | unresolvable | misplaced (F4/F5).
+#   misplaced = the artefact exists under the canon repo root but not under ROOT (it landed where this test
+#   does not look; never a silent SKIP). unresolvable = dangling symlink or unreadable (never "absent").
+art_state() {
+  local rel="$1" kind="$2" p="$ROOT/$1"
+  if [ -L "$p" ] && [ ! -e "$p" ]; then echo unresolvable; return; fi
+  if [ -e "$p" ]; then
+    if [ "$kind" = dir ]; then
+      [ -d "$p" ] && [ -r "$p" ] && [ -x "$p" ] || { echo unresolvable; return; }
+      ls -A "$p" >/dev/null 2>&1 || { echo unresolvable; return; }
+      [ -n "$(ls -A "$p" 2>/dev/null)" ] && echo present || echo empty
+    else
+      [ -r "$p" ] && echo present || echo unresolvable
+    fi
+    return
+  fi
+  if [ -e "$CANON_ROOT/$rel" ] || [ -L "$CANON_ROOT/$rel" ]; then echo misplaced; else echo absent; fi
+}
+info "resolved ROOT (where this test looks for consumer artefacts): $ROOT; canon root: $CANON_ROOT"
 
 if ! command -v python3 >/dev/null 2>&1; then
   echo "FAIL: python3 not on PATH -- cannot run any of the checks below"
@@ -214,13 +235,22 @@ rm -f "$NEEDLE_PRESENT"
 # =========================================================================
 echo
 echo "=== Section 1: qa-results/fastcycle/tokens/stability/ RED baseline (live) ==="
-if [ -d "$STABILITY_DIR" ] && [ -n "$(ls -A "$STABILITY_DIR" 2>/dev/null)" ]; then
-  info "$STABILITY_DIR FOUND and non-empty -- T119 appears to have landed; Section 6 attempts an honest real-after note"
-else
-  info "$STABILITY_DIR NOT FOUND (or empty) -- T119 has not run yet; this is the EXPECTED RED-today outcome"
-fi
-chk "T119 has recorded a frozen sample item's double-run token comparison under qa-results/fastcycle/tokens/stability/ -- expected to FAIL today (RED)" \
-  "$([ -d "$STABILITY_DIR" ] && [ -n "$(ls -A "$STABILITY_DIR" 2>/dev/null)" ] && echo 1 || echo 0)"
+STAB_REL="qa-results/fastcycle/tokens/stability"
+STAB_STATE="$(art_state "$STAB_REL" dir)"
+info "stability evidence state under $ROOT: $STAB_STATE"
+case "$STAB_STATE" in
+  present)
+    chk "T119 has recorded a frozen sample item's double-run token comparison under $STAB_REL/ (PRESENCE of evidence only; this test does not judge its contents, see Section 7)" 1 ;;
+  absent)
+    # not testable yet: skip ONLY this section; every other section below still runs (CON-PENDING-T119-T116-IMPL)
+    fc_consumer_section "T119 stability evidence (CON-PENDING-T119-T116-IMPL)" "$STAB_REL" || true ;;
+  empty)
+    chk "T119 stability evidence directory $ROOT/$STAB_REL exists but is EMPTY (present-but-empty is a FAIL, never a SKIP)" 0 ;;
+  misplaced)
+    chk "T119 stability evidence exists under the canon root $CANON_ROOT/$STAB_REL but NOT under the looked-at ROOT $ROOT (misplaced; never a silent SKIP)" 0 ;;
+  *)
+    chk "T119 stability evidence $ROOT/$STAB_REL is unreadable or a dangling symlink (unresolvable is a FAIL, never 'absent')" 0 ;;
+esac
 
 # =========================================================================
 # Section 2: THE TOLERANCE-READ INVARIANT -- proves this test (and the
@@ -230,8 +260,18 @@ chk "T119 has recorded a frozen sample item's double-run token comparison under 
 echo
 echo "=== Section 2: tolerance-read invariant (config-driven, never hardcoded) ==="
 
-chk "config/fastcycle/thresholds.yaml (T003) is readable" \
-  "$([ -r "$REAL_THRESHOLDS" ] && echo 1 || echo 0)"
+THR_REL="config/fastcycle/thresholds.yaml"
+THR_STATE="$(art_state "$THR_REL" file)"
+info "thresholds.yaml state under $ROOT: $THR_STATE"
+THR_SKIPPED=0
+if [ "$THR_STATE" = absent ]; then
+  # consumer data absent: skip the sections that read the REAL tolerance (2's real-file checks, 3 and 4);
+  # the fixture-based sections still run
+  fc_consumer_section "T003 thresholds.yaml real-tolerance checks" "$THR_REL" || THR_SKIPPED=1
+else
+  chk "config/fastcycle/thresholds.yaml (T003) is readable" \
+    "$([ "$THR_STATE" = present ] && echo 1 || echo 0)"
+fi
 
 REAL_TOL="$(read_tolerance_pct "$REAL_THRESHOLDS" 2>/dev/null || true)"
 info "config/fastcycle/thresholds.yaml token_stability_tolerance_pct read live = '$REAL_TOL'"
@@ -243,8 +283,10 @@ try:
 except (ValueError, IndexError):
     sys.exit(1)
 " "${REAL_TOL:-}" > /dev/null 2>&1; echo $?)"
+if [ "$THR_SKIPPED" = 0 ]; then
 chk "the live-read real tolerance is a sane percentage in (0, 100] -- read dynamically, never assumed to be a specific literal (constitution 11.4.6)" \
   "$([ "$REAL_TOL_SANE" = "0" ] && echo 1 || echo 0)"
+fi
 
 # Two fixture thresholds files, syntactically identical in shape to the
 # real config, differing ONLY in the tolerance value.
@@ -290,7 +332,9 @@ chk "the two subprocess invocations of the SAME script against the SAME borderli
 echo
 echo "=== Section 3: GOLDEN -- within-tolerance double-run stability ==="
 
-if [ -z "${REAL_TOL:-}" ]; then
+if [ "$THR_SKIPPED" = 1 ]; then
+  info "Section 3 skipped (thresholds.yaml absent, counted above)"
+elif [ -z "${REAL_TOL:-}" ]; then
   chk "GOLDEN: within-tolerance double-run PASSes (skipped -- real tolerance unreadable, see Section 2)" "0"
 else
   GOLDEN_RUN1=5000
@@ -315,7 +359,9 @@ fi
 echo
 echo "=== Section 4: GOLDEN-BAD -- outside-tolerance double-run FAILs ==="
 
-if [ -z "${REAL_TOL:-}" ]; then
+if [ "$THR_SKIPPED" = 1 ]; then
+  info "Section 4 skipped (thresholds.yaml absent, counted above)"
+elif [ -z "${REAL_TOL:-}" ]; then
   chk "GOLDEN-BAD: outside-tolerance double-run FAILs the item (skipped -- real tolerance unreadable, see Section 2)" "0"
 else
   BAD_RUN1=5000
@@ -469,9 +515,9 @@ echo "=== Section 7: honest real-after note (informational, no schema assumed) =
 if [ -d "$STABILITY_DIR" ] && [ -n "$(ls -A "$STABILITY_DIR" 2>/dev/null)" ]; then
   info "qa-results/fastcycle/tokens/stability/ now exists and is non-empty -- T119 appears to have landed. This test's stability_verdict function is the fixed, binding comparison contract (Producer != Verifier, constitution 11.4.240) -- T119's own per-item verdicts should agree with it; a future revision of this test (or T119 itself, per constitution 11.4.115(F) polarity switch) is where that agreement is checked against T119's actual recorded schema, never guessed here."
 else
-  info "qa-results/fastcycle/tokens/stability/ still absent or empty -- no schema to introspect yet; this is the EXPECTED RED-today outcome, matching Section 1"
+  info "qa-results/fastcycle/tokens/stability/ still absent or empty -- no schema to introspect yet; the section-1 evidence check is an honest SKIP while T119 is absent (CON-PENDING-T119-T116-IMPL)"
 fi
 
 echo
 echo "SUMMARY pass=$((N - FAIL)) fail=$FAIL total=$N"
-[ "$FAIL" -eq 0 ] && exit 0 || exit 1
+fc_consumer_exit "$([ "$FAIL" -eq 0 ] && echo 0 || echo 1)"

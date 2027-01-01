@@ -126,7 +126,11 @@ fail=0; undet=0; killed=0; total=0
 # control
 CTL="$TMP/control"; mkdir -p "$CTL" && cp -R "$SELF/." "$CTL/" || exit 2
 if run_tests "$CTL" "$TMP/control.log"; then echo "CONTROL   unmutated module: tests PASS"
-else echo "CONTROL   FAILED — unmutated tests do not pass (see $TMP/control.log)"; tail -20 "$TMP/control.log"; exit 1; fi
+else echo "CONTROL   FAILED — unmutated tests do not pass (see $TMP/control.log)"
+  # B8: a control that dies with a go test timeout prints only the goroutine tail; name the test(s) that were running
+  # and the first failure lines first, so a one-off hang is attributable from the sanitised log alone (diagnostics only: the control still FAILS).
+  grep -m1 -A4 -E 'panic: test timed out' "$TMP/control.log"; grep -m5 -E '^(--- FAIL|FAIL|panic:)' "$TMP/control.log"
+  tail -20 "$TMP/control.log"; exit 1; fi
 rm -rf "${CTL:?must be non-empty}"
 
 for m in "${MUTANTS[@]}"; do

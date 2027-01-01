@@ -1049,6 +1049,41 @@ install_agent_extensions() {
 }
 
 # ============================================================================
+# STEP 4h — consumer import-form check (context-efficiency WP12)
+# ============================================================================
+# A consumer that imports the thin carrier without registered hooks loses rules once the constitution's carriers are flipped to thin
+# files. scripts/context/consumer_mode.sh check is READ-ONLY: it exits 0 ok, 1 unsafe (its output names the fix command), 3 when
+# PROJECT_ROOT holds no constitution checkout (the constitution's own repository is such a root). It never fails this hook: an unsafe
+# consumer becomes a WARNING that carries the fix command (the operator decides when to pin; this step never writes CLAUDE.md).
+check_consumer_mode() {
+    header "STEP 4h: consumer import form (context-efficiency WP12)"
+    local cm="${CONST_DIR}/scripts/context/consumer_mode.sh" out rc=0
+    if [ ! -f "$cm" ]; then
+        info "consumer_mode.sh is not part of this checkout — nothing to check."
+        return 0
+    fi
+    if [ "$(cd "$PROJECT_ROOT" 2>/dev/null && pwd -P)" = "$(cd "$CONST_DIR" 2>/dev/null && pwd -P)" ]; then
+        info "PROJECT_ROOT is the constitution checkout itself — not a consumer, nothing to check."
+        return 0
+    fi
+    # time-limited (HELIX_CTX_CHECK_TIMEOUT, default 60 s), stdin detached: a stalled read must not hold the hook
+    if command -v timeout >/dev/null 2>&1; then
+        out="$(timeout -k 5 "${HELIX_CTX_CHECK_TIMEOUT:-60}" bash "$cm" check --root "$PROJECT_ROOT" 2>&1 </dev/null)" || rc=$?
+    else
+        out="$(bash "$cm" check --root "$PROJECT_ROOT" 2>&1 </dev/null)" || rc=$?
+    fi
+    case "$rc" in
+        0) info "  $out" ;;
+        3) info "  $out" ;;
+        124|137) warn "consumer import form: the check timed out and was skipped (HELIX_CTX_CHECK_TIMEOUT)"
+           WARNINGS+=("consumer import form check timed out (exit $rc)") ;;
+        *) warn "consumer import form: ${out//$'\n'/ }"
+           WARNINGS+=("consumer import form unsafe (check exit $rc): ${out//$'\n'/ }") ;;
+    esac
+    return 0
+}
+
+# ============================================================================
 # STEP 4e — Jev decision-layer bootstrap trigger (§11.4.281(C))
 # ============================================================================
 # Fires scripts/jev/bootstrap.sh when a Jev-relevant file changed (CHANGED_JEV).
@@ -1811,6 +1846,7 @@ main() {
         # STEP 4g runs even on a no-change pull: a platform may have been installed
         # on this host SINCE the last pull, and the wiring is idempotent.
         run_step install_agent_extensions
+        run_step check_consumer_mode
         if [ "$(arr_len ERRORS)" -gt 0 ] || [ "$(arr_len DEFECTS)" -gt 0 ]; then
             report_summary
             return $?
@@ -1826,6 +1862,7 @@ main() {
     run_step install_label_sync
     run_step install_label_sync_adapters
     run_step install_agent_extensions
+    run_step check_consumer_mode
     run_step install_jev_bootstrap
     run_step validate_scripts
     report_summary

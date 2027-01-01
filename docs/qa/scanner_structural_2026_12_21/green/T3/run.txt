@@ -1,0 +1,14 @@
+# cmd: SCAN_ENGINE_GITLEAKS=/mnt/DATA7TB/claude-tmp/gitleaks_live/bin/gitleaks bash tests/security/test_scan_engine_real_gitleaks.sh
+PASS R1 sha256 of the real binary matches the pin
+PASS R2 wrong pin refused
+PASS R3a ghp shape
+PASS R3b ghu shape
+PASS R3c generic length 32
+PASS R3d values are random per call
+PASS R4a constant ghp value rejected
+PASS R4b random ghp calibrates to github-pat
+PASS R4c random ghu calibrates to github-app-token
+PASS R4d random generic calibrates to generic-api-key
+PASS R5 RuleID asserted
+pass=11 fail=0
+rc=0

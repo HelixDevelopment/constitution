@@ -12,6 +12,10 @@ Exit 1 with findings, 0 without. $FAKE_GITLEAKS_MODE changes the behaviour:
   rc0_nofile         exit 0, no report
   tip_only           scan only the files at the tip of every ref (no history)
   drop_pos / drop_merge  honest, but miss the findings in files named pos.env / merge.env
+  drop_noncommit  honest, but miss the findings in files under __noncommit_ref__/
+  drop_msgc / drop_msgt / drop_msgh  honest, but miss the findings in the needle files msgc.txt / msgt.txt / msgh.txt
+$FAKE_GITLEAKS_CFGLOG=FILE appends one line per call: the log options, the --config value (or NONE), the
+GITLEAKS_CONFIG and GITLEAKS_CONFIG_TOML environment values (or UNSET) and the number of GITLEAKS_* variables.
 $FAKE_GITLEAKS_STRIP="W1 W2 ..." drops those words from the log options (emulates a scanner or a
 git that ignores them, for example --text, so git attributes hide content again).
 $FAKE_GITLEAKS_CHATTER=1 also prints each finding (file, commit, rule) to stdout and a count to stderr,
@@ -29,7 +33,7 @@ mode = os.environ.get("FAKE_GITLEAKS_MODE", "honest")
 if not a or a[0] != "git":
     sys.stderr.write("fake gitleaks: only `git` is supported\n")
     sys.exit(2)
-rep, opts, redact, target = None, "--all", False, a[-1]
+rep, opts, redact, target, cfg = None, "--all", False, a[-1], None
 i = 1
 while i < len(a) - 1:
     x = a[i]
@@ -47,7 +51,26 @@ while i < len(a) - 1:
         continue
     if x == "--redact":
         redact = True
+    if x == "--config":
+        cfg = a[i + 1]
+        i += 2
+        continue
     i += 1
+
+
+_cl = os.environ.get("FAKE_GITLEAKS_CFGLOG")
+
+
+def _logcfg():
+    if _cl:
+        with open(_cl, "a") as f:
+            f.write("OPTS={} CFG={} ENV={} TOML={} GLV={}\n".format(
+                opts, cfg or "NONE", os.environ.get("GITLEAKS_CONFIG", "UNSET"),
+                "SET" if "GITLEAKS_CONFIG_TOML" in os.environ else "UNSET",
+                len([k for k in os.environ if k.startswith("GITLEAKS_")])))
+
+
+_logcfg()
 
 
 def write(obj):
@@ -111,8 +134,10 @@ for item in log.stdout.splitlines():
             found.append({"RuleID": "github-pat", "File": path, "StartLine": line, "Commit": commit,
                           "Entropy": 4.5, "Secret": "REDACTED" if redact else (m.group(0) if m else item[1:])})
         line += 1
-if mode in ("drop_pos", "drop_merge"):
-    gone = mode[5:] + ".env"
+if mode == "drop_noncommit":
+    found = [f for f in found if not f["File"].startswith("__noncommit_ref__/")]
+if mode in ("drop_pos", "drop_merge", "drop_msgc", "drop_msgt", "drop_msgh"):
+    gone = mode[5:] + (".txt" if mode.startswith("drop_msg") else ".env")
     found = [f for f in found if not f["File"].endswith(gone)]
 if os.environ.get("FAKE_GITLEAKS_CHATTER") == "1":
     for f in found:

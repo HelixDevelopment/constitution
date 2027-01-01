@@ -80,8 +80,10 @@ MUTANTS = [
      "\t\tif _, ok := snap[k]; !ok {\n\t\t\tsnap[k] = v\n",
      "\t\tif false {\n\t\t\tsnap[k] = v\n",
      "the caller's snapshot is dropped (a Markdown move Issues->Fixed loses created_at)"),
-    # md-to-db-sync-passes-nil moved to EQUIVALENT below (the atomic
-    # multi-document rebuild superseded the two-transaction plumbing).
+    ("md-to-db-sync-passes-nil", PKG + "/sync.go",
+     "\tsnap, err := takeCreatedAtSnapshot(db)\n",
+     "\tsnap, err := createdAtSnapshot{}, error(nil)\n",
+     "sync md-to-db hands the rebuild no snapshot (a row deleted in the snapshot window loses created_at)"),
     ("lookup-no-exact", PKG + "/db.go",
      "\tif v, ok := s[createdAtKey(id, loc, rep)]; ok {\n",
      "\tif v, ok := s[createdAtKey(id, loc, rep)]; ok && false {\n",
@@ -171,25 +173,15 @@ MUTANTS = [
 # EXPECTED and is reported, never counted as a gap. Declared when the engine's own
 # design makes the mutation unobservable, so no test CAN kill it.
 EQUIVALENT = [
-    ("md-to-db-sync-passes-nil", PKG + "/sync.go",
-     "\tsnap, err := takeCreatedAtSnapshot(db)\n",
-     "\tsnap, err := createdAtSnapshot{}, error(nil)\n",
-     (
-         "sync md-to-db hands the rebuild no snapshot of its own. Measured: the whole "
-         "CON339+RestoreCreatedAt suite PASSES with an empty snapshot (10.7 s), because "
-         "replaceDocumentsAtomic takes its OWN snapshot inside the single rebuild "
-         "transaction, before replacing either document, so a single-writer run cannot "
-         "distinguish. The only observable difference is a row DELETED between sync's "
-         "pre-read and that transaction (a concurrent writer); that window is pinned at "
-         "the seam by TestCON339_CallerSnapshotReachesTheInsert and by "
-         "md-to-db-ignores-prior, which kills the caller-snapshot merge itself."
-     )),
 ]
 
 
 def run_tests(module_copy):
     env = dict(os.environ, GOPROXY="off", GOFLAGS=os.environ.get("GOFLAGS", ""))
-    p = subprocess.run(["go", "test", "-count=1", "-run", RUN, "./" + PKG + "/"],
+    # -timeout 25m: go's own 10m default panics the whole package on a loaded host (measured 2026-12-23: the
+    # UNMUTATED control alone ran past 10m at load ~8 under nice 15, which reads as CONTROL FAILED); the Python
+    # timeout below (1800 s) stays the outer bound.
+    p = subprocess.run(["go", "test", "-count=1", "-timeout", "25m", "-run", RUN, "./" + PKG + "/"],
                        cwd=module_copy, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        text=True, timeout=1800, check=False)
     failed = [ln.strip() for ln in p.stdout.splitlines() if ln.startswith(("--- FAIL", "FAIL\t"))]

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T00:00:00Z |
+| Last modified | 2026-12-21T13:13:14Z |
 | Status | active |
 
 ## Table of contents
@@ -15,6 +15,7 @@
 - [Assertions](#assertions)
 - [Edge cases](#edge-cases)
 - [Internal behaviour](#internal-behaviour)
+- [Structural replacement (2026-12-21)](#structural-replacement-2026-12-21)
 - [Related scripts](#related-scripts)
 - [Last verified date](#last-verified-date)
 
@@ -90,6 +91,10 @@ and asserts exactly one `refs/replace` entry exists (the plain fixture asserts
 zero). `scan` runs the deployed script under `timeout 300` with `SCRATCH` and
 `OUT` inside the station; `count_of` reads `<out>.keys.tsv` and `replace_rows`
 reads `<out>.replace.tsv`.
+
+## Structural replacement (2026-12-21)
+
+After the structural replacement the deployed scanners no longer read through the source's own refs and objects: the engine fetches only its own namespaces into a fresh scanner-owned mirror, so a `refs/replace/*` pointer cannot hide a blob. The guard still PASSES (evidence `docs/qa/scanner_structural_2026_12_21/green/T24/`): a planted secret behind a replace ref is still found and the scan exits 1. See `docs/scripts/scan_engine.md`.
 
 ## Related scripts
 

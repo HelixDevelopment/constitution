@@ -1,0 +1,322 @@
+ok [R9CENSUS] keeper: 101 await points inserted by the AST pass (generated from the code)
+ok [R9CENSUS] main: 118 await points inserted by the AST pass (generated from the code)
+ok [R9CENSUS] worker: 5 await points around the report sequence
+ok [R9WIN] keeper teardown.1 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.1 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.2 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.2 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.3 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.3 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.3 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.4 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.4 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.4 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.4.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.4.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper teardown.4.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.1 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.1 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.1.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.1.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.1.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.2 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.2 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.2.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.2.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.2.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.2.finalbody.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.2.finalbody.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper process_ledger.2.finalbody.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper read_report.1 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper read_report.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper read_report.1 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper read_report.2 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper read_report.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper read_report.2 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper read_report.2.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper read_report.2.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper read_report.2.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.0.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.0.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.0.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.1 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.1 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.2 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.2 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.2.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.2.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.2.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.3 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.3 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.3 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0.orelse.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0.orelse.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0.orelse.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.5 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.5 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.5 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.5.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.5.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _ledger_at.1.body.5.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.17 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.17 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.17 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.18 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.18 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.18 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.19 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.19 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.19 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.20 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.20 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.try.20 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.finally.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.finally.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.finally.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.finally.0.body.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.finally.0.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.finally.0.body.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.finally.0.finalbody.0 x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.finally.0.finalbody.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] keeper _keeper.finally.0.finalbody.0 x wedged-term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main teardown.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main teardown.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main teardown.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main teardown.2 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main teardown.3 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main teardown.3 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main teardown.4 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main teardown.4 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main teardown.4.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main teardown.4.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main process_ledger.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main process_ledger.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main process_ledger.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main process_ledger.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main process_ledger.1.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main process_ledger.1.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main process_ledger.1.h0.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main process_ledger.1.h0.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main remove_statedir.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main remove_statedir.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main remove_statedir.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main remove_statedir.2 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main remove_statedir.2.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main remove_statedir.2.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main remove_statedir.3 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main remove_statedir.3 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main remove_statedir.3.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main remove_statedir.3.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main remove_statedir.3.finalbody.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main remove_statedir.3.finalbody.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main read_report.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main read_report.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main read_report.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main read_report.2 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main read_report.2.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main read_report.2.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _exit_main.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _exit_main.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _exit_main.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _exit_main.2 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _exit_main.3 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _exit_main.3 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.2 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.2.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.2.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.2.body.0.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.2.body.0.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.0.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.0.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.0.body.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.0.body.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.1.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.1.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.1.body.0.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.1.body.0.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.1.body.0.body.0.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.1.body.0.body.0.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.2 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.2 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.2.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.2.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.2.body.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.2.body.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.2.body.1.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.2.body.1.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.3 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.3 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.3.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.3.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.3.h0.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.body.3.h0.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.finalbody.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.finalbody.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.finalbody.0.body.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main _remove_state_at.3.finalbody.0.body.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.43 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.43 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.44 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.44 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.45 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.45 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.45.orelse.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.45.orelse.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.45.orelse.1 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.45.orelse.1 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.45.orelse.1.orelse.0 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.45.orelse.1.orelse.0 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.46 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.46 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.47 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.47 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.48 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.48 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.49 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.49 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.50 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.50 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.51 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.51 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.52 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.52 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] main cmd_main.53 x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] main cmd_main.53 x kill-self: rc -9, report on disk, quiescent
+ok [R9WIN] worker W0-before-prepare x kill-self: rc 137, report absent, quiescent
+ok [R9WIN] worker W0-before-prepare x term-self: rc 143, report absent, quiescent
+ok [R9WIN] worker W0-before-prepare x term-main: rc 143, report absent, quiescent
+ok [R9WIN] worker W1-after-prepare x kill-self: rc 137, report absent, quiescent
+ok [R9WIN] worker W1-after-prepare x term-self: rc 143, report absent, quiescent
+ok [R9WIN] worker W1-after-prepare x term-main: rc 143, report absent, quiescent
+ok [R9WIN] worker W2-after-writer x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] worker W2-after-writer x term-self: rc 0, report on disk, quiescent
+ok [R9WIN] worker W2-after-writer x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] worker W3-after-check x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] worker W3-after-check x term-self: rc 0, report on disk, quiescent
+ok [R9WIN] worker W3-after-check x term-main: rc 0, report on disk, quiescent
+ok [R9WIN] worker W4-worker-exit x kill-self: rc 0, report on disk, quiescent
+ok [R9WIN] worker W4-worker-exit x term-self: rc 0, report on disk, quiescent
+ok [R9WIN] worker W4-worker-exit x term-main: rc 0, report on disk, quiescent
+ok [R9GC2] the state directory of a main SIGKILLed after its keeper (fc_baseline_replay.state.7c9c674be601.2235287.50129136.MQqS209ggo) was removed by the next replay's gc_statedirs; the next replay itself rc 0
+ok [R9STALL] stderr filled (65536 bytes) by a reader that never reads: TERM to main -> rc 143 in 4.2 s, quiescent (no supervisor role blocked on the stream)
+ok [R10LEASE] main SIGKILLed with its keeper paused at teardown.1 (before: n = stop_tree(grace, label)); a concurrent selfcheck and a replay of another repository (other lock dir) ran gc_statedirs: the state directory was KEPT, the keeper read the report (code 0, no INTERRUPTED), then removed it itself; quiescent
+ok [R10LEASE-decide] main SIGKILLed with its keeper paused at _keeper.try.18 (before: code = decide_code(report_verified(statedir), cause)); a concurrent selfcheck and a replay of another repository (other lock dir) ran gc_statedirs: the state directory was KEPT, the keeper read the report (code 0, no INTERRUPTED), then removed it itself; quiescent
+ok [R10DROP] main raised at teardown.1 after reaping its keeper: rc 4, its state directory removed, quiescent
+ok [R10INJ] keeper teardown.2.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper remove_statedir.1 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper remove_statedir.2 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper remove_statedir.2.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper remove_statedir.3 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper remove_statedir.3.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper remove_statedir.3.finalbody.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.0.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.body.1 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.body.1.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.body.1.body.1 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.body.1.body.1.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.1 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.1.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.1.finalbody.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.2 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.2.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.1 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.2 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.2.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.2.body.0.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.0.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.0.body.1 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.1 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.1.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.1.body.0.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.1.body.0.body.0.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.2 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.2.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.2.body.1 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.2.body.1.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.3 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.3.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.body.3.h0.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.finalbody.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _remove_state_at.3.finalbody.0.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] keeper _keeper.try.19.body.0 x main-gone: rc -9, no report, quiescent
+ok [R10INJ] main teardown.2.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main process_ledger.2 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main process_ledger.2.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main process_ledger.2.finalbody.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.0.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.0.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.1 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.2 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.2.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.3 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.body.1 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.body.1.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.body.1.body.1 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.body.1.body.1.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0.body.1 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.1 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.1.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.1.finalbody.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.2 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.body.2.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.5 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main _ledger_at.1.body.5.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R10INJ] main cmd_main.45.orelse.1.body.0 x keeper-killed: rc 137, no report, quiescent
+ok [R9CENSUS] keeper: 78 of 101 await points reached and checked; 23 unreached, each with its guard (the census counts PAUSE-HOOK HITS only: a tag a row executes without pausing there is listed as unreached -- e.g. _keeper.try.*.body.0, the keeper's late main-gone removal, which [R10LEASE] executes, round 11 V4R11-4): process_ledger.1.h0.0 [process_ledger > except OSError]; remove_statedir.1.body.0 [remove_statedir > if not path or not os.path.basename(path).startswith(STATE_PREFIX)]; remove_statedir.2.h0.0 [remove_statedir > except FileNotFoundError]; remove_statedir.2.h1.0 [remove_statedir > except OSError]; _ledger_at.0.h0.0 [_ledger_at > except OSError]; _ledger_at.1.body.2.h0.0 [_ledger_at > for name in names > except OSError]; _ledger_at.1.body.4.body.1.body.1.orelse.0 [_ledger_at > for name in names > if kind == 'wt' and len(fields) >= 2 > if os.path.isabs(wt) and os.path.basename(wt).startswith('replay.') > else of if removed]; _ledger_at.1.body.4.body.1.orelse.0 [_ledger_at > for name in names > if kind == 'wt' and len(fields) >= 2 > else of if os.path.isabs(wt) and os.path.basename(wt).startswith('replay.')]; _ledger_at.1.body.4.orelse.0.body.0 [_ledger_at > for name in names > else of if kind == 'wt' and len(fields) >= 2 > if kind == 'pend']; _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.h0.0 [_ledger_at > for name in names > else of if kind == 'wt' and len(fields) >= 2 > else of if kind == 'pend' > if kind == 'logs' and fields and fields[0] > if DONE.get('code') is None > except OSError]; _ledger_at.1.body.5.h0.0 [_ledger_at > for name in names > except OSError]; _remove_state_at.2.body.0.h0.0 [_remove_state_at > if own > except FileNotFoundError]; _remove_state_at.2.body.0.h1.0 [_remove_state_at > if own > except OSError]; _remove_state_at.3.body.0.h0.0 [_remove_state_at > except OSError]; _remove_state_at.3.body.1.body.0.body.0.h0.0 [_remove_state_at > for n in names > if n in (REPORT_MARKER, LEASE_NAME) or n.startswith('.report.') > except OSError]; _remove_state_at.3.body.2.h0.0 [_remove_state_at > except OSError]; _remove_state_at.3.body.3.h1.0 [_remove_state_at > except OSError]; _remove_state_at.3.body.4 [_remove_state_at]; _keeper.try.20.body.0 [_keeper > if cause[0] != 'main_gone' and _main_gone_now(r)]; _keeper.h0.0 [_keeper > except BaseException]; _keeper.h0.1 [_keeper > except BaseException]; _keeper.h0.1.body.0 [_keeper > except BaseException]; _keeper.h0.1.h0.0 [_keeper > except BaseException > except BaseException]
+ok [R9CENSUS] main: 89 of 118 await points reached and checked; 29 unreached, each with its guard (the census counts PAUSE-HOOK HITS only: a tag a row executes without pausing there is listed as unreached -- e.g. _keeper.try.*.body.0, the keeper's late main-gone removal, which [R10LEASE] executes, round 11 V4R11-4): remove_statedir.1.body.0 [remove_statedir > if not path or not os.path.basename(path).startswith(STATE_PREFIX)]; remove_statedir.2.h0.0 [remove_statedir > except FileNotFoundError]; remove_statedir.2.h1.0 [remove_statedir > except OSError]; _exit_main.1.body.0 [_exit_main > if not isinstance(code, int) or code not in DOCUMENTED]; _exit_main.1.body.1 [_exit_main > if not isinstance(code, int) or code not in DOCUMENTED]; _ledger_at.0.h0.0 [_ledger_at > except OSError]; _ledger_at.1.body.2.h0.0 [_ledger_at > for name in names > except OSError]; _ledger_at.1.body.4.body.1.body.1.orelse.0 [_ledger_at > for name in names > if kind == 'wt' and len(fields) >= 2 > if os.path.isabs(wt) and os.path.basename(wt).startswith('replay.') > else of if removed]; _ledger_at.1.body.4.body.1.orelse.0 [_ledger_at > for name in names > if kind == 'wt' and len(fields) >= 2 > else of if os.path.isabs(wt) and os.path.basename(wt).startswith('replay.')]; _ledger_at.1.body.4.orelse.0.body.0 [_ledger_at > for name in names > else of if kind == 'wt' and len(fields) >= 2 > if kind == 'pend']; _ledger_at.1.body.4.orelse.0.orelse.0.body.1.body.0.h0.0 [_ledger_at > for name in names > else of if kind == 'wt' and len(fields) >= 2 > else of if kind == 'pend' > if kind == 'logs' and fields and fields[0] > if DONE.get('code') is None > except OSError]; _ledger_at.1.body.5.h0.0 [_ledger_at > for name in names > except OSError]; _remove_state_at.2.body.0.h0.0 [_remove_state_at > if own > except FileNotFoundError]; _remove_state_at.2.body.0.h1.0 [_remove_state_at > if own > except OSError]; _remove_state_at.3.body.0.h0.0 [_remove_state_at > except OSError]; _remove_state_at.3.body.1.body.0.body.0.h0.0 [_remove_state_at > for n in names > if n in (REPORT_MARKER, LEASE_NAME) or n.startswith('.report.') > except OSError]; _remove_state_at.3.body.2.h0.0 [_remove_state_at > except OSError]; _remove_state_at.3.body.3.h1.0 [_remove_state_at > except OSError]; _remove_state_at.3.body.4 [_remove_state_at]; cmd_main.43.body.0 [cmd_main > if hb_r is not None]; cmd_main.45.body.0 [cmd_main > if k_lost]; cmd_main.45.body.1 [cmd_main > if k_lost]; cmd_main.45.body.2 [cmd_main > if k_lost]; cmd_main.49.body.0 [cmd_main > for c in _children(os.getpid())]; cmd_main.49.body.1 [cmd_main > for c in _children(os.getpid())]; cmd_main.49.body.2 [cmd_main > for c in _children(os.getpid())]; cmd_main.49.body.2.body.0 [cmd_main > for c in _children(os.getpid()) > if ident is None or sf is None or sf[0] == 'Z' or ((c, ident[1]) in pr...]; cmd_main.49.body.3 [cmd_main > for c in _children(os.getpid())]; cmd_main.50.body.0 [cmd_main > if stray]
+----
+SUMMARY pass=320 fail=0

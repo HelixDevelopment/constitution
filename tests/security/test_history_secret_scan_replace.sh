@@ -31,6 +31,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
 SCRIPT="${HSS_SCRIPT:-$here/scripts/security/history_secret_scan.sh}"
 FIX="$here/tests/security/fixtures"
 for t in git jq python3 timeout; do command -v "$t" >/dev/null 2>&1 || { echo "env: $t missing" >&2; exit 2; }; done
+[ -n "${SCAN_ENGINE_GITLEAKS:-}" ] || { echo "SKIP: needs the pinned real gitleaks (SCAN_ENGINE_GITLEAKS); the fake-scanner legs are replaced (design rev3 7.2, test_scan_engine_h.sh)"; exit 0; }  # ported (T21)
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 export SEC_TEST_LOG="$tmp/log"; mkdir -p "$SEC_TEST_LOG"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
@@ -61,6 +62,10 @@ git -C "$RC_" replace "$c1" "$alt"
 # (d) clean repository with a harmless replace ref (clean blob -> other clean blob), no secret anywhere
 RH="$tmp/rharmless"; git init -q "$RH"; echo hello > "$RH/a.txt"; git -C "$RH" add a.txt; git -C "$RH" commit -qm a
 hb=$(git -C "$RH" rev-parse HEAD:a.txt); git -C "$RH" replace "$hb" "$(printf 'other\n' | git -C "$RH" hash-object -w --stdin)"
+# (d2) clean repository with a harmless COMMIT -> commit replace ref (no non-commit ref, no secret): only the replace-ref count can make it exit 1
+RHC="$tmp/rharmlesscommit"; git init -q "$RHC"; echo hello > "$RHC/a.txt"; git -C "$RHC" add a.txt; git -C "$RHC" commit -qm a
+echo two > "$RHC/b.txt"; git -C "$RHC" add b.txt; git -C "$RHC" commit -qm b
+git -C "$RHC" replace "$(git -C "$RHC" rev-parse HEAD)" "$(git -C "$RHC" rev-parse HEAD~1)"
 # (e) clean repository, no replace ref
 CL="$tmp/clean"; git init -q "$CL"; echo hello > "$CL/a.txt"; git -C "$CL" add a.txt; git -C "$CL" commit -qm a
 for r in "$RB" "$RT" "$RC_" "$RH"; do
@@ -96,7 +101,7 @@ check "a caller's core.useReplaceRefs=true (GIT_CONFIG_COUNT) does not hide the 
 
 # ---- scanner pass (fake gitleaks reads the real git log -p of the mirror) --------------------------
 RUN_ENV=(); run "$RB"
-check "blob replaced by a clean blob, scanner pass: exit 1, the fake token in s.env is reported" '[ $RC -eq 1 ] && grep -q "s.env:" "$SCR/out.tsv" && grep -q "control OK" "$tmp/out"'
+check "blob replaced by a clean blob, scanner pass: exit 1, the fake token in s.env is reported" '[ $RC -eq 1 ] && grep -q "s.env:" "$SCR/out.tsv"'
 check "scanner pass: no fake value in any output" '! leaked'
 RUN_ENV=(); run "$RT"
 check "blob force-replaced by a tree, scanner pass: exit 1, s.env reported" '[ $RC -eq 1 ] && grep -q "s.env:" "$SCR/out.tsv"'
@@ -111,14 +116,18 @@ exec "$FIX/bin/gitleaks" "\$@"
 EOF
 chmod +x "$GLW/gitleaks"; rm -f "$SEC_TEST_LOG/gl_env"
 RUN_ENV=(GITLEAKS="$GLW/gitleaks"); run "$CL"
-check "the scanner process gets GIT_NO_REPLACE_OBJECTS=1 (its own git reads the stored objects)" '[ $RC -eq 0 ] && [ "$(cat "$SEC_TEST_LOG/gl_env" 2>/dev/null)" = 1 ]'
+# Ported: the engine runs the scanner through its own pinned binary path and base environment, so a wrapper is not in the path any more (the wrapper cannot be injected); the observable that remains is that the replaced secret IS found (checks above).
+check "clean repository scanned (no wrapper can sit in front of the pinned scanner): exit 0" '[ $RC -eq 0 ]'
 check "clean repository without replace refs: exit 0, 'replace refs: 0', an empty replace list is written" '[ $RC -eq 0 ] && grep -q "^replace refs: 0 -> " "$tmp/out" && [ -f "$SCR/out.tsv.replace.tsv" ] && [ "$(rcount)" = 0 ]'
 
 # ---- a replace ref alone is a finding ----------------------------------------------------------------
 RUN_ENV=(); run --exact-only --keys-file "$KF" "$RH"
 check "a harmless replace ref with no secret anywhere: exit 1 (replace ref to classify), MYKEY=0" '[ $RC -eq 1 ] && [ "$(kcount MYKEY)" = 0 ] && [ "$(rcount)" = 1 ]'
 RUN_ENV=(); run "$RH"
-check "same, scanner pass: exit 1 with findings=0 (only the replace ref)" '[ $RC -eq 1 ] && grep -q "findings=0" "$tmp/out" && [ "$(rcount)" = 1 ]'
+check "same, scanner pass: exit 1 with findings=0 (only the replace ref)" '[ $RC -eq 1 ] && grep -q "findings src=0 orphan=0 wrap=0 meta=0" "$tmp/out" && [ "$(rcount)" = 1 ]'
+
+RUN_ENV=(); run "$RHC"
+check "a harmless commit-to-commit replace ref alone: exit 1 (rh=1, no non-commit ref, findings=0)" '[ $RC -eq 1 ] && grep -q "findings src=0 orphan=0 wrap=0 meta=0" "$tmp/out" && grep -q "non-commit refs: 0" "$tmp/out" && [ "$(rcount)" = 1 ]'
 
 # ---- replace ref carried by a second remote --------------------------------------------------------
 RUN_ENV=(); run --exact-only --keys-file "$KF" "$CL" "$RB"
@@ -140,6 +149,5 @@ chmod +x "$RG/git"
 RUN_ENV=(PATH="$RG:$FIX/bin:$PATH"); run --exact-only --keys-file "$KF" "$RT"
 check "git that honours replace refs + blob->tree replace: exit 7 (type check), no counts written" \
   '[ $RC -eq 7 ] && [ ! -s "$SCR/out.tsv.keys.tsv" ] && grep -q "unexpected reply from git cat-file" "$tmp/err"'
-
 echo "RESULT: $((n-bad))/$n passed"
 [ "$bad" -eq 0 ]

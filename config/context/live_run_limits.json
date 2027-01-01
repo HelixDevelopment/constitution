@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "planned_runs": 246,
+  "hard_cap": 260,
+  "confirmation": {
+    "by": "operator",
+    "ref": "plan 2026-12-24-context-efficiency.md, answer Q9: up to 260 live runs (246 planned) on a capped subscription alias",
+    "note": "The runner refuses live mode when these two numbers do not match its own plan."
+  },
+  "alias_class": "subscription",
+  "subscription_token_var": "CLAUDE_CODE_OAUTH_TOKEN",
+  "subscription_token_prefixes": [
+    "sk-ant-oat"
+  ],
+  "payg_key_vars": [
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "OPENAI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "MISTRAL_API_KEY",
+    "GROQ_API_KEY",
+    "XAI_API_KEY",
+    "TOGETHER_API_KEY",
+    "MOONSHOT_API_KEY",
+    "KIMI_API_KEY"
+  ],
+  "min_window_tokens_full_arm": 215000,
+  "tiers_cheapest_first": [
+    {
+      "name": "sonnet",
+      "model": "claude-sonnet-5-6",
+      "window_tokens": null,
+      "window_status": "UNCONFIRMED: the operator records the real window here before a live run",
+      "cost_rank": 1
+    },
+    {
+      "name": "opus",
+      "model": "claude-opus-5-6",
+      "window_tokens": null,
+      "window_status": "UNCONFIRMED: the operator records the real window here before a live run",
+      "cost_rank": 2
+    }
+  ],
+  "per_run_timeout_s": 900,
+  "max_runs_per_invocation": 30,
+  "max_total_wall_s": 14400,
+  "repeats": 3,
+  "carriers": [
+    "CLAUDE.md",
+    "AGENTS.md",
+    "GEMINI.md",
+    "QWEN.md"
+  ],
+  "subscription_token_prefixes_status": "UNCONFIRMED: sk-ant-oat is an assumed prefix, not read from a real token; a different real prefix makes live mode refuse until the operator corrects it here. An API-shaped prefix (sk-ant-api) is refused in code whatever this file says.",
+  "cost_rank_basis": "declared ladder sonnet < opus (11.4.231(A)); a lower rank is cheaper; the tier is chosen by this rank, never by list order; haiku and fable are refused in code",
+  "cli_identity": {
+    "binary_name": "claude",
+    "sha256": null,
+    "version_contains": null,
+    "status": "UNCONFIRMED: the operator records the sha256 of the real claude binary and a string its --version output contains; until both are set live mode refuses and a record would be labelled unverified-binary. binary_name must equal the basename of the RESOLVED real path of the claude executable on this host (readlink -f of the PATH entry); a native install resolves to a file named after the version, for example 2.1.356, so binary_name is that name, not claude. See docs/guides/context_live_ab.md for the three commands that record the identity"
+  },
+  "effort": {
+    "value": null,
+    "status": "UNCONFIRMED: the harness passes no effort flag (none was verified); the operator records the effort level both arm checkouts use (identical settings), for example the name of the default; live mode refuses while this is empty"
+  },
+  "max_consecutive_invalid": 3,
+  "max_consecutive_failed": 3
+}

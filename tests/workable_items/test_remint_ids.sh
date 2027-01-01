@@ -664,7 +664,9 @@ xp "verify of --resolve vehicle on a lifecycle conflict" 0 '^RESULT: PASS' verif
 strip "$tmp/c3v.json" "$tmp/c3v_s.json"
 xp "verify FAIL: a lifecycle conflict whose --resolve is stripped" 1 "^MISMATCH $(id 1): a lifecycle change on one side and a change on the other, and the plan has no --resolve for it" verify --plan "$tmp/c3v_s.json" --vehicle-db docs/v.db --base-db docs/b.db --target-db docs/t3.db --db docs/rc3v.db
 # R4-5: a new own id with non-ASCII digits is refused at plan time
-cpdb v x14; W add Task Low --db docs/x14.db --id "CON-９０１" --title "Fullwidth id item" --description "$D An item whose id has fullwidth digits." --created-by Claude
+# `add` now refuses a non-round-tripping id (CON-456, idgrammar.go), so the fixture adds an ASCII id and renames it in the copy
+cpdb v x14; W add Task Low --db docs/x14.db --id "CON-901" --title "Fullwidth id item" --description "$D An item whose id has fullwidth digits." --created-by Claude
+python3 -I -c 'import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);[c.execute("update %s set atm_id=? where atm_id=?"%t,("CON-\uff19\uff10\uff11","CON-901")) for t in ("items","item_history","doc_segments")];c.commit()' "$repo/docs/x14.db" || exit 2
 pr "a new id with non-ASCII digits" '^REFUSED CON-９０１: a new vehicle id with non-ASCII digits' x14
 # round 5, branch sweep (R4-2): a close the vehicle made with no evidence on its closure row is refused
 cpdb v x15; W close "$(id 8)" --db docs/x15.db --status completed --evidence "$EV"

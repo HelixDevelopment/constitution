@@ -1,0 +1,5 @@
+PASS P1 a quiet `git log -p` of the mirror passes the pre-run
+PASS P2 a stderr warning on `git log` is caught by the pre-run alone -> scanner-error
+PASS P3 a failing `git log` (rc 3) -> scanner-error
+PASS P4 real scanner under the warning git: findings discarded (rc 0, `[]`, token present), which only the pre-run / G2 can see
+RESULT 4/4

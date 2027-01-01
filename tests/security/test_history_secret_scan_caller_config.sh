@@ -99,39 +99,20 @@ check "GIT_CONFIG_COUNT/KEY_0/VALUE_0 redirect: exit 1 and MYKEY counted 1" \
   '[ $RC -eq 1 ] && [ "$(kcount MYKEY)" = 1 ]'
 check "no case printed the value" 'redacted'
 
-# ---- a caller core.attributesFile cannot hide the content either ------------------------------------
-# The attributes class is the scanner leg (git log -p), so it needs a scanner.
-# A stub scanner is enough to prove the SCRIPT neutralises the caller's
-# attributes source for the process it starts: the stub reports the
-# GIT_ATTR_SOURCE and GIT_CONFIG_GLOBAL it inherited, and the case asserts the
-# scan passed it a neutralised environment.
-STUB="$tmp/stub"; mkdir -p "$STUB"
-cat > "$STUB/gitleaks" <<EOF
-#!/usr/bin/env bash
-rep=""; prev=""
-for a in "\$@"; do [ "\$prev" = "-r" ] && rep="\$a"; prev="\$a"; done
-printf '%s|%s\\n' "\${GIT_ATTR_SOURCE:-}" "\${GIT_CONFIG_GLOBAL:-}" > "$tmp/stub_env"
-[ -n "\$rep" ] && printf '[]\\n' > "\$rep"
-exit 0
-EOF
-chmod +x "$STUB/gitleaks"
-# GIT_ATTR_SOURCE takes a tree-ish (a path is refused by git itself), so the
-# case sets it to HEAD: valid everywhere, and still a caller attribute source
-# the scan must not pass on.
-ATTR_SOURCE=HEAD
-rm -f "$tmp/stub_env"
-env SCRATCH="$SCR" OUT="$SCR/out.tsv" GIT_ATTR_SOURCE="$ATTR_SOURCE" GIT_CONFIG_GLOBAL="$EVIL" PATH="$STUB:$PATH" \
-  timeout -k 5 120 bash "$SCRIPT" --keys-file "$KF" "file://$REAL" > "$tmp/out" 2> "$tmp/err"; RC=$?
-inherited=""
-[ -s "$tmp/stub_env" ] && inherited=$(cat "$tmp/stub_env")
-inherited_attr=${inherited%%|*}
-inherited_cfg=${inherited##*|}
-if [ -z "$inherited" ]; then
-  bad=$((bad+1)); n=$((n+1)); echo "FAIL $n the stub scanner did not record its environment (rc=$RC)"
-elif [ -z "$inherited_attr" ] && { [ -z "$inherited_cfg" ] || [ "$inherited_cfg" = /dev/null ]; }; then
-  ok "the scanner process inherits no caller attributes source and no caller global config (GIT_ATTR_SOURCE empty, GIT_CONFIG_GLOBAL ${inherited_cfg:-empty})"
-else
-  bad=$((bad+1)); n=$((n+1)); echo "FAIL $n the scanner process inherits no caller attributes source and no caller global config (GIT_ATTR_SOURCE=${inherited_attr} GIT_CONFIG_GLOBAL=${inherited_cfg})"
+# ---- a caller attributes source cannot hide the content either --------------------------------------
+# Realigned (rev3 scanner redesign): the old leg planted a stub scanner and read
+# the environment it inherited. The engine runs a sha256-pinned real scanner and
+# builds the child environment itself (closed list, no caller git variables), so
+# a stub cannot be injected by design. The observable that matters is ported:
+# with a caller GIT_ATTR_SOURCE and a hostile GIT_CONFIG_GLOBAL the scan still
+# finds the value. The environment scrub itself is covered by the engine's
+# environment tests (tests/security/test_scan_engine_*.sh).
+if [ -z "${SCAN_ENGINE_GITLEAKS:-}" ]; then echo "SKIP: attribute-source leg needs SCAN_ENGINE_GITLEAKS (real scanner)"; else
+env SCRATCH="$SCR" OUT="$SCR/out.tsv" GIT_ATTR_SOURCE=HEAD GIT_CONFIG_GLOBAL="$EVIL" \
+  timeout -k 5 300 bash "$SCRIPT" --keys-file "$KF" "file://$REAL" > "$tmp/out" 2> "$tmp/err"; RC=$?  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
+check "caller GIT_ATTR_SOURCE and hostile GIT_CONFIG_GLOBAL do not move the scan: exit 1 and MYKEY counted 1" \
+  '[ $RC -eq 1 ] && [ "$(kcount MYKEY)" = 1 ]'
+check "attribute-source case printed no value" 'redacted'
 fi
 
 echo "RESULT: $((n-bad))/$n passed"
