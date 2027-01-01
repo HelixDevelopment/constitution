@@ -8,7 +8,8 @@
 # mjs under test with known counts, then judged by the REAL judge). Negative controls: the pre-fix log shape (fail-words, no
 # summary) must still read ERROR unparsed_fail_signal, so the fixture proves the defect; a failing shard must never PASS.
 # DMS_MJS selects the mjs under test (paired mutations: tests/test_detect_mutation_shard_summary_mutations.sh).
-# A shard was NOT run end to end here (150-600 s each); see the hand-back. EVIDENCE CLASS gate-logic (section 11.4.289).
+# A shard is NOT run end to end here (150-600 s each): this test reads the template lines of the mjs, so it proves the summary
+# text and its placement, not a live shard run. EVIDENCE CLASS gate-logic (section 11.4.289).
 set -u
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 MJS=${DMS_MJS:-$HERE/plugins/pi-constitution/detect_mutation.test.mjs}
@@ -36,17 +37,30 @@ chk "T1 pre-fix shape (fail-words, N/N line only) is the reproduced defect" \
 # T2 the emitted success line exists and the judge passes the shard
 S=$(emit 17 0)
 chk "T2a emitted summary is exactly one line for the shard branch + scrub branch (2 template lines)" "$(printf '%s\n' "$S" | grep -c .)" "2"
-chk "T2b emitted summary text" "$(printf '%s\n' "$S" | head -1)" "SUMMARY: passed 17 failed 0"
+chk "T2b emitted summary text, shard line" "$(printf '%s\n' "$S" | sed -n 1p)" "SUMMARY: passed 17 failed 0"
+chk "T2b2 emitted summary text, unsharded/shard-1 line" "$(printf '%s\n' "$S" | sed -n 2p)" "SUMMARY: passed 17 failed 0"
 chk "T2c success shard log + real emitted summary => PASS" \
   "$(printf '%s\n17/17 mutations killed\n%s\n' "$BODY" "$(printf '%s\n' "$S" | head -1)" | judge 0)" "PASS|"
 # T3 a failing shard never passes
-F=$(emit 17 1 | head -1)
-chk "T3a survivor summary text" "$F" "SUMMARY: passed 16 failed 1"
+FA=$(emit 17 1)
+F=$(printf '%s\n' "$FA" | sed -n 1p)
+chk "T3a survivor summary text, shard line" "$F" "SUMMARY: passed 16 failed 1"
+chk "T3a2 survivor summary text, unsharded/shard-1 line" "$(printf '%s\n' "$FA" | sed -n 2p)" "SUMMARY: passed 16 failed 1"
 chk "T3b survivor shard (exit 1) => FAIL" "$(printf '%s\n16/17 mutations killed\n%s\n' "$BODY" "$F" | judge 1)" "FAIL|rc_1"
 chk "T3c survivor summary even with exit 0 => FAIL" "$(printf '%s\n%s\n' "$BODY" "$F" | judge 0)" "FAIL|summary_reports_failures"
 # T4 zero mutants executed must not read as success
 Z=$(emit 0 0 | head -1)
 chk "T4 zero-total summary => not PASS" "$(printf '%s\n%s\n' "$BODY" "$Z" | judge 0 | cut -d'|' -f1)" "ERROR"
+# T4b placement: each SUMMARY line comes after the mutant loop and directly before its exit
+LOOP=$(grep -n 'for (const \[mi, \[name, edits\]\] of MUTATIONS.entries())' "$MJS" | head -1 | cut -d: -f1)
+chk "T4b1 exactly two SUMMARY lines" "$(grep -c 'console\.log(`SUMMARY:' "$MJS")" "2"
+for n in $(grep -n 'console\.log(`SUMMARY:' "$MJS" | cut -d: -f1); do
+  chk "T4b2 SUMMARY line $n is after the mutant loop" "$([ -n "$LOOP" ] && [ "$n" -gt "$LOOP" ] && echo after || echo before)" "after"
+  chk "T4b3 SUMMARY line $n is directly followed by the survivor exit" "$(sed -n "$((n+1))p" "$MJS" | sed 's/^ *//')" "process.exit(survivors === 0 ? 0 : 1)"
+done
+SHL=$(grep -n 'mutations killed (shard' "$MJS" | head -1 | cut -d: -f1)
+FIRSTS=$(grep -n 'console\.log(`SUMMARY:' "$MJS" | head -1 | cut -d: -f1)
+chk "T4b4 shard SUMMARY is after the shard N/N killed line" "$([ -n "$SHL" ] && [ "$FIRSTS" -gt "$SHL" ] && echo after || echo before)" "after"
 # T5 unchanged behaviour: no summary and no fail-words => PASS exit-code-only; fail-words, no summary => ERROR
 chk "T5a quiet log, exit 0 unchanged" "$(printf 'all good\nrun complete\n' | judge 0)" "PASS|"
 chk "T5b fail-words without summary unchanged" "$(printf 'test failed here\n' | judge 0)" "ERROR|unparsed_fail_signal"

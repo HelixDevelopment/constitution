@@ -24,4 +24,11 @@ PY
 mut hardcode-failed-zero 'passed ${total - survivors} failed ${survivors}`)' 'passed ${total - survivors} failed 0`)'
 mut drop-passed-count 'SUMMARY: passed ${total - survivors} failed' 'SUMMARY: passed ${total} failed'
 mut unrecognised-form 'SUMMARY: passed' 'DONE: all'
+mut unsharded-line-failed-zero '${total - survivors} failed ${survivors}`) // judge-recognised' '${total - survivors} failed 0`) // judge-recognised'
+mut shard-summary-before-loop 'for (const [mi, [name, edits]] of MUTATIONS.entries()) {' 'console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
+for (const [mi, [name, edits]] of MUTATIONS.entries()) {'
+mut shard-exit-before-summary '  console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)
+  process.exit(survivors === 0 ? 0 : 1)' '  process.exit(survivors === 0 ? 0 : 1)
+  console.log(`SUMMARY: passed ${total - survivors} failed ${survivors}`)'
+mut both-exits-zero 'process.exit(survivors === 0 ? 0 : 1)' 'process.exit(0)'
 exit $fail
