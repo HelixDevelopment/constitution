@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-06 |
-| Last modified | 2027-01-01T18:00:00Z |
+| Last modified | 2027-01-01T20:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -36,8 +36,12 @@ Revision 3 (follow-up to review of revision 2) makes the sandbox faithful and th
 cases robust to legitimate data states:
 
 - **Faithful sandbox.** `git clone --shared --no-checkout` of the repository at the
-  real tree's HEAD (so `git show HEAD:…`, commit proofs and ref containment work as
-  on the real tree), overlaid with the real tree's working-tree files, including
+  real tree's HEAD (so `git show HEAD:…` and commit proofs work as on the real tree),
+  then every real ref is fetched into `refs/real/*` (a clone carries no
+  `refs/remotes/*`, and the engine's containment test is "some ref contains the
+  commit", so a commit reachable only from a remote-tracking ref would otherwise be
+  judged unreachable; the unit FAILs when the ref count differs; measured cost about
+  0.2 s for 310 refs), overlaid with the real tree's working-tree files, including
   every `evidence_closures` evidence and subject file. An evidence-only closure or
   an uncommitted ratchet widening therefore gives the sandbox the same result as
   the real tree. Without git the sandbox has no history and a `NOTE` says so.
@@ -47,6 +51,23 @@ cases robust to legitimate data states:
 - **Legitimate data states.** D1 SKIPs (with a reason) when the ratchet has no data
   rows or there is no non-exited incomplete item; expected counts exclude ids in
   `config/custody_ratchet_exited.tsv` (reported `EXITED-RE-ENTRY`, never growth).
+
+Revision 4 (follow-up to the round-1 review of revision 3):
+
+- **Git environment scrubbed.** The unit carries the canonical git-env-hermetic line
+  (line 2, the same list as `CL_GIT_SCRUB_VARS`), so `GIT_OBJECT_DIRECTORY`,
+  `GIT_NAMESPACE` and the other repository-locating variables cannot redirect the
+  sandbox clone or write objects into the source repository.
+- **Clone failure is a FAIL.** When `HEAD` resolves (a real repository) and the
+  clone, the HEAD check or the ref fetch fails, the unit FAILs; it SKIPs the git
+  cases only for a tree that is not a repository.
+- **Counters must be numeric.** A missing or non-numeric `incomplete=` or `new=` in
+  the control's `CUSTODY:` line FAILs instead of reading as zero backlog.
+- **Expectations follow the engine.** D2a expects the control's existing widening
+  findings plus one per added id, and `new` = the exited ids that are not
+  ratcheted. The exit code is asserted against the verdict in D2a, D2b and C1 too.
+  The D1 exit-code check is load-bearing: an engine that returns 0 on FAIL only when
+  the ratchet is empty is killed by it alone.
 
 Cases: `control` (exit code, verdict, `CUSTODY:` line and finding set equal the real
 tree's, and a second run is byte-identical), `blind-detect` (engine removed must
