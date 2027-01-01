@@ -22,6 +22,9 @@
 #   K3  r2 with setfacl refused exits 77 and names T-ACL;
 #   K4  the full-suite runner's judge reads that exit as SKIP with the reason
 #       proof_legs_skipped (never PASS);
+#   K5-K8  r2 on a group-writable (0775) chain exits 77 naming T and T-ACL (K5); a crashing, always-1 or always-0
+#       chain checker FAILS instead of skipping (K6-K8); W1-W3 the non-canonical-TMPDIR wrapper maps only the
+#       store-tier suite's own chain SKIP line + 77 to a SKIP, any other 77 is a FAIL;
 #   M1  mutation runner, stand-in suites: one suite always exits 77, the
 #       others tell a mutant from the control -> exit 77, every mutation
 #       KILLED, the skipping suite named;
@@ -78,6 +81,66 @@ out=$(PATH="$T/shim:$PATH" bash "$HERE/test_review_record_subclause_cases.sh" 2>
 expect_skip K2 "$out" "$rc" G-T-LEAF-NO-ACL G-T-DIR-NO-ACL
 out=$(PATH="$T/shim:$PATH" bash "$HERE/test_review_record_gate_authority_r2_regression.sh" 2>&1); rc=$?
 expect_skip K3 "$out" "$rc" T-ACL
+
+# --- K5..K8: the r2 capability-tier legs on a chain that is NOT owner-only (CON-PENDING-V74-TMPCHAIN-SKIP) ---------
+# Our own group-writable (0775) parent: the chain above the suite's scratch dir is then non-owner-only on ANY host.
+mkdir -m 0775 "$T/gw"; mkdir -m 0700 "$T/gw/tmp"
+REALPY=$(command -v python3)
+mkdir -p "$T/pyshim_crash" "$T/pyshim_one" "$T/pyshim_zero"
+# a python3 stand-in that breaks ONLY the suite's one-argument chain checker (`python3 - <dir>`), else runs the real one
+for m in crash one zero; do
+  case $m in crash) act='exit 1';; one) act='echo 1; exit 0';; zero) act='echo 0; exit 0';; esac
+  printf '#!/bin/sh\nif [ "$1" = - ] && [ "$#" -eq 2 ]; then cat >/dev/null; %s; fi\nexec %s "$@"\n' "$act" "$REALPY" > "$T/pyshim_$m/python3"
+  chmod 755 "$T/pyshim_$m/python3"
+done
+R2="$HERE/test_review_record_gate_authority_r2_regression.sh"
+out=$(TMPDIR="$T/gw/tmp" bash "$R2" 2>&1); rc=$?
+expect_skip K5 "$out" "$rc" T T-ACL
+# K6: the chain checker crashes (empty answer) -> a FAIL, never a skip (reviewer mutant I: crash read as "not owner-only")
+out=$(PATH="$T/pyshim_crash:$PATH" TMPDIR="$T/gw/tmp" bash "$R2" 2>&1); rc=$?
+if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "^FAIL: T: the chain checker gave ''" && ! printf '%s\n' "$out" | grep -q '^SKIP: T -- '; then
+  ok "K6: a crashing chain checker FAILS the T leg (exit 1), it is not read as a non-owner-only chain"
+else bad "K6: rc=$rc (want 1): $(printf '%s\n' "$out" | grep -E '^(FAIL|SKIP: T)' | head -3 | tr '\n' '|')"; fi
+# K7: the checker wrongly says owner-only on our 0775 chain -> the tier result (all instance) is not capability -> FAIL
+out=$(PATH="$T/pyshim_one:$PATH" TMPDIR="$T/gw/tmp" bash "$R2" 2>&1); rc=$?
+if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "^FAIL: T: got "; then
+  ok "K7: a checker that always answers 1 cannot pass the T leg on a group-writable chain (exit 1)"
+else bad "K7: rc=$rc (want 1): $(printf '%s\n' "$out" | grep -E '^(FAIL|SKIP: T)' | head -3 | tr '\n' '|')"; fi
+# K8: a checker that always answers 0 must not turn a FAILING tier into a skip -- needs a genuinely owner-only chain to discriminate
+mkdir -m 0700 "$T/own"; mkdir -m 0700 "$T/own/tmp"
+HOSTOK=$("$REALPY" - "$T/own/tmp" <<'PY2'
+import os, stat, sys
+me = os.geteuid(); p = os.path.realpath(sys.argv[1]); ok = 1
+while True:
+    st = os.stat(p)
+    if st.st_uid not in (me, 0) or (st.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not st.st_mode & stat.S_ISVTX):
+        ok = 0
+    if p == "/": break
+    p = os.path.dirname(p)
+print(ok)
+PY2
+)
+if [ "$HOSTOK" = 1 ]; then
+  out=$(PATH="$T/pyshim_zero:$PATH" TMPDIR="$T/own/tmp" bash "$R2" 2>&1); rc=$?
+  if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "^FAIL: T: chain not owner-only, so every row must be instance; got "; then
+    ok "K8: a checker that always answers 0 on a real owner-only chain FAILS the T leg (capability result is not a skip)"
+  else bad "K8: rc=$rc (want 1): $(printf '%s\n' "$out" | grep -E '^(FAIL|SKIP: T)' | head -3 | tr '\n' '|')"; fi
+else echo "NOTE: K8 not run -- this host's TMPDIR chain is itself not owner-only (no owner-only chain to discriminate on)"; fi
+
+# --- W1..W3: the non-canonical-TMPDIR wrapper maps only the store-tier suite's OWN chain skip to 77 ----------------
+WR="$HERE/test_review_record_store_tier_noncanonical_tmpdir_red.sh"
+mkdir -p "$T/w"; cp "$WR" "$T/w/"
+stand() { printf '#!/bin/bash\n%s\nexit %s\n' "$1" "$2" > "$T/w/test_review_record_store_tier_all_entries_regression.sh"; }
+stand 'echo "SKIP: the chain above /x is not owner-only on this host (an ancestor is group/other-writable); the capability controls cannot hold -- use TMPDIR under an owner-only chain reason=topology_unsupported"' 77
+out=$(TMPDIR="$T/tmp" bash "$T/w/$(basename "$WR")" 2>&1); rc=$?
+[ "$rc" = 77 ] && ok "W1: the suite's own chain SKIP line + exit 77 -> the wrapper exits 77 (SKIP)" || bad "W1: rc=$rc (want 77)"
+stand 'echo "SKIP: some other reason reason=other"' 77
+out=$(TMPDIR="$T/tmp" bash "$T/w/$(basename "$WR")" 2>&1); rc=$?
+if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^FAIL: '; then ok "W2: an inner exit 77 for ANOTHER cause is a FAIL (exit 1), not a skip (reviewer mutant H)"
+else bad "W2: rc=$rc (want 1)"; fi
+stand 'echo "PASS: stand-in"' 0
+out=$(TMPDIR="$T/tmp" bash "$T/w/$(basename "$WR")" 2>&1); rc=$?
+[ "$rc" = 0 ] && ok "W3: a green inner suite -> the wrapper exits 0" || bad "W3: rc=$rc (want 0)"
 
 J=$(python3 - "$FC/../full_suite/run_full_suite.py" <<'PY'
 import importlib.util, sys
