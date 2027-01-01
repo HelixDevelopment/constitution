@@ -2071,6 +2071,9 @@ it to a curated section — never edit this block.
 | [`con488_consumer_section_counter_owned_live`](con488_consumer_section_counter_owned_live.md) | The LIVE regression guard for CON-488. |
 | [`con497_selfconsumer_root_config_live`](con497_selfconsumer_root_config_live.md) | The LIVE regression guard for **CON-497**: `scripts/gates/cm_pr_delivery_account_name_free.sh` could not serve a repository that is its **own** consumer. |
 | [`con631_env_census_ambient_read_live`](con631_env_census_ambient_read_live.md) | The LIVE regression guard for CON-631. |
+| [`con446_drift_checks_trusted_base_live`](con446_drift_checks_trusted_base_live.md) | The LIVE regression guard for CON-446. |
+| [`con516_pushurl_readback_live`](con516_pushurl_readback_live.md) | The LIVE regression guard for CON-516. |
+| [`con517_dryrun_id_dedup_unconfirmed_live`](con517_dryrun_id_dedup_unconfirmed_live.md) | The LIVE regression guard for CON-517. |
 | [`gate_mutation_class_hint`](gate_mutation_class_hint.md) | Given one gate script and its paired `_mutation_test.sh`, report **what the mutation test's write targets are** and **whether they land on files the gate … |
 | [`gate_name_boundary`](gate_name_boundary.md) | The one definition of where a `CM-*` gate name begins and ends (§11.4.227(A), §11.4.273). |
 | [`gate_timing_report`](gate_timing_report.md) | A read-only report over the JSONL timing store the sweep (`scripts/verify-all-constitution-rules.sh`) writes. |

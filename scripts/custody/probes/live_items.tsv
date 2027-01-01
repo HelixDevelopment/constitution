@@ -172,3 +172,15 @@ CON-043	scripts/gates/cm_oracle_strategy_named_and_independent.sh	scripts/custod
 CON-269	docs/scripts/README.md	scripts/custody/guards/con269_doc_reachability_index_live.sh	94770bb6	/tmp/constitution-custody-live/CON-269
 CON-144	scripts/gates/cm_release_gate_anchor_wired.sh	scripts/custody/guards/con144_env_census_blk_read_order_live.sh	77553d02	/tmp/constitution-custody-live/CON-144
 CON-631	scripts/gates/cm_issues_sync_pipeline_proof.sh	scripts/custody/guards/con631_env_census_ambient_read_live.sh	e324a532	/tmp/constitution-custody-live/CON-631
+# The sixth runtime batch (CON-446, CON-516, CON-517) is release tooling fixed together by 49d410e9; each is the live DECISION of a real bash process over
+# real git repositories, so each is recorded at `runtime` class:
+#   CON-446 landing_drift_checks.sh ran the drift checks from the landing candidate, so a candidate could weaken its own judge (pre-fix: rc 0, row PASS;
+#           fixed: rc 1, row FAIL-check-changed). The fixed runner sources ldc_judge.sh, ldc_sandbox.sh and safe_rm.sh beside itself, so the target mirrors
+#           scripts/release/lib and scripts/lib. The judge needs a scratch base outside /home (the guard selects /tmp when TMPDIR sits under /home).
+#   CON-516 tag_and_release.sh read a push back through the remote FETCH url (pre-fix: a lagging fetch mirror failed a good push; a fetch url that looked done
+#           hid a refused push).
+#   CON-517 tag_and_release.sh --dry-run printed RESULT: OK although the GitHub repository-id de-duplication was unconfirmed (pre-fix rc 0; fixed rc 5).
+# 49d410e9 is the commit that landed all three; its parent holds the pre-fix artifacts.
+CON-446	scripts/release/lib/landing_drift_checks.sh	scripts/custody/guards/con446_drift_checks_trusted_base_live.sh	49d410e9	/tmp/constitution-custody-live/CON-446	scripts/release/lib,scripts/lib
+CON-516	scripts/release/tag_and_release.sh	scripts/custody/guards/con516_pushurl_readback_live.sh	49d410e9	/tmp/constitution-custody-live/CON-516	scripts/release,config/forge
+CON-517	scripts/release/tag_and_release.sh	scripts/custody/guards/con517_dryrun_id_dedup_unconfirmed_live.sh	49d410e9	/tmp/constitution-custody-live/CON-517	scripts/release,config/forge
