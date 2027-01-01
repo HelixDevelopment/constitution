@@ -182,3 +182,6 @@ CON-675	scripts/hooks/guard-destructive-paths.py	scripts/custody/guards/con675_d
 CON-450	scripts/fastcycle/tests/check_safepath_census.py	scripts/custody/guards/con450_safepath_census_summary_live.sh	7464676bc	/tmp/constitution-custody-live/CON-450
 CON-171	scripts/codegraph/fk_index_patch.py	scripts/custody/guards/con171_runner_reused_partial_lock_live.sh	85d5e3a0f	/tmp/constitution-custody-live/CON-171
 CON-313	scripts/workable-items/cmd/workable-items/crud.go	scripts/custody/guards/con313_engine_created_at_preserved_live.sh	5da395081	/tmp/constitution-custody-live/CON-313
+CON-158	scripts/validation/meta_test_verification.sh	scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh	5b34751b0	/tmp/constitution-custody-live/CON-158
+CON-402	scripts/release_tag.sh	scripts/custody/guards/con402_release_tag_git_env_live.sh	3281d92ef	/tmp/constitution-custody-live/CON-402
+CON-653	scripts/release/lib/evidence_census.py	scripts/custody/guards/con653_git_env_census_member_live.sh	5996ae61e	/tmp/constitution-custody-live/CON-653

@@ -272,6 +272,9 @@ declare -A ITEM_SUBJECT=(
     [CON-271]="docs/guides/pr_delivery_task_guide.md"
     [CON-399]="docs/qa/engine_created_at_2026_11_13/round2/follow_up_register.md"
     [CON-496]="config/delivery.conf"
+    [CON-158]="scripts/validation/meta_test_verification.sh"
+    [CON-402]="scripts/release_tag.sh"
+    [CON-653]="scripts/release/lib/evidence_census.py"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -344,6 +347,9 @@ declare -A ITEM_GUARD=(
     [CON-271]="scripts/custody/guards/con271_roadmap_item_token_rule_live.sh"
     [CON-399]="scripts/custody/guards/con399_restore_plan_decision_recorded_live.sh"
     [CON-496]="scripts/custody/guards/con496_pr_delivery_declared_live.sh"
+    [CON-158]="scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh"
+    [CON-402]="scripts/custody/guards/con402_release_tag_git_env_live.sh"
+    [CON-653]="scripts/custody/guards/con653_git_env_census_member_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -416,6 +422,9 @@ declare -A ITEM_ORIGIN=(
     [CON-271]="prefix_ref:ff5f6e16"
     [CON-399]="prefix_ref:ff5f6e16"
     [CON-496]="mutant:CON496-mode-direct"
+    [CON-158]="prefix_ref:5b34751b0"
+    [CON-402]="prefix_ref:3281d92ef"
+    [CON-653]="prefix_ref:5996ae61e"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -478,6 +487,9 @@ declare -A ITEM_RUNTIME_ONLY=(
     [CON-313]=1
     [CON-631]=1
     [CON-373]=1 [CON-590]=1 [CON-591]=1 [CON-652]=1 [CON-673]=1 [CON-674]=1 [CON-675]=1
+    [CON-158]=1
+    [CON-402]=1
+    [CON-653]=1
 )
 DEFAULT_DECLARED=(CON-220 CON-236 CON-256 CON-260)
 
