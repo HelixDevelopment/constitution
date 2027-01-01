@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 29 |
+| Revision | 30 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-20T18:38:55Z |
+| Last modified | 2027-01-01T13:10:00Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -829,7 +829,10 @@ the release object exists on the service.
     judgement and a script that writes it would be certifying itself.
   Both name a commit that must be an ancestor of HEAD, and the diff since then must touch only generated
   documents (`docs/`, `CHANGELOG.md`, `README.*`, `VERSION`, `Stats.*`, `LICENSE`). A change to code makes the
-  evidence **stale**, and the refusal names the offending file. The keys are commit ids, not tree ids, because
+  evidence **stale**, and the refusal names the offending file. The diff is taken with `--no-renames`, so a
+  pure rename lists BOTH paths: code moved from `scripts/` into `docs/` (or renamed to `README.html`) still voids
+  the evidence and the refusal names the source path. A generated-class path whose file mode changed to anything
+  but a plain `100644` file (made executable, turned into a symlink, a gitlink) also counts as a code change. The keys are commit ids, not tree ids, because
   phase 2 commits pending work *before* phase 4 validates — a pre-run tree id cannot survive a run.
   When you cannot prove it, use `--prerelease`: a PROVISIONAL tag is honest, and it is what those four
   releases should have used.

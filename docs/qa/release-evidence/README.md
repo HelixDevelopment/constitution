@@ -1,7 +1,7 @@
 # `docs/qa/release-evidence/` — what the FULL release gate reads
 
-**Revision:** 1
-**Last modified:** 2026-12-06T09:45:24Z
+**Revision:** 2
+**Last modified:** 2027-01-01T13:10:00Z
 
 This directory holds the two records that `scripts/release/release_all.sh` requires before it will
 label a release **FULL** (`--production`). The reader is `require_full_release_evidence()`
@@ -49,6 +49,13 @@ Validation applied on top of the fields:
    Generated paths, by `GENERATED_PATH_RE` (`release_all.sh:342`), are:
    `docs/`, `CHANGELOG.md`, `README.(md|html|pdf)`, `VERSION`, `Stats.(md|html|pdf)`, `LICENSE`.
    Any other changed path makes the evidence **STALE**.
+   The diff is `git diff --name-only --no-renames`: a pure rename lists BOTH the source and the destination, so
+   code moved into a generated path (`scripts/gate.sh` to `docs/gate.sh`, or to `README.html`) is still caught by
+   its source path. Rename detection used to hide the source (measured: after `git mv scripts/gate.sh docs/gate.sh`
+   nothing was reported stale).
+   A second list, `git diff --raw --no-renames`, adds any path whose mode changed to something other than a plain
+   `100644` file (made executable, turned into a symlink or a gitlink), even inside a generated path. A file that
+   was already executable and is only edited is not flagged (its mode did not change).
 
 Template: `retest-latest.json.TEMPLATE` (not read by the gate — see *Why the templates are safe*).
 

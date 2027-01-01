@@ -1379,5 +1379,65 @@ q_mutant identity-count-unanchored "grep -c '^identity: ' \"\$RECORD_EVIDENCE_FR
 q_mutant head-hex-guard-removed '*[!0-9a-f]*|"")' '"")'
 q_mutant head-length-check-removed '[ "${#now_head}" -ge 40 ] ||' 'true ||'
 
+# --- R. a RENAME (or a mode change) after the evidence voids it (§11.4.40 / §11.4.185) -----------------
+# git diff --name-only with default rename detection lists only the DESTINATION of a pure rename, so code
+# moved out of scripts/ into docs/ (a generated-class path) did not void the retest / QA evidence. The
+# battery drives the REAL engine (--production) on a fixture whose evidence was recorded before the change.
+# r_battery SRC -> one line per expectation violated ("" when the engine behaves)
+r_battery() {
+    local src="$1" fx="$W/rfx_$RANDOM" bad_list="" out rc h
+    mkfix "$fx" helixconstitution-v73.9; cp "$src" "$fx/scripts/release/release_all.sh"
+    printf '#!/bin/sh\necho gate\n' >"$fx/scripts/release/mv_helper.sh"
+    printf 'plain\n' >"$fx/docs/twin.md"
+    ( cd "$fx" && git add -A && git commit -qm "engine under test, helper and twin" )
+    local ev="$fx/docs/qa/release-evidence"; mkdir -p "$ev"
+    r_record() { h="$(cd "$fx" && git rev-parse HEAD)"
+        printf '{"commit":"%s","rc":0,"at":"2026-12-04T00:00:00Z","suite":"run_full_suite.sh --include-heavy"}\n' "$h" >"$ev/retest-latest.json"
+        printf 'reviewer: operator@example\ncommit: %s\ndate: 2026-12-04T00:00:00Z\nwhat: fixture\n' "$h" >"$ev/manual-qa-latest.confirmed"
+        ( cd "$fx" && git add -A && git commit -qm "evidence" ); }
+    r_run() { out="$(cd "$fx" && bash scripts/release/release_all.sh --production --yes --no-publish 2>&1)"; rc=$?; }
+    r_record
+    # control: only a generated doc changes -> the evidence stays valid
+    printf 'more\n' >>"$fx/docs/twin.md"; ( cd "$fx" && git add -A && git commit -qm "docs only" )
+    r_run; case "$out" in *"REFUSING the FULL"*) bad_list="$bad_list|control-docs-only-refused" ;; esac
+    # pure rename of code into docs/ -> STALE, naming the SOURCE path
+    ( cd "$fx" && git mv scripts/release/mv_helper.sh docs/mv_helper.md && git commit -qm "move code into docs" )
+    r_run
+    [ "$rc" = 1 ] || bad_list="$bad_list|rename-into-docs-not-refused(rc=$rc)"
+    case "$out" in *"scripts/release/mv_helper.sh"*) : ;; *) bad_list="$bad_list|rename-source-path-not-named" ;; esac
+    case "$out" in *"retest is STALE"*) : ;; *) bad_list="$bad_list|rename-not-reported-stale" ;; esac
+    # a twin made executable after fresh evidence -> STALE (mode change)
+    ( cd "$fx" && git reset -q --hard HEAD )
+    r_record
+    chmod +x "$fx/docs/twin.md"; ( cd "$fx" && git add -A && git commit -qm "twin made executable" )
+    r_run
+    [ "$rc" = 1 ] || bad_list="$bad_list|exec-bit-on-docs-not-refused(rc=$rc)"
+    case "$out" in *"docs/twin.md"*) : ;; *) bad_list="$bad_list|exec-bit-path-not-named" ;; esac
+    printf '%s' "$bad_list"
+}
+rb="$(r_battery "$SRC")"
+if [ -z "$rb" ]; then ok "R: a rename of code into docs/ and an exec-bit change both void the evidence (real engine)"
+else bad "R: rename/mode battery violated on the real engine ($rb)"; fi
+cp "$SRC" "$W/rm_control.sh"; printf '\n# control-needle comment\n' >>"$W/rm_control.sh"
+rc0="$(r_battery "$W/rm_control.sh")"
+if [ -z "$rc0" ]; then ok "R control: a comment-only engine change passes the R battery"
+else bad "R control: a comment-only engine change was flagged ($rc0)"; fi
+r_mutant() { # NAME FROM TO
+    local name="$1" mut="$W/rm_$1.sh" res
+    python3 -I - "$SRC" "$mut" "$2" "$3" <<'PYEOF'
+import sys
+src, dst, a, b = sys.argv[1:5]
+t = open(src).read()
+if t.count(a) != 1:
+    sys.exit(3)
+open(dst, "w").write(t.replace(a, b, 1))
+PYEOF
+    [ "$?" = 0 ] || { bad "R mutant $name: the mutation target text is not found exactly once"; return; }
+    res="$(r_battery "$mut")"
+    if [ -n "$res" ]; then ok "R mutant $name is killed ($res)"; else bad "R mutant $name SURVIVED the R battery"; fi
+}
+r_mutant name-only-renames-back 'diff --name-only --no-renames' 'diff --name-only'
+r_mutant mode-list-removed 'substr(a[1], 2) != a[2]) print $2' 'substr(a[1], 2) != a[2] && 0) print $2'
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
