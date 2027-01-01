@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 10 |
+| Revision | 11 |
 | Created | 2026-12-03 |
-| Last modified | 2027-01-01T18:38:31Z |
+| Last modified | 2027-01-01T19:08:11Z |
 | Status | active |
 
 ## Table of contents
@@ -95,7 +95,7 @@ means a new integration cannot silently stay unlinked from the entry point.
 5. Splice: `awk` replaces between markers, or appends when they are absent.
 6. `cmp` decides whether anything changed; `--check` never writes.
 
-**Concurrency and write failures.** The whole read-render-write runs under an exclusive `flock` on the README's directory (no lock file is left in the tree); a run that cannot get it within `README_LOCK_WAIT` seconds (default 60) exits 2. The new README is written to a `.README.new.*` temp file in the same directory and renamed over the old one with its mode preserved, so a reader never sees a truncated file. A README that is not writable, or a failed write, exits 1 and prints no success line. Test: `tests/testing/test_update_readme_doc_links_concurrency.sh`. After a README change re-render the twins with `DOCS=README bash scripts/render/render-governance-twins.sh`.
+**Concurrency and write failures.** The whole read-render-write runs under an exclusive `flock` on the README's directory (no lock file is left in the tree); a run that cannot get it within `README_LOCK_WAIT` seconds (default 60) exits 2. The new README is written to a `.README.new.*` temp file in the same directory and renamed over the old one with its mode preserved, so a reader never sees a truncated file. Every write, the awk splice and the append are status-checked, and the rendered file must be complete (line count = old README minus the old block plus the new section, exactly one begin and one end marker, byte-equal to its copy) before the rename; otherwise the run exits 1, prints no success line and leaves README byte-identical (tested with a failing awk, a truncating awk, a failing `mv`, a read-only directory and `ulimit -f` with SIGXFSZ ignored). A README that is not writable exits 1 the same way. A symlinked README is resolved and its target is rewritten (the link is kept). A missing `flock`, a non-numeric `README_LOCK_WAIT` or an `flock` error exits 2 with its own message; only a real timeout says 'timed out'. Test: `tests/testing/test_update_readme_doc_links_concurrency.sh`. After a README change re-render the twins with `DOCS=README bash scripts/render/render-governance-twins.sh`.
 
 ## Related
 

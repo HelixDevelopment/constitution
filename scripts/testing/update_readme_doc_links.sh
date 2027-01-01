@@ -24,7 +24,7 @@
 #
 # Inputs:   README.md and the documents enumerated below; nothing else is read.
 # Outputs:  the README section between <!-- doc-link-section:begin --> and ...:end -->
-# Side-effects: rewrites README.md unless --check (under an exclusive flock on the README's directory,
+# Side-effects: rewrites README.md unless --check (a symlinked README is resolved and its target written; under an exclusive flock on the README's directory,
 #           bounded wait README_LOCK_WAIT seconds, default 60; written via a same-directory temp file and an
 #           atomic rename that keeps the README's mode; a README that is not writable, or a failed write,
 #           exits 1 and prints no success). README.html / README.pdf / README.docx are NOT touched: after a
@@ -63,9 +63,20 @@ HEADING='## Tracked-Items + Status Documents'
 # Two parallel runs (e.g. two doc_revision_bump.sh --force) used to interleave `cat >README` and
 # truncate or double the table. Lock the README's directory for the whole read+render+write, so no
 # lock file is left in the tree. Fail loud when the lock cannot be had within the bound.
+# A symlinked README is resolved first: the TARGET is locked and rewritten, the link is kept.
+README="$(readlink -f -- "$README")" || { printf 'update_readme_doc_links: cannot resolve %s\n' "$README" >&2; exit 2; }
+[ -f "$README" ] || { printf 'update_readme_doc_links: README target not found: %s\n' "$README" >&2; exit 2; }
 README_DIR="$(dirname -- "$README")"
+LOCK_WAIT="${README_LOCK_WAIT:-60}"
+case "$LOCK_WAIT" in ''|*[!0-9]*) printf 'update_readme_doc_links: README_LOCK_WAIT must be a non-negative integer (got %s)\n' "$LOCK_WAIT" >&2; exit 2 ;; esac
+command -v flock >/dev/null 2>&1 || { printf 'update_readme_doc_links: flock not found — cannot serialise README writers\n' >&2; exit 2; }
 exec 9<"$README_DIR" || { printf 'update_readme_doc_links: cannot open %s for locking\n' "$README_DIR" >&2; exit 2; }
-flock -w "${README_LOCK_WAIT:-60}" 9 || { printf 'update_readme_doc_links: timed out waiting for the README lock (%ss)\n' "${README_LOCK_WAIT:-60}" >&2; exit 2; }
+flock -w "$LOCK_WAIT" 9; lrc=$?
+case "$lrc" in
+    0) ;;
+    1) printf 'update_readme_doc_links: timed out waiting for the README lock (%ss)\n' "$LOCK_WAIT" >&2; exit 2 ;;
+    *) printf 'update_readme_doc_links: flock failed (rc=%s) — cannot serialise README writers\n' "$lrc" >&2; exit 2 ;;
+esac
 
 # --- document enumeration ---------------------------------------------------
 # The fixed set is §11.4.57's; the Status pair is discovered per §11.4.212 so a new integration
@@ -134,7 +145,8 @@ while IFS= read -r rel; do
     html_cell="$(link_or_dash "$html_rel")"
     pdf_cell="$(link_or_dash "$pdf_rel")"
     printf '| %s | %s | %s | %s | %s | %s |\n' \
-        "$label" "${mod:-—}" "${rev:-—}" "$md_cell" "$html_cell" "$pdf_cell" >>"$RAW"
+        "$label" "${mod:-—}" "${rev:-—}" "$md_cell" "$html_cell" "$pdf_cell" >>"$RAW" \
+        || { printf 'update_readme_doc_links: writing the row list failed — README unchanged\n' >&2; exit 1; }
 done <"$LIST"
 
 ROWS="$(wc -l <"$RAW" | tr -d ' ')"
@@ -153,7 +165,7 @@ SECTION="$TMPD/section.md"
     printf '|---|---|---|---|---|---|\n'
     cat "$RAW"
     printf '\n%s\n' "$END_MARK"
-} >"$SECTION"
+} >"$SECTION" || { printf 'update_readme_doc_links: writing the section failed — README unchanged\n' >&2; exit 1; }
 
 # --- splice ------------------------------------------------------------------
 NEW="$TMPD/README.new"
@@ -165,13 +177,28 @@ if grep -qF "$BEGIN_MARK" "$README" && grep -qF "$END_MARK" "$README"; then
         inblock { next }
         { print }
         END { if (!done) { printf "\n%s\n", block } }
-    ' "$README" >"$NEW"
+    ' "$README" >"$NEW" || { printf 'update_readme_doc_links: splice failed — README unchanged\n' >&2; exit 1; }
+    # Expected length of the result: README lines, minus every line of every marker block, plus the new section.
+    DROPPED="$(awk -v b="$BEGIN_MARK" -v e="$END_MARK" '$0==b{i=1} i{n++} $0==e{i=0} END{print n+0}' "$README")" || DROPPED=""
 else
     # No markers yet: append the section at the end so nothing existing is disturbed.
-    { cat "$README"; printf '\n'; cat "$SECTION"; } >"$NEW"
+    { cat "$README" && printf '\n' && cat "$SECTION"; } >"$NEW" || { printf 'update_readme_doc_links: append failed — README unchanged\n' >&2; exit 1; }
+    DROPPED="-1"
 fi
 
 [ -s "$NEW" ] || { printf 'update_readme_doc_links: refusing to write an empty README\n' >&2; exit 2; }
+# Completeness: a partial $NEW (awk killed, file-size limit, disk full) must never reach README.
+lines() { awk 'END{print NR+0}' "$1"; }
+L_OLD="$(lines "$README")"; L_SEC="$(lines "$SECTION")"; L_NEW="$(lines "$NEW")"
+if [ "$DROPPED" = "-1" ]; then EXPECT=$((L_OLD + 1 + L_SEC)); else
+    case "$DROPPED" in ''|*[!0-9]*) printf 'update_readme_doc_links: cannot measure the old block — README unchanged\n' >&2; exit 1 ;; esac
+    EXPECT=$((L_OLD - DROPPED + L_SEC))
+fi
+if [ "$L_NEW" != "$EXPECT" ] \
+   || [ "$(grep -cxF "$BEGIN_MARK" "$NEW")" != 1 ] || [ "$(grep -cxF "$END_MARK" "$NEW")" != 1 ]; then
+    printf 'update_readme_doc_links: rendered README is incomplete (%s lines, expected %s) — README unchanged\n' "$L_NEW" "$EXPECT" >&2
+    exit 1
+fi
 
 if cmp -s "$README" "$NEW"; then
     say "up to date ($ROWS documents)"
@@ -192,7 +219,7 @@ fi
 # Temp file in the same directory + rename = readers never see a truncated README; mode is preserved.
 OUT="$(mktemp "$README_DIR/.README.new.XXXXXX")" || { printf 'update_readme_doc_links: cannot create a temp file in %s\n' "$README_DIR" >&2; exit 1; }
 trap 'rm -f "${OUT:-}"; rm -rf "${TMPD:?}"' EXIT
-if ! { cat "$NEW" >"$OUT" && chmod --reference="$README" "$OUT" && mv -f "$OUT" "$README"; }; then
+if ! { cat "$NEW" >"$OUT" && cmp -s "$NEW" "$OUT" && chmod --reference="$README" "$OUT" && mv -f "$OUT" "$README"; }; then
     printf 'update_readme_doc_links: writing %s failed — README unchanged\n' "$README" >&2
     exit 1
 fi

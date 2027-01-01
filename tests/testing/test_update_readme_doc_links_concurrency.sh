@@ -78,5 +78,90 @@ check "held lock: generator exits 2 after the bounded wait" "$rc" "2"
 check "held lock: message names the timeout" "$(printf '%s' "$out" | grep -c 'timed out waiting')" "1"
 wait "$holder" 2>/dev/null
 
+
+# --- 5. partial writes never reach README (D1) ------------------------------------------------------
+stale() { sed -i 's/| CONTINUATION | [^|]* | [0-9]* |/| CONTINUATION | x | 1 |/' "$R/README.md"; }
+same() { cmp -s "$1" "$2" && echo same || echo changed; }
+# 5a. real repro: file-size limit with SIGXFSZ ignored, through the bump.
+stale; cp "$R/README.md" "$W/README.ref"
+( trap '' XFSZ; ulimit -f 20; bash "$R/scripts/testing/doc_revision_bump.sh" --force "$R/docs/CONTINUATION.md" >"$W/xfsz.out" 2>&1; echo $? >"$W/xfsz.rc" )
+check "ulimit -f: bump exits 1" "$(cat "$W/xfsz.rc")" "1"
+check "ulimit -f: README byte-identical" "$(same "$R/README.md" "$W/README.ref")" "same"
+check "ulimit -f: no success claimed" "$(grep -c 'README doc-link rows refreshed' "$W/xfsz.out")" "0"
+# 5b. awk stubs: one fails outright, one truncates and exits 0.
+mkdir -p "$W/stub"; REALAWK="$(command -v awk)"
+printf '#!/bin/sh\ncase "$*" in *sec=*) %s "$@" | head -n 20; exit 1;; esac\nexec %s "$@"\n' "$REALAWK" "$REALAWK" >"$W/stub/awk"
+chmod +x "$W/stub/awk"
+stale; cp "$R/README.md" "$W/README.ref"
+out="$(PATH="$W/stub:$PATH" bash "$GEN" 2>&1)"; rc=$?
+check "failing awk: generator exits 1" "$rc" "1"
+check "failing awk: README unchanged" "$(same "$R/README.md" "$W/README.ref")" "same"
+# complete output but a failing status: the status alone must stop the write
+printf '#!/bin/sh\ncase "$*" in *sec=*) %s "$@"; exit 1;; esac\nexec %s "$@"\n' "$REALAWK" "$REALAWK" >"$W/stub/awk"
+out="$(PATH="$W/stub:$PATH" bash "$GEN" 2>&1)"; rc=$?
+check "awk fails after complete output: generator exits 1" "$rc" "1"
+check "awk fails after complete output: README unchanged" "$(same "$R/README.md" "$W/README.ref")" "same"
+# truncated tail (both markers kept) with status 0: only the completeness check can stop it
+printf '#!/bin/sh\ncase "$*" in *sec=*) %s "$@" | head -n -5; exit 0;; esac\nexec %s "$@"\n' "$REALAWK" "$REALAWK" >"$W/stub/awk"
+out="$(PATH="$W/stub:$PATH" bash "$GEN" 2>&1)"; rc=$?
+check "truncating awk (rc 0): generator exits 1 (completeness check)" "$rc" "1"
+check "truncating awk: README unchanged" "$(same "$R/README.md" "$W/README.ref")" "same"
+check "truncating awk: no success line" "$(printf '%s' "$out" | grep -c 'wrote ')" "0"
+rm -f "$W/stub/awk"
+# 5c. mv fails -> README unchanged, exit 1.
+printf '#!/bin/sh\nexit 1\n' >"$W/stub/mv"; chmod +x "$W/stub/mv"
+out="$(PATH="$W/stub:$PATH" bash "$GEN" 2>&1)"; rc=$?
+check "failing mv: exit 1" "$rc" "1"
+check "failing mv: README unchanged" "$(same "$R/README.md" "$W/README.ref")" "same"
+check "failing mv: no temp file left" "$(ls -A "$R" | grep -c '^\.README\.new\.')" "0"
+rm -f "$W/stub/mv"
+# 5d. directory not writable -> temp file cannot be made -> exit 1.
+chmod 555 "$R"; out="$(bash "$GEN" 2>&1)"; rc=$?; chmod 755 "$R"
+check "read-only directory: exit 1" "$rc" "1"
+check "read-only directory: README unchanged" "$(same "$R/README.md" "$W/README.ref")" "same"
+
+# --- 6. symlinked README (D3) -----------------------------------------------------------------------
+mv "$R/README.md" "$W/real-README.md"; ln -s "$W/real-README.md" "$R/README.md"
+bash "$GEN" --quiet >/dev/null 2>&1; rc=$?
+check "symlinked README: exit 0" "$rc" "0"
+check "symlinked README: still a symlink" "$([ -L "$R/README.md" ] && echo link || echo file)" "link"
+stale_t() { sed -i 's/| CONTINUATION | [^|]* | [0-9]* |/| CONTINUATION | x | 1 |/' "$W/real-README.md"; }
+stale_t; bash "$GEN" --quiet >/dev/null 2>&1
+check "symlinked README: still a symlink after a real rewrite" "$([ -L "$R/README.md" ] && echo link || echo file)" "link"
+bash "$GEN" --check --quiet >/dev/null 2>&1; check "symlinked README: target refreshed (fresh per --check)" "$?" "0"
+rm -f "$R/README.md"; mv "$W/real-README.md" "$R/README.md"
+
+# --- 7. lock / option messages (D4) -----------------------------------------------------------------
+out="$(README_LOCK_WAIT=abc bash "$GEN" 2>&1)"; rc=$?
+check "non-numeric README_LOCK_WAIT: exit 2" "$rc" "2"
+check "non-numeric README_LOCK_WAIT: not reported as a timeout" "$(printf '%s' "$out" | grep -c 'timed out')" "0"
+printf '#!/bin/sh\nexit 0\n' >/dev/null
+mkdir -p "$W/noflock"; for t in bash awk sed cat cmp chmod mv mktemp rm wc tr dirname readlink grep find sort head date; do p="$(command -v $t)"; [ -n "$p" ] && ln -sf "$p" "$W/noflock/$t"; done
+out="$(PATH="$W/noflock" "$(command -v bash)" "$GEN" 2>&1)"; rc=$?
+check "flock missing: exit 2" "$rc" "2"
+check "flock missing: says so, not 'timed out'" "$(printf '%s' "$out" | grep -c 'flock not found')" "1"
+
+# --- 8. behaviours that kill generator mutants (D2) ------------------------------------------------
+# 8a. lock taken late (just before the write) would lose an edit made while we waited.
+stale
+( exec 8<"$R"; flock 8; sleep 3; printf 'HOLDER-LINE\n' >>"$R/README.md" ) & holder=$!
+sleep 1
+README_LOCK_WAIT=20 bash "$GEN" --quiet >/dev/null 2>&1; rc=$?
+wait "$holder"
+check "edit made under the lock before we got it is preserved (lock covers the read)" "$(grep -c '^HOLDER-LINE$' "$R/README.md")" "1"
+bash "$GEN" --check --quiet >/dev/null 2>&1; check "…and the row was still refreshed (fresh per --check)" "$?" "0"
+# 8b. atomic rename (new inode) and mode preserved.
+stale; chmod 640 "$R/README.md"; ino1="$(stat -c %i "$R/README.md")"
+bash "$GEN" --quiet >/dev/null 2>&1
+check "README replaced by rename (new inode)" "$([ "$(stat -c %i "$R/README.md")" != "$ino1" ] && echo new || echo same)" "new"
+check "README mode preserved (640)" "$(stat -c %a "$R/README.md")" "640"
+chmod 644 "$R/README.md"
+# 8c. bump: generator rc=3 is reported, not an error.
+printf '#!/usr/bin/env bash\nexit 3\n' >"$R/scripts/testing/update_readme_doc_links.sh"
+bash "$R/scripts/testing/doc_revision_bump.sh" --force "$R/docs/CONTINUATION.md" >"$W/rc3.out" 2>&1; rc=$?
+check "bump with generator rc=3: exit 0" "$rc" "0"
+check "bump with generator rc=3: says a document lacks a header" "$(grep -c 'lacks a §11.4.44 header' "$W/rc3.out")" "1"
+cp "$ROOT/scripts/testing/update_readme_doc_links.sh" "$R/scripts/testing/update_readme_doc_links.sh"
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$pass" "$fail"
 if [ "$fail" -eq 0 ]; then printf 'RESULT: PASS\n'; exit 0; else printf 'RESULT: FAIL\n'; exit 1; fi
