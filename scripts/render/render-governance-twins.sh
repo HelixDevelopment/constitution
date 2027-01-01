@@ -45,7 +45,23 @@ for d in $DOCS; do
     -o "$d.html"
   "$PANDOC" "$src" -f gfm -t docx -M lang=en -o "$d.docx"
   if command -v weasyprint >/dev/null 2>&1; then
-    weasyprint "$d.html" "$d.pdf" 2>/dev/null || echo "[twins] weasyprint failed for $d (pdf skipped)" >&2
+    # PDF-only copy with repository-URL links (CON-PENDING-PDF-FILE-LINKS); $d.html keeps its relative links.
+    # Relative links were resolved against the repo root (the html's directory); -u keeps that resource base.
+    pdfsrc="$(mktemp "${TMPDIR:-/tmp}/twins-pdfsrc.XXXXXX")" || { echo "FATAL: mktemp failed" >&2; exit 1; }
+    pdfout="$d.pdf.partial"
+    if ! python3 -I "$ROOT/scripts/render/rebase_pdf_links.py" --dir . --root "$ROOT" "$d.html" >"$pdfsrc"; then
+      echo "FATAL: rebase_pdf_links.py failed for $d; $d.pdf not installed" >&2
+      rm -f "${pdfsrc:?}"; exit 1
+    elif weasyprint -u "$ROOT/" "$pdfsrc" "$pdfout" 2>/dev/null; then
+      # fail closed: the rendered PDF is read back; a file: target (or an unreadable PDF) refuses the install
+      if fl="$(python3 -I "$ROOT/scripts/render/pdf_link_targets.py" --scheme file "$pdfout" 2>&1)" && [ -z "$fl" ]; then
+        mv -f "$pdfout" "$d.pdf"
+      else
+        echo "FATAL: $d.pdf would carry file: link targets or is unreadable; not installed: $(printf '%s' "$fl" | head -2)" >&2
+        rm -f "${pdfout:?}" "${pdfsrc:?}"; exit 1
+      fi
+    else echo "[twins] weasyprint failed for $d (pdf skipped)" >&2; rm -f "${pdfout:?}"; fi
+    rm -f "${pdfsrc:?}"
   else
     echo "[twins] weasyprint absent — $d.pdf not regenerated" >&2
   fi
