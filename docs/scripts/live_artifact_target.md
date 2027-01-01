@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T20:06:47Z |
+| Last modified | 2027-01-01T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -129,6 +129,10 @@ under — and that the fingerprint the pair records is the one that process read
 its own deployment. It does **not** prove the artifact correct (the guard does that),
 and a target that lied would be a forged instrument (§11.4.273) which no harness can
 distinguish from a lying guard.
+
+## Directory artifacts
+
+`deploy git:<rev>:<dir>` and `deploy file:<dir>` accept a DIRECTORY. The target reads the git tree blob by blob (`ls-tree -r` plus `cat-file blob`; a symlink, submodule or empty tree is refused), builds the tree next to the install path, checks it is fingerprintable, then swaps it in and removes the retired one; every path it removes is verified to lie strictly inside `--root`. `fingerprint=` for a directory is `scripts/custody/tree_fingerprint.py`'s content hash, read from the deployed tree at answer time. A directory that cannot be fingerprinted answers `status=tree-unfingerprintable` (which the probe treats as a refusal). Before this change a `git:` spec naming a directory deployed the text of `git show` (a tree listing) as a file.
 
 ## Related scripts
 

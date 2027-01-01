@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T18:04:36Z |
+| Last modified | 2027-01-01T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -250,6 +250,12 @@ guides.
 | 0 | every declared (or selected) item's pair was observed with the required polarity and written (`--check`: observed only) |
 | 1 | at least one item failed — wrong polarity, absent control needle, identical fingerprints, non-deterministic GREEN, a probe that could not observe, or a store write that did not land |
 | 2 | the instrument could not run, OR an `--evidence-class` declaration is not supported by the evidence the invocation can collect — REFUSED with `CUSTODY-PAIR-REFUSED:`, never 0 and never silently downgraded |
+
+## Directory subjects (CON-252)
+
+A declared item's subject may be a DIRECTORY (CON-252: `docs/optimization/.mermaid_assets`, the added image directory). `fingerprint()` then folds `<subject>\ttree:<hex>` (instead of `sha256:<hex>`) into the recorded fingerprint, where `<hex>` comes from `scripts/custody/tree_fingerprint.py` (sorted paths plus file contents; never mtimes or modes). A directory that cannot honestly be fingerprinted (empty, or holding a symlink) yields no fingerprint and the item is refused, never recorded. CON-252 is a Bug, so it is runtime-only: observe it with
+`--check --item CON-252 --evidence-class runtime --runtime-probe "env CUSTODY_LIVE_ITEM=CON-252 bash $PWD/scripts/custody/probes/live_artifact_probe.sh"`
+(the live target deploys the directory; see `live_artifact_target.md`). End-to-end proof: `record_custody_pairs_tree_subject_test.sh`.
 
 ## Related scripts
 

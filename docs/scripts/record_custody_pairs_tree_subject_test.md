@@ -1,0 +1,51 @@
+# record_custody_pairs_tree_subject_test.sh
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2027-01-01 |
+| Last modified | 2027-01-01T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
+## Overview
+
+The end-to-end LIVE test that the custody recorder can observe an item whose subject is a DIRECTORY (CON-252). It runs the real recorder (`--check` only), the real probe, a real target process, the real CON-252 guard and real git history. X0 first runs the UNEXTENDED target (the tree at `b6a9252b9`) and must fail; X1..X3 then prove the extended target deploys both trees, reports fingerprints equal to an independent computation, and that the guard fails on the pre-fix 7 images and passes on the current 9. Three target mutants (XM1 name-list fingerprint, XM2 working tree deployed for the pre-fix phase, XM3 deployed directory never swapped in) must each be killed.
+
+## Prerequisites
+
+- `bash`, `python3`, `git`, `tar`; a checkout whose history holds `85d5e3a0f` and `b6a9252b9` (a shallow clone is refused with exit 2).
+
+## Usage examples
+
+```bash
+bash scripts/custody/record_custody_pairs_tree_subject_test.sh
+```
+
+## Edge cases
+
+- Writes nothing to `docs/custody.db`, `config/custody_ratchet.tsv` or the tracker: the recorder is run with `--check`.
+- The target process and its deployment root live in a mktemp station; the test stops the target and removes the station on exit.
+- Takes about 25 s.
+
+## Internal behaviour
+
+Each scenario has a private item table and deployment root (`CUSTODY_LIVE_DATA`) and may name a mutated target copy (`CUSTODY_LIVE_TARGET_PY`, a test seam of `live_artifact_probe.sh`).
+
+## Related scripts
+
+- `record_custody_pairs.sh`, `probes/live_artifact_probe.sh`, `probes/live_artifact_target.py`, `tree_fingerprint.py`.
+- `guards/con252_mermaid_assets_complete_live.sh` — the guard the scenario runs.
+
+## Last verified
+
+2027-01-01 — X0 RED reproduced; X1..X3 PASS; XM1..XM3 KILLED.

@@ -40,6 +40,9 @@ Usage
     Then, from a client on that socket, one line per request:
         deploy git:<rev>:<repo-relative-path>
         deploy file:<absolute-or-repo-relative-path>
+    Either spec may name a DIRECTORY (CON-252's image directory): the whole tree
+    is deployed and its fingerprint is scripts/custody/tree_fingerprint.py's
+    content hash (sorted paths + file contents; never mtimes or modes).
         identity                     (report without redeploying)
         stop                         (shut down, removing the socket)
     `--stop` on the command line asks the target at --socket to stop.
@@ -76,6 +79,7 @@ for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT
 
 import argparse
 import hashlib
+import importlib.util
 import os
 import shutil
 import socket
@@ -84,6 +88,19 @@ import subprocess
 import sys
 
 DEFAULT_GUARD_TEMPLATE = "sh {artifact}"
+
+
+def _load_tree_fingerprint():
+    """The ONE directory fingerprint, loaded by path (this file runs under -I)."""
+    path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), os.pardir, "tree_fingerprint.py"
+    )
+    spec = importlib.util.spec_from_file_location("custody_tree_fingerprint", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load tree_fingerprint.py from %s" % path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def sha256_file(path: str) -> str:
@@ -137,12 +154,63 @@ class Target:
         self.artifact = os.path.join(self.root, artifact_rel)
 
     # ── the deployment ─────────────────────────────────────────────────────
-    def _resolve_source(self, spec: str) -> tuple[bytes, str]:
+    def _git_tree_files(self, rev: str, rel: str) -> dict[str, bytes]:
+        """The regular files of the git tree `rev:rel`, read blob by blob."""
+        listing = subprocess.run(
+            ["git", "-C", self.repo, "ls-tree", "-r", "-z", f"{rev}:{rel}"],
+            capture_output=True,
+            check=False,
+        )
+        if listing.returncode != 0:
+            stderr = listing.stderr.decode("utf-8", "replace").strip()
+            raise ValueError(f"git ls-tree {rev}:{rel} failed (rc {listing.returncode}): {stderr}")
+        files: dict[str, bytes] = {}
+        for record in listing.stdout.split(b"\0"):
+            if not record:
+                continue
+            meta, _, path = record.partition(b"\t")
+            mode, kind, sha = meta.decode("ascii").split(" ")
+            if kind != "blob" or mode not in ("100644", "100755"):
+                raise ValueError(f"{rev}:{rel} holds a non-regular entry ({mode} {kind}): {path!r}")
+            blob = subprocess.run(
+                ["git", "-C", self.repo, "cat-file", "blob", sha],
+                capture_output=True,
+                check=False,
+            )
+            if blob.returncode != 0:
+                raise ValueError(f"git cat-file blob {sha} failed (rc {blob.returncode})")
+            files[path.decode("utf-8")] = blob.stdout
+        if not files:
+            raise ValueError(f"{rev}:{rel} is an empty tree")
+        return files
+
+    def _dir_files(self, path: str) -> dict[str, bytes]:
+        files: dict[str, bytes] = {}
+        for dirpath, dirnames, filenames in os.walk(path, followlinks=False):
+            for name in list(dirnames) + list(filenames):
+                if os.path.islink(os.path.join(dirpath, name)):
+                    raise ValueError(f"symlink inside {path}: {name}")
+            for name in filenames:
+                full = os.path.join(dirpath, name)
+                with open(full, "rb") as handle:
+                    files[os.path.relpath(full, path).replace(os.sep, "/")] = handle.read()
+        if not files:
+            raise ValueError(f"{path} is an empty directory")
+        return files
+
+    def _resolve_source(self, spec: str) -> tuple[bytes | dict[str, bytes], str]:
         if spec.startswith("git:"):
             rest = spec[len("git:") :]
             rev, _, rel = rest.partition(":")
             if not rev or not rel:
                 raise ValueError(f"git: spec needs git:<rev>:<path>, got {spec!r}")
+            kind = subprocess.run(
+                ["git", "-C", self.repo, "cat-file", "-t", f"{rev}:{rel}"],
+                capture_output=True,
+                check=False,
+            )
+            if kind.returncode == 0 and kind.stdout.strip() == b"tree":
+                return self._git_tree_files(rev, rel), f"git:{rev}:{rel}"
             completed = subprocess.run(
                 ["git", "-C", self.repo, "show", f"{rev}:{rel}"],
                 capture_output=True,
@@ -157,6 +225,8 @@ class Target:
         if spec.startswith("file:"):
             path = spec[len("file:") :]
             path = path if os.path.isabs(path) else os.path.join(self.repo, path)
+            if os.path.isdir(path):
+                return self._dir_files(path), f"file:{path}"
             with open(path, "rb") as handle:
                 return handle.read(), f"file:{path}"
         raise ValueError(
@@ -178,9 +248,48 @@ class Target:
             os.makedirs(os.path.dirname(dst) or self.root, exist_ok=True)
             shutil.copytree(src, dst, dirs_exist_ok=True, symlinks=False)
 
+    def _within_root(self, path: str) -> str:
+        """Refuse any path that is not strictly inside the deployment root."""
+        real = os.path.abspath(path)
+        if not real.startswith(self.root + os.sep) or real == self.root:
+            raise ValueError(f"refusing to touch a path outside the deployment root: {real}")
+        return real
+
+    def _deploy_tree(self, files: dict[str, bytes]) -> None:
+        target = self._within_root(self.artifact)
+        incoming = self._within_root(target + ".incoming")
+        retired = self._within_root(target + ".retired")
+        for stale in (incoming, retired):
+            if os.path.isdir(stale) and not os.path.islink(stale):
+                shutil.rmtree(stale)
+            elif os.path.lexists(stale):
+                os.unlink(stale)
+        os.makedirs(incoming)
+        for rel, data in files.items():
+            dest = os.path.normpath(os.path.join(incoming, rel))
+            if not dest.startswith(incoming + os.sep):
+                raise ValueError(f"tree entry escapes the deployment: {rel!r}")
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "wb") as handle:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+        # the incoming tree must itself be fingerprintable before it goes live
+        _load_tree_fingerprint().tree_fingerprint(incoming)
+        if os.path.lexists(target):
+            os.rename(target, retired)
+        os.rename(incoming, target)
+        if os.path.isdir(retired) and not os.path.islink(retired):
+            shutil.rmtree(retired)
+        elif os.path.lexists(retired):
+            os.unlink(retired)
+
     def deploy(self, spec: str) -> str:
         blob, described = self._resolve_source(spec)
         self._mirror_support_tree()
+        if isinstance(blob, dict):
+            self._deploy_tree(blob)
+            return described
         os.makedirs(os.path.dirname(self.artifact), exist_ok=True)
         incoming = f"{self.artifact}.incoming"
         with open(incoming, "wb") as handle:
@@ -229,9 +338,16 @@ class Target:
         return " ".join(fields)
 
     def report(self) -> str:
-        if not os.path.isfile(self.artifact):
+        if os.path.isdir(self.artifact) and not os.path.islink(self.artifact):
+            try:
+                fingerprint = _load_tree_fingerprint().tree_fingerprint(self.artifact)
+            except ValueError as exc:
+                reason = str(exc).replace("\n", " ")
+                return f"target={self.identity()}\nstatus=tree-unfingerprintable reason={reason}\n"
+        elif os.path.isfile(self.artifact):
+            fingerprint = sha256_file(self.artifact)
+        else:
             return f"target={self.identity()}\nstatus=no-artifact-deployed\n"
-        fingerprint = sha256_file(self.artifact)
         guard_cmd = self.guard_template.format(artifact=self.artifact)
         lines = [
             f"target={self.identity()}",
