@@ -1,7 +1,7 @@
 # `docs/qa/release-evidence/` — what the FULL release gate reads
 
-**Revision:** 5
-**Last modified:** 2026-12-23T17:55:00Z (revision 5: `huge_blockers.tsv` now exists, header only, carrying the operator statement of 2026-12-23 that no huge blocker is open); 2026-12-20T21:00:00Z
+**Revision:** 6
+**Last modified:** 2027-01-01T12:40:00Z (revision 6: the generated-path list now names CHANGELOG.(md|html|pdf|docx)); 2026-12-23T17:55:00Z (revision 5: `huge_blockers.tsv` now exists, header only, carrying the operator statement of 2026-12-23 that no huge blocker is open); 2026-12-20T21:00:00Z
 
 This directory holds the records that `scripts/release/release_all.sh` reads before it will
 label a release **FULL** (`--production`): the two below (retest and manual QA), plus the register and the
@@ -50,7 +50,7 @@ Validation applied on top of the fields:
 1. the recorded commit must be an **ancestor of HEAD** (`git merge-base --is-ancestor`);
 2. no **non-generated** path may have changed since it (`non_generated_changes`).
    Generated paths, by `GENERATED_PATH_RE`, are:
-   `docs/`, `CHANGELOG.md`, `README.(md|html|pdf)`, `VERSION`, `Stats.(md|html|pdf)`, `LICENSE`.
+   `docs/`, `CHANGELOG.(md|html|pdf|docx)`, `README.(md|html|pdf)`, `VERSION`, `Stats.(md|html|pdf)`, `LICENSE`.
    Any other changed path makes the evidence **STALE**.
 
 Template: `retest-latest.json.TEMPLATE` (not read by the gate — see *Why the templates are safe*).
