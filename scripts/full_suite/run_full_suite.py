@@ -4506,6 +4506,14 @@ _FINAL_CAUGHT = re.compile(
     r"stale 0 \(control exit 0, renderer control exit 0\)$",
     re.ASCII,
 )
+# Window refusals for the CAUGHT family (review round 1 of PR 199, F3): a valid final RESULT line does not excuse an
+# earlier line in the window that says the run was not clean.
+_CAUGHT_WIN_BAD = re.compile(
+    r"^mutant\s+\S+\s+\S+\s+(?:SURVIVED|STALE|TIMEOUT)(?![\w-])"
+    r"|^repository files unchanged by the run: NO(?![\w-])"
+    r"|^RESULT: caught [0-9]+ of [0-9]+",
+    re.ASCII,
+)
 _FINAL_SUBSUITE = re.compile(
     r"^=== SUB-SUITE WIRING PAIR VALID: ([0-9]+) directions demonstrated\b.* ===$", re.ASCII
 )
@@ -4585,6 +4593,8 @@ def judge_exit0(text, kind):
         return lv, lr, "summary", counts
     fin = final_success(win[-1]) if win else None
     if fin is False:
+        return "ERROR", "unparsed_fail_signal", "summary", None
+    if fin and _FINAL_CAUGHT.match(win[-1].strip()) and any(_CAUGHT_WIN_BAD.match(e.strip()) for e in win[:-1]):
         return "ERROR", "unparsed_fail_signal", "summary", None
     if fin and not rw and not any(_CRASH_I.search(e) or _CRASH_K.search(e) or _CRASH_T.search(e) for e in win[:-1]):
         return "PASS", "", "summary", None

@@ -129,7 +129,16 @@ J10	    if _FINAL_BAD.search(line) or _FINAL_TAIL_BAD.search(line):	    if _FINA
 J11	        if km.group(1) != km.group(2) or int(km.group(1)) == 0:	        if False:
 J12	 or _CRASH_K.search(e) or _CRASH_T.search(e) for e in win[:-1])	 or _CRASH_K.search(e) for e in win[:-1])
 J13	        return m.group(1) == m.group(2) and int(m.group(1)) > 0\n    m = _FINAL_SUBSUITE	        return int(m.group(1)) > 0\n    m = _FINAL_SUBSUITE
-J14	RESULT: caught\b|(?:	(?:
+J14	RESULT: caught\\b|(?:	(?:
+J15	stale 0 \\(control exit 0, renderer	stale 0 \\(control exit [0-9]+, renderer
+J16	renderer control exit 0\\)$",	renderer control exit 0\\)",
+J17	needle-absent [0-9]+ \\(every one ported: yes\\); "\n    r"stale 0 \\(control exit 0, renderer control exit 0\\)$",\n    re.ASCII,\n)	needle-absent \\d+ \\(every one ported: yes\\); "\n    r"stale 0 \\(control exit 0, renderer control exit 0\\)$",\n)
+J18	any(_CAUGHT_WIN_BAD.match(e.strip()) for e in win[:-1]):	False:
+J19	(?:SURVIVED|STALE|TIMEOUT)(?![\\w-])	(?:STALE|TIMEOUT)(?![\\w-])
+J20	(?:SURVIVED|STALE|TIMEOUT)(?![\\w-])	(?:SURVIVED|TIMEOUT)(?![\\w-])
+J21	(?:SURVIVED|STALE|TIMEOUT)(?![\\w-])	(?:SURVIVED|STALE)(?![\\w-])
+J22	|^repository files unchanged by the run: NO(?![\\w-])"	|^repository files unchanged by the run: XX(?![\\w-])"
+J23	|^RESULT: caught [0-9]+ of [0-9]+",	|^RESULT: XX [0-9]+ of [0-9]+",
 R1	 and o["runner_hash"] == rhash	
 R2	    if tree_end != tree:\n        out("RESULT: FAIL	    if False:\n        out("RESULT: FAIL
 R3	    census_needle(scratch)\n	    pass\n
