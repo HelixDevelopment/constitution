@@ -1,0 +1,28 @@
+# Memory snapshot: project_operator_decisions_2026_12_31
+
+**Revision:** 1
+**Last modified:** 2027-01-01T15:36:14Z
+
+Original frontmatter:
+
+```yaml
+name: operator-decisions-2026-12-31
+description: "V74 validation re-run, PR rounds, cut inputs, LLM Catalog, constitution polish"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: e6360c57-1676-4907-adef-c06e287136dc
+  modified: 2026-12-31T19:12:14.106Z
+```
+
+Answers via the question tool, 2026-12-31, about 19:40-20:10 CET.
+
+**V74 validation:** pause heavy fan-out; re-run the full recent-work validation on the NVMe clone `const-v74-r5` with validator `--timeout 3600` only (tracked 600 s `go test` timeout unchanged). PR #189 continues to final round 3. PRs #183 and #184 got one extra round; both ended GO-with-follow-ups.
+
+**Cut inputs:** operator ticked platform tokens, Jev live checkout path, `claude auth login`, cut authorisation + CON-645 and said "do it all fully autonomously". Agents still cannot supply tokens, the Jev path or the auth login; a missing platform is a SKIP.
+
+**LLM Catalog:** product = movie catalog; commercial/public class (metadata-provider commercial terms); surface "all of it" (UI + Firebase + release gate in scope); pr mode, author agent merges; tests may read the data dir and real SMB hosts read-only (variable names only); phase 2 waits for the V74 tag.
+
+**Helix Terminator:** plan kept privately (phase 2).
+
+**Constitution polish:** tombstone anchors 62/64/205 as never allocated; stay SLSA L2; pdftotext optional with documented SKIP; OWASP Agentic Top 10 appendix (process-doc); study bwrap/landlock sandbox layer (feasibility only, after tag); V74 changelog quotes a measured gate-debt number.
