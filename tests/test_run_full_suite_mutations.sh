@@ -147,7 +147,7 @@ R2	    if tree_end != tree:\n        out("RESULT: FAIL	    if False:\n        ou
 R3	    census_needle(scratch)\n	    pass\n
 R4	    if not isinstance(o, dict) or o.get("schema") != SCHEMA:\n        return False\n	    if not isinstance(o, dict):\n        return False\n    return True\n
 R5	                    timed_out, term_at = True, now	                    term_at = now
-R6	    if not real.startswith(sreal + os.sep) or not os.path.basename(real).startswith("fsr_"):	    if False:
+R6	    if not real.startswith(sreal + os.sep) or not os.path.basename(real).startswith(\n        "fsr_"\n    ):	    if False:
 X1	    return o["verdict"] in VERDICTS	    return True
 X3	WIN = 12	WIN = 2
 X4	            if body is not None and hashlib.sha256(body).hexdigest() == o["log_sha256"]:	            if True:
@@ -183,14 +183,14 @@ C3	    return "." not in b and (in_tdir or TEST_KEYWORD.search(b) is not None)	 
 O2	    if "f" in st or info["c_fail"]:	    if "f" in st:
 O5	    if last is None or last != excl_set_hash(sorted((p_, h) for p_, h in body.items())):	    if last is None:
 O7	        if kid and not flip:\n            known_n += 1	        if kid:\n            known_n += 1
-O9	    if p.returncode != 0:\n        msg = p.stderr	    if False:\n        msg = p.stderr
+O9	    if p.returncode != 0:\n        err(\n            f"WARN: could not remove {real} (safe_rm_rf rc={p.returncode}): 	    if False:\n        err(\n            f"WARN: could not remove {real} (safe_rm_rf rc={p.returncode}): 
 D1	        if flag == "+":	        if False:
 D2	    if dirty:\n        out("RESULT: PARTIAL-DIRTY-TREE	    if False:\n        out("RESULT: PARTIAL-DIRTY-TREE
 D3	    elif dirty:\n        h = hashlib.sha256	    elif False:\n        h = hashlib.sha256
 D4	, len(ex), ident))	, len(ex), ""))
 S5	        if neg and cons != "cond":	        if False:
-S6	            cv = False if all(	            cv = "cond" if all(
-S7	                    if c is True and not self.errexit and not _status_decides(items, i + 1):	                    if False:
+S6	                False\n                if all(_trivial(b) for _c, b in c[1]) and _trivial(c[2])	                "cond"\n                if all(_trivial(b) for _c, b in c[1]) and _trivial(c[2])
+S7	                    if (\n                        c is True\n                        and not self.errexit\n                        and not _status_decides(items, i + 1)\n                    ):	                    if False:
 S8	                    c = "all" if _status_decides(items, i + 1) else self.errexit	                    c = "all"
 Y1	FAILTOK = _AnyRe(_FAILWORD, _CRASH_I, _CRASH_K)	FAILTOK = _AnyRe(_FAILWORD)
 Y2	    rw = {i - off for i in resid if i >= off}	    rw = set()
@@ -217,7 +217,7 @@ M30g	    return cands.pop() if len(cands) == 1 else None	    return cands.pop() 
 M30h	        if flag in (" ", "+") and i >= 0	        if i >= 0
 M30i	    return [l for l in os.fsdecode(stdout).split("\\n") if l]	    return [l for l in os.fsdecode(stdout).splitlines() if l]
 M30j	                    todo.append(full)	                    pass
-M30k	"config", "-f", ".gitmodules", "--null", "--get-regexp",	"config", "-f", ".gitmodules", "--get-regexp",
+M30k	            "--null",\n            "--get-regexp",	            "--get-regexp",
 M30l	    for rec in os.fsdecode(git(root, "ls-files", "-s", "-z", binary=True)).split("\\0"):	    for rec in git(root, "ls-files", "-s").split("\\n"):
 RA	    for w in (40, 64):	    for w in (40,):
 RB	        if parsed is not None and parsed[0] != "-" and parsed[2] not in out_:\n            out_.append(parsed[2])	        if parsed is not None and parsed[2] not in out_:\n            out_.append(parsed[2])
@@ -232,27 +232,27 @@ RV5	        i = rest.rfind(" (")	        i = rest.find(" (")
 RV6	        if nl and val.rstrip("/"):\n            paths.append(val.rstrip("/"))	        if nl and val.rstrip("/"):\n            paths.append(val.strip().rstrip("/"))
 RV7	    return "root HEAD" if field[1] is None else "submodule %r" % (field[1],)	    return "root HEAD" if field[1] is None else "submodule %s" % (field[1],)
 RV8	 for (k, va), (_k, vb) in zip(fa, fb) if va != vb or vb is None)	 for (k, va), (_k, vb) in zip(fa, fb) if va != vb)
-Q1	    for m in sorted(set(mm for mm in (go_module(root, g) for g in gofiles) if mm is not None)):	    for m in sorted(set(mm for mm in (go_module(root, g) for g in gofiles) if mm is not None and not mm.startswith("?"))):
+Q1	        {mm for mm in (go_module(root, g) for g in gofiles) if mm is not None}	        {mm for mm in (go_module(root, g) for g in gofiles) if mm is not None and not mm.startswith("?")}
 Q2	        h.update(tag + b"%d:" % len(data))	        h.update(tag)
 Q3	        if f.startswith("#"):	        if False:
 Q4	        if f != os.fsencode(f).decode("utf-8", "replace"):	        if False:
 Q5	    for n, line in enumerate(text.split("\\n"), 1):	    for n, line in enumerate(text.splitlines(), 1):
 Q5k	        if mm:\n            raise GovLineError(path, n, mm.group(0))	        if False:\n            raise GovLineError(path, n, mm.group(0))
 Q5x	    try:\n        lines = gov_lines(path)\n    except GovLineError as e:\n        # review r3 H2	    try:\n        lines = list(enumerate(open(path, errors="replace").read().splitlines(), 1))\n    except GovLineError as e:\n        # review r3 H2
-Q5c	        if line.endswith("\\r"):\n            line = line[:-1]\n        mm = LINE_BREAKERS	        if False:\n            line = line[:-1]\n        mm = LINE_BREAKERS
+Q5c	        line = line.removesuffix("\\r")	        pass
 Q6	    for path in sorted(x for x in known if "\\n" in x):	    for path in []:
 Q7	        if path in seen:	        if False:
 Q8	            return b"L" + os.readlink(p)	            return b"L" + os.readlink(os.fsdecode(p)).encode()
 Q9	        return None\n\n\ndef hrec	        return b"<absent>"\n\n\ndef hrec
 Q10	    return os.fsencode(path).decode("utf-8", "backslashreplace")	    return path
 Q11	        for rec in os.fsdecode(p.stdout).split("\\0"):\n            meta, tab, path = rec.partition("\\t")\n            if not tab or not meta.startswith("160000 "):	        for rec in p.stdout.decode(errors="replace").split("\\0"):\n            meta, tab, path = rec.partition("\\t")\n            if not tab or not meta.startswith("160000 "):
-Q12	    raw = os.fsdecode(git(root, "ls-files", "-co", "--exclude-standard", "-z", binary=True))	    raw = git(root, "ls-files", "-co", "--exclude-standard", "-z", binary=True).decode(errors="replace")
+Q12	    raw = os.fsdecode(\n        git(root, "ls-files", "-co", "--exclude-standard", "-z", binary=True)\n    )	    raw = git(root, "ls-files", "-co", "--exclude-standard", "-z", binary=True).decode(errors="replace")
 Q13	        if parsed is not None and parsed[0] != "-" and parsed[2] not in out_:	        if parsed is not None and parsed[0] != "-":
 H1a	    return (rec_key(o) == u["key"] and o["sha"] == sha	    return (o["unit"] == u["id"] and o["sha"] == sha
 H1b	        if u["id"] in ids:	        if False:
 H1c	        if u["key"] in keys:	        if False:
 H1d	        units.append({"id": uid, "key": (path, tuple(args)),	        units.append({"id": uid, "key": (path, ()),
-H2a	        lines = gov_lines(path)\n    except GovLineError as e:\n        raise Fatal(3, "manifest	        lines = list(enumerate(open(path).read().splitlines(), 1))\n    except GovLineError as e:\n        raise Fatal(3, "manifest
+H2a	        lines = gov_lines(path)\n    except GovLineError as e:\n        raise Fatal(3, f"manifest: {e}")	        lines = list(enumerate(open(path).read().splitlines(), 1))\n    except GovLineError as e:\n        raise Fatal(3, f"manifest: {e}")
 H2b	LINE_BREAKERS = re.compile("[\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f\\u2028\\u2029]")	LINE_BREAKERS = re.compile("[\\x00-\\x08\\x0a-\\x1f\\x7f]")
 H3a	    sys.stdout.write(esc_out(msg) + "\\n")	    sys.stdout.write(msg + "\\n")
 H3b	        fh.write("".join(esc_out(l) + "\\n" for l in summ))	        fh.write("".join(l + "\\n" for l in summ))
@@ -285,7 +285,7 @@ RX8	        s = s.encode("utf-8", "surrogateescape").decode("utf-8", "backslashr
 GU	                except OSError:\n                    return None\n                hrec(h, b"p"	                except OSError:\n                    continue\n                hrec(h, b"p"
 GN	                hrec(h, b"p", os.fsencode(os.path.relpath(p, root)))	                hrec(h, b"p", os.path.relpath(p, root).encode())
 GC	                hrec(h, b"c", dig)	                hrec(h, b"c", b"")
-K1a	    begins = [n for n, l in lines if l == GUIDE_BEGIN]	    begins = [n for n, l in lines if GUIDE_BEGIN in l]
+K1a	    begins = [n for n, entry in lines if entry == GUIDE_BEGIN]	    begins = [n for n, entry in lines if GUIDE_BEGIN in entry]
 K1b	    if near:	    if False:
 K1c	    if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:	    if not begins or not ends:
 K1d	    eol = b"\\r" if raw[a - 1].endswith(b"\\r") else b""	    eol = b""
@@ -296,21 +296,21 @@ K9m	    if verify_only and not probs:\n	    if False:\n
 MX3	        if cprobs:\n	        if cprobs and write:\n
 MX4	    if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:	    if len(begins) != 1 or len(ends) != 1:
 MX7	    if not begins and not ends:\n        return lines, None, None, None	    if not begins:\n        return lines, None, None, None
-MX10	    if [l for n, l in lines if a < n < b] == want:	    if [l for n, l in lines if a < n < b][:1] == want:
+MX10	    if [entry for n, entry in lines if a < n < b] == want:	    if [entry for n, entry in lines if a < n < b][:1] == want:
 MX5	        s = s.encode("utf-8", "backslashreplace").decode("utf-8")\n    return LINE	        pass\n    return LINE
 N6a	unicodedata.category(c) in ("Cf", "Zs")	unicodedata.category(c) in ("Zs",)
-N6b	marker_norm(l).startswith(GUIDE_MARK_NORM)]	marker_norm(l) in GUIDE_MARK_NORM]
+N6b	marker_norm(entry).startswith(GUIDE_MARK_NORM)	marker_norm(entry) in GUIDE_MARK_NORM
 N6c	        if os.path.islink(gp):	        if False:
 N6d	    os.chmod(tmp, mode)\n	    pass\n
 RV6a	unicodedata.category(c) in ("Cf", "Zs")	unicodedata.category(c) == "Zs" or c in "\\u200b\\ufeff"
 RV6b	    mode = stat.S_IMODE(os.lstat(p).st_mode)	    mode = 0o600
-RV6f	and marker_norm(l).startswith(GUIDE_MARK_NORM)]	and (marker_norm(l).startswith(GUIDE_MARK_NORM[0]) or l.strip() == GUIDE_END)]
-R7a	            or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE))	            or False)
-R7c	c.isspace() or c == "\\ufffd" or	c.isspace() or
-R7d	(0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C	(0x00AD, 0x00AD), (0x061C
-R7e	    return "".join(c for c in l if not marker_ignorable(c))	    return l.lstrip("".join(c for c in l if marker_ignorable(c)))
-R7f	    return (c.isspace() or c ==	    return (False or c ==
-RV7c	            or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE))	            or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE[:-1]))
+RV6f	        and marker_norm(entry).startswith(GUIDE_MARK_NORM)	        and (marker_norm(entry).startswith(GUIDE_MARK_NORM[0]) or entry.strip() == GUIDE_END)
+R7a	        or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE)	        or False
+R7c	        or c == "\\ufffd"\n	
+R7d	    (0x034F, 0x034F),\n	
+R7e	    return "".join(c for c in entry if not marker_ignorable(c))	    return entry.lstrip("".join(c for c in entry if marker_ignorable(c)))
+R7f	        c.isspace()\n        or c == "\\ufffd"	        False\n        or c == "\\ufffd"
+RV7c	        or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE)	        or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE[:-1])
 UT1	                    if rest[1:2] == ["unittest"]:	                    if False:
 UT2	        if base == "bwrap":	        if base == "bwrap-off":
 UT3	            self.cwd = self.absp(chdir)	            pass
