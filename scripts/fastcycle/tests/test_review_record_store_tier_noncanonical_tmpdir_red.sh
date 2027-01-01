@@ -20,8 +20,9 @@ chmod 0700 "$W"; mkdir -m 0700 "$W/sub"
 NC="$W/sub/../."          # resolves to $W, spelled with ".." and "."
 out=$(TMPDIR="$NC" bash "$SUITE" 2>&1); rc=$?
 echo "$out" | tail -3
-if [ "$rc" -eq 77 ]; then
-  # the suite itself skipped (its TMPDIR chain is not owner-only on this host): an honest SKIP, never a FAIL
+if [ "$rc" -eq 77 ] && echo "$out" | grep -Eq '^SKIP: the chain above .* reason=topology_unsupported$'; then
+  # the suite itself skipped for the ONE known cause (its TMPDIR chain is not owner-only on this host): an honest SKIP.
+  # Any other 77 (no such line) is not a skip of this wrapper and falls through to the FAIL below.
   echo "SKIP reason=topology_unsupported (store-tier suite skipped: TMPDIR chain not owner-only)"; exit 77
 fi
 if [ "$rc" -eq 0 ] && ! echo "$out" | grep -q '^FAIL'; then
