@@ -131,7 +131,8 @@ if [ -n "$HEADSHA" ]; then
       || { echo "FAIL sandbox: could not fetch the real refs into the sandbox"; exit 1; }
     # Positive proof that the refs arrived (a silent partial fetch would otherwise only
     # show up as a wrong containment answer deep inside a case).
-    REAL_NREFS="$(sgit -C "$ROOT" for-each-ref --format=x | wc -l)"
+    REAL_NREFS="$(sgit -C "$ROOT" for-each-ref --format=x | wc -l)" && [ "$REAL_NREFS" -gt 0 ] \
+      || { echo "FAIL sandbox: could not enumerate the real refs"; exit 1; }
     SB_NREFS="$(sgit -C "$BASE" for-each-ref --format=x refs/real | wc -l)"
     if [ "$REAL_NREFS" = "$SB_NREFS" ]; then SB_OK=1; break; fi
   done
@@ -139,7 +140,8 @@ if [ -n "$HEADSHA" ]; then
     SB_MISSING=0
     while IFS= read -r _rn; do
       [ -n "$_rn" ] || continue
-      sgit -C "$ROOT" show-ref --verify -q "$_rn" 2>/dev/null && SB_MISSING=$((SB_MISSING+1))
+      # rc 1 = the ref is gone (a race); any other status (e.g. 128) is an unreadable source, counted as missing
+      sgit -C "$ROOT" show-ref --verify -q "$_rn" 2>/dev/null; [ $? -eq 1 ] || SB_MISSING=$((SB_MISSING+1))
     done < <(comm -23 <(sgit -C "$ROOT" for-each-ref --format='%(refname)' | sort) \
                       <(sgit -C "$BASE" for-each-ref --format='%(refname)' refs/real | sed 's,^refs/real/,refs/,' | sort))
     [ "$SB_MISSING" -eq 0 ] \

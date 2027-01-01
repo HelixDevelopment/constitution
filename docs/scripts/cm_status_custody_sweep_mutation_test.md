@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-06 |
-| Last modified | 2027-01-01T22:00:00Z |
+| Last modified | 2027-01-01T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -88,6 +88,23 @@ Revision 5 (follow-up to the round-2 review of revision 4):
   M3 `return EXIT_PASS if (not findings or all(c==F_RATCHET_WIDENED for c,_,_ in findings)) else EXIT_FAIL`
   -> `D2a: exit code agrees with verdict`.
 - Header comment of D1 and D2 corrected (`new` = the exited ids that are not ratcheted).
+
+Revision 6 (follow-up to the round-3 review of revision 5, finding R3-1, a regression
+of the ref guard):
+
+- **Unreadable source refs no longer pass the guard.** The guard passed when it could
+  not read the source: (1) a failing `for-each-ref` on the source gave an empty list,
+  so `comm -23` found nothing missing; (2) any `show-ref` error (for example rc 128)
+  was read as "ref deleted", but only rc 1 means that. Now the unit FAILs with
+  `could not enumerate the real refs` when the source ref count is not above 0, and
+  only `show-ref` rc 1 is a deleted ref; every other status counts as still missing.
+  Verified with a `git` shim (partial fetch of 1 ref plus failing source
+  `for-each-ref`; partial fetch plus `show-ref` rc 128; complete fetch plus failing
+  `for-each-ref`): old unit 28/0/0 rc 0 (false PASS) in all three, new unit FAIL
+  rc 1 in all three. The earlier race cases still behave: ref added after the fetch
+  pass, ref deleted after the fetch pass, partial fetch FAIL. Normal run 28/0/0 with
+  `GIT_OBJECT_DIRECTORY` and `GIT_NAMESPACE` set. R3-2 (no committed test for the
+  retry logic) and R3-3 stay follow-ups.
 
 Cases: `control` (exit code, verdict, `CUSTODY:` line and finding set equal the real
 tree's, and a second run is byte-identical), `blind-detect` (engine removed must
