@@ -1910,6 +1910,15 @@ it to a curated section — never edit this block.
 | [`cm_thin_carrier_delivery`](cm_thin_carrier_delivery.md) | Checks the carrier form declaration: one row per carrier, form agrees with file, four carriers in lockstep (WP5a). |
 | [`cm_thin_carrier_delivery_mutation_test`](cm_thin_carrier_delivery_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_thin_carrier_delivery.sh` and the carrier_body wiring (WP5a). |
 | [`carrier_body`](carrier_body.md) | The one function that names the file holding a carrier's full text (WP5a). |
+| [`con373_destructive_guard_sh_s_stdin_live`](con373_destructive_guard_sh_s_stdin_live.md) | The LIVE regression guard for CON-373: the §11.4.287 destructive-path guard allowed `sh -s foo` (code from stdin, P07). |
+| [`con590_secret_canon_unlisted_tail_live`](con590_secret_canon_unlisted_tail_live.md) | The LIVE regression guard for CON-590: the shared credential primitive `scripts/workable-items/secret_canon.py` missed secrets because a credential key with an … |
+| [`con591_secret_canon_identified_by_leet_heredoc_live`](con591_secret_canon_identified_by_leet_heredoc_live.md) | The LIVE regression guard for CON-591: the shared credential primitive `scripts/workable-items/secret_canon.py` missed secrets because an unquoted `IDENTIFIED … |
+| [`con652_full_suite_tree_ident_submodule_argv_live`](con652_full_suite_tree_ident_submodule_argv_live.md) | The LIVE regression guard for CON-652: `tree_ident` in `scripts/full_suite/run_full_suite.py` passed the `git submodule foreach` command as two argv entries … |
+| [`con673_gate_env_reads_routed_live`](con673_gate_env_reads_routed_live.md) | The LIVE regression guard for CON-673: the verdict-steering ambient environment reads of the gates were not routed through `cm_gate_env_set`, and … |
+| [`con674_destructive_guard_home_guarded_expansion_live`](con674_destructive_guard_home_guarded_expansion_live.md) | The LIVE regression guard for CON-674: the §11.4.287 destructive-path guard allowed class H not firing when the delete uses `${HOME:?}`. |
+| [`con675_destructive_guard_stdin_device_live`](con675_destructive_guard_stdin_device_live.md) | The LIVE regression guard for CON-675: the §11.4.287 destructive-path guard allowed a shell whose script word names the stdin stream (`sh /dev/stdin`, P08). |
+| [`destructive_guard_payloads`](destructive_guard_payloads.md) | The shared payload runner of the destructive-path custody guards (CON-373, CON-674, CON-675). |
+| [`secret_canon_cases`](secret_canon_cases.md) | The shared case runner of the credential-primitive custody guards (CON-590, CON-591). |
 | [`test_carrier_body`](test_carrier_body.md) | Test-first suite for `carrier_body` (WP5a). |
 | [`consumer_mode`](consumer_mode.md) | The consumer import forms: check, pin-full, opt-in, undo (WP12). |
 | [`test_consumer_mode`](test_consumer_mode.md) | Test-first suite for `consumer_mode` (WP12). |
