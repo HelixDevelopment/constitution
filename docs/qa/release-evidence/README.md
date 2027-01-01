@@ -1,7 +1,7 @@
 # `docs/qa/release-evidence/` — what the FULL release gate reads
 
-**Revision:** 6
-**Last modified:** 2027-01-01T13:11:00Z (revision 6: the generated-path list now names CHANGELOG.(md|html|pdf|docx)); 2026-12-23T17:55:00Z (revision 5: `huge_blockers.tsv` now exists, header only, carrying the operator statement of 2026-12-23 that no huge blocker is open); 2026-12-20T21:00:00Z
+**Revision:** 7
+**Last modified:** 2027-01-01T15:30:00Z (revision 7: the staleness diff is `--no-renames`, reads NUL-separated paths and has an exact mode rule); 2027-01-01T13:11:00Z (revision 6: the generated-path list now names CHANGELOG.(md|html|pdf|docx)); 2026-12-23T17:55:00Z (revision 5: `huge_blockers.tsv` now exists, header only, carrying the operator statement of 2026-12-23 that no huge blocker is open); 2026-12-20T21:00:00Z
 
 This directory holds the records that `scripts/release/release_all.sh` reads before it will
 label a release **FULL** (`--production`): the two below (retest and manual QA), plus the register and the
@@ -52,6 +52,19 @@ Validation applied on top of the fields:
    Generated paths, by `GENERATED_PATH_RE`, are:
    `docs/`, `CHANGELOG.(md|html|pdf|docx)`, `README.(md|html|pdf)`, `VERSION`, `Stats.(md|html|pdf)`, `LICENSE`.
    Any other changed path makes the evidence **STALE**.
+   The diff is `git diff --raw -z --no-renames --ignore-submodules=none` (`non_generated_changes` in
+   `release_all.sh`; the validator's own staleness check in `scripts/release/lib/evidence.sh` uses
+   `git diff --name-only --no-renames`). `--no-renames` makes a pure rename list BOTH the source and the
+   destination, so code moved into a generated path (`scripts/gate.sh` to `docs/gate.sh`, or to `README.html`) is
+   still caught by its source path (measured: after `git mv scripts/gate.sh docs/gate.sh` the default diff reported
+   nothing stale). `-z` keeps a non-ASCII path from being quoted into a false STALE. Besides the path test, a path
+   inside a generated path counts as a code change when (a) its NEW mode is `120000` (a symlink) or `160000`
+   (a gitlink), which includes a NEW symlink or gitlink and an existing one that was edited or retargeted, or
+   (b) an EXISTING file (old and new mode both present) changed its mode to something other than `100644`
+   (made executable, or turned into a symlink or gitlink). NOT changes: a newly ADDED file with mode `100644` or
+   `100755` (so a new executable docs file, or an executable docs file moved within `docs/`, stays valid), a deleted
+   file, an edit of a file that was already executable, and a file made non-executable. If `git diff` itself fails,
+   the evidence is treated as STALE (refused), never as "nothing changed".
 
 Template: `retest-latest.json.TEMPLATE` (not read by the gate — see *Why the templates are safe*).
 
