@@ -165,7 +165,7 @@ V9	    if left:\n        return None	    if False:\n        return None
 V10	            if not BOUNDFAIL.search(bare):\n                return "other", None	            if True:\n                return "other", None
 V11	        li, linfo, (lv, lr) = sums[-1]	        li, linfo, (lv, lr) = sums[0]
 E1	    if added or removed or changed:	    if False:
-E2	        if ex:\n            return ["excluded set	        if False:\n            return ["excluded set
+E2	        if ex:\n            return [\n                f"excluded set ({len(ex)} row(s)) is not accepted	        if False:\n            return [\n                f"excluded set ({len(ex)} row(s)) is not accepted
 E3	                if m.group(1) not in EXCL_CATS:	                if False:
 E4	                if (name_test(b) or GO_PATTERN.match(b)) and not o:	                if False:
 E5	        summ.append("EXCLUDED  %s  (%s)" % (p_, note))	        pass
@@ -195,27 +195,27 @@ S8	                    c = "all" if _status_decides(items, i + 1) else self.erre
 Y1	FAILTOK = _AnyRe(_FAILWORD, _CRASH_I, _CRASH_K)	FAILTOK = _AnyRe(_FAILWORD)
 Y2	    rw = {i - off for i in resid if i >= off}	    rw = set()
 Y3	    if TAPTODO.match(line.strip()):\n        return "other", None	    if False:\n        return "other", None
-W1	    if prob or who not in ids:\n        raise Fatal(3	    if False:\n        raise Fatal(3
-W2	    if who not in ids:\n        return "excluded set last accepted by %r, who	    if False:\n        return "excluded set last accepted by %r, who
+W1	    if prob or who not in ids:\n        raise Fatal(	    if False:\n        raise Fatal(
+W2	    if who not in ids:\n        return f"excluded set last accepted by {who!r}, who	    if False:\n        return f"excluded set last accepted by {who!r}, who
 W3	    if t.returncode != 0 or d.returncode != 0:	    if False:
 W4	        if ch != acc_chain(prev, ts, who, seth, rows):	        if False:
 W5	    if excl_who:\n        out("RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED	    if False:\n        out("RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED
 I1	            if q == qc0 and not ident_unknown(q):\n                return True	            if True:\n                return True
 I2	    if not id_changed:\n        qid = quick_ident(root, subs0)	    if False:\n        qid = quick_ident(root, subs0)
 I3	    if id_changed:\n        out("RESULT: FAIL (%sidentity	    if False:\n        out("RESULT: FAIL (%sidentity
-L1	    if os.path.islink(path):\n        return set(), "operator roster	    if False:\n        return set(), "operator roster
-L2	    if os.path.islink(lock_path):\n        return ["%s is a symlink	    if False:\n        return ["%s is a symlink
+L1	    if os.path.islink(path):\n        return (\n            set(),\n            f"operator roster {path} is a symlink	    if False:\n        return (\n            set(),\n            f"operator roster {path} is a symlink
+L2	    if os.path.islink(lock_path):\n        return [\n            f"{lock_path} is a symlink (its edits would leave no trace in git history); commit it	    if False:\n        return [\n            f"{lock_path} is a symlink (its edits would leave no trace in git history); commit it
 L3	    if os.path.islink(lock_path):\n        # CON-235	    if False:\n        # CON-235
 Z4	    if dirty:\n        out("RESULT: PARTIAL-DIRTY-TREE	    if dirty and not known_n:\n        out("RESULT: PARTIAL-DIRTY-TREE
-Z7	        dirty.append("git status failed (rc %d / %d): the tree state is unknown" % (st.returncode, fe.returncode))\n	
+Z7	        dirty.append(\n            f"git status failed (rc {st.returncode} / {fe.returncode}): the tree state is unknown"\n        )	        pass
 M30a	        parsed = parse_sub_status(line, known)\n        if parsed is not None and parsed[0] != "-" and parsed[2] not in out_:\n            out_.append(parsed[2])	        f = line[1:].split()\n        if line[:1] != "-" and len(f) >= 2:\n            out_.append(f[1])
 M30c	        flag, sha, path = parsed\n	        flag, rest = line[0], line[1:].split()\n        sha, path = rest[0], rest[1]\n
-M30d	                        "[ (<describe>)]): %r" % line)\n            continue	                        "[ (<describe>)]): %r" % line)\n            gaps.pop()\n            continue
+M30d	                f"[ (<describe>)]): {line!r}"\n            )\n            continue	                f"[ (<describe>)]): {line!r}"\n            )\n            gaps.pop()\n            continue
 M30e	            if d and " " not in d and rest[:i] in known:	            if d and " " not in d and "(" not in d and ")" not in d and rest[:i] in known:
 M30f	        if rest in known:\n            cands.add	        if True:\n            cands.add
 M30g	    return cands.pop() if len(cands) == 1 else None	    return cands.pop() if cands else None
 M30h	        if flag in (" ", "+") and i >= 0	        if i >= 0
-M30i	    return [l for l in os.fsdecode(stdout).split("\\n") if l]	    return [l for l in os.fsdecode(stdout).splitlines() if l]
+M30i	    return [entry for entry in os.fsdecode(stdout).split("\\n") if entry]	    return [entry for entry in os.fsdecode(stdout).splitlines() if entry]
 M30j	                    todo.append(full)	                    pass
 M30k	"config", "-f", ".gitmodules", "--null", "--get-regexp",	"config", "-f", ".gitmodules", "--get-regexp",
 M30l	    for rec in os.fsdecode(git(root, "ls-files", "-s", "-z", binary=True)).split("\\0"):	    for rec in git(root, "ls-files", "-s").split("\\n"):
@@ -230,8 +230,8 @@ RV3	    return q.status is None or any(v is None for _p, v in q.heads)	    retur
 RV4	                if os.path.lexists(os.path.join(root, full, ".git")):	                if True:
 RV5	        i = rest.rfind(" (")	        i = rest.find(" (")
 RV6	        if nl and val.rstrip("/"):\n            paths.append(val.rstrip("/"))	        if nl and val.rstrip("/"):\n            paths.append(val.strip().rstrip("/"))
-RV7	    return "root HEAD" if field[1] is None else "submodule %r" % (field[1],)	    return "root HEAD" if field[1] is None else "submodule %s" % (field[1],)
-RV8	 for (k, va), (_k, vb) in zip(fa, fb) if va != vb or vb is None)	 for (k, va), (_k, vb) in zip(fa, fb) if va != vb)
+RV7	    return "root HEAD" if field[1] is None else f"submodule {field[1]!r}"	    return "root HEAD" if field[1] is None else f"submodule {field[1]}"
+RV8	        if va != vb or vb is None	        if va != vb
 Q1	    for m in sorted(set(mm for mm in (go_module(root, g) for g in gofiles) if mm is not None)):	    for m in sorted(set(mm for mm in (go_module(root, g) for g in gofiles) if mm is not None and not mm.startswith("?"))):
 Q2	        h.update(tag + b"%d:" % len(data))	        h.update(tag)
 Q3	        if f.startswith("#"):	        if False:
@@ -276,14 +276,14 @@ F47d	        if r is None:\n            stale += 1	        if r is None:\n      
 F47e	        elif r[1] != "Issues":	        elif r[1] == "Fixed":
 RX1	    sys.stderr.write(esc_out(msg) + "\\n")	    sys.stderr.write(msg + "\\n")
 RX2	    except GovLineError as e:\n        return str(e)	    except GovLineError as e:\n        return None
-RX3	        return set(), "operator roster %s" % e	        return set(), None
+RX3	        return set(), f"operator roster {e}"	        return set(), None
 RX4	        uid = path + ("" if not args else " " + " ".join(args))	        uid = path
 RX5	    for l in summ:\n        out(l)	    out("\\n".join(summ))
 RX6	        bad = LINE_BREAKERS.search(f) or ("\\t" if "\\t" in f else None)	        bad = re.search("[\\x00-\\x1f\\x7f]", f) or ("\\t" if "\\t" in f else None)
 RX7	    return (rec_key(o) == u["key"] and o["sha"] == sha	    return ((rec_key(o) == u["key"] or o["unit"] == u["id"]) and o["sha"] == sha
 RX8	        s = s.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")	        pass
-GU	                except OSError:\n                    return None\n                hrec(h, b"p"	                except OSError:\n                    continue\n                hrec(h, b"p"
-GN	                hrec(h, b"p", os.fsencode(os.path.relpath(p, root)))	                hrec(h, b"p", os.path.relpath(p, root).encode())
+GU	                except OSError:\n                    return None\n                hrec(	                except OSError:\n                    continue\n                hrec(
+GN	                    h, b"p", os.fsencode(os.path.relpath(p, root))	                    h, b"p", os.path.relpath(p, root).encode()
 GC	                hrec(h, b"c", dig)	                hrec(h, b"c", b"")
 K1a	    begins = [n for n, l in lines if l == GUIDE_BEGIN]	    begins = [n for n, l in lines if GUIDE_BEGIN in l]
 K1b	    if near:	    if False:
