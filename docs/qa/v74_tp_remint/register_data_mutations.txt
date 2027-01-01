@@ -1,0 +1,26 @@
+checker sha256=51ed71405cff037039517093f85eb38cc26fdc0755f0f5e79f70a0acc2bc25ec
+anchor  sha256=95cadbe6f0bb038e2a31e56e4df6cc931307c9268dc0e2c83af28c86f6c5c16a
+CONTROL unmutated copy: exit=3
+P1 fabricated row, ID 'TP-10a'                             CAUGHT   exit=1 | block register-table differs from its rendering, first at register line 47
+P2 fabricated row, ID '**TP-10**'                          CAUGHT   exit=1 | block register-table differs from its rendering, first at register line 47
+P3 fabricated row, ID 'TP‑10' (non-ASCII hyphen)           CAUGHT   exit=1 | line 47 holds U+2011, outside LF, printable ASCII and U+00A7
+P4 prose path in bold, fabricated file                     CAUGHT   exit=1 | line 118: word 'docs/qa/third_party_register_2026_12_07/zz_fabricated_run.txt' is outside the prose word gramm
+P5 prose path with './', fabricated file                   CAUGHT   exit=1 | line 118: word './docs/qa/third_party_register_2026_12_07/zz_fabricated_run.txt' is outside the prose word gra
+P6 prose path under an untracked top dir                   CAUGHT   exit=1 | line 118: word 'zzevidence/third_party/zz_fabricated_run.txt' is outside the prose word grammar (a path, URL, 
+P7 prose cites the TSV (an input) at a fabricated range    CAUGHT   exit=1 | line 118: word 'docs/dependencies/upstream_forks.tsv:900-999' is outside the prose word grammar (a path, URL, 
+P7b prose cites the register (an input) at a fabricated range CAUGHT   exit=1 | line 118: word 'docs/third_party/upstream_fork_register.md:9000-9100' is outside the prose word grammar (a pat
+P8 reference-style link to a missing file                  CAUGHT   exit=1 | line 118: holds an image, a reference link or a link that is not [text](target)
+P9 inline link with a title to a missing file              CAUGHT   exit=1 | line 118: holds an image, a reference link or a link that is not [text](target)
+P10 Upstream host 'evil-github.com'                        CAUGHT   exit=1 | block register-table differs from its rendering, first at register line 38
+P11 glob with a range in Evidence                          CAUGHT   exit=1 | block register-table differs from its rendering, first at register line 39
+P12 Fork pins 1 + TSV row with a fabricated fork URL       CAUGHT   exit=1 | TSV row 1 has 18 cells, header has 19
+P13 SUMS name 'zz/../name' for a cited file                CAUGHT   exit=1 | docs/qa/third_party_register_2026_12_07/SHA256SUMS verified by sha256sum --check --strict (exit 1): zz/../lume
+P14 second SUMS line with the tampered hash                CAUGHT   exit=1 | docs/qa/third_party_register_2026_12_07/SHA256SUMS verified by sha256sum --check --strict (exit 1): lumen_stdi
+A1 fabricated row with no leading '|'                      CAUGHT   exit=1 | block register-table differs from its rendering, first at register line 47
+A2 fabricated row after the table (blank line first)       CAUGHT   exit=1 | line 67: is a table line outside the metadata header and the generated blocks
+A3 HTML table row                                          CAUGHT   exit=1 | line 118: holds '<' outside a marker line
+A4 zero-width space inside a cited path                    CAUGHT   exit=1 | line 118 holds U+200B, outside LF, printable ASCII and U+00A7
+A5 look-alike slash in a prose path                        CAUGHT   exit=1 | line 118 holds U+2215, outside LF, printable ASCII and U+00A7
+A6 undeclared owner/repo name in prose                     CAUGHT   exit=1 | line 118: word 'zz-fab/zz-fabricated' is outside the prose word grammar (a path, URL, file name or other non-w
+CONTROL after restore: exit=3
+RESULT: every data mutant CAUGHT
