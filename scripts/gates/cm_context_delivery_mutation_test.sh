@@ -14,6 +14,7 @@ REAL="$(cd "$G/../.." && pwd)"
 GATE="$G/cm_context_delivery.sh"
 T="$(mktemp -d)"; : "${T:?}"; trap 'rm -rf -- "${T:?}"' EXIT
 export HOME="$T/home"; mkdir -p "$HOME"
+export HELIX_TEST_MODE=1  # opens the (gate, override) seams of scripts/lib/gate_env_override.sh CM_GATE_TM_SEAMS; the ENGINE/RUNS overrides are ignored without it
 export CM_CONTEXT_DELIVERY_RUNS=1
 pass=0; fail=0
 want() { # name want-rc gate root [env...]
@@ -64,7 +65,7 @@ want "hook that never blocks (blind instrument) -> not PASS" 2 "$GATE" "$T/good"
 printf 'import sys\nsys.stderr.write("no")\nsys.stdout.write("x")\nsys.exit(2 if "--check-data" not in sys.argv else 0)\n' > "$T/all.py"
 want "hook that blocks everything -> FAIL" 1 "$GATE" "$T/good" CM_CONTEXT_DELIVERY_ENGINE="$T/all.py"
 mutant() { # name old new
-  local n="${1:?}"; mkdir -p "$T/m/$n"; cp "$GATE" "$T/m/$n/cm_context_delivery.sh"
+  local n="${1:?}"; mkdir -p "$T/m/$n" "$T/m/lib"; cp "$G/../lib/gate_env_override.sh" "$T/m/lib/"; cp "$GATE" "$T/m/$n/cm_context_delivery.sh"
   python3 -I - "$T/m/$n/cm_context_delivery.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
 import sys
 p,o,n=sys.argv[1:4]; s=open(p).read()
@@ -86,7 +87,7 @@ PY
 mutant suite-failure-ignored '*" 0 failed") ;; *) bad=1;' '*" 0 failed") ;; *) bad=0;'
 mutant unfinished-suite-not-blind 'case "$last" in *" passed, "*" failed") ;; *) blind' 'case "$last" in *" passed, "*" failed") ;; *) true'
 mutant determinism-not-compared 'if [ -n "$prev" ] && ! cmp -s' 'if false && ! cmp -s'
-mutant runs-forced-to-one 'RUNS="${CM_CONTEXT_DELIVERY_RUNS:-3}"' 'RUNS=1'
+mutant runs-forced-to-one 'cm_gate_env_set RUNS CM_CONTEXT_DELIVERY_RUNS 3 value' 'RUNS=1'
 mutant positive-needle-dropped '[ "$pos" = 2 ] ||' 'true ||'
 mutant negative-needle-dropped 'if [ "$neg" != 0 ] || [ -s "$T/n.out" ]; then' 'if false; then'
 printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-26T12:00:00Z |
+| Last modified | 2027-01-01T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -33,7 +33,7 @@ bash scripts/gates/cm_context_delivery.sh [PROJECT_ROOT]
 Reports, then `VERDICT<TAB>PASS|FAIL|BLIND`; exit 0 / 1 / 2. BLIND means the hook, tables or suite could not run: the hook was NOT checked.
 
 ## Edge cases
-`CM_CONTEXT_DELIVERY_ENGINE` overrides the hook for the needles and `--check-data`. Fake HOME and state directory; nothing real is read or written. About 18 s with 3 runs.
+`CM_CONTEXT_DELIVERY_ENGINE` overrides the hook for the needles and `--check-data`. Both are read through `cm_gate_env_set` (`scripts/lib/gate_env_override.sh`) since 2027-01-01: honoured only under `HELIX_TEST_MODE=1` (the mutation test sets it; the `(gate, variable)` pairs are rows of `CM_GATE_TM_SEAMS`), and the engine path only when it lies under the temp root; an ambient value in a normal run is ignored with a note. Fake HOME and state directory; nothing real is read or written. About 18 s with 3 runs.
 
 ## Internal behaviour
 Registered in `config/constitution_rules_sweep.tsv` with its mutation test; the manifest lists the mutation test as heavy.
