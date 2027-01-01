@@ -44,7 +44,7 @@ Operator answers (AskUserQuestion, 2026-12-18):
 
 - 2026-12-18 late: all full LIVE testing against a project that incorporates the Constitution uses the existing LLM Catalog project on this host. An external macOS test host may also be used; credentials by variable name only (§11.4.10/§11.4.303).
 
-- 2026-12-18 late: after release, do a full install and update of the Constitution submodule on LLM Catalog, with exhaustive live, deterministic validation and verification (no bluff). Part of Phase 7. (Second consumer: plan kept privately.)
+- 2026-12-18 late: after release, do a full install and update of the Constitution submodule on LLM Catalog, with exhaustive live, deterministic validation and verification (no bluff). Part of Phase 7.
 
 - 2026-12-18 late: live-testing consumers: this parent project plus further consumer projects (paths on the conductor host). Plan all live-test work in advance; every project fully wired and live-tested for the production release.
 
@@ -64,5 +64,3 @@ Operator answers (AskUserQuestion, 2026-12-18):
 - CON-641: redefine as HLBA-2 control (rootless podman build on separate account, key-signed provenance, independent second-account rebuild + digest compare); release wording "local build, provenance signed, independently rebuilt: match yes/no", never "SLSA L2". Needs a Constitution amendment via PR.
 - Manifest rows: wait for the id allocator to land, then real ids; operator runs the acceptance command (or explicitly authorises).
 - Consumers: PR mode; operator authorised creating any missing repos to push to. Third-party forks only via the operator's GitHub account under vasic-digital.
-
-## 2026-12-18 ~21:05 answers (AskUserQuestion)

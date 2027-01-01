@@ -36,7 +36,7 @@ State as of 2026-12-31 ~22:50 CET. Items marked UNCONFIRMED are not verified.
 ## New requirements recorded as plan files (BACKGROUND/CRITICAL)
 - LLM Catalog: rescan existence re-check + move detection on every scan; QA media. Dir .../llm-catalog-plan/.
 - Helix Terminator: plan kept privately (phase 2).
-- Other phase-1 plans unchanged: .../milosvasic-ru-inventory/, .../constitution-polish/.
+- Other phase-1 plans unchanged: .../site-inventory/, .../constitution-polish/.
 - Research files done; batch-2 operator question list: .../operator-decisions-batch2/QUESTIONS.md (awaiting answers).
 
 ## Storage (check free space before every heavy write)

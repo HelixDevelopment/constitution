@@ -7,7 +7,7 @@ Original frontmatter:
 
 ```yaml
 name: project_operator_decisions_2026_11_17_late
-description: "Operator answers 2026-11-17 afternoon: F6 allowlist, CON-402 trailers, scratch 0700, child ids, glyphs, provisional jobs, baseline N/A, owner checklist, m3w tag-only, key scan names, account name mask"
+description: "Operator answers 2026-11-17 afternoon: F6 allowlist, CON-402 trailers, scratch 0700, child ids, glyphs, provisional jobs, baseline N/A, owner checklist, m3w tag-only, account name mask"
 metadata:
   node_type: memory
   type: project

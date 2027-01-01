@@ -18,7 +18,7 @@ Priority: P1 = blocks the next phase of that product; P2 = shapes design; P3 = c
   Blocks: any public release. Not V74.
 - **LC-2 (P1) Providers in the commercial build.** A) TMDB only (default, simplest legally). B) TMDB + Simkl. C) + Fanart.tv/Trakt (terms unread; owner contact needed). OMDb dropped unless written permission.
 - **LC-3 (P2) Cache policy.** A) Accept the 6-month TMDB cache cap and purge-on-termination (default). B) Store nothing from TMDB.
-- **LC-4 (P1) Release class.** A) Personal/private first (default). B) Commercial/public. (LC-Q2)
+- **LC-4 (P1) Release class.** A) Personal/private first (default). B) Commercial/public.
 - **LC-5 (P1) UI.** A) Web (default). B) Flutter. C) Web then Flutter. D) API/CLI only.
 - **LC-6 (P2) Firebase scope.** A) Telemetry only (Remote Config + opt-in Crashlytics) (default). B) Plus Auth (US-only processing). C) None.
 - **LC-7 (P2) SLSA for LC.** A) `boba` as L2 builder (default, matches the L2 minimum). B) Declare L1 with a tracked upgrade item (needs a constitution waiver). See X1.

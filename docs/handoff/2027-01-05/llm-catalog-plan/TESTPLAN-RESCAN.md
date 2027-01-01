@@ -40,7 +40,7 @@ Test-bank verdicts cite `canonical_sha256` across the 3 iterations; "all equal" 
 | T-UNIT-01 state machine closed set (-2) | Given any transition input / When applied / Then result ∈ {present,missing,moved,inconclusive}; any other value rejected with error | allow a 5th value `unknown` |
 | T-UNIT-02 transitions table (-2,-4) | Given prior states × outcomes / When transition fn runs / Then expected table incl. missing→present gives history event | skip history event on reappearance |
 | T-UNIT-03 unreachable≠missing (-5) | Given check outcome {timeout, auth fail, partial listing, sentinel unreadable} / Then state inconclusive or prior kept with `check_failed`, never missing | map timeout→missing |
-| T-UNIT-04 grace count (-5, Q5) | Given N=configured misses / When N-1 misses / Then not missing; Nth → missing | off-by-one on N |
+| T-UNIT-04 grace count (-5, REQ-RESCAN §5.5) | Given N=configured misses / When N-1 misses / Then not missing; Nth → missing | off-by-one on N |
 | T-UNIT-05 id sentinels (RESEARCH3 §1) | Given FileId 0 or 0xFFFFFFFFFFFFFFFF / Then stored as null, never an identity | store 0 as id |
 | T-UNIT-06 candidate matcher order | Given candidate set / Then order id→size+sampled→full sha256; move only after full-hash match | move on sampled hash alone |
 | T-UNIT-07 ambiguity (-12) | Given 2 equal full-hash matches / Then missing + `move_candidates` of 2, no link rewrite | pick first candidate |
@@ -89,7 +89,7 @@ Without TJ-SHARE: T-INT-07..14 = SKIP `topology_unsupported`; only natural drift
 
 | Case | Given / When / Then | Mutation |
 |---|---|---|
-| T-AUTO-01 scheduled cycle (-13) | Given declared schedule (Q8) / When timer fires with no human step / Then scan runs, report written with sha256, run record with timestamps | schedule not wired |
+| T-AUTO-01 scheduled cycle (-13) | Given declared schedule (§5.8) / When timer fires with no human step / Then scan runs, report written with sha256, run record with timestamps | schedule not wired |
 | T-AUTO-02 alert on newly missing `[TJ]` | Given item newly missing / Then alert emitted on declared channel exactly once (idempotent across next scan) | alert every scan |
 | T-AUTO-03 failed scan recorded | Kill scan / Then run record `FAILED`, no partial link state, next run recovers | silent success |
 | T-AUTO-04 no overlap | Timer fires while previous scan running / Then refused and logged | overlap allowed |
