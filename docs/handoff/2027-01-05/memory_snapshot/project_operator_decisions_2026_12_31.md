@@ -26,4 +26,3 @@ Answers via the question tool, 2026-12-31, about 19:40-20:10 CET.
 **Helix Terminator:** plan kept privately (phase 2).
 
 **Constitution polish:** tombstone anchors 62/64/205 as never allocated; stay SLSA L2; pdftotext optional with documented SKIP; OWASP Agentic Top 10 appendix (process-doc); study bwrap/landlock sandbox layer (feasibility only, after tag); V74 changelog quotes a measured gate-debt number.
-
