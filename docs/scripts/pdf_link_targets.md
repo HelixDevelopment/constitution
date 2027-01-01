@@ -60,6 +60,8 @@ the gate that uses it. Measured on the 15 PDFs committed in this repository: all
   (`FILE:`, ` file:` and `fi<TAB>le:` are all `file:`).
 - Limits, stated not hidden: no cross-reference walk (an object no xref entry reaches is still read), no predictor
   decoding, and a PDF that hides a link in a construct not named above is outside what this reader claims to see.
+- Hostile forms (R3-2): an object the file body never reaches, a predictor-encoded stream and an Object Stream in an incremental update outside the tail can hide a link from this reader. It guards the PDFs pandoc + WeasyPrint write; it is not a PDF validator.
+- Action words are searched in the file body with stream bodies removed, in plain (unfiltered) stream bodies, and in decoded Flate bodies; compressed bytes are never searched, because they contain `/JS ` by chance (R3-1).
 - The reader never writes.
 
 ## Tests

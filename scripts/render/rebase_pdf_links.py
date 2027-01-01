@@ -109,7 +109,7 @@ def derive_base(root):
 
 def resolve(href, rel_dir, base):
     """Return the new href, or None to drop it."""
-    h = href.strip()
+    h = re.sub(r"[\t\r\n]", "", href).strip()  # a viewer ignores tab/CR/LF anywhere in a URL (R3-5)
     if h.startswith("#") or h == "":
         return href
     if _SCHEME.match(h):

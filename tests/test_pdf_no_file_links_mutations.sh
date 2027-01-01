@@ -6,7 +6,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           scripts/testing/export_docs_formats.sh in a SCRATCH copy and re-runs tests/test_pdf_no_file_links.sh
 #           from that copy; the test MUST FAIL for each (a surviving mutant = a leg that guards nothing).
 #           A control run of the unmutated copy must PASS first, so a broken scratch tree cannot fake a kill.
-# Usage:    bash tests/test_pdf_no_file_links_mutations.sh      (about 45 runs of the test; heavy tier)
+# Usage:    bash tests/test_pdf_no_file_links_mutations.sh      (about 53 runs of the test; heavy tier)
 # Exit:     0 every mutant killed, control green | 1 a mutant survived, a mutation did not apply, or control failed.
 # Side effects: one temp dir (removed on exit); the repository is never modified.  Needs pandoc + weasyprint on PATH
 #           (absent => SKIP, exit 0, printed loudly: nothing was verified).
@@ -113,5 +113,16 @@ mutate M44 $RD '        d = zlib.decompressobj()
             out = d.decompress(m.group(1))
         except zlib.error as e:
             return None' "an undecodable Flate stream is skipped (the round-2 defect)"
+# --- round 4 (PR 196): R3-1 stream-stripped scan, plain bodies scanned, R3-3 legs, R3-5 whitespace in href
+mutate M45 $RD 'if not data.startswith(b"%PDF-"):' 'if False:' "the %PDF- header check removed (R3-3)"
+mutate M46 $RD '        if len(h) % 2:
+            h += b"0"' '        if False:
+            h += b"0"' "odd-length hex URI no longer padded (R3-3)"
+mutate M47 $RD 'if not d.eof or d.unused_data.strip(b"\r\n \t\x00"):' 'if not d.eof:' "trailing bytes after a Flate stream accepted (R3-3)"
+mutate M48 $RD '_check_blob(_STREAM.sub(b">> stream endstream", data))' '_check_blob(data)' "compressed stream bytes scanned for action words: false BLIND (R3-1)"
+mutate M49 $RD '        return m.group(1), False' '        return None, False' "an unfiltered stream body is not scanned for actions (R3-1)"
+mutate M50 $RB 'h = re.sub(r"[\t\r\n]", "", href).strip()' 'h = href.strip()' "tab/CR/LF inside an href not ignored: dead https link (R3-5)"
+mutate M51 $RD '(None if _BINARY.search(hdr) and not _OBJSTM.search(hdr) else out)' 'out' "decoded image/font payload scanned for action words: false BLIND (stress finding)"
+mutate M52 $RD '_BINARY.search(hdr) and not _OBJSTM.search(hdr)' '_BINARY.search(hdr)' "an /ObjStm that also claims /Subtype /Image is skipped (hides actions)"
 echo "killed=$killed survived=$survived broken=$broken"
 [ "$survived" -eq 0 ] && [ "$broken" -eq 0 ]

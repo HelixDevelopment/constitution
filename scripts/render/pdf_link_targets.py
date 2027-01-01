@@ -19,6 +19,12 @@ Blind:   a PDF is refused (exit 2, never "no targets") unless ALL of these hold:
              exists after decoding a name escape is refused.
          Action words inside a string literal (a URL that contains "/Launch") are not actions and are not refused.
          A truncated, header-only or encrypted file therefore never reads as "no file: link".
+         Binary payloads (a Flate image, font file or ICC profile: /Subtype /Image, /Length1-3, /Alternate) must still
+         decode but their bytes are not searched for action words; a /Type /ObjStm is always searched.
+         HONEST LIMIT (R3-2): "cannot fully decode" covers the forms listed above only.  A hostile PDF can still
+         hide a link from this reader (an object the file body never reaches, a predictor-encoded stream, an
+         Object Stream in an incremental update outside the tail, a name built from a form this scan does not
+         model).  The reader is a guard against the renderers we run (pandoc + WeasyPrint), not a PDF validator.
 
 Standard library only (zlib + re): a PDF written by WeasyPrint keeps its annotation dictionaries inside
 compressed object streams, so a plain byte search of the file finds NOTHING (measured 2026-12-31 on
@@ -42,6 +48,10 @@ _DANGER = re.compile(rb"/(?:Launch|GoToR|JavaScript|JS|XFA|Base)(?![A-Za-z0-9_])
 _URI_REF = re.compile(rb"/URI\s+\d+\s+\d+\s+R\b")
 _FILTER = re.compile(rb"/Filter\s*(\[[^\]]*\]|/[^\x00\t\n\f\r /<>\[\]()%{}]+)")
 _IMG_FILTERS = {"DCTDecode", "JPXDecode", "CCITTFaxDecode", "JBIG2Decode"}
+# Streams whose decoded payload is binary (an image, a font file, an ICC profile): they must still decode, but their
+# bytes are not PDF syntax and hold `/JS ` by chance.  A stream that says /Type /ObjStm is always scanned.
+_BINARY = re.compile(rb"/Subtype\s*/(?:Image|Type1C|CIDFontType0C|OpenType)\b|/Length[123]\b|/Alternate\b")
+_OBJSTM = re.compile(rb"/Type\s*/ObjStm\b")
 _SCHEME_SKIP = " \t\r\n\f\x00"
 
 
@@ -87,14 +97,16 @@ def _check_blob(blob):
 
 
 def _decode(data, m):
-    """The decoded bytes of one stream match, or None for a stream that is plain; Blind on anything else."""
+    """(bytes, decoded) of one stream match: the decoded bytes of a single Flate stream, or the body itself
+    with decoded=False for a stream without /Filter (its body is plain text and is scanned for actions);
+    (None, False) for an image-filter stream (binary, never scanned); Blind on anything else."""
     start = data.rfind(b"obj", 0, m.start())
-    hdr = _norm(data[start if start >= 0 else 0:m.start() + 2])
+    hdr = _norm(data[max(start, 0):m.start() + 2])
     fm = _FILTER.search(hdr)
     if fm is None:
         if b"/Filter" in hdr:
             raise Blind("unreadable: stream /Filter is not a direct name or array")
-        return None
+        return m.group(1), False
     names = [x.decode("latin-1") for x in re.findall(rb"/([^\x00\t\n\f\r /<>\[\]()%{}]+)", fm.group(1))]
     if names == ["FlateDecode"]:
         d = zlib.decompressobj()
@@ -104,9 +116,9 @@ def _decode(data, m):
             raise Blind(f"unreadable: a FlateDecode stream does not decode ({e})")
         if not d.eof or d.unused_data.strip(b"\r\n \t\x00"):
             raise Blind("unreadable: a FlateDecode stream is truncated or has trailing bytes")
-        return out
+        return (None if _BINARY.search(hdr) and not _OBJSTM.search(hdr) else out), True
     if names and set(names) <= _IMG_FILTERS and re.search(rb"/Subtype\s*/Image\b", hdr):
-        return None
+        return None, False
     raise Blind("unreadable: unsupported stream filter (" + "+".join(names) + "); only one FlateDecode is read")
 
 
@@ -119,19 +131,22 @@ def targets(path):
         raise Blind("unreadable: no startxref / %%EOF in the tail (truncated or header-only)")
     if re.search(rb"/Encrypt\b", data):
         raise Blind("unreadable: encrypted PDF (/Encrypt), streams cannot be decoded")
-    _check_blob(data)
+    # The scan of the file body must not see stream bodies: a compressed body is binary and holds `/JS ` by chance
+    # (9 of 60 real renders of a noisy PNG).  Plain bodies and decoded Flate bodies are scanned below, per stream.
+    _check_blob(_STREAM.sub(b">> stream endstream", data))
     found = list(_targets(data))
     pages = len(_PAGE.findall(data))
     streams = list(_STREAM.finditer(data))
     if len(_KEYWORD.findall(data)) != len(streams):
         raise Blind("unreadable: a `stream` keyword is not followed by LF/CRLF or has no `endstream`")
     for m in streams:
-        blob = _decode(data, m)
+        blob, decoded = _decode(data, m)
         if blob is None:
             continue
         _check_blob(blob)
-        found.extend(_targets(blob))
-        pages += len(_PAGE.findall(blob))
+        if decoded:  # a plain body is already inside `data`: its targets and pages were counted there
+            found.extend(_targets(blob))
+            pages += len(_PAGE.findall(blob))
     if pages == 0:
         raise Blind("unreadable: no page object found (raw or in a decoded stream)")
     return found

@@ -44,6 +44,11 @@ chk "unquoted href is rewritten" "href=\"$B/docs/guides/uq.md\""
 chk "href split over lines with spaces around = is rewritten" "href=\"$B/docs/guides/sp.md\""
 chk "data-href is resolved too" "href=\"$B/docs/guides/ok.md\""
 case "$out" in *'../../../esc.md'*|*'/../'*|*file:*|*'/abs.md'*|*'data-href'*) bad "escaping / file: / entity-encoded file: / absolute / data-href survived: $out";; *) pass "escaping (../../../), file:, entity-encoded file:, <area>, data-href and absolute hrefs lose their href";; esac
+# R3-5: a tab / CR / LF inside the href is ignored by a viewer, so a file: href hidden that way loses its href (no dead https link)
+printf '<a href="fi\nle:///nl.md">n</a> <a href="f\tile:///tab.md">t</a> <a href="file:\r///cr.md">c</a> <a href="keep\n.md">k</a>\n' >"$tmp/ws.html"
+out="$(python3 -I "$R/rebase_pdf_links.py" --dir . --base "$B" "$tmp/ws.html")"
+case "$out" in *'file:'*|*'nl.md'*|*'tab.md'*|*'cr.md'*) bad "a file: href hidden by a tab/CR/LF survived or became a https link: $out";; *) pass "file: hrefs split by a newline, tab or CR lose their href (R3-5)";; esac
+case "$out" in *"href=\"$B/keep.md\""*) pass "a relative href with an inner newline resolves as a viewer reads it";; *) bad "keep.md not resolved: $out";; esac
 # R2-2/R2-5: attribute values are unescaped ONCE (by html.parser) and escaped ONCE on output; uppercase FILE: is dropped
 cat >"$tmp/ent.html" <<'H'
 <a href="https://h.example/?a=1&amp;copy=2&amp;section=3&amp;reg=4" title="use &amp;lt;b&amp;gt;">e</a>
@@ -121,7 +126,7 @@ fi
 
 # --- 2c. reader fails closed on what it cannot decode or cannot read (R2-3, R2-5) ----------
 python3 -I - "$tmp/fx" <<'PY'
-import os, sys, zlib
+import os, random, sys, zlib
 d = sys.argv[1]; os.makedirs(d)
 HEAD = (b"%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n"
         b"3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 10 10]>>\nendobj\n")
@@ -158,12 +163,26 @@ for name, key in (("launch", b"/Launch"), ("gotor", b"/GoToR"), ("javascript", b
                   ("launch_obf", b"/Laun#63h"), ("js_obf", b"/J#53"), ("uri_obf", b"/U#52I")):
     w("bad_" + name, b"5 0 obj\n<</S/Action/K " + key + b" (x)>>\nendobj\n")
     w("bad_z_" + name, obj(b"/Filter/FlateDecode", zlib.compress(b"<</S/Action/K " + key + b" (x)>>")))
+# R3-1: a valid Flate stream whose COMPRESSED bytes happen to contain `/JS ` (seed found by search; the decoded text has no "/")
+_r = random.Random(20365)
+_zb = zlib.compress(b"<</S/URI/URI (https://x.example/ok)>>\n" + bytes(_r.choice(b"abcdefghijklmnopqrstuvwxyz0123456789 ") for _ in range(3000)), 9)
+assert b"/JS" in _zb and b"/JS" not in zlib.decompress(_zb), "chance-JS fixture no longer holds"
+w("ok_flate_chance_js", obj(b"/Filter/FlateDecode", _zb))
+w("ok_hex_odd", b"5 0 obj\n<</S/URI/URI <66696c653a2f2f2f7a2e6d64 6>>>\nendobj\n")
+w("bad_plain_js", obj(b"", b"<</S/Action/K /JS (x)>>"))
+w("bad_plain_launch", obj(b"", b"<</S/Action/K /Laun#63h (x)>>"))
+w("bad_flate_trailing", obj(b"/Filter/FlateDecode", z + b"junkjunk"))
+w("bad_noheader", obj(b"/Filter/FlateDecode", z), head=HEAD[len(b"%PDF-1.4\n"):])
+# R3-1 (stress finding): a Flate IMAGE or FONT payload is binary; its decoded bytes hold `/JS ` by chance and are not scanned
+w("ok_flate_image_js", obj(b"/Subtype/Image/Filter/FlateDecode/Width 1/Height 1", zlib.compress(b"\x00\x01 /JS \x02 /Launch \x03 /Base ")))
+w("ok_flate_font_js", obj(b"/Length1 10/Filter/FlateDecode", zlib.compress(b"\x00\x01 /JS \x02 /XFA ")))
+w("bad_objstm_as_image", obj(b"/Type/ObjStm/Subtype/Image/Filter/FlateDecode", zlib.compress(b"<</S/Action/K /JS (x)>>")))
 w("bad_uri_indirect", b"5 0 obj\n<</S/URI/URI 7 0 R>>\nendobj\n7 0 obj\n(file:///indirect.md)\nendobj\n")
 w("bad_z_uri_indirect", obj(b"/Filter/FlateDecode", zlib.compress(b"<</S/URI/URI 7 0 R>>")))
 PY
 fx="$tmp/fx"
 rr() { python3 -I "$R/pdf_link_targets.py" "${@}" >"$tmp/rr.out" 2>"$tmp/rr.err"; echo $?; }
-for n in ok_flate ok_flate_arr ok_plain ok_basefont ok_uri_words ok_image; do
+for n in ok_flate ok_flate_arr ok_plain ok_basefont ok_uri_words ok_image ok_flate_chance_js ok_hex_odd ok_flate_image_js ok_flate_font_js; do
     rc="$(rr "$fx/$n.pdf")"; [ "$rc" -eq 0 ] && pass "reader golden-FALSE: $n reads (rc 0)" || bad "reader refused the valid fixture $n (rc=$rc): $(cat "$tmp/rr.err")"
 done
 rc="$(rr --scheme file "$fx/ok_flate.pdf")"; grep -q $'\tfile:///hidden.md$' "$tmp/rr.out" && pass "reader control: the file: link inside a single-Flate stream is listed" || bad "flate control needle missing (rc=$rc)"
@@ -171,11 +190,12 @@ rc="$(rr --scheme file "$fx/ok_flate_arr.pdf")"; grep -q $'\tfile:///hidden.md$'
 rc="$(rr "$fx/ok_uri_words.pdf")"; grep -q 'x.example/Launch/JS/Base/stream/GoToR/JavaScript/XFA$' "$tmp/rr.out" && pass "a URL that merely contains Launch/JS/Base/stream words is read, not refused" || bad "URL with action words refused or lost"
 rc="$(rr --scheme file "$fx/scheme.pdf")"; n3="$(grep -c $'\tfile:' "$tmp/rr.out")"; n3b="$(grep -c $'\t[Ff][Ii][Ll][Ee]:' "$tmp/rr.out")"
 [ "$rc" -eq 0 ] && [ "$(wc -l <"$tmp/rr.out")" -eq 3 ] && pass "scheme match is case-insensitive and tolerant of a leading space and an inner tab (3 of 3 listed)" || bad "scheme matching: rc=$rc listed=$(wc -l <"$tmp/rr.out") (want 3): $(cat "$tmp/rr.out")"
+rc="$(rr --scheme file "$fx/ok_hex_odd.pdf")"; grep -qF $'\tfile:///z.md`' "$tmp/rr.out" && pass "odd-length hex URI string is padded with a 0 nibble (R3-3)" || bad "odd-length hex URI not padded: $(cat "$tmp/rr.out")"
 for n in bad_trunc bad_adler bad_garbage bad_asciihex bad_ascii85 bad_runlength bad_hex_flate bad_flate_flate bad_filter_indirect bad_filter_obfuscated \
          bad_stream_space bad_stream_cr bad_unterminated bad_image_no_subtype nopage_z \
          bad_launch bad_gotor bad_javascript bad_js bad_xfa bad_base bad_launch_obf bad_js_obf bad_uri_obf \
          bad_z_launch bad_z_gotor bad_z_javascript bad_z_js bad_z_xfa bad_z_base bad_z_launch_obf bad_z_js_obf bad_z_uri_obf \
-         bad_uri_indirect bad_z_uri_indirect; do
+         bad_uri_indirect bad_z_uri_indirect bad_plain_js bad_plain_launch bad_flate_trailing bad_noheader bad_objstm_as_image; do
     rc="$(rr --scheme file "$fx/$n.pdf")"
     [ "$rc" -eq 2 ] && [ ! -s "$tmp/rr.out" ] && pass "reader BLIND (2) on $n: $(head -c 90 "$tmp/rr.err" | sed "s#$fx/##")" || bad "reader did not go blind on $n (rc=$rc out=$(head -c 80 "$tmp/rr.out"))"
     bash "$G" "$fx/$n.pdf" >/dev/null 2>&1; grc=$?

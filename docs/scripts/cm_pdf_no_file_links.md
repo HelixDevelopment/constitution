@@ -43,7 +43,7 @@ CHANGELOG). The gate is not wired into any sweep yet; it is run by hand and by `
 
 - Absence never passes: 1 of 7 default PDFs present is BLIND and the missing names are printed.
 - FAIL dominates a clean PDF in the same run; BLIND never turns into PASS.
-- A PDF the reader cannot fully decode is BLIND, never a PASS: the reader refuses a stream it cannot read instead of skipping it.
+- A PDF the reader cannot fully decode is BLIND, never a PASS: the reader refuses a stream it cannot read instead of skipping it. The refused forms are the ones listed in `docs/scripts/pdf_link_targets.md`; it is a guard for the PDFs our own renderers write, not a validator: a hostile PDF can still hide a link (an object the file body never reaches, a predictor-encoded stream, an incremental-update Object Stream outside the tail).
 - The committed PDFs still carry `file:` targets until the next release render, so the default run FAILs today.
 
 ## Tests
