@@ -56,7 +56,7 @@ while True:
 os.close(fd)
 open(cnt,"w").write(str(tot))'
 # the property probe, run inside Z3; prints key=value lines the judge checks. $1 C  $2 S  $3 listener port  $4 connect wait in seconds (a fixed constant of the judge, never read from the environment)
-LDC_SB_PROBE_SH='C=$1; S=$2; port=$3; ct=$4
+LDC_SB_PROBE_SH='C=$1; S=$2; port=$3; ct=$4; anc=$5
 echo "nnp=$(sed -n "s/^NoNewPrivs:[[:space:]]*//p" /proc/self/status)"
 fl=(/proc/$$/fd/*); f=""; for x in "${fl[@]}"; do [ -e "$x" ] && f="$f ${x##*/}"; done; echo "fds=$f"
 echo "uidmap=$(tr -s " \t" " " < /proc/self/uid_map | tr "\n" ";")"
@@ -66,6 +66,13 @@ for w in "$C/.ldc_probe_w" "$S/.ldc_probe_w" "$C/.git/.ldc_probe_w"; do if ( : >
 echo "gcfg=$(sha256sum "$C/.git/config" 2>/dev/null | cut -d" " -f1)"
 echo "home=$(stat -f -c %T /home) [$(ls -A /home | tr "\n" " ")]"
 echo "tmp=$(stat -f -c "%b %S" /tmp) home=$(stat -f -c "%b %S" /home)"
+shopt -s dotglob nullglob
+for x in /home/*; do echo "hwe=/home|${x##*/}"; done
+while IFS= read -r a; do
+  [ -n "$a" ] || continue
+  if [ -d "$a" ] && [ ! -L "$a" ]; then echo "hwt=$a|$(stat -f -c %T "$a")"; else echo "hwt=$a|notdir"; fi
+  for x in "$a"/*; do echo "hwe=$a|${x##*/}"; done
+done <<< "$anc"
 echo "conn=$(python3 -I -S -c "import socket,sys
 s=socket.socket(); s.settimeout(float(sys.argv[2]))
 try:
@@ -79,7 +86,7 @@ SB_WHY="" SB_WHYS=""
 SB_C="" SB_L="" SB_G="" SB_MEM=0 SB_TASKS=0 SB_TMP_BYTES=0 SB_HOME_BYTES=0 SB_SCOPE_MODE="" SB_BWRAP="" SB_PY="" SB_UID=""
 SB_OBJDIRS=() SB_BIND_SOURCES=() SB_JFILE="" SB_SEQ=0 SB_BW=()
 SB_RC=0 SB_CAPPED=0 SB_LOGBYTES=0 SB_LOGSHA="" SB_RESLIMIT=0 SB_NEVER_STARTED=0
-SB_BWRAP_SHA="" SB_BWRAP_VERSION="" SB_INPUTS=""
+SB_BWRAP_SHA="" SB_BWRAP_VERSION="" SB_INPUTS="" SB_PROBE_S="" SB_HOME_ANC=""
 
 ldc_sb_fail() { SB_WHY=$*; return 1; }
 
@@ -262,6 +269,9 @@ SB_PROBE_ACCEPT_S=30
 ldc_sb_probe() {
   local s0=$1 w=$2 mode out port pf lpid rc
   SB_WHYS=""
+  SB_PROBE_S=$s0
+  ldc_sb_home_expect "$s0" > "$w/home_expect.txt" || { SB_WHY="cannot compute the expected /home layout: ${SB_WHY:-unknown}"; SB_WHYS=$SB_WHY; SB_SCOPE_MODE=""; return 1; }
+  SB_HOME_ANC=$(sed -n 's/^A|//p' "$w/home_expect.txt")
   for mode in scope prlimit; do
     SB_SCOPE_MODE=$mode
     if [ "$mode" = scope ] && ! PATH=$LDC_SB_PATH command -v systemd-run >/dev/null 2>&1; then continue; fi
@@ -291,7 +301,7 @@ except Exception:
     ldc_sb_bwrap_args "$s0"
     out="$w/probe.$mode.out"
     printf '%s\n' "$LDC_SB_PROBE_SH" > "$s0/probe.sh"
-    ldc_sb_launch "$w/probe.$mode.side" "$w/probe.$mode.status" 60 /usr/bin/bash "$s0/probe.sh" "$SB_C" "$s0" "$port" "$SB_PROBE_CONNECT_S" > "$out" 2>&1
+    ldc_sb_launch "$w/probe.$mode.side" "$w/probe.$mode.status" 60 /usr/bin/bash "$s0/probe.sh" "$SB_C" "$s0" "$port" "$SB_PROBE_CONNECT_S" "$SB_HOME_ANC" > "$out" 2>&1
     rc=$?
     kill "$lpid" 2>/dev/null; wait "$lpid" 2>/dev/null
     if ldc_sb_probe_check "$out" "$w/probe.$mode.side" "$w/probe_conn" "$rc"; then SB_WHY=""; return 0; fi
@@ -300,6 +310,55 @@ except Exception:
   SB_WHY=${SB_WHYS:-"no bounded-run mechanism available"}
   SB_SCOPE_MODE=""
   return 1
+}
+
+# ldc_sb_home_expect <S>: the layout /home must have inside the sandbox, printed as lines. bwrap creates the parent directories of every bind
+# destination under /home inside the tmpfs /home (measured, bwrap 0.11.1), so when C, an object dir or S lives under /home the strict
+# ancestors of those paths exist as EMPTY stubs that lead to the bound paths and hold nothing else.
+#   A|<dir>          a strict ancestor stub (never /home itself)
+#   E|<dir>|<name>   the one entry <dir> may hold: the next component toward a bound path, or sandbox in /home
+# A path that is not absolute, is not normalised, or has a name with a newline is refused (fail closed, SB_WHY set).
+ldc_sb_home_expect() {
+  local s=$1 p d rest comp q inb parts i stop
+  local -a bound=("$SB_C" "$SB_C/.git" "${SB_OBJDIRS[@]}" "$s")
+  local -A edges=() anc=()
+  edges["/home|sandbox"]=1
+  for p in "${bound[@]}"; do
+    case "$p" in /home/*) : ;; *) continue ;; esac
+    case "$p" in *$'\n'*|*//*|*/./*|*/../*|*/.|*/..) ldc_sb_fail "a bound path is not normalised: '$p'"; return 1 ;; esac
+    p=${p%/}
+    IFS=/ read -r -a parts <<< "${p#/}"
+    d=/home; stop=0
+    for ((i = 1; i < ${#parts[@]}; i++)); do
+      # d is a strict ancestor of p. Inside a bound path (or at one) the content is real and not a stub.
+      for q in "${bound[@]}"; do
+        if [ "$d" = "${q%/}" ] || case "$d" in "${q%/}"/*) true ;; *) false ;; esac; then stop=1; fi
+      done
+      [ "$stop" -eq 0 ] || break
+      comp=${parts[i]}
+      edges["$d|$comp"]=1
+      [ "$d" = /home ] || anc["$d"]=1
+      d=$d/$comp
+    done
+  done
+  for d in "${!anc[@]}"; do printf 'A|%s\n' "$d"; done | LC_ALL=C sort
+  for d in "${!edges[@]}"; do printf 'E|%s\n' "$d"; done | LC_ALL=C sort
+}
+
+# ldc_sb_home_check <probe output> <S>: /home is a tmpfs holding only sandbox and the ancestor stubs of the bound paths; every stub is a tmpfs
+# directory that holds nothing but the next component toward a bound path. Anything else is host content and the probe fails.
+ldc_sb_home_check() {
+  local out=$1 s=$2 v exp act t
+  v=$(ldc_sb_pv "$out" home)
+  case "$v" in "tmpfs ["*) : ;; *) ldc_sb_fail "/home inside the sandbox is '$v', not a tmpfs"; return 1 ;; esac
+  exp=$(ldc_sb_home_expect "$s") || return 1
+  # expected entries, as dir|name
+  act=$(sed -n 's/^hwe=//p' "$out" | LC_ALL=C sort)
+  [ "$act" = "$(printf '%s\n' "$exp" | sed -n 's/^E|//p' | LC_ALL=C sort)" ] || { ldc_sb_fail "/home inside the sandbox holds '$(printf '%s' "$act" | tr '\n' ' ')', not only sandbox and the empty ancestor stubs of the bound paths"; return 1; }
+  act=$(sed -n 's/^hwt=//p' "$out" | LC_ALL=C sort)
+  t=$(printf '%s\n' "$exp" | sed -n 's/^A|\(.*\)$/\1|tmpfs/p' | LC_ALL=C sort)
+  [ "$act" = "$t" ] || { ldc_sb_fail "the ancestor stubs of the bound paths inside the sandbox are '$(printf '%s' "$act" | tr '\n' ' ')', not tmpfs directories"; return 1; }
+  return 0
 }
 
 ldc_sb_pv() { sed -n "s/^$2=//p" "$1" | head -1; }
@@ -323,7 +382,7 @@ ldc_sb_probe_check() { # ldc_sb_probe_check <probe output> <side file> <conn fil
   [ "$(grep -c '^write=no' "$out")" -eq 3 ] || { ldc_sb_fail "a write to C, to the staging directory or to C/.git succeeded inside the sandbox"; return 1; }
   exp=$(PATH=$LDC_SB_PATH sha256sum "$SB_G/config" | cut -d' ' -f1)
   v=$(ldc_sb_pv "$out" gcfg); [ "$v" = "$exp" ] || { ldc_sb_fail "C/.git/config inside the sandbox is not the purpose-built one"; return 1; }
-  v=$(ldc_sb_pv "$out" home); [ "$v" = "tmpfs [sandbox ]" ] || { ldc_sb_fail "/home inside the sandbox is '$v', not an empty tmpfs holding only sandbox"; return 1; }
+  ldc_sb_home_check "$out" "$SB_PROBE_S" || return 1
   v=$(ldc_sb_pv "$out" tmp); v=${v%% home=*}
   # shellcheck disable=SC2086 # two numbers: blocks and block size
   set -- $v
