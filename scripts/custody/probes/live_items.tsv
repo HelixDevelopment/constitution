@@ -145,7 +145,8 @@ CON-170	scripts/codegraph/runner_patches/fkidx1.py	scripts/custody/guards/con170
 CON-038	scripts/constitution_ext/wiring_ledger.py	scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh	96574e36	/tmp/constitution-custody-live/CON-038
 CON-037	scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh	scripts/custody/guards/con037_replica_for_symlink_escape_live.sh	eee625ce	/tmp/constitution-custody-live/CON-037
 CON-300	scripts/release/derive_release_facts.sh	scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-300	scripts/release
-CON-436	scripts/security/history_secret_scan.sh	scripts/custody/guards/con436_fetched_ref_collision_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-436	scripts/lib
+CON-436	scripts/security/history_secret_scan.sh	scripts/custody/guards/con436_fetched_ref_collision_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-436	scripts/lib,scripts/security/lib,config/security
+CON-423	scripts/security/history_secret_scan.sh	scripts/custody/guards/con423_exact_match_deadlock_live.sh	5fed41df	/tmp/constitution-custody-live/CON-423	scripts/lib,scripts/security/lib,config/security
 CON-035	scripts/gates/lib/gate_env_census.py	scripts/custody/guards/con035_census_shell_child_live.sh	d4e3c783	/tmp/constitution-custody-live/CON-035
 CON-011	scripts/fastcycle/tests/check_safepath_census.py	scripts/custody/guards/con011_safepath_census_bash_identity_live.sh	d717fc6c	/tmp/constitution-custody-live/CON-011	scripts/fastcycle/cycle:scripts/fastcycle/cycle
 CON-054	scripts/multitrack/test_multitrack_sessions_argparse.sh	scripts/custody/guards/con054_head_red_builder_live.sh	2ca4d1b4	/tmp/constitution-custody-live/CON-054
@@ -197,3 +198,7 @@ CON-653	scripts/release/lib/evidence_census.py	scripts/custody/guards/con653_git
 CON-446	scripts/release/lib/landing_drift_checks.sh	scripts/custody/guards/con446_drift_checks_trusted_base_live.sh	49d410e9	/tmp/constitution-custody-live/CON-446	scripts/release/lib,scripts/lib
 CON-516	scripts/release/tag_and_release.sh	scripts/custody/guards/con516_pushurl_readback_live.sh	49d410e9	/tmp/constitution-custody-live/CON-516	scripts/release,config/forge
 CON-517	scripts/release/tag_and_release.sh	scripts/custody/guards/con517_dryrun_id_dedup_unconfirmed_live.sh	49d410e9	/tmp/constitution-custody-live/CON-517	scripts/release,config/forge
+CON-453	scripts/gitleaks/gitleaks_run_scan.sh	scripts/custody/guards/con453_scanner_git_read_time_hiding_live.sh	4989c322	/tmp/constitution-custody-live/CON-453	scripts/lib,scripts/security/lib,config/security,scripts/gitleaks
+CON-585	scripts/gitleaks/gitleaks_run_scan.sh	scripts/custody/guards/con585_scanner_noncommit_ref_live.sh	fb57b414	/tmp/constitution-custody-live/CON-585	scripts/lib,scripts/security/lib,config/security,scripts/gitleaks
+CON-586	scripts/gitleaks/gitleaks_run_scan.sh	scripts/custody/guards/con586_scanner_logopts_narrowing_live.sh	fb57b414	/tmp/constitution-custody-live/CON-586	scripts/lib,scripts/security/lib,config/security,scripts/gitleaks
+CON-589	scripts/gitleaks/gitleaks_run_scan.sh	scripts/custody/guards/con589_scanner_config_single_source_live.sh	fb57b414	/tmp/constitution-custody-live/CON-589	scripts/lib,scripts/security/lib,config/security,scripts/gitleaks

@@ -200,6 +200,24 @@ count_of() {  # count_of <var>: the count the deployed script reported for that 
 }
 err_of() { head -c 300 "${STATION}/out-${1}/stderr.txt" 2>/dev/null | tr '\n' ' '; }
 
+# scan_full <label> <fixture-dir>...: run the DEPLOYED script WITHOUT --exact-only
+# and WITHOUT a keys file, so the only channel that can report the token is the
+# reachable-history scan (gitleaks over `git log --all` of the mirror). The value
+# free findings TSV the script writes is left in FULL_OUT for the caller.
+scan_full() {
+    local label="$1"; shift
+    SCAN_RC=0
+    FULL_OUT="${STATION}/out-${label}/report.tsv"
+    mkdir -p "${STATION}/scratch-${label}" "${STATION}/out-${label}"
+    timeout 300 env SCRATCH="${STATION}/scratch-${label}" OUT="$FULL_OUT" \
+        bash "$ARTIFACT" "$@" \
+        >"${STATION}/out-${label}/stdout.txt" 2>"${STATION}/out-${label}/stderr.txt" || SCAN_RC=$?
+}
+full_hits() {  # full_hits: number of findings rows naming leak.env in the last scan_full
+    [ -f "$FULL_OUT" ] || { printf 'no-report'; return; }
+    grep -c 'leak\.env' "$FULL_OUT" 2>/dev/null || true
+}
+
 # ── L0: accept-direction needle — the deployed script RUNS at all ────────────
 scan plain "${STATION}/plain"
 case "$SCAN_RC" in
@@ -226,34 +244,42 @@ fi
 # ── L2: the defect — a secret reachable only from the overwritten namespace ──
 # MEASURED INSTRUMENT LIMIT (2026-12-06, this host): the defect is a LOSS OF
 # REACHABILITY, and the only channel that observes reachability is the reachable-
-# history scan (step 3, gitleaks over `git log --all`). The exact-match pass is
-# NOT that channel: it enumerates `git cat-file --batch-all-objects`
-# (scripts/security/history_secret_scan.sh:311), i.e. EVERY object in the mirror
-# reachable or not, so it finds the overwritten ref's blob regardless and is
-# structurally blind here — measured: the pre-fix artifact reported the value
-# FOUND in this very fixture. Refusing is the only honest verdict when the
-# reachability channel is unavailable: a guard that passes both artifacts is
-# decoration (§1.1) and a recorded pair from it would be a bluff (§11.4.201(6)).
+# history scan (gitleaks over `git log --all`). The exact-match pass is NOT that
+# channel: it enumerates `git cat-file --batch-all-objects`, i.e. EVERY object in
+# the mirror reachable or not, so it finds the overwritten ref's blob regardless
+# and is structurally blind here (the pre-fix artifact reported the value FOUND in
+# this very fixture). The observation below therefore runs the FULL scan (no
+# --exact-only, no keys file) with a real pinned gitleaks and reads the channel
+# that can see reachability: the findings report of the reachable history.
 if [ -z "${GITLEAKS:-$(command -v gitleaks 2>/dev/null || true)}" ]; then
-    bad "L2: SKIPPED-INSTRUMENT-BLIND -- no gitleaks channel is available on this host, and the --exact-only pass enumerates ALL objects (history_secret_scan.sh:311) so it cannot observe a lost reachability" \
+    bad "L2: SKIPPED-INSTRUMENT-BLIND -- no gitleaks channel is available on this host, and the --exact-only pass enumerates ALL objects so it cannot observe a lost reachability" \
         "the guard refuses rather than report 'found' for both artifacts; install a pinned gitleaks v8 to observe this item (§11.4.3 SKIP-with-reason, §11.4.201(6))"
     printf 'CASES: pass=%s fail=%s\n' "$pass" "$fail"
     echo "VERDICT: FAIL INSTRUMENT-BLIND (not a polarity verdict)"
     exit 2
 fi
 
+# L1c: positive needle of the FULL channel -- the same token on a NORMAL branch is
+# reported by the reachable-history scan, so "absent" in L2 is not a blind scanner.
+scan_full plainfull "${STATION}/plain"
+plain_hits="$(full_hits)"
+if [ "$plain_hits" != "no-report" ] && [ "$plain_hits" -ge 1 ] 2>/dev/null; then
+    ok "L1c: positive needle -- the full scan reports the token on a NORMAL branch (${plain_hits} finding row(s) naming leak.env)"
+else
+    bad "L1c: the full scan did not report the token on a normal branch (rc ${SCAN_RC}, hits ${plain_hits}: $(err_of plainfull))" \
+        "so L2 could not distinguish a hidden secret from a blind scanner"
+fi
+
 # verdict_of_collision <label> : prints `<verdict>\t<rc>\t<stderr>` on ONE line.
-# The function runs inside a command substitution, so it reports its evidence on
-# stdout instead of assigning globals a subshell would discard.
 verdict_of_collision() {
-    local label="$1" c v
-    scan "$label" "${STATION}/r1" "${STATION}/r2"
-    c="$(count_of MYKEY)"
+    local label="$1" h v
+    scan_full "$label" "${STATION}/r1" "${STATION}/r2"
+    h="$(full_hits)"
     if [ "$SCAN_RC" = 7 ]; then
         v=refused
-    elif [ "$c" = "no-keys-file" ]; then
-        v=no-keys-file
-    elif [ "$c" = "absent" ] || [ "$c" = "0" ]; then
+    elif [ "$h" = "no-report" ]; then
+        v=no-report
+    elif [ "$h" = "0" ]; then
         v=hidden
     else
         v=found
@@ -266,8 +292,8 @@ coll1_rc="$(printf '%s' "$coll1_out" | cut -f2)"
 coll1_msg="$(printf '%s' "$coll1_out" | cut -f3-)"
 case "$v1" in
     refused) ok "L2: the deployed scan REFUSED the occupied namespace (rc ${coll1_rc}: ${coll1_msg})" ;;
-    found)   ok "L2: the deployed scan found the value reachable only from refs/fetched/r1/ (not hidden by the forced fetch)" ;;
-    hidden)  bad "L2: the deployed scan reported MYKEY absent (rc ${coll1_rc}) while the token sat in a commit reachable ONLY from refs/fetched/r1/, which the forced fetch of remote #2 overwrote" \
+    found)   ok "L2: the deployed scan reported the value reachable only from refs/fetched/r1/ (not hidden by the forced fetch)" ;;
+    hidden)  bad "L2: the deployed full scan reported NO finding for the token (rc ${coll1_rc}) while it sat in a commit reachable ONLY from refs/fetched/r1/, which the forced fetch of remote #2 overwrote" \
                  "a hidden secret reported as a clean verdict is the CON-436 defect: ${coll1_msg}" ;;
     *)       bad "L2: the deployed scan produced no usable verdict (rc ${coll1_rc}: ${coll1_msg})" \
                  "an unreadable instrument is not a pass (§11.4.201(6))" ;;
