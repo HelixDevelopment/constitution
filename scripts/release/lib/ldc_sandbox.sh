@@ -101,7 +101,7 @@ ldc_sb_tools() { # resolve every tool to an absolute path once: fixed PATH, noth
   p=$(PATH=$LDC_SB_PATH command -v python3) || p=""
   [ -n "$p" ] && [ -x "$p" ] || { ldc_sb_fail "python3 is not installed in $LDC_SB_PATH (the fd wrapper and the log drain need it)"; return 1; }
   SB_PY=$p
-  for t in timeout sha256sum sed awk stat ps; do
+  for t in timeout sha256sum sed awk stat ps find tr grep cut getent; do
     PATH=$LDC_SB_PATH command -v "$t" >/dev/null 2>&1 || { ldc_sb_fail "$t is not installed in $LDC_SB_PATH"; return 1; }
   done
   SB_BWRAP_SHA=$(PATH=$LDC_SB_PATH sha256sum "$SB_BWRAP" | cut -d' ' -f1)
@@ -173,11 +173,37 @@ ldc_sb_home_dirs() {
   done
 }
 
-# ldc_sb_objdir_check <dir>: the directory is shaped like a git object directory and exposes no real home. Refused: a name other than objects, a
-# symlink, any entry that is not a 2-hex dir, pack, info (holding only alternates, packs, commit-graph, commit-graphs), incoming-*, tmp_*, an
-# object dir equal to or an ancestor of a home directory of this uid, of C, or of the current staging dir (SB_CUR_S). CON-PENDING-V74-LDC-SANDBOX-HOME-BLIND review F1.
+# The names git itself writes in an object directory (PR 206 round 2, R2-1 / R2-4). Derivation, none of it guessed: strace -f (openat, mkdir, rename, unlink) of git
+# 2.53.0 running commit, add with core.fsyncMethod=batch, gc, maintenance run (gc, commit-graph, loose-objects, incremental-repack), commit-graph write
+# (split and not), repack -adb / --cruft / --geometric --write-midx, multi-pack-index write (--bitmap, --incremental), update-server-info, push to a bare
+# repository (the quarantine directory), index-pack --rev-index, and the name templates compiled into the git binary (strings): tmp_obj_XXXXXX,
+# pack/tmp_{pack,idx,rev,bitmap,mtimes}_XXXXXX, .tmp-%d-pack, info/commit-graphs/tmp_graph_XXXXXX, pack/multi-pack-index.d/tmp_midx_XXXXXX,
+# tmp_objdir-%s-XXXXXX, bulk_fsync_XXXXXX, bitmap-ref-tips, info/packs_XXXXXX, loose-object-idx. Any file git creates through its lockfile API is its
+# name plus ".lock" (maintenance.lock was observed held for the whole of a gc run: openat O_CREAT|O_EXCL, unlink at the end). XXXXXX is mkstemp's 6 characters
+# [A-Za-z0-9]. Everything not in this set is refused, in particular every dotfile except the pack/.tmp-<pid>-pack-<hash>.<ext> temporaries, every symlink
+# and every non-regular file. A quarantine directory (tmp_objdir-<name>-XXXXXX, or the older incoming-XXXXXX) is itself an object directory and is held to
+# the same set. Two families are taken from the compiled-in templates only and were not produced by the battery above: loose-object-idx(.lock) and
+# pack/multi-pack-index.d/ with its tmp_midx_ (the multi-pack-index chain file itself was produced).
+LDC_SB_OD_TX='[A-Za-z0-9]{6}'
+LDC_SB_OD_HASH='([0-9a-f]{40}|[0-9a-f]{64})'
+LDC_SB_OD_DIRS='pack|info|info/commit-graphs|pack/multi-pack-index\.d|[0-9a-f]{2}'
+LDC_SB_OD_FILES="[0-9a-f]{2}/([0-9a-f]{38}|[0-9a-f]{62}|tmp_obj_$LDC_SB_OD_TX)"
+LDC_SB_OD_FILES+="|tmp_obj_$LDC_SB_OD_TX|bulk_fsync_$LDC_SB_OD_TX|bitmap-ref-tips_$LDC_SB_OD_TX"
+LDC_SB_OD_FILES+="|info/(alternates|packs|commit-graph)(\\.lock)?|info/packs_$LDC_SB_OD_TX"
+LDC_SB_OD_FILES+="|info/commit-graphs/(commit-graph-chain(\\.lock)?|graph-$LDC_SB_OD_HASH\\.graph|tmp_graph_$LDC_SB_OD_TX)"
+LDC_SB_OD_FILES+="|pack/(pack-$LDC_SB_OD_HASH\\.(pack|idx|rev|bitmap|keep|promisor|mtimes)|tmp_(pack|idx|rev|bitmap|mtimes)_$LDC_SB_OD_TX"
+LDC_SB_OD_FILES+="|\\.tmp-[0-9]+-pack-$LDC_SB_OD_HASH\\.(pack|idx|rev|bitmap|mtimes)|multi-pack-index(\\.lock)?|multi-pack-index-$LDC_SB_OD_HASH\\.(bitmap|rev))"
+LDC_SB_OD_FILES+="|pack/multi-pack-index\\.d/(multi-pack-index-chain(\\.lock)?|multi-pack-index-$LDC_SB_OD_HASH\\.(midx|bitmap|rev)|tmp_midx_$LDC_SB_OD_TX)"
+LDC_SB_OD_QUAR="(tmp_objdir-[a-z-]+-$LDC_SB_OD_TX|incoming-$LDC_SB_OD_TX)"
+# top-level only: a lock the maintenance command holds, the compat-hash loose-object index
+LDC_SB_OD_RE="^(d($LDC_SB_OD_DIRS|$LDC_SB_OD_QUAR(/($LDC_SB_OD_DIRS))?)|f($LDC_SB_OD_FILES|$LDC_SB_OD_QUAR/($LDC_SB_OD_FILES)|maintenance\\.lock|loose-object-idx(\\.lock)?))\$"
+
+# ldc_sb_objdir_check <dir>: the directory is shaped like a git object directory, holds only names git itself writes (LDC_SB_OD_RE, at every depth), and exposes
+# no real home. Refused: a name other than objects, a symlink, any entry (at any depth) outside that set, a listing that fails (an unreadable directory, a
+# missing find: fail closed, R2-3), an object dir equal to or an ancestor of a home directory of this uid, of C, or of the current staging dir (SB_CUR_S).
+# CON-PENDING-V74-LDC-SANDBOX-HOME-BLIND review F1, PR 206 round 2.
 ldc_sb_objdir_check() {
-  local d=$1 t n ty h
+  local d=$1 h out rcs bad
   case "$d" in /*) : ;; *) ldc_sb_fail "object dir '$d' is not absolute"; return 1 ;; esac
   case "$d" in *$'\n'*|*//*|*/./*|*/../*|*/.|*/..) ldc_sb_fail "object dir '$d' is not normalised"; return 1 ;; esac
   [ "${d##*/}" = objects ] || { ldc_sb_fail "object dir '$d' is not named objects (an alternate must be a git object directory)"; return 1; }
@@ -187,20 +213,18 @@ ldc_sb_objdir_check() {
   done < <(ldc_sb_home_dirs)
   ldc_sb_covers "$d" "$SB_C" && { ldc_sb_fail "object dir '$d' is, or contains, the candidate clone: refused"; return 1; }
   if [ -n "$SB_CUR_S" ]; then ldc_sb_covers "$d" "$SB_CUR_S" && { ldc_sb_fail "object dir '$d' is, or contains, the staging dir: refused"; return 1; }; fi
-  while IFS= read -r -d '' t; do
-    ty=${t:0:1}; n=${t:1}
-    case "$ty:$n" in
-      d:[0-9a-f][0-9a-f]|d:pack|d:info) : ;;
-      d:incoming-*|f:incoming-*|d:tmp_*|f:tmp_*) : ;;
-      *) ldc_sb_fail "object dir '$d' holds '$n' ($ty), which a git object directory does not: refused"; return 1 ;;
-    esac
-  done < <(PATH=$LDC_SB_PATH find "$d" -mindepth 1 -maxdepth 1 -printf '%y%f\0' 2>/dev/null)
-  if [ -d "$d/info" ]; then
-    [ ! -L "$d/info" ] || { ldc_sb_fail "object dir '$d' has a symlinked info: refused"; return 1; }
-    while IFS= read -r -d '' t; do
-      ty=${t:0:1}; n=${t:1}
-      case "$ty:$n" in f:alternates|f:packs|f:commit-graph|d:commit-graphs) : ;; *) ldc_sb_fail "object dir '$d' info holds '$n' ($ty): refused"; return 1 ;; esac
-    done < <(PATH=$LDC_SB_PATH find "$d/info" -mindepth 1 -maxdepth 1 -printf '%y%f\0' 2>/dev/null)
+  # one listing of the whole tree: find | tr (a newline in a name becomes \001, so it can match nothing) | grep -zv (drops every record in the allowed set, so only
+  # offenders are left) | tr. The exit status of every stage is read: a failing find (unreadable directory, no find) or a failing grep refuses.
+  out=$(PATH=$LDC_SB_PATH find "$d" -mindepth 1 -printf '%y%P\0' 2>/dev/null | PATH=$LDC_SB_PATH tr '\n' '\001' | PATH=$LDC_SB_PATH grep -zvE -- "$LDC_SB_OD_RE" | PATH=$LDC_SB_PATH tr '\0' '\n'
+        printf '\n#RC=%s' "${PIPESTATUS[*]}")
+  rcs=${out##*$'\n#RC='}; bad=${out%$'\n#RC='*}
+  case "$rcs" in
+    "0 0 0 0"|"0 0 1 0") : ;;
+    *) ldc_sb_fail "object dir '$d' could not be listed completely (stage status '$rcs'): refused"; return 1 ;;
+  esac
+  if [ -n "$bad" ]; then
+    bad=$(printf '%s' "$bad" | head -n 3 | tr '\001\n' '?,')
+    ldc_sb_fail "object dir '$d' holds entries that git does not write there (first: ${bad:0:200}): refused"; return 1
   fi
   return 0
 }
@@ -208,7 +232,9 @@ ldc_sb_objdir_check() {
 # ldc_sb_objdirs_recheck: re-run the shape check and the resolved-path equality on every recorded object dir. Called by ldc_sb_build_gitdir and again by
 # ldc_sb_launch just before every launch (review F1: a directory swapped for a symlink or for other content between init and launch is caught here).
 # Remaining race, stated honestly: a swap that happens after this re-check and before bwrap's own bind is NOT detected; closing it needs bwrap to bind a
-# descriptor, which it cannot. The caller owns the candidate clone (the judge builds it privately), so an attacker would need write access to it.
+# descriptor, which it cannot. Measured (round 2): 38.6 to 44.2 ms from the end of this function to the first instruction of the sandboxed child (an upper bound
+# of the window, 8 runs, host load about 46; see docs/scripts/ldc_sandbox.md). The caller owns the candidate clone (the judge builds it privately), so an attacker
+# would need write access to it, or to an alternate it points at.
 ldc_sb_objdirs_recheck() {
   local i o r
   for ((i = 0; i < ${#SB_OBJDIRS[@]}; i++)); do
