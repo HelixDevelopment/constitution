@@ -254,6 +254,13 @@ declare -A ITEM_SUBJECT=(
     [CON-269]="docs/scripts/README.md"
     [CON-144]="scripts/gates/cm_release_gate_anchor_wired.sh"
     [CON-631]="scripts/gates/cm_issues_sync_pipeline_proof.sh"
+    [CON-373]="scripts/hooks/guard-destructive-paths.py"
+    [CON-590]="scripts/workable-items/secret_canon.py"
+    [CON-591]="scripts/workable-items/secret_canon.py"
+    [CON-652]="scripts/full_suite/run_full_suite.py"
+    [CON-673]="scripts/gates/cm_closure.sh"
+    [CON-674]="scripts/hooks/guard-destructive-paths.py"
+    [CON-675]="scripts/hooks/guard-destructive-paths.py"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -308,6 +315,13 @@ declare -A ITEM_GUARD=(
     [CON-269]="scripts/custody/guards/con269_doc_reachability_index_live.sh"
     [CON-144]="scripts/custody/guards/con144_env_census_blk_read_order_live.sh"
     [CON-631]="scripts/custody/guards/con631_env_census_ambient_read_live.sh"
+    [CON-373]="scripts/custody/guards/con373_destructive_guard_sh_s_stdin_live.sh"
+    [CON-590]="scripts/custody/guards/con590_secret_canon_unlisted_tail_live.sh"
+    [CON-591]="scripts/custody/guards/con591_secret_canon_identified_by_leet_heredoc_live.sh"
+    [CON-652]="scripts/custody/guards/con652_full_suite_tree_ident_submodule_argv_live.sh"
+    [CON-673]="scripts/custody/guards/con673_gate_env_reads_routed_live.sh"
+    [CON-674]="scripts/custody/guards/con674_destructive_guard_home_guarded_expansion_live.sh"
+    [CON-675]="scripts/custody/guards/con675_destructive_guard_stdin_device_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -362,6 +376,13 @@ declare -A ITEM_ORIGIN=(
     [CON-269]="prefix_ref:94770bb6"
     [CON-144]="prefix_ref:77553d02"
     [CON-631]="prefix_ref:e324a532"
+    [CON-373]="prefix_ref:9c78ecab"
+    [CON-590]="prefix_ref:a576b2c6"
+    [CON-591]="prefix_ref:a576b2c6"
+    [CON-652]="prefix_ref:1ea5e59c"
+    [CON-673]="prefix_ref:0c27ed16"
+    [CON-674]="prefix_ref:1aabae51"
+    [CON-675]="prefix_ref:73599eba"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -420,6 +441,7 @@ declare -A ITEM_RUNTIME_ONLY=(
     [CON-043]=1
     [CON-144]=1
     [CON-631]=1
+    [CON-373]=1 [CON-590]=1 [CON-591]=1 [CON-652]=1 [CON-673]=1 [CON-674]=1 [CON-675]=1
 )
 DEFAULT_DECLARED=(CON-220 CON-236 CON-256 CON-260)
 
