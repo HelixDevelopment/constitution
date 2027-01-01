@@ -553,11 +553,34 @@ bump_one() {
     fi
     say "BUMP $base: revision ${rev_val} -> ${new_rev}; last modified '${mod_val}' -> '${new_val}'"
     n_bump=$((n_bump+1))
+    BUMPED_TARGETS+=("$target")
 }
 
+BUMPED_TARGETS=()
 for arg in "$@"; do
     bump_one "$arg"
 done
+
+# README doc-link row refresh (§11.4.57 / §11.4.212). The README table quotes each tracked document's
+# own revision; it used to be regenerated only by sync_issues_docs.sh, so a direct bump of e.g.
+# docs/CONTINUATION.md left the row stale and cm_readme_doc_link_freshness FAILed. Regenerate it here,
+# but only when a document of THIS repository was written (never a document elsewhere, never dry-run).
+README_GEN="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/update_readme_doc_links.sh"
+if [ "${#BUMPED_TARGETS[@]}" -gt 0 ] && [ -f "$README_GEN" ]; then
+    gen_root="$(cd -- "$(dirname -- "$README_GEN")/../.." && pwd -P)"
+    refresh=0
+    for t in "${BUMPED_TARGETS[@]}"; do
+        case "$t" in "$gen_root"/docs/*) refresh=1 ;; esac
+    done
+    if [ "$refresh" -eq 1 ]; then
+        bash "$README_GEN" --quiet >/dev/null 2>&1; gen_rc=$?
+        case "$gen_rc" in
+            0) say "README doc-link rows refreshed" ;;
+            3) say "README doc-link rows refreshed; some document lacks a §11.4.44 header (run update_readme_doc_links.sh)" ;;
+            *) shout "WARN: README doc-link refresh failed (rc=${gen_rc}); run scripts/testing/update_readme_doc_links.sh"; n_error=$((n_error+1)) ;;
+        esac
+    fi
+fi
 
 say "summary: bumped=${n_bump} noop=${n_noop} refused=${n_refuse} error=${n_error}"
 [ $((n_refuse + n_error)) -gt 0 ] && exit 1

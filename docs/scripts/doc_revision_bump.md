@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 10 |
+| Revision | 11 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-08T18:33:36Z |
+| Last modified | 2027-01-01T18:16:14Z |
 | Status | active |
 
 ## Table of contents
@@ -118,6 +118,8 @@ Exit codes — the numeric contract is the interface; the wording of the message
 | a file whose last line has no newline | stays without a final newline | the rewrite must not silently normalise anything outside the two values |
 
 ## Internal behaviour
+
+**README row refresh.** After a real (non dry-run) bump of a document under this repository's `docs/`, the script runs `update_readme_doc_links.sh` so the README doc-link row (§11.4.57) quotes the new revision; a document outside the repository, or `--dry-run`, never touches the README. This closes the drift where a direct bump of `docs/CONTINUATION.md` left the row stale and `cm_readme_doc_link_freshness` FAILed.
 
 1. **Locate.** One `awk` pass over the first 40 lines finds the Revision line and the
    last-modified line and records which shape each uses. A table row counts only when it has

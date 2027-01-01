@@ -408,6 +408,29 @@ bash "$MUT" --force "$D/mut-c.md" >/dev/null 2>&1
 check "restored script bumps again (proves the kill was the mutation, not the fixture)" \
       "$(read_bold_rev "$D/mut-c.md")" "8"
 
+# --- README doc-link row refresh (CON-PENDING-V74-README-CONTINUATION-ROW-STALE) ------------------
+# Root cause of the stale README row: the doc-link generator ran only from sync_issues_docs.sh, so a
+# direct bump of docs/CONTINUATION.md left the README row at the old revision. The bump now refreshes
+# the row in the SAME repository when it bumped a document that lives there.
+RR="$W/rr"; mkdir -p "$RR/scripts/testing" "$RR/docs"
+cp "$SRC" "$RR/scripts/testing/doc_revision_bump.sh"
+cp "$(dirname -- "$SRC")/pi_frontmatter.py" "$RR/scripts/testing/pi_frontmatter.py"
+cp "$(dirname -- "$SRC")/update_readme_doc_links.sh" "$RR/scripts/testing/update_readme_doc_links.sh"
+printf '# Doc\n\n| Field | Value |\n| --- | --- |\n| Revision | 5 |\n| Last modified | 2026-12-03T19:00:00Z |\n\nBody.\n' >"$RR/docs/CONTINUATION.md"
+printf '# Readme\n\n## Tracked-Items + Status Documents\n\n<!-- doc-link-section:begin -->\nold\n<!-- doc-link-section:end -->\n' >"$RR/README.md"
+bash "$RR/scripts/testing/update_readme_doc_links.sh" --quiet >/dev/null 2>&1
+check "README row starts at the document revision" "$(grep -c '| CONTINUATION | 2026-12-03T19:00:00Z | 5 |' "$RR/README.md")" "1"
+bash "$RR/scripts/testing/doc_revision_bump.sh" --force "$RR/docs/CONTINUATION.md" >/dev/null 2>&1
+check "bumping the document refreshes its README row to revision 6" "$(grep -c '| CONTINUATION | .* | 6 |' "$RR/README.md")" "1"
+cp "$RR/README.md" "$RR/README.before"
+bash "$RR/scripts/testing/doc_revision_bump.sh" --dry-run --force "$RR/docs/CONTINUATION.md" >/dev/null 2>&1
+check "dry-run leaves the README untouched" "$(cmp -s "$RR/README.md" "$RR/README.before" && echo same || echo changed)" "same"
+# A document OUTSIDE the script's own repository never touches that repository's README.
+cp "$RR/README.md" "$RR/README.before"
+bold_doc 3 2026-12-03T19:00:00Z "$W/outside.md"
+bash "$RR/scripts/testing/doc_revision_bump.sh" --force "$W/outside.md" >/dev/null 2>&1
+check "a document outside the repository does not rewrite the README" "$(cmp -s "$RR/README.md" "$RR/README.before" && echo same || echo changed)" "same"
+
 # ---------------------------------------------------------------------------------------------
 printf '\ntotal: PASS=%d FAIL=%d\n' "$pass" "$fail"
 if [ "$fail" -eq 0 ]; then printf 'RESULT: PASS\n'; exit 0; else printf 'RESULT: FAIL\n'; exit 1; fi
