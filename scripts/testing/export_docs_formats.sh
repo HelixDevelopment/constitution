@@ -140,6 +140,8 @@ SWITCH_LIB="${SCRIPT_DIR}/../formats_export_lib.sh"
 # (exit 6): an export that mangles source placeholders is not shipped.
 SANITIZER="${SCRIPT_DIR}/escape_unknown_html_tags.py"
 [ -r "$SANITIZER" ] || die 6 "html sanitizer missing: $SANITIZER (refusing to export: pandoc would emit source placeholders as bogus HTML elements)"
+REBASER="${SCRIPT_DIR}/../render/rebase_pdf_links.py"
+[ -r "$REBASER" ] || die 6 "pdf link rebaser missing: $REBASER (refusing to export PDFs that would carry file:// link targets)"
 
 # --- the ONE switch: resolved, announced, never re-parsed here -----------------
 switch_answer="$(formats_export_resolve "$ROOT")"
@@ -236,7 +238,14 @@ export_one() { # <md> -- export html+pdf atomically and verify both
         err "html verification FAILED for $md (empty or not a complete document)"
         rm -rf "$tmpd"; return 1
     fi
-    if ! weasyprint "${tmpd}/out.html" "${tmpd}/out.pdf" 2>"${tmpd}/weasy.err"; then
+    # PDF-only copy: relative links become repository URLs (or lose their href), so the PDF never carries a
+    # file://<render dir> target (CON-PENDING-PDF-FILE-LINKS). The .html sibling keeps its relative links.
+    mdrel="$(realpath --relative-to="$ROOT" "$(dirname "$md")" 2>/dev/null)" || mdrel=".."
+    if ! python3 -I "${REBASER}" --dir "$mdrel" --root "$ROOT" "${tmpd}/out.html" >"${tmpd}/pdf_in.html" 2>"${tmpd}/rebase.err"; then
+        err "link rebasing failed for $md: $(tr '\n' ' ' <"${tmpd}/rebase.err" | cut -c1-300)"
+        rm -rf "$tmpd"; return 1
+    fi
+    if ! weasyprint "${tmpd}/pdf_in.html" "${tmpd}/out.pdf" 2>"${tmpd}/weasy.err"; then
         err "weasyprint failed for $md: $(tr '\n' ' ' <"${tmpd}/weasy.err" | cut -c1-300)"
         rm -rf "$tmpd"; return 1
     fi

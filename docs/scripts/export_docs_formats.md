@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T14:04:05Z |
+| Last modified | 2027-01-01T01:50:00Z |
 | Status | active |
 
 ## Table of contents
@@ -97,6 +97,12 @@ missing.
   Status_Summary.md`, never a static list, because integrations land per phase.
 * **Concurrency.** Outputs are written to a temp file and renamed, so a reader
   never observes a half-written sibling.
+
+**PDF link targets are repository URLs, never `file://` (CON-PENDING-PDF-FILE-LINKS).** The exporter renders the
+PDF from a copy of the sanitized HTML whose relative links were rewritten by `scripts/render/rebase_pdf_links.py`
+(base from `PDF_LINK_BASE`, else the `github`/`origin` remote; unresolvable links lose their `href`); the `.html`
+sibling keeps its relative links. `scripts/gates/cm_pdf_no_file_links.sh` inspects PDFs, and
+`tests/test_pdf_no_file_links.sh` proves the fix (a plain render carries `file:` targets, the exporter's does not).
 
 ## Internal behaviour
 

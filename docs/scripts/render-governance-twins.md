@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T10:16:00Z |
+| Last modified | 2027-01-01T01:50:00Z |
 | Status | active |
 
 ## Table of contents
@@ -60,6 +60,16 @@ every previous render, which is a drift defect disguised as a successful run.
 **Determinism is pinned, not hoped for.** Timestamps come from `SOURCE_DATE_EPOCH`; without a pinned
 value the produced docx/pdf are not comparable run to run.
 
+**The PDF never carries a `file://` link target (CON-PENDING-PDF-FILE-LINKS).** WeasyPrint resolves a relative
+`href` against the directory of the HTML it renders, so `[x](docs/y.md)` used to become a
+`file://<render directory>/docs/y.md` annotation: it leaked the rendering machine's path and was dead for every
+reader (measured 2027-01-01: 1636 such targets across the seven governance PDFs, 0 raw-byte hits because the
+annotations sit in compressed object streams). The PDF step now renders a copy of the HTML rewritten by
+`scripts/render/rebase_pdf_links.py`: relative links become `<repo>/blob/main/<path>` URLs (repository taken from
+`PDF_LINK_BASE`, else the `github`/`origin` remote), and a link that cannot be resolved loses its `href`. The
+`.html` sibling keeps its relative links. Check any PDF with `bash scripts/gates/cm_pdf_no_file_links.sh FILE.pdf`
+(0 pass, 1 file: target found, 2 blind). Existing PDFs stay as they are until the next release PREPARE render.
+
 ## Internal behaviour
 
 The script resolves the repository root from its own location, sources `scripts/formats_export_lib.sh`
@@ -77,4 +87,4 @@ consequences) · `docs/design/` renders that depend on this pipeline.
 
 ## Last verified
 
-2026-10-30 (formats-export gate wired; pipeline verified 2026-08-07).
+2027-01-01 (PDF link rebasing wired and run on CHANGELOG; earlier: formats-export gate wired 2026-10-30, pipeline verified 2026-08-07).

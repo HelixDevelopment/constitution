@@ -45,7 +45,12 @@ for d in $DOCS; do
     -o "$d.html"
   "$PANDOC" "$src" -f gfm -t docx -M lang=en -o "$d.docx"
   if command -v weasyprint >/dev/null 2>&1; then
-    weasyprint "$d.html" "$d.pdf" 2>/dev/null || echo "[twins] weasyprint failed for $d (pdf skipped)" >&2
+    # PDF-only copy with repository-URL links (CON-PENDING-PDF-FILE-LINKS); $d.html keeps its relative links.
+    # Relative links were resolved against the repo root (the html's directory); -u keeps that resource base.
+    pdfsrc="$(mktemp "${TMPDIR:-/tmp}/twins-pdfsrc.XXXXXX")" || { echo "FATAL: mktemp failed" >&2; exit 1; }
+    if python3 -I "$ROOT/scripts/render/rebase_pdf_links.py" --dir . --root "$ROOT" "$d.html" >"$pdfsrc" \
+       && weasyprint -u "$ROOT/" "$pdfsrc" "$d.pdf" 2>/dev/null; then :; else echo "[twins] weasyprint failed for $d (pdf skipped)" >&2; fi
+    rm -f "${pdfsrc:?}"
   else
     echo "[twins] weasyprint absent — $d.pdf not regenerated" >&2
   fi
