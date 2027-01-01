@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T09:58:00Z |
+| Last modified | 2027-01-01T13:11:00Z |
 | Status | active |
 
 ## Table of contents
@@ -68,9 +68,9 @@ printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-hea
 Required fields, therefore: **`commit`** (hex, ancestor of HEAD), **`rc`** (literal `0`),
 **`at`** (UTC ISO-8601), **`suite`**, plus `log` when written by `--record-retest-evidence`.
 Validation on top: the commit must be an ancestor of HEAD (`git merge-base --is-ancestor`) and no
-non-generated path may have changed since it (`non_generated_changes`, `release_all.sh:346`), where
-generated means `GENERATED_PATH_RE` (`release_all.sh:342`):
-`docs/`, `CHANGELOG.md`, `README.(md|html|pdf)`, `VERSION`, `Stats.(md|html|pdf)`, `LICENSE`.
+non-generated path may have changed since it (`non_generated_changes`, `release_all.sh:443`), where
+generated means `GENERATED_PATH_RE` (`release_all.sh:437`):
+`docs/`, `CHANGELOG.(md|html|pdf|docx)`, `README.(md|html|pdf)`, `VERSION`, `Stats.(md|html|pdf)`, `LICENSE`.
 
 `--record-retest-evidence` additionally refuses a log that lacks a `RESULT:` line containing `PASS`,
 lacks the `identity: head=` commit, ran at a different HEAD, or was taken with a dirty tree.
