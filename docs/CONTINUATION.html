@@ -456,7 +456,7 @@ id="continuation--resume-point-for-a-fresh-session-type-just-continue">CONTINUAT
 <tbody>
 <tr>
 <td>Revision</td>
-<td>34</td>
+<td>35</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -464,7 +464,7 @@ id="continuation--resume-point-for-a-fresh-session-type-just-continue">CONTINUAT
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2027-01-01T22:21:48Z</td>
+<td>2027-01-01T22:31:22Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -615,19 +615,19 @@ by the bump tool and may be higher than 30; this note keeps its title
 whichever lands second merges keeping both notes and bumps once
 more.</p>
 <p><strong>State at writing:</strong> remote <code>main</code> was
-<code>7b7b4a0bb33c91c6a4894430261df13a7f9c3cb0</code> (merge of PR #212;
-#218 as <code>960548cf8</code>, #215 merged as <code>af2055693</code>,
-#216 as <code>b976324b2</code>, #206 as <code>4af72ca22</code>), read
-with <code>git ls-remote origin refs/heads/main</code> on 2027-01-01.
-Open PRs then: #213 (gate env allowlist), the mutation-harness batches
-#209 and #211 (to land sequentially; B2 and B3 are merged), #201,
-docs-only #179 and #180, the speed PRs #181 to #189 (after the tag) and
-this handoff PR (older handoff draft PRs are superseded by it and are to
-be closed unmerged). The bundle preservation is done: 142
-<code>preserve/*</code> branches on the remote, including 10
-<code>preserve/bundle-74ce2b36-*</code> refs; 3,678 heads of other
-repositories exist only in local bundles and 485 bundles are
-unrecoverable (see the handoff README). V74 is <strong>NOT
+<code>3d5aa18d6e7540eb0993674853a2703cd702df75</code> (merge of PR #213;
+#212 as <code>7b7b4a0bb</code>, #218 as <code>960548cf8</code>, #215
+merged as <code>af2055693</code>, #216 as <code>b976324b2</code>, #206
+as <code>4af72ca22</code>), read with
+<code>git ls-remote origin refs/heads/main</code> on 2027-01-01. Open
+PRs then: the mutation-harness batches #209 and #211 (to land
+sequentially; B2 and B3 are merged), #201, docs-only #179 and #180, the
+speed PRs #181 to #189 (after the tag) and this handoff PR (older
+handoff draft PRs are superseded by it and are to be closed unmerged).
+The bundle preservation is done: 142 <code>preserve/*</code> branches on
+the remote, including 10 <code>preserve/bundle-74ce2b36-*</code> refs;
+3,678 heads of other repositories exist only in local bundles and 485
+bundles are unrecoverable (see the handoff README). V74 is <strong>NOT
 tagged</strong> (only <code>helixconstitution-v74-pre-1</code> and
 <code>-pre-2</code> exist). The recent-work validation and the guarded
 retest must be re-run on the final head (non-docs merges void earlier

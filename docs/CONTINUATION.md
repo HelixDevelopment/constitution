@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 34 |
+| Revision | 35 |
 | Created | 2026-11-05 |
-| Last modified | 2027-01-01T22:21:48Z |
+| Last modified | 2027-01-01T22:31:22Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -59,7 +59,7 @@
 
 The conductor's subscription ends 2027-01-05. A clean clone plus the prompt `continue` resumes from [`handoff/2027-01-05/README.md`](handoff/2027-01-05/README.md), which holds the exact resume procedure, the operator-only list (variable NAMES only), the live PR table, the custody batch plan B1 to B7, the mutation-harness plan, the follow-up register, a copy of the overnight work log and decisions, the LLM Catalog plan and a snapshot of the conductor's memory notes. The header revision of this file is maintained by the bump tool and may be higher than 30; this note keeps its title "REV 30". The open PR #179 also claims revision 30 for its own note; whichever lands second merges keeping both notes and bumps once more.
 
-**State at writing:** remote `main` was `7b7b4a0bb33c91c6a4894430261df13a7f9c3cb0` (merge of PR #212; #218 as `960548cf8`, #215 merged as `af2055693`, #216 as `b976324b2`, #206 as `4af72ca22`), read with `git ls-remote origin refs/heads/main` on 2027-01-01. Open PRs then: #213 (gate env allowlist), the mutation-harness batches #209 and #211 (to land sequentially; B2 and B3 are merged), #201, docs-only #179 and #180, the speed PRs #181 to #189 (after the tag) and this handoff PR (older handoff draft PRs are superseded by it and are to be closed unmerged). The bundle preservation is done: 142 `preserve/*` branches on the remote, including 10 `preserve/bundle-74ce2b36-*` refs; 3,678 heads of other repositories exist only in local bundles and 485 bundles are unrecoverable (see the handoff README). V74 is **NOT tagged** (only `helixconstitution-v74-pre-1` and `-pre-2` exist). The recent-work validation and the guarded retest must be re-run on the final head (non-docs merges void earlier evidence). The release cut and the manual-QA confirm are operator-only. Re-read everything live before acting.
+**State at writing:** remote `main` was `3d5aa18d6e7540eb0993674853a2703cd702df75` (merge of PR #213; #212 as `7b7b4a0bb`, #218 as `960548cf8`, #215 merged as `af2055693`, #216 as `b976324b2`, #206 as `4af72ca22`), read with `git ls-remote origin refs/heads/main` on 2027-01-01. Open PRs then: the mutation-harness batches #209 and #211 (to land sequentially; B2 and B3 are merged), #201, docs-only #179 and #180, the speed PRs #181 to #189 (after the tag) and this handoff PR (older handoff draft PRs are superseded by it and are to be closed unmerged). The bundle preservation is done: 142 `preserve/*` branches on the remote, including 10 `preserve/bundle-74ce2b36-*` refs; 3,678 heads of other repositories exist only in local bundles and 485 bundles are unrecoverable (see the handoff README). V74 is **NOT tagged** (only `helixconstitution-v74-pre-1` and `-pre-2` exist). The recent-work validation and the guarded retest must be re-run on the final head (non-docs merges void earlier evidence). The release cut and the manual-QA confirm are operator-only. Re-read everything live before acting.
 
 Runnable start (read-only, fetch first):
 
