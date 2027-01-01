@@ -2,15 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 29 |
+| Revision | 30 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-30T18:56:00Z |
+| Last modified | 2027-01-01T15:36:29Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
 ## Table of contents
 
+- [REV 31 note — 2027-01-01 (handoff for the subscription end 2027-01-05; read first, wins over REV 28 and older)](#rev-31-note--2027-01-01-handoff-for-the-subscription-end-2027-01-05-read-first-wins-over-rev-28-and-older)
 - [REV 28 note — 2026-12-30 (final resume point, wins over the REV 27 text and older)](#rev-28-note--2026-12-30-final-resume-point-wins-over-the-rev-27-text-and-older)
 - [REV 27 note — 2026-12-30 (decisions and resume point, wins over older text)](#rev-27-note--2026-12-30-decisions-and-resume-point-wins-over-older-text)
 - [REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)](#rev-26-note--2026-12-27-current-truth-wins-over-the-rev-24-text-below-where-they-differ)
@@ -53,6 +54,12 @@
   - [Still owed to the operator at rev 9](#still-owed-to-the-operator-at-rev-9)
 - [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history--2026-12-04-2200-utc-con-583-fc_timer-selftest--two-root-causes-both-fixed)
 
+
+## REV 31 note — 2027-01-01 (handoff for the subscription end 2027-01-05; read first, wins over REV 28 and older)
+
+The conductor's subscription ends 2027-01-05. A clean clone plus the prompt `continue` resumes from [`handoff/2027-01-05/README.md`](handoff/2027-01-05/README.md), which holds the exact resume procedure, the operator-only list (variable NAMES only), the live PR table, the custody batch plan B1 to B7, the mutation-harness plan, the follow-up register, a scrubbed copy of the overnight work log and decisions, the two side-project plans (LLM Catalog, Helix Terminator) and a snapshot of the conductor's memory notes. The header of this file is revision 30 (written by the bump tool). The open PR #179 also claims revision 30 for its own note; whichever lands second merges keeping both notes and bumps once more.
+
+**State at writing:** remote `main` was `4613f6ccbd707850267da325e7279c0747020705` (merge of PR #199), read with `git ls-remote` on 2027-01-01. V74 is **NOT tagged** (only `helixconstitution-v74-pre-1` and `-pre-2` exist). The recent-work validation and the guarded retest must be re-run on the final head (non-docs merges void earlier evidence). The release cut and the manual-QA confirm are operator-only. Re-read everything live before acting.
 
 ## REV 28 note — 2026-12-30 (final resume point, wins over the REV 27 text and older)
 
