@@ -21,9 +21,30 @@ import posixpath
 import re
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 _A = re.compile(r'(<a\b[^>]*?)\bhref="([^"]*)"', re.I | re.S)
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+
+
+_SSH = re.compile(r"^(?:git@|ssh://git@)([^/:@]+)[:/]([^/@]+/[^/@]+?)(?:\.git)?/?$")
+
+
+def base_from_remote(url):
+    """Repository blob base for a remote URL, or None. A remote carrying userinfo (user:token@host) yields
+    NO base: the base is printed into every PDF, so credentials must never reach it."""
+    if re.match(r"^https?://", url, re.I):
+        try:
+            u = urlsplit(url)
+            host = u.hostname
+        except ValueError:
+            return None
+        if u.username is not None or u.password is not None or "@" in u.netloc or not host:
+            return None
+        m = re.match(r"^/([^/@]+/[^/@]+?)(?:\.git)?/?$", u.path)
+        return f"https://{host}/{m.group(1)}/blob/main" if m else None
+    m = _SSH.match(url)
+    return f"https://{m.group(1)}/{m.group(2)}/blob/main" if m else None
 
 
 def derive_base(root):
@@ -33,9 +54,9 @@ def derive_base(root):
                                  text=True, timeout=20, check=True).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             continue
-        m = re.match(r"^(?:git@|ssh://git@|https?://)([^/:]+)[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
-        if m:
-            return f"https://{m.group(1)}/{m.group(2)}/blob/main"
+        b = base_from_remote(url)
+        if b:
+            return b
     return None
 
 

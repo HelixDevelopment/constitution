@@ -32,6 +32,28 @@ case "$out" in *'../../z.md'*|*file:*|*'/abs.md'*) bad "escaping / file: / absol
 out="$(python3 -I "$R/rebase_pdf_links.py" --dir . --root "$tmp" "$tmp/in.html" 2>&1)"   # no git remote: no base
 case "$out" in *'href="docs/'*) bad "no base: relative href kept";; *) pass "no derivable base: relative hrefs dropped, never emitted raw";; esac
 
+# --- 1b. credential-bearing remotes never reach the link base ----------------
+FAKE=FAKE-PLACEHOLDER-NOT-A-TOKEN
+mkdir -p "$tmp/cr" && ( cd "$tmp/cr" && git init -q . && git remote add origin "https://$FAKE@github.com/Org/Repo.git" )
+cred_run() { python3 -I "$1" --dir . --root "$tmp/cr" "$tmp/in.html" 2>&1; }
+out="$(cred_run "$R/rebase_pdf_links.py")"
+case "$out" in *"$FAKE"*) bad "credential from the remote leaked into the output";; *) pass "userinfo remote: the placeholder credential is absent from the output";; esac
+case "$out" in *blob/main*) bad "userinfo remote still produced a base";; *) pass "userinfo remote yields no base (relative links dropped)";; esac
+( cd "$tmp/cr" && git remote set-url origin "https://github.com/Org/Repo.git" )
+case "$(cred_run "$R/rebase_pdf_links.py")" in *"$B/docs/x.md"*) pass "control: the same remote without userinfo still yields its base";; *) bad "control: plain https remote yields no base";; esac
+# paired mutant: the pre-fix regex (accepts userinfo in the host) must be caught by the credential check
+python3 -I - "$R/rebase_pdf_links.py" "$tmp/mut.py" <<'PY'
+import sys
+s = open(sys.argv[1]).read()
+i = s.index("def base_from_remote"); j = s.index("def derive_base")
+old = ["def base_from_remote(url):",
+       "    m = re.match(r'^(?:git@|ssh://git@|https?://)([^/:]+)[:/]([^/]+/[^/]+?)(?:\\.git)?/?$', url)",
+       "    return f'https://{m.group(1)}/{m.group(2)}/blob/main' if m else None", "", "", ""]
+open(sys.argv[2], "w").write(s[:i] + "\n".join(old) + s[j:])
+PY
+( cd "$tmp/cr" && git remote set-url origin "https://$FAKE@github.com/Org/Repo.git" )
+case "$(cred_run "$tmp/mut.py")" in *"$FAKE"*|*blob/main*) pass "mutant (old regex) is caught: it leaks or builds a base for a userinfo remote";; *) bad "mutant (old regex) survived the credential check";; esac
+
 # --- 2. reader control needles ----------------------------------------------
 if ! command -v pandoc >/dev/null 2>&1 || ! command -v weasyprint >/dev/null 2>&1; then
     skip "pandoc/weasyprint absent: legs 2-5 NOT run (UNVERIFIED, not a pass)"; echo "fails=$fails"; [ "$fails" -eq 0 ]; exit $?
