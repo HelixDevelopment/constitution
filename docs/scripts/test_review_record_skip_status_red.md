@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2027-01-01T10:32:29Z |
+| Last modified | 2027-01-01T14:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -71,6 +71,9 @@ does not itself skip.
 | **K6** | same, with a `python3` stand-in that crashes only the chain checker | exit `1`, `FAIL: T: the chain checker gave ''` (a crash is not a non-owner-only chain) |
 | **K7** | same, with a checker that always answers `1` | exit `1`, `FAIL: T: got …` (the tier is instance, not capability) |
 | **K8** | owner-only chain (run only when this host has one), checker always `0` | exit `1`, `FAIL: T: chain not owner-only, so every row must be instance` |
+| **S1** | store-tier suite on a self-built group-writable (`0775`) `TMPDIR` parent | exit `77` with its own `SKIP: the chain above … reason=topology_unsupported` line |
+| **S2** | same, with a `python3` stand-in that crashes only the chain checker | exit `1`, `FAIL: N: the chain checker gave ''` (a crash is not a skip) |
+| **S3** | same, with a stand-in answering `junk` | exit `1`, `FAIL: N: the chain checker gave 'junk'` |
 | **W1** | non-canonical-`TMPDIR` wrapper over a stand-in suite printing its own chain SKIP line, exit `77` | wrapper exit `77` |
 | **W2** | same, stand-in exits `77` for another cause | wrapper exit `1` (`FAIL:`), never a SKIP |
 | **W3** | same, stand-in exits `0` | wrapper exit `0` |

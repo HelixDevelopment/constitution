@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T22:00:00Z |
+| Last modified | 2027-01-01T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -33,7 +33,7 @@ nice -n 15 bash scripts/gates/cm_context_router.sh [ROOT]
 The last line is `VERDICT<TAB>PASS|FAIL|BLIND`. Exit 0 PASS, 1 FAIL, 2 BLIND (engine missing or crashing, a fixture directory missing, an instrument that selects nothing).
 
 ## Edge cases
-`CM_CONTEXT_ROUTER_RUNS` (default 3) and `CM_CONTEXT_ROUTER_ENGINE` replace the run count and the engine, for the mutation test. A full run takes about 26 s on the reference host, so it is registered in the sweep but not in the fast cycle.
+`CM_CONTEXT_ROUTER_RUNS` (default 3) and `CM_CONTEXT_ROUTER_ENGINE` replace the run count and the engine, for the mutation test. Both are read through `cm_gate_env_set` (`scripts/lib/gate_env_override.sh`) since 2027-01-01: honoured only under `HELIX_TEST_MODE=1` (the mutation test sets it; the `(gate, variable)` pairs are rows of `CM_GATE_TM_SEAMS`), and the engine path only when it lies under the temp root; an ambient value in a normal run is ignored with a note. A full run takes about 26 s on the reference host, so it is registered in the sweep but not in the fast cycle.
 
 ## Internal behaviour
 The wrapper calls `router.py --check-data`, then `tests/context/router_golden.py` once per fixture directory, and reads the SUMMARY lines; a blind or zero-selection engine is BLIND, never PASS.

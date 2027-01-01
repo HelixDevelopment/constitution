@@ -12,6 +12,7 @@ G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL="$(cd "$G/../.." && pwd)"
 GATE="$G/cm_context_router.sh"
 T="$(mktemp -d)"; : "${T:?}"; trap 'rm -rf -- "${T:?}"' EXIT
+export HELIX_TEST_MODE=1  # opens the (gate, override) seams of scripts/lib/gate_env_override.sh CM_GATE_TM_SEAMS; the ENGINE/RUNS overrides are ignored without it
 export CM_CONTEXT_ROUTER_RUNS=1
 pass=0; fail=0
 want() { # name want-rc gate root [env...]
@@ -56,6 +57,7 @@ except ValueError:
 sys.stdout.write(out); sys.stderr.write(r.stderr); sys.exit(r.returncode)
 FLAKY
 want "non-deterministic engine with 3 runs -> FAIL" 1 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=3
+want "same non-deterministic engine with 1 run -> PASS (the RUNS seam is honoured)" 0 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=1
 want "router missing -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/absent.py"
 printf 'raise SystemExit(7)\n' > "$T/crash.py"
 want "router crash (exit 7) -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/crash.py"
@@ -77,15 +79,17 @@ sys.stdout.write(out); sys.stderr.write(r.stderr); sys.exit(r.returncode)
 WRAP
 want "engine that matches the fabricated needle -> FAIL" 1 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/wrap.py"
 want "router that selects nothing (blind instrument) -> not PASS" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/mute.py"
-mutant() { # name old new
-  local n="${1:?}"; mkdir -p "$T/m/$n"; cp "$GATE" "$T/m/$n/cm_context_router.sh"
-  python3 -I - "$T/m/$n/cm_context_router.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
+mutant() { # name old new [expect killed|survived] [lib: edit the library copy instead of the gate]
+  [ -z "${MUTANT_ONLY:-}" ] || [[ "$1" == *"$MUTANT_ONLY"* ]] || return 0  # MUTANT_ONLY=<substring> runs only matching mutants (debug aid)
+  local n="${1:?}" exp="${4:-killed}" tgt="scripts/gates/cm_context_router.sh";
+  [ "${5:-}" = lib ] && tgt="scripts/lib/gate_env_override.sh"; mkdir -p "$T/m/$n/scripts/gates" "$T/m/$n/scripts/lib"; cp "$G/../lib/gate_env_override.sh" "$T/m/$n/scripts/lib/"; cp "$GATE" "$T/m/$n/scripts/gates/cm_context_router.sh"
+  python3 -I - "$T/m/$n/$tgt" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
 import sys
 p,o,n=sys.argv[1:4]; s=open(p).read()
 if s.count(o)!=1: sys.exit(3)
 open(p,"w").write(s.replace(o,n))
 PY
-  local g="$T/m/$n/cm_context_router.sh" bad=0 rc
+  local g="$T/m/$n/scripts/gates/cm_context_router.sh" bad=0 rc
   # the mutated copy lives outside the tree: pass the real root explicitly
   bash "$g" "$T/badtable" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/badlabel" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
@@ -94,16 +98,24 @@ PY
   bash "$g" "$T/fewfix" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/badind" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=3 bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=1 bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1
   CM_CONTEXT_ROUTER_ENGINE="$T/wrap.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
+  local res=SURVIVED; [ "$bad" = 1 ] && res=KILLED
+  if [ "$exp" = "${res,,}" ]; then echo "$res $n (expected $exp)"; else echo "$res $n (expected $exp)"; fail=$((fail+1)); fi; }
+# permanent controls (F1): the unmutated copy in the mutant layout must behave like the shipped gate (an identity edit SURVIVES).
+# Before the layout fix every mutant was KILLED because CM_GATE_SELF could not resolve outside */scripts/gates/ and every seam was denied.
+mutant control-unmutated 'set -uo pipefail' 'set -uo pipefail' survived
 mutant check-data-fail-ignored 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "router tables' 'case "$rc" in 0|1) ;; *) blind "router tables'
 mutant golden-fail-ignored 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "golden runner' 'case "$rc" in 0|1) ;; *) blind "golden runner'
 mutant fixture-minimum-dropped '[ "$total" -ge 40 ] ||' 'true ||'
 # (a mutant that ignores an unreadable check-data was tried and survives: the golden runner independently goes BLIND on a crashing engine, so that branch is redundant, not load-bearing)
 mutant blind-mapped-to-pass 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "golden runner' 'case "$rc" in 0|1|2) ;; *) blind "golden runner'
 mutant independent-failure-ignored 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "golden runner' 'case "$rc" in 0) ;; 1) [ "$d" = golden_independent ] || bad=1 ;; *) blind "golden runner'
-mutant runs-forced-to-one 'RUNS="${CM_CONTEXT_ROUTER_RUNS:-3}"' 'RUNS=1'
+mutant runs-forced-to-one 'cm_gate_env_set RUNS CM_CONTEXT_ROUTER_RUNS 3 value' 'RUNS=1'
 mutant fixture-minimum-weakened '[ "$total" -ge 40 ] ||' '[ "$total" -ge 25 ] ||'
 mutant negative-needle-dropped '[ "$neg" = 0 ] ||' 'true ||'
+# F4: the library rows this gate's two seams depend on (see the delivery test).
+mutant seam-row-ENGINE-dropped $'cm_context_router.sh\tCM_CONTEXT_ROUTER_ENGINE\n' '' killed lib
+mutant seam-row-RUNS-dropped $'cm_context_router.sh\tCM_CONTEXT_ROUTER_RUNS\n' '' killed lib
 printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

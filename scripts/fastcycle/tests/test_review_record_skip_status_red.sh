@@ -25,6 +25,8 @@
 #   K5-K8  r2 on a group-writable (0775) chain exits 77 naming T and T-ACL (K5); a crashing, always-1 or always-0
 #       chain checker FAILS instead of skipping (K6-K8); W1-W3 the non-canonical-TMPDIR wrapper maps only the
 #       store-tier suite's own chain SKIP line + 77 to a SKIP, any other 77 is a FAIL;
+#   S1-S3  the store-tier suite's own chain checker: 0775 chain -> 77 + SKIP line; a crashing or junk-answering
+#       checker -> exit 1 FAIL (CON-PENDING-V74-TMPCHAIN-N1);
 #   M1  mutation runner, stand-in suites: one suite always exits 77, the
 #       others tell a mutant from the control -> exit 77, every mutation
 #       KILLED, the skipping suite named;
@@ -126,6 +128,25 @@ if [ "$HOSTOK" = 1 ]; then
     ok "K8: a checker that always answers 0 on a real owner-only chain FAILS the T leg (capability result is not a skip)"
   else bad "K8: rc=$rc (want 1): $(printf '%s\n' "$out" | grep -E '^(FAIL|SKIP: T)' | head -3 | tr '\n' '|')"; fi
 else echo "NOTE: K8 not run -- this host's TMPDIR chain is itself not owner-only (no owner-only chain to discriminate on)"; fi
+
+# --- S1..S3: the store-tier suite's own chain checker (CON-PENDING-V74-TMPCHAIN-N1) ---------------------------------
+ST="$HERE/test_review_record_store_tier_all_entries_regression.sh"
+out=$(TMPDIR="$T/gw/tmp" bash "$ST" 2>&1); rc=$?
+if [ "$rc" = 77 ] && printf '%s\n' "$out" | grep -Eq '^SKIP: the chain above .* reason=topology_unsupported$'; then
+  ok "S1: store-tier suite on a group-writable (0775) chain exits 77 with its own chain SKIP line"
+else bad "S1: rc=$rc (want 77 + SKIP line)"; fi
+# S2: the chain checker crashes (empty answer) -> a FAIL, never a skip (a crash is not a non-owner-only chain)
+out=$(PATH="$T/pyshim_crash:$PATH" TMPDIR="$T/gw/tmp" bash "$ST" 2>&1); rc=$?
+if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "^FAIL: N: the chain checker gave ''" && ! printf '%s\n' "$out" | grep -q '^SKIP: the chain above'; then
+  ok "S2: a crashing chain checker FAILS the store-tier suite (exit 1), it is not read as a skip"
+else bad "S2: rc=$rc (want 1): $(printf '%s\n' "$out" | grep -E '^(FAIL|SKIP)' | head -2 | cut -c1-120 | tr '\n' '|')"; fi
+# S3: a checker answering something else than 0/1 (here a banner) is a FAIL too
+mkdir -p "$T/pyshim_junk"
+printf '#!/bin/sh\nif [ "$1" = - ] && [ "$#" -eq 2 ]; then cat >/dev/null; echo junk; exit 0; fi\nexec %s "$@"\n' "$REALPY" > "$T/pyshim_junk/python3"; chmod 755 "$T/pyshim_junk/python3"
+out=$(PATH="$T/pyshim_junk:$PATH" TMPDIR="$T/gw/tmp" bash "$ST" 2>&1); rc=$?
+if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "^FAIL: N: the chain checker gave 'junk'"; then
+  ok "S3: a chain checker answering neither 0 nor 1 FAILS the store-tier suite (exit 1)"
+else bad "S3: rc=$rc (want 1)"; fi
 
 # --- W1..W3: the non-canonical-TMPDIR wrapper maps only the store-tier suite's OWN chain skip to 77 ----------------
 WR="$HERE/test_review_record_store_tier_noncanonical_tmpdir_red.sh"

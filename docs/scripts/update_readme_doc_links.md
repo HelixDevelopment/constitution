@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 12 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-04T14:04:25Z |
+| Last modified | 2027-01-01T19:48:39Z |
 | Status | active |
 
 ## Table of contents
@@ -94,6 +94,8 @@ means a new integration cannot silently stay unlinked from the entry point.
 4. Build the block with the two markers and a short provenance note.
 5. Splice: `awk` replaces between markers, or appends when they are absent.
 6. `cmp` decides whether anything changed; `--check` never writes.
+
+**Concurrency and write failures.** The whole read-render-write runs under an exclusive `flock` on the README's directory (no lock file is left in the tree); a run that cannot get it within `README_LOCK_WAIT` seconds (default 60) exits 2. The new README is written to a `.README.new.*` temp file in the same directory and renamed over the old one with its mode preserved, so a reader never sees a truncated file. Every write, the awk splice and the append are status-checked (the section is written by one `&&` chain, so the status of every command in it counts, not only the last: a `cat` of the rows that dies makes the run exit 1), and the rendered file must be complete (line count = old README minus the old block plus the new section, or, when README has no real block, README plus the section plus one separator line only if README ends in a newline, exactly one begin and one end marker, byte-equal to its copy) before the rename; otherwise the run exits 1, prints no success line and leaves README byte-identical (tested with a failing awk, a truncating awk, a failing `mv`, a read-only directory and `ulimit -f` with SIGXFSZ ignored). A README that is not writable exits 1 the same way. A block is recognised by whole-line markers only (markers merely mentioned inside prose are not a block; the section is then appended). A symlinked README is resolved and its target is rewritten (the link is kept). A missing `flock`, a non-numeric `README_LOCK_WAIT` or an `flock` error exits 2 with its own message; only a real timeout says 'timed out'. Test: `tests/testing/test_update_readme_doc_links_concurrency.sh`. After a README change re-render the twins with `DOCS=README bash scripts/render/render-governance-twins.sh`.
 
 ## Related
 
