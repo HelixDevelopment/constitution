@@ -434,7 +434,7 @@ QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
 # but generated documents has changed since" is the honest claim, and it is decidable.
 #
 # A change under any of these paths is a change to the CODE the retest covered; it voids the evidence.
-GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
+GENERATED_PATH_RE='^(docs/|CHANGELOG\.(md|html|pdf|docx)$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
 # CON-2022: shortest head abbreviation accepted from a log (= the length run_full_suite.py prints).
 RETEST_HEAD_MIN_LEN=12
 head_commit() { git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }

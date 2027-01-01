@@ -198,6 +198,20 @@ o="$(ec "$R" 'pr retest x')"; want "retest stale: non-generated change since the
 o="$(ec "$R" 'pr retest x '"$CR"' no-stale')"; want "retest with staleness off (structure + commit only)" "$o" VALID
 G "$R" rm -q code.txt; G "$R" commit -qm rmcode; G "$R" reset -q --hard HEAD~2; j 0; echo 'x' >"$R/docs/qa/notes.md"; commit_all "$R" docs
 o="$(ec "$R" 'pr retest x')"; want "retest: only generated paths changed since -> VALID" "$o" VALID
+# the four CHANGELOG twins are generated paths: REAL ev_probe must keep the retest VALID (not a copy of the regex, review F1)
+for _t in md html pdf docx; do echo "twin $_t" >"$R/CHANGELOG.$_t"; done; commit_all "$R" twins
+o="$(ec "$R" 'pr retest x')"; want "retest: only the 4 CHANGELOG twins changed since -> VALID" "$o" VALID
+for _t in html pdf docx; do echo "twin2 $_t" >>"$R/CHANGELOG.$_t"; commit_all "$R" "twin-$_t"; o="$(ec "$R" 'pr retest x')"; want "retest: CHANGELOG.$_t edit alone -> VALID" "$o" VALID; done
+# a non-twin lookalike voids the evidence (unescaped dot / case-insensitive mutants)
+echo x >"$R/CHANGELOGxhtml"; commit_all "$R" lookalike1
+o="$(ec "$R" 'pr retest x')"; want "retest: CHANGELOGxhtml (no dot) voids -> INVALID" "$o" INVALID "stale"
+G "$R" rm -q CHANGELOGxhtml; G "$R" commit -qm rm1
+echo x >"$R/CHANGELOG.HTML"; commit_all "$R" lookalike2
+o="$(ec "$R" 'pr retest x')"; want "retest: CHANGELOG.HTML (upper case) voids -> INVALID" "$o" INVALID "stale"
+G "$R" rm -q CHANGELOG.HTML; G "$R" commit -qm rm2
+# a twin PLUS code in one commit voids it
+echo "twin3" >>"$R/CHANGELOG.pdf"; echo code2 >"$R/code2.txt"; commit_all "$R" twinplus
+o="$(ec "$R" 'pr retest x')"; want "retest: a twin plus code -> INVALID stale" "$o" INVALID "stale"
 rm -f "${R:?}/$REL/retest-latest.json"; o="$(ec "$R" 'pr retest x')"; want "retest absent" "$o" ABSENT
 
 # ================================ changelog-entry
@@ -375,6 +389,23 @@ o="$(ec "$RC" 'ev__after_write_hook(){ : >"$1"; }; ev_write qa-record v1 '"$(sha
 RU2="$(mkrepo unr)"; CU="$(sha "$RU2")"; rec "$RU2/$REL/manual-qa-latest.confirmed" "$CU" alice ""; chmod 000 "$RU2/$REL/manual-qa-latest.confirmed"
 if [ "$(id -u)" != 0 ]; then o="$(ec "$RU2" 'pr qa-record-latest x')"; want "an unreadable (chmod 000) record" "$o" UNREADABLE; else ok "chmod-000 case skipped honestly (running as root)"; fi
 chmod 644 "$RU2/$REL/manual-qa-latest.confirmed"
+
+# ================================ docs-only allow-list (EV_GENERATED_PATH_RE of the module, GENERATED_PATH_RE of release_all.sh)
+# Both copies are read from the REAL sources and must be identical; each is then applied to allowed and void-the-evidence paths.
+# The module copy is read from $MOD (so the mutant runner sees a mutated copy); release_all.sh is always the real file.
+_re_ev="$(sed -n "s/^EV_GENERATED_PATH_RE='\(.*\)'\$/\1/p" "$MOD" | head -1)"
+_re_ra="$(sed -n "s/^GENERATED_PATH_RE='\(.*\)'\$/\1/p" "$ROOT/scripts/release/release_all.sh" | head -1)"
+[ -n "$_re_ev" ] && [ -n "$_re_ra" ] && ok "allow-list: both regex copies were read (non-empty control)" || bad "allow-list: could not read a regex copy (ev='${_re_ev:-}' ra='${_re_ra:-}')"
+[ "$_re_ev" = "$_re_ra" ] && ok "allow-list: the two copies are identical" || bad "allow-list: the copies differ: [$_re_ev] vs [$_re_ra]"
+for _c in ev ra; do
+    eval "_re=\$_re_$_c"
+    for _p in CHANGELOG.md CHANGELOG.html CHANGELOG.pdf CHANGELOG.docx docs/x/y.md README.md README.pdf VERSION Stats.html LICENSE; do
+        [[ "$_p" =~ $_re ]] && ok "allow-list[$_c]: $_p is a generated path" || bad "allow-list[$_c]: $_p should be allowed"
+    done
+    for _p in CHANGELOG.txt CHANGELOG.md.bak CHANGELOG.htmlx xCHANGELOG.html CHANGELOG.html/x docs scripts/a.sh docsx/a.md Xdocs/a.md scripts/docs/a.md CHANGELOG.HTML CHANGELOGxhtml CHANGELOGxdocx; do
+        [[ "$_p" =~ $_re ]] && bad "allow-list[$_c]: $_p must void the evidence" || ok "allow-list[$_c]: $_p voids the evidence"
+    done
+done
 
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

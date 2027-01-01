@@ -77,7 +77,7 @@ print(v)' "$1" "$2" "$3" 2>/dev/null
 
 # =========================================================================== P: pure functions
 python3 -I - "$ENGINE" "$T/punit" <<'PY'
-import importlib.util, os, sys
+import importlib.util, json, os, sys
 spec = importlib.util.spec_from_file_location("fsr", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
@@ -332,6 +332,60 @@ J = [
  ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n=== MUTATION PAIR VALID: 7 engine mutants killed (ME1-ME7), negative control clean ===", "PASS", "", "summary"),
  ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n=== SUB-SUITE WIRING PAIR VALID: 7 directions demonstrated, 6 wiring mutants seen ===", "PASS", "", "summary"),
  ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\n=== SUB-SUITE WIRING PAIR VALID: 7 directions demonstrated of 7 ===", "PASS", "", "summary"),
+]
+
+# CON-PENDING-V74-JUDGE-MUTANT-CAUGHT: real tail (14 lines) of the checker-mutation unit's log from the v74 final run
+# (exit 0, 165 of 165 mutants caught); before the fix every per-mutant CAUGHT line and the unmutated control line were
+# fail signals with no summary, so the unit was ERROR unparsed_fail_signal although it passed.
+REAL_TAIL = json.loads('["mutant generated gen_conf_-u04cf                        CAUGHT        targeted run -k \'H04CF\': SUMMARY: passed 0 failed 1 skipped 0; failing: H04CF confusable U+04CF in an unlisted item fails", "mutant generated gen_shape_section                      CAUGHT        targeted run -k \'A3\': SUMMARY: passed 0 failed 1 skipped 0; failing: A3 `\\u00a711.4.999` in a code span fails", "mutant generated gen_shape_range                        CAUGHT        targeted run -k \'A10\': SUMMARY: passed 0 failed 1 skipped 0; failing: A10 `TP-01..99` in a code span fails", "mutant generated gen_shape_ipv4                         CAUGHT        targeted run -k \'A5\': SUMMARY: passed 0 failed 1 skipped 0; failing: A5 `10.9.8.7` in a code span fails", "mutant generated gen_shape_hash                         CAUGHT        targeted run -k \'A4\': SUMMARY: passed 1 failed 1 skipped 0; failing: A4 `#999999` in a code span fails", "mutant generated gen_shape_line                         CAUGHT        targeted run -k \'A6\': SUMMARY: passed 0 failed 1 skipped 0; failing: A6 detached `", "mutant generated gen_shape_idlike                       CAUGHT        targeted run -k \'A1\': SUMMARY: passed 1 failed 1 skipped 0; failing: A1 \'CON.424242\' fails", "mutant generated gen_sep_mark                           CAUGHT        targeted run -k \'A1\': SUMMARY: passed 1 failed 1 skipped 0; failing: A1 \'CON.424242\' fails", "mutant generated gen_sep_space                          CAUGHT        targeted run -k \'RM5\': SUMMARY: passed 0 failed 1 skipped 0; failing: RM5 look-alike with two spaces \'CON  424242\' fails", "mutant generated gen_suf_dot-or-underscore              CAUGHT        targeted run -k \'A11\': SUMMARY: passed 0 failed 1 skipped 0; failing: A11 \'CON-2002.1\' fails", "mutant generated gen_suf_letters                        CAUGHT        targeted run -k \'A26\': SUMMARY: passed 0 failed 1 skipped 0; failing: A26 \'CON-2002abc\' (letter suffix) fails", "unmutated: suite exit=0 SUMMARY: passed 352 failed 0 skipped 0 | renderer suite exit=0 SUMMARY: 62 passed, 0 failed", "repository files unchanged by the run: yes", "RESULT: caught 165 of 165 applied; needle-absent 11 (every one ported: yes); stale 0 (control exit 0, renderer control exit 0)"]')
+def tail_with(last, drop_last=True):
+    return "\n".join((REAL_TAIL[:-1] if drop_last else REAL_TAIL) + ([last] if last is not None else []))
+def tail_line(idx, new):
+    t = list(REAL_TAIL)
+    t[idx] = new
+    return "\n".join(t)
+def tail_swap(old, new):
+    return "\n".join(l.replace(old, new) for l in REAL_TAIL)
+
+J += [
+ # golden-TRUE: the real tail is PASS from a summary (the final success line)
+ ("\n".join(REAL_TAIL), "PASS", "", "summary"),
+ # negative controls: the same tail with a survivor / contradiction / missing control must stay ERROR
+ (tail_swap("caught 165 of 165", "caught 164 of 165"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("caught 165 of 165", "caught 0 of 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("stale 0", "stale 1"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("stale 0", "stale 0 survived 1"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("every one ported: yes", "every one ported: no"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("renderer control exit 0", "renderer control exit 1"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("RESULT: caught", "RESULT: KILLED"), "ERROR", "unparsed_fail_signal", "summary"),
+ # a crash above the success line, a trailing line after it, and a real failing summary must not pass
+ ("Traceback (most recent call last):\n  File \"x.py\", line 1\nKeyError: 'x'\n" + "\n".join(REAL_TAIL[-8:]), "ERROR", "unparsed_fail_signal", "summary"),
+ ("t.sh: line 3: foo: command not found\n" + "\n".join(REAL_TAIL[-9:]), "ERROR", "unparsed_fail_signal", "summary"),
+ ("\n".join(REAL_TAIL) + "\nFAIL: teardown failed", "ERROR", "unparsed_fail_signal", "summary"),
+ ("\n".join(REAL_TAIL[:-1]) + "\npassed 3 failed 1", "FAIL", "summary_reports_failures", "summary"),
+ # an uncaught mutant line without the RESULT line stays ERROR (no success line at all)
+ ("\n".join(REAL_TAIL[:-1]).replace("CAUGHT        targeted", "SURVIVED      targeted", 1), "ERROR", "unparsed_fail_signal", "summary"),
+ # review round 1 of PR 199 (F2): one golden negative row per surviving reviewer mutant of the RESULT regex
+ (tail_swap("(control exit 0,", "(control exit 1,"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("renderer control exit 0)", "renderer control exit 0) extra"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("needle-absent 11", "needle-absent \u0663"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("caught 165 of 165", "caught \u0661\u0666\u0665 of \u0661\u0666\u0665"), "ERROR", "unparsed_fail_signal", "summary"),
+ # review round 1 of PR 199 (F3): a valid final RESULT line does not excuse an unclean line earlier in the window
+ (tail_line(-4, "mutant generated gen_shape_ipv4                         SURVIVED      targeted run -k 'A5': SUMMARY: passed 1 failed 0 skipped 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(-4, "mutant generated gen_shape_ipv4                         STALE         anchor absent"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(-4, "mutant generated gen_shape_ipv4                         TIMEOUT       targeted run -k 'A5': exceeded 600 s"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_swap("unchanged by the run: yes", "unchanged by the run: NO"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(-4, "RESULT: caught 1 of 2 applied; needle-absent 0 (every one ported: yes); stale 0 (control exit 0, renderer control exit 0)"), "ERROR", "unparsed_fail_signal", "summary"),
+ # round 2 of PR 199 (R2-2): a counter-like summary on the refused mutant line must not decide PASS before the window check
+ (tail_line(-2, "mutant generated gen_shape_ipv4                         SURVIVED      SUMMARY: passed 161 failed 0 skipped 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(2, "mutant generated gen_shape_ipv4                         SURVIVED: passed 161 failed 0 skipped 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(-2, "mutant generated gen_shape_ipv4                         STALE         SUMMARY: passed 161 failed 0 skipped 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(-2, "mutant generated gen_shape_ipv4                         TIMEOUT       SUMMARY: passed 161 failed 0 skipped 0"), "ERROR", "unparsed_fail_signal", "summary"),
+ # round 2 (R2-3): an indented refused line, and a status word later in the line, are still refused
+ (tail_line(-2, "   mutant generated gen_shape_ipv4                      SURVIVED      targeted run"), "ERROR", "unparsed_fail_signal", "summary"),
+ (tail_line(-2, "mutant generated gen_shape_ipv4                         CAUGHT        note: targeted run SURVIVED"), "PASS", "", "summary"),
+ # golden-TRUE guard: a SURVIVED word outside a mutant-status position does not refuse the real tail
+ (tail_line(-4, "note: a mutant that SURVIVED would be listed as SURVIVED above; none did"), "PASS", "", "summary"),
 ]
 for text, v, r, s in J:
     got = m.judge(0, False, text, "bash")
