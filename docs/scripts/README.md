@@ -2061,6 +2061,9 @@ it to a curated section — never edit this block.
 | [`con171_runner_reused_partial_lock_live`](con171_runner_reused_partial_lock_live.md) | The LIVE regression guard for CON-171. |
 | [`con176_runner_manifest_pins_launcher_live`](con176_runner_manifest_pins_launcher_live.md) | The LIVE regression guard for CON-176. |
 | [`con313_engine_created_at_preserved_live`](con313_engine_created_at_preserved_live.md) | The LIVE regression guard for CON-313. |
+| [`con009_replay_stop_mask_rows_live`](con009_replay_stop_mask_rows_live.md) | The LIVE regression guard for CON-009. |
+| [`con443_pr_landing_drift_check_live`](con443_pr_landing_drift_check_live.md) | The LIVE regression guard for CON-443. |
+| [`con647_prtracker_absent_fails_live`](con647_prtracker_absent_fails_live.md) | The LIVE regression guard for CON-647. |
 | [`con146_stash_patch_canonical_live`](con146_stash_patch_canonical_live.md) | The LIVE regression guard for CON-146. |
 | [`con147_dash_nproc_live`](con147_dash_nproc_live.md) | `scripts/custody/guards/con147_dash_nproc_live.sh` — live guard / driver script |
 | [`con149_dash_echo_live`](con149_dash_echo_live.md) | `scripts/custody/guards/con149_dash_echo_live.sh` — live guard / driver script |
