@@ -37,3 +37,11 @@ The historical HTML passed the body through a **non-standard post-step that esca
 (literal `"`), which **renders identically** in every browser/PDF. A handful of long TOC
 `<a href>` lines also wrap at a different column — again visually identical. The `<head>`,
 OpenDesign styling, heading anchors, section content, and structure are exact.
+
+## PDF link targets (CON-PENDING-PDF-FILE-LINKS)
+
+WeasyPrint resolves relative links against the render directory, which put `file://<render dir>/...` targets
+in the PDFs. The PDF step now renders a copy of the HTML rewritten by `rebase_pdf_links.py` (relative link ->
+`<repo>/blob/main/<path>`, base from `PDF_LINK_BASE` or the `github`/`origin` remote; unresolvable -> no href).
+`pdf_link_targets.py` lists a PDF's link targets (the annotations are in compressed streams, so a byte search
+finds none); `scripts/gates/cm_pdf_no_file_links.sh` FAILs on any `file:` target.

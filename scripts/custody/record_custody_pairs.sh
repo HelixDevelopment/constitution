@@ -192,7 +192,8 @@ ARTIFACT_PATHS=()
 #               never passed (§11.4.115(F)(2))
 #   mutant      for an item whose fix added the coverage rather than the
 #               behaviour: the catalogued §1.1 mutant the item names, verbatim
-#   subject     the file(s) whose sha256 IS the recorded artifact fingerprint
+#   subject     the file(s) whose sha256 IS the recorded artifact fingerprint; a
+#               DIRECTORY subject (CON-252) is fingerprinted by tree_fingerprint.py
 #   guard       the executable guard that must fail RED and pass GREEN
 #
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
@@ -228,6 +229,7 @@ declare -A ITEM_SUBJECT=(
     [CON-425]="scripts/security/history_secret_scan.sh"
     [CON-497]="scripts/gates/cm_pr_delivery_account_name_free.sh"
     [CON-018]="scripts/codegraph/codegraph_guard.sh"
+    [CON-252]="docs/optimization/.mermaid_assets"
     [CON-044]="scripts/gates/cm_oracle_strategy_named_and_independent.sh"
     [CON-118]="scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh"
     [CON-438]="scripts/security/history_secret_scan.sh"
@@ -282,6 +284,7 @@ declare -A ITEM_GUARD=(
     [CON-425]="scripts/custody/guards/con425_replace_ref_hides_secret_live.sh"
     [CON-497]="scripts/custody/guards/con497_selfconsumer_root_config_live.sh"
     [CON-018]="scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh"
+    [CON-252]="scripts/custody/guards/con252_mermaid_assets_complete_live.sh"
     [CON-044]="scripts/custody/guards/con044_oracle_basis_line_claim_live.sh"
     [CON-118]="scripts/custody/guards/con118_persistent_launch_user_bus_live.sh"
     [CON-438]="scripts/custody/guards/con438_caller_config_redirect_live.sh"
@@ -338,6 +341,7 @@ declare -A ITEM_ORIGIN=(
     [CON-425]="prefix_ref:778debdb"
     [CON-497]="prefix_ref:78e3d9fd"
     [CON-018]="prefix_ref:ff5f6e16"
+    [CON-252]="prefix_ref:85d5e3a0f"
     [CON-044]="prefix_ref:a3f75277"
     [CON-300]="prefix_ref:ff5f6e16"
     [CON-120]="prefix_ref:1113e352"
@@ -402,6 +406,7 @@ declare -A ITEM_RUNTIME_ONLY=(
     [CON-425]=1
     [CON-497]=1
     [CON-018]=1
+    [CON-252]=1
     [CON-044]=1
     [CON-118]=1
     [CON-438]=1
@@ -602,16 +607,31 @@ runtime_observe() {
 # comparable: they differ only if the CONTENT differs. `$3` is an optional
 # artifact salt: empty for `source` class (byte-identical to the pre-existing
 # derivation), the artifact manifest hash for `artifact` class.
-fingerprint() { # $1 = actual file, $2 = repo-relative subject path, [$3 = salt]
-    python3 -I - "$1" "$2" "${3:-}" <<'PY'
+# A DIRECTORY subject (CON-252's image directory) is fingerprinted by
+# scripts/custody/tree_fingerprint.py — sorted paths + file contents, never
+# mtimes — and folded in as `<rel>\ttree:<hex>` instead of `sha256:<hex>`; a
+# directory that cannot honestly be fingerprinted (empty, a symlink inside)
+# yields NO fingerprint, so the caller refuses rather than recording one.
+fingerprint() { # $1 = actual file or directory, $2 = repo-relative subject path, [$3 = salt]
+    local kind="sha256" tree_hex=""
+    if [ -d "$1" ]; then
+        kind="tree"
+        tree_hex="$(python3 -I "${HERE}/tree_fingerprint.py" "$1" 2>/dev/null)" || return 1
+        [ -n "$tree_hex" ] || return 1
+    fi
+    python3 -I - "$1" "$2" "${3:-}" "$kind" "$tree_hex" <<'PY'
 import hashlib, sys
-path, rel, salt = sys.argv[1], sys.argv[2], sys.argv[3]
-h = hashlib.sha256()
-with open(path, "rb") as fh:
-    for chunk in iter(lambda: fh.read(1 << 20), b""):
-        h.update(chunk)
+path, rel, salt, kind, tree_hex = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+if kind == "tree":
+    digest = tree_hex
+else:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    digest = h.hexdigest()
 prefix = ("artifact:%s\n" % salt) if salt else ""
-blob = (prefix + "%s\tsha256:%s\n" % (rel, h.hexdigest())).encode()
+blob = (prefix + "%s\t%s:%s\n" % (rel, kind, digest)).encode()
 print(hashlib.sha256(blob).hexdigest())
 PY
 }
@@ -1019,6 +1039,16 @@ for item in "${selected[@]}"; do
     fi
     [ -z "$problem" ] && { [ -n "$green_fp" ] || problem="could not fingerprint the current artifact"; }
 
+    # The audit-only working-tree fingerprint of a runtime-class subject: computed
+    # HERE (also under --check) so a subject that cannot honestly be fingerprinted
+    # (an empty or symlinked directory) REFUSES the pair instead of leaving an
+    # empty audit field in the evidence file.
+    swt_fp=""
+    if [ -z "$problem" ] && [ "$DERIVED_CLASS" = runtime ]; then
+        swt_fp="$(fingerprint "${ROOT}/${ITEM_SUBJECT[$item]}" "${ITEM_SUBJECT[$item]}" "")" \
+            || problem="could not fingerprint the working-tree subject ${ITEM_SUBJECT[$item]} (an empty directory, a symlink or an unreadable entry inside it)"
+    fi
+
     if [ -n "$problem" ]; then
         echo "PAIR: ${item} FAIL ${problem}"
         fail=$((fail + 1)); results+=("${item}:FAIL")
@@ -1039,7 +1069,7 @@ for item in "${selected[@]}"; do
     green_rel="${EVID_REL}/${item}/green.txt"
 
     if [ "$CHECK_ONLY" -eq 1 ]; then
-        echo "PAIR: ${item} OK class=${DERIVED_CLASS} red_rc=${red_rc} ctl_rc=${ctl_rc} green_rc=${green_rcs[0]}x${ITERATIONS} red_fp=${red_fp:0:16} green_fp=${green_fp:0:16} (check only, nothing written)"
+        echo "PAIR: ${item} OK class=${DERIVED_CLASS} red_rc=${red_rc} ctl_rc=${ctl_rc} green_rc=${green_rcs[0]}x${ITERATIONS} red_fp=${red_fp:0:16} green_fp=${green_fp:0:16}${swt_fp:+ subject_fp=${swt_fp}} (check only, nothing written)"
         results+=("${item}:CHECK-OK")
         continue
     fi
@@ -1095,7 +1125,7 @@ runtime_probe_phase:   red
 guard_invocation:      ${RT_GUARD_RED}
 ## audit only: the working-tree hash of the subject. It is NOT the recorded
 ## fingerprint in runtime class — that one was read from the target above.
-subject_working_tree_fingerprint: $(fingerprint "${ROOT}/${subject}" "$subject" "")
+subject_working_tree_fingerprint: ${swt_fp}
 ## probe output (verbatim, phase red)
 ${RT_RAW_RED}
 EOF

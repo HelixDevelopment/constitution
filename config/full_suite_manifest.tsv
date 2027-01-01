@@ -152,6 +152,9 @@ scripts/custody/custody_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/custody/guards/lib/test_guard_paths.sh	sh	entry	default	bash	-	auto: measured 477ms (2026-12-05, one direct run, rc 0)
 scripts/custody/guards/lib/test_guard_paths_mutations.sh	sh	entry	heavy	bash	-	auto: measured 3.6s (2026-12-05, one direct run, rc 0)
 scripts/custody/record_custody_pairs_evidence_class_test.sh	sh	entry	heavy	bash	-	auto
+scripts/custody/record_custody_pairs_tree_subject_test.sh	sh	entry	heavy	bash	-	auto: ~26s end to end (CON-252)
+scripts/custody/tree_fingerprint_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/custody/tree_fingerprint_test.sh	sh	entry	default	bash	-	auto
 scripts/deepwiki/mutation_test_deepwiki.sh	sh	entry	heavy	bash	-	auto
 scripts/deepwiki/test_deepwiki.py	py	entry	default	python3	-	auto
 scripts/deepwiki/test_deepwiki.sh	sh	entry	default	bash	-	auto
@@ -1510,6 +1513,7 @@ tests/release/test_evidence_validator.sh	sh	entry	default	bash	-	auto
 tests/release/test_evidence_validator_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_fact_value_guard.sh	sh	entry	default	bash	-	auto
 tests/release/test_land_vehicle.sh	sh	entry	default	bash	-	auto
+tests/release/test_ldc_sandbox_home.sh	sh	entry	default	bash	-	auto
 tests/release/test_partial_providers.sh	sh	entry	default	bash	-	auto
 tests/release/test_pr_landing_check.sh	sh	entry	default	bash	-	auto
 tests/release/test_provisional_verification_lines.sh	sh	entry	default	bash	-	auto
@@ -1659,6 +1663,8 @@ tests/test_git_env_wrappers.sh	sh	entry	default	bash	-	auto
 tests/test_issue_sync_hook_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder_mutations.sh	sh	entry	default	bash	-	override: fast (measured 5.6 s, one shared clone, no sweep); paired mutations of the redpin census guard
+tests/test_pdf_no_file_links.sh	sh	entry	default	bash	-	auto
+tests/test_pdf_no_file_links_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_post_update_hub_gates.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_cache_adapter.sh	sh	entry	default	bash	-	auto
@@ -1702,6 +1708,7 @@ tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_readme_export.sh	sh	entry	default	bash	-	auto
 tests/testing/test_update_readme_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_update_readme_doc_links.sh	sh	entry	default	bash	-	auto
+tests/testing/test_update_readme_doc_links_concurrency.sh	sh	entry	default	bash	-	auto
 tests/testing/test_verify_readme_badge_images.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/meta_test_token_efficiency.sh	sh	entry	heavy	bash	-	auto
 tests/token_efficiency/test_token_efficiency_integration.sh	sh	entry	default	bash	-	auto
@@ -1748,3 +1755,4 @@ tests/context/carrier_generate_round2_probe.py	py	member	heavy	-	tests/context/t
 tests/context/carrier_fuzz_runner.py	py	member	heavy	-	tests/context/test_carrier_generate_interrupt.sh	auto: run by tests/context/test_carrier_generate_interrupt.sh
 scripts/gates/cm_context_hooks_registered_mutation_test.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_install_context_hooks.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_status_custody_sweep_sandbox_refs_test.sh	sh	entry	default	bash	-	auto

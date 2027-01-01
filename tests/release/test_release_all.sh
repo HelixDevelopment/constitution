@@ -1547,5 +1547,117 @@ outI3="$(cd "$FI" && FIXTURE_RETEST_RC=0 bash scripts/release/release_all.sh --p
 { [ "$rcI3" = 0 ] && [ ! -e "$FI/docs/qa/release-evidence/retest-topology-gaps.txt" ] && grep -q '"rc":0,' "$FI/docs/qa/release-evidence/retest-latest.json"; } \
     && ok "an inline exit 0 removes a stale gap list" || bad "an inline exit 0 left the stale gap list (rc=$rcI3)"
 
+# --- R. a RENAME or a MODE change after the evidence voids it; a NEW or moved docs file does not (§11.4.40 / §11.4.185) ---
+# git diff --name-only with default rename detection lists only the DESTINATION of a pure rename, so code
+# moved out of scripts/ into docs/ (a generated-class path) did not void the retest / QA evidence. Mode rule of
+# non_generated_changes(): a generated-class path is a code change when its new mode is 120000 / 160000, or
+# when an EXISTING file changed its mode to something other than 100644; a newly ADDED file (old mode 000000)
+# with mode 100644 or 100755, a deleted file, and an edit of an already-executable file are NOT changes.
+# The battery drives the REAL engine (--production) on a fixture whose evidence was recorded before the change.
+# r_battery SRC -> one line per expectation violated ("" when the engine behaves)
+r_battery() {
+    local src="$1" fx="$W/rfx_$RANDOM" bad_list="" out rc h base
+    mkfix "$fx" helixconstitution-v73.9; cp "$src" "$fx/scripts/release/release_all.sh"
+    printf '#!/bin/sh\necho gate\n' >"$fx/scripts/release/mv_helper.sh"
+    printf 'plain\n' >"$fx/docs/twin.md"
+    printf '#!/bin/sh\necho doc\n' >"$fx/docs/exec_twin.md"; chmod +x "$fx/docs/exec_twin.md"
+    ( cd "$fx" && git add -A && git commit -qm "engine under test, helper, twin and an executable twin" )
+    local ev="$fx/docs/qa/release-evidence"; mkdir -p "$ev"
+    r_record() { mkdir -p "$ev"; h="$(cd "$fx" && git rev-parse HEAD)"
+        printf '{"commit":"%s","rc":0,"at":"2026-12-04T00:00:00Z","suite":"run_full_suite.sh --include-heavy"}\n' "$h" >"$ev/retest-latest.json"
+        printf 'reviewer: operator@example\ncommit: %s\ndate: 2026-12-04T00:00:00Z\nwhat: fixture\n' "$h" >"$ev/manual-qa-latest.confirmed"
+        ( cd "$fx" && git add -A && git commit -qm "evidence" ); }
+    r_run() { out="$(cd "$fx" && bash scripts/release/release_all.sh --production --yes --no-publish 2>&1)"; rc=$?; }
+    base="$(cd "$fx" && git rev-parse HEAD)"
+    # the change of each case, a function run inside the fixture (no eval)
+    c_docs_only()    { printf 'more\n' >>docs/twin.md; }
+    c_rename_out()   { git mv scripts/release/mv_helper.sh docs/mv_helper.md; }
+    c_rename_in()    { git mv docs/twin.md scripts/release/from_docs.sh; }
+    c_chmod_twin()   { chmod +x docs/twin.md; }
+    c_new_exec()     { printf '#!/bin/sh\n' >docs/new_exec.sh; chmod +x docs/new_exec.sh; }
+    c_move_exec()    { mkdir -p docs/sub && git mv docs/exec_twin.md docs/sub/exec_twin.md; }
+    c_edit_exec()    { printf 'more\n' >>docs/exec_twin.md; }
+    c_delete_twin()  { git rm -q docs/twin.md; }
+    c_symlink()      { ln -s ../scripts/release/mv_helper.sh docs/link.md; }
+    c_gitlink()      { git config diff.ignoreSubmodules all; git config advice.addEmbeddedRepo false; git init -q docs/gl && git -C docs/gl -c user.email=t@t -c user.name=t commit -q --allow-empty -m nested; }
+    c_non_ascii()    { printf 'x\n' >'docs/ünï-ç.md'; }
+    c_diff_fails()   { git config diff.context notanumber; printf 'm\n' >>docs/twin.md; }
+    # r_case NAME stale|valid PATH-TO-NAME CHANGE-FUNCTION: fresh evidence, one change commit, run the engine, judge
+    r_case() { local name="$1" want="$2" path="$3" fn="$4"
+        rm -rf -- "${fx:?}/docs/gl"   # the nested repository of the gitlink case (a reset leaves it behind)
+        ( cd "$fx" && git reset -q --hard "$base" && { git config --unset diff.context; git config --unset diff.ignoreSubmodules; true; } 2>/dev/null )
+        r_record
+        ( cd "$fx" && "$fn" ) || { bad_list="$bad_list|$name-setup-failed"; return; }
+        ( cd "$fx" && git add -A && git commit -qm "change: $name" )
+        r_run
+        if [ "$want" = stale ]; then
+            [ "$rc" = 1 ] || bad_list="$bad_list|$name-not-refused(rc=$rc)"
+            case "$out" in *"retest is STALE"*) : ;; *) bad_list="$bad_list|$name-not-reported-stale" ;; esac
+            [ -z "$path" ] || case "$out" in *"$path"*) : ;; *) bad_list="$bad_list|$name-path-not-named" ;; esac
+        else
+            case "$out" in *"STALE"*|*"REFUSING the FULL"*) bad_list="$bad_list|$name-falsely-refused" ;; esac
+        fi; }
+    r_case control-docs-only valid "" c_docs_only
+    r_case rename-into-docs stale scripts/release/mv_helper.sh c_rename_out
+    r_case rename-out-of-docs stale scripts/release/from_docs.sh c_rename_in
+    r_case exec-bit-on-docs stale docs/twin.md c_chmod_twin
+    r_case new-executable-docs-file valid "" c_new_exec
+    r_case exec-docs-file-moved-within-docs valid "" c_move_exec
+    r_case edit-already-executable-docs-file valid "" c_edit_exec
+    r_case docs-deletion valid "" c_delete_twin
+    r_case new-symlink-in-docs stale docs/link.md c_symlink
+    r_case gitlink-in-docs stale docs/gl c_gitlink
+    r_case non-ascii-docs-path valid "" c_non_ascii
+    r_case git-diff-failure-is-stale stale "" c_diff_fails
+    rm -rf -- "${fx:?}/docs/gl"
+    # the QA half alone: the retest evidence is FRESH (recorded after the code change), the QA record is older
+    ( cd "$fx" && git reset -q --hard "$base" && { git config --unset diff.context; git config --unset diff.ignoreSubmodules; true; } 2>/dev/null )
+    r_record
+    ( cd "$fx" && printf '# c\n' >>scripts/release/mv_helper.sh && git add -A && git commit -qm "code change after the QA record" )
+    h="$(cd "$fx" && git rev-parse HEAD)"
+    printf '{"commit":"%s","rc":0,"at":"2026-12-04T00:00:00Z","suite":"run_full_suite.sh --include-heavy"}\n' "$h" >"$ev/retest-latest.json"
+    ( cd "$fx" && git add -A && git commit -qm "fresh retest, stale QA" )
+    r_run
+    case "$out" in *"manual QA is STALE"*) : ;; *) bad_list="$bad_list|qa-half-stale-not-reported" ;; esac
+    case "$out" in *"retest is STALE"*) bad_list="$bad_list|qa-half-case-retest-wrongly-stale" ;; esac
+    printf '%s' "$bad_list"
+}
+rb="$(r_battery "$SRC")"
+if [ -z "$rb" ]; then ok "R: a rename of code into docs/, an exec-bit change, a new symlink and a gitlink void the evidence; a new or moved executable docs file, an edit of an executable one, a deletion and a non-ASCII docs path do not; a failing git diff and a stale QA half refuse (real engine)"
+else bad "R: rename/mode battery violated on the real engine ($rb)"; fi
+cp "$SRC" "$W/rm_control.sh"; printf '\n# control-needle comment\n' >>"$W/rm_control.sh"
+rc0="$(r_battery "$W/rm_control.sh")"
+if [ -z "$rc0" ]; then ok "R control: a comment-only engine change passes the R battery"
+else bad "R control: a comment-only engine change was flagged ($rc0)"; fi
+r_mutant() { # NAME FROM TO
+    local name="$1" mut="$W/rm_$1.sh" res
+    python3 -I - "$SRC" "$mut" "$2" "$3" <<'PYEOF'
+import sys
+src, dst, a, b = sys.argv[1:5]
+t = open(src).read()
+if t.count(a) != 1:
+    sys.exit(3)
+open(dst, "w").write(t.replace(a, b, 1))
+PYEOF
+    [ "$?" = 0 ] || { bad "R mutant $name: the mutation target text is not found exactly once"; return; }
+    res="$(r_battery "$mut")"
+    if [ -n "$res" ]; then ok "R mutant $name is killed ($res)"; else bad "R mutant $name SURVIVED the R battery"; fi
+}
+r_mutant no-renames-dropped '"$PROJECT_ROOT" diff --raw -z --no-renames --ignore' '"$PROJECT_ROOT" diff --raw -z --ignore'
+r_mutant ignore-submodules-dropped ' --ignore-submodules=none "$since"' ' "$since"'
+r_mutant nul-separation-dropped '"$PROJECT_ROOT" diff --raw -z --no-renames' '"$PROJECT_ROOT" diff --raw --no-renames'
+r_mutant symlink-mode-not-flagged 'elif [ "$nm" = 120000 ] || [ "$nm" = 160000 ]; then' 'elif [ "$nm" = 160000 ]; then'
+r_mutant gitlink-mode-not-flagged 'elif [ "$nm" = 120000 ] || [ "$nm" = 160000 ]; then' 'elif [ "$nm" = 120000 ]; then'
+r_mutant added-file-counts-as-mode-change '[ "$om" != 000000 ] && [ "$nm" != 000000 ] &&' '[ "$nm" != 000000 ] &&'
+r_mutant deletion-counts-as-mode-change '[ "$om" != 000000 ] && [ "$nm" != 000000 ] &&' '[ "$om" != 000000 ] &&'
+r_mutant mode-changed-condition-dropped ' && [ "$om" != "$nm" ]; then out' '; then out'
+r_mutant mode-rule-removed '[ "$nm" != 100644 ] && [ "$om" != "$nm" ]; then out' '[ "$nm" != 100644 ] && [ "$om" != "$nm" ] && false; then out'
+r_mutant git-diff-failure-ignored '>"$tmp" 2>/dev/null; then' '>"$tmp" 2>/dev/null && false; then'
+r_mutant qa-half-check-disabled 'changed="$(non_generated_changes "$c")"
+    if [ -n "$changed" ]; then
+        say "§11.4.185 manual QA is STALE' 'changed=""
+    if [ -n "$changed" ]; then
+        say "§11.4.185 manual QA is STALE'
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
