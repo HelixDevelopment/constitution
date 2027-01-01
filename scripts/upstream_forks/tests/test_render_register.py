@@ -346,7 +346,13 @@ def real_case():
     if old.returncode != 0:
         print("skip    real round trip: commit 4b9cd97f is not in the object store")
         return
-    old_rows = table_cells(old.stdout.decode("utf-8"))
+    # Re-mint of the two line ranges that moved when docs/jev/troubleshooting.md gained one line: map
+    # exactly these two old tokens to the new ones (a wrong range still fails the comparison).
+    old_text = old.stdout.decode("utf-8")
+    for was, now in (("docs/jev/troubleshooting.md:198-213", "docs/jev/troubleshooting.md:199-214"),
+                     ("docs/jev/troubleshooting.md:151-180", "docs/jev/troubleshooting.md:152-181")):
+        old_text = old_text.replace(was, now)
+    old_rows = table_cells(old_text)
     old_rows = [r for r in old_rows if r and r[0].startswith("TP-")]
     try:
         new = rr.render(rr.collect(REPO, os.path.join(REPO, rr.DATABASE)))
