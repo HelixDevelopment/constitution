@@ -90,11 +90,12 @@ verdict() { printf 'VERDICT: %s\n' "$1"; }
 
 args=()
 config=""
+explicit_config=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --config)
             [ $# -ge 2 ] || { echo "${GATE}: --config needs a value" >&2; verdict ERROR; exit 2; }
-            config="$2"; args+=("--config" "$2"); shift 2 ;;
+            config="$2"; explicit_config=1; args+=("--config" "$2"); shift 2 ;;
         --at|--waiver)
             [ $# -ge 2 ] || { echo "${GATE}: $1 needs a value" >&2; verdict ERROR; exit 2; }
             args+=("$1" "$2"); shift 2 ;;
@@ -133,6 +134,11 @@ if [ -z "$config" ]; then
         echo "${GATE}: no binding at the project default (${default_binding}) — reported, not guessed"
     fi
 fi
+
+# A binding found by discovery (test seam or project default) must reach the classifier too: before this line only
+# an explicit --config did, so a discovered binding was printed and then ignored (measured: rc 4 SKIP on a tree whose
+# default binding was bound, 2027-01-01).
+if [ -n "$config" ] && [ "$explicit_config" -eq 0 ]; then args+=("--config" "$config"); fi
 
 out=""
 rc=0

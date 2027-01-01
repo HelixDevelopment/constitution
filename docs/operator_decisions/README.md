@@ -1,7 +1,7 @@
 # Operator decisions — index
 
-**Revision:** 6
-**Last modified:** 2026-12-30T00:00:00Z
+**Revision:** 7
+**Last modified:** 2027-01-01T12:00:00Z
 
 Index of every Markdown document under `docs/operator_decisions/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,8 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Recorded operator decisions (§11.4.66) and their reasoning.
 
-**15 documents.** (Counted 2026-12-30: every `.md` under `docs/operator_decisions/` except this index.)
+**16 documents.** (Counted 2026-12-30: every `.md` under `docs/operator_decisions/` except this index.)
 
+- [Relayed operator decisions, 2027-01-01: custody waiver and stale mutation harness for V74](2027-01-01_v74_custody_harness_waivers.md)
 - [Relayed operator decisions, 2026-12-30: release-bar answers, known reds, speed versus stop](2026-12-30_release_bar_and_speed.md)
 - [Relayed operator decisions, 2026-12-24: topology-gap verdict, review speed rules, 10x order, context efficiency](2026-12-24_speedup_and_context_efficiency.md)
 - [Relayed operator decisions, 2026-12-23: retest unblock answers](2026-12-23_retest_unblock_answers.md)
