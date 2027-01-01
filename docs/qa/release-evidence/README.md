@@ -1,7 +1,7 @@
 # `docs/qa/release-evidence/` — what the FULL release gate reads
 
-**Revision:** 7
-**Last modified:** 2027-01-01T15:30:00Z (revision 7: the staleness diff is `--no-renames`, reads NUL-separated paths and has an exact mode rule); 2027-01-01T13:11:00Z (revision 6: the generated-path list now names CHANGELOG.(md|html|pdf|docx)); 2026-12-23T17:55:00Z (revision 5: `huge_blockers.tsv` now exists, header only, carrying the operator statement of 2026-12-23 that no huge blocker is open); 2026-12-20T21:00:00Z
+**Revision:** 8
+**Last modified:** 2027-01-01T17:00:00Z (revision 8: the validator's staleness check in `evidence.sh` now applies the engine's exact rule, a parity suite runs both); 2027-01-01T15:30:00Z (revision 7: the staleness diff is `--no-renames`, reads NUL-separated paths and has an exact mode rule); 2027-01-01T13:11:00Z (revision 6: the generated-path list now names CHANGELOG.(md|html|pdf|docx)); 2026-12-23T17:55:00Z (revision 5: `huge_blockers.tsv` now exists, header only, carrying the operator statement of 2026-12-23 that no huge blocker is open); 2026-12-20T21:00:00Z
 
 This directory holds the records that `scripts/release/release_all.sh` reads before it will
 label a release **FULL** (`--production`): the two below (retest and manual QA), plus the register and the
@@ -53,8 +53,9 @@ Validation applied on top of the fields:
    `docs/`, `CHANGELOG.(md|html|pdf|docx)`, `README.(md|html|pdf)`, `VERSION`, `Stats.(md|html|pdf)`, `LICENSE`.
    Any other changed path makes the evidence **STALE**.
    The diff is `git diff --raw -z --no-renames --ignore-submodules=none` (`non_generated_changes` in
-   `release_all.sh`; the validator's own staleness check in `scripts/release/lib/evidence.sh` uses
-   `git diff --name-only --no-renames`). `--no-renames` makes a pure rename list BOTH the source and the
+   `release_all.sh`; the validator's own staleness check in `scripts/release/lib/evidence.sh` applies the SAME diff and
+   the SAME mode rules; `tests/release/test_evidence_validator.sh` extracts the engine function and
+   compares both on every case). `--no-renames` makes a pure rename list BOTH the source and the
    destination, so code moved into a generated path (`scripts/gate.sh` to `docs/gate.sh`, or to `README.html`) is
    still caught by its source path (measured: after `git mv scripts/gate.sh docs/gate.sh` the default diff reported
    nothing stale). `-z` keeps a non-ASCII path from being quoted into a false STALE. Besides the path test, a path
