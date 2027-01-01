@@ -152,6 +152,9 @@ scripts/custody/custody_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/custody/guards/lib/test_guard_paths.sh	sh	entry	default	bash	-	auto: measured 477ms (2026-12-05, one direct run, rc 0)
 scripts/custody/guards/lib/test_guard_paths_mutations.sh	sh	entry	heavy	bash	-	auto: measured 3.6s (2026-12-05, one direct run, rc 0)
 scripts/custody/record_custody_pairs_evidence_class_test.sh	sh	entry	heavy	bash	-	auto
+scripts/custody/record_custody_pairs_tree_subject_test.sh	sh	entry	heavy	bash	-	auto: ~26s end to end (CON-252)
+scripts/custody/tree_fingerprint_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/custody/tree_fingerprint_test.sh	sh	entry	default	bash	-	auto
 scripts/deepwiki/mutation_test_deepwiki.sh	sh	entry	heavy	bash	-	auto
 scripts/deepwiki/test_deepwiki.py	py	entry	default	python3	-	auto
 scripts/deepwiki/test_deepwiki.sh	sh	entry	default	bash	-	auto
