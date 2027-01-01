@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-04T14:04:25Z |
+| Last modified | 2027-01-01T18:38:31Z |
 | Status | active |
 
 ## Table of contents
@@ -94,6 +94,8 @@ means a new integration cannot silently stay unlinked from the entry point.
 4. Build the block with the two markers and a short provenance note.
 5. Splice: `awk` replaces between markers, or appends when they are absent.
 6. `cmp` decides whether anything changed; `--check` never writes.
+
+**Concurrency and write failures.** The whole read-render-write runs under an exclusive `flock` on the README's directory (no lock file is left in the tree); a run that cannot get it within `README_LOCK_WAIT` seconds (default 60) exits 2. The new README is written to a `.README.new.*` temp file in the same directory and renamed over the old one with its mode preserved, so a reader never sees a truncated file. A README that is not writable, or a failed write, exits 1 and prints no success line. Test: `tests/testing/test_update_readme_doc_links_concurrency.sh`. After a README change re-render the twins with `DOCS=README bash scripts/render/render-governance-twins.sh`.
 
 ## Related
 

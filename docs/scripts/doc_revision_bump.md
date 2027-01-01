@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 11 |
+| Revision | 12 |
 | Created | 2026-12-03 |
-| Last modified | 2027-01-01T18:16:14Z |
+| Last modified | 2027-01-01T18:38:31Z |
 | Status | active |
 
 ## Table of contents
@@ -119,7 +119,7 @@ Exit codes — the numeric contract is the interface; the wording of the message
 
 ## Internal behaviour
 
-**README row refresh.** After a real (non dry-run) bump of a document under this repository's `docs/`, the script runs `update_readme_doc_links.sh` so the README doc-link row (§11.4.57) quotes the new revision; a document outside the repository, or `--dry-run`, never touches the README. This closes the drift where a direct bump of `docs/CONTINUATION.md` left the row stale and `cm_readme_doc_link_freshness` FAILed.
+**README row refresh.** After a real (non dry-run) bump of a document under this repository's `docs/`, the script runs `update_readme_doc_links.sh` so the README doc-link row (§11.4.57) quotes the new revision; a document outside the repository, or `--dry-run`, never touches the README. The generator locks the README's directory (flock, bounded wait `README_LOCK_WAIT`, default 60 s), writes a same-directory temp file and renames it over the README, and exits non-zero (so the bump exits 1 with a WARN) on a lock timeout, an unwritable README or a failed write. It does NOT re-render `README.html`/`README.pdf`: run `DOCS=README bash scripts/render/render-governance-twins.sh` afterwards, never the plain-template exporter (it drops the governance theme and the PDF seal). Known follow-up CON-PENDING-V74-README-ROW-F5: a no-op-window retry never refreshes the row, and a run from another clone leaves that clone's row stale. This closes the drift where a direct bump of `docs/CONTINUATION.md` left the row stale and `cm_readme_doc_link_freshness` FAILed.
 
 1. **Locate.** One `awk` pass over the first 40 lines finds the Revision line and the
    last-modified line and records which shape each uses. A table row counts only when it has

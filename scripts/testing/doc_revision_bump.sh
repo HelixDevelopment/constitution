@@ -118,7 +118,13 @@
 #   atomic replace or, when that cannot keep it, an in-place write; docs/scripts/pi_frontmatter.md
 #   states what it guarantees and what not. No other byte changes: the test suite compares whole
 #   files against expected text and checks the line count and final-newline state before
-#   writing. Refused and failed files are never opened for write. No network, no git, no lock.
+#   writing. Refused and failed files are never opened for write. No network, no git, no lock of
+#   its own. ONE further side effect: after a real (non dry-run) bump of a document under this
+#   repository's docs/, it runs update_readme_doc_links.sh, which REWRITES README.md (the §11.4.57
+#   doc-link row; that generator serialises writers with a flock and replaces README atomically,
+#   and a failed refresh is a WARN plus exit 1 here). README.html / README.pdf are NOT re-rendered
+#   by it: after a README change run `DOCS=README bash scripts/render/render-governance-twins.sh`
+#   (never the plain-template exporter, which drops the governance theme and the PDF seal).
 #
 # Dependencies
 #   bash >= 4 (BASH_REMATCH, parameter expansion), awk, sed, date (GNU `date -d` for the window),

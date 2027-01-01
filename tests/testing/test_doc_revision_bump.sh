@@ -422,14 +422,26 @@ bash "$RR/scripts/testing/update_readme_doc_links.sh" --quiet >/dev/null 2>&1
 check "README row starts at the document revision" "$(grep -c '| CONTINUATION | 2026-12-03T19:00:00Z | 5 |' "$RR/README.md")" "1"
 bash "$RR/scripts/testing/doc_revision_bump.sh" --force "$RR/docs/CONTINUATION.md" >/dev/null 2>&1
 check "bumping the document refreshes its README row to revision 6" "$(grep -c '| CONTINUATION | .* | 6 |' "$RR/README.md")" "1"
-cp "$RR/README.md" "$RR/README.before"
+stale_row() { sed -i 's/| CONTINUATION | [^|]* | [0-9]* |/| CONTINUATION | x | 1 |/' "$RR/README.md"; }
+# The row is made STALE before each "must not refresh" check, so a mutant that refreshes anyway is visible.
+stale_row; cp "$RR/README.md" "$RR/README.before"
 bash "$RR/scripts/testing/doc_revision_bump.sh" --dry-run --force "$RR/docs/CONTINUATION.md" >/dev/null 2>&1
-check "dry-run leaves the README untouched" "$(cmp -s "$RR/README.md" "$RR/README.before" && echo same || echo changed)" "same"
+check "dry-run leaves a STALE README untouched" "$(cmp -s "$RR/README.md" "$RR/README.before" && echo same || echo changed)" "same"
 # A document OUTSIDE the script's own repository never touches that repository's README.
-cp "$RR/README.md" "$RR/README.before"
+stale_row; cp "$RR/README.md" "$RR/README.before"
 bold_doc 3 2026-12-03T19:00:00Z "$W/outside.md"
 bash "$RR/scripts/testing/doc_revision_bump.sh" --force "$W/outside.md" >/dev/null 2>&1
-check "a document outside the repository does not rewrite the README" "$(cmp -s "$RR/README.md" "$RR/README.before" && echo same || echo changed)" "same"
+check "a document outside the repository does not rewrite a STALE README" "$(cmp -s "$RR/README.md" "$RR/README.before" && echo same || echo changed)" "same"
+# A no-op bump (nothing written) does not refresh either.
+stale_row; cp "$RR/README.md" "$RR/README.before"
+bash "$RR/scripts/testing/doc_revision_bump.sh" "$RR/docs/CONTINUATION.md" >/dev/null 2>&1
+check "a no-op bump (no write) leaves a STALE README untouched" "$(cmp -s "$RR/README.md" "$RR/README.before" && echo same || echo changed)" "same"
+# Generator failure must surface: a failing generator makes the bump exit non-zero and say so.
+printf '#!/usr/bin/env bash\nexit 1\n' >"$RR/scripts/testing/update_readme_doc_links.sh"
+out="$(bash "$RR/scripts/testing/doc_revision_bump.sh" --force "$RR/docs/CONTINUATION.md" 2>&1)"; rc=$?
+check "generator failure makes the bump exit non-zero" "$([ "$rc" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+check "generator failure is reported as a WARN" "$(printf '%s' "$out" | grep -c 'WARN: README doc-link refresh failed')" "1"
+cp "$(dirname -- "$SRC")/update_readme_doc_links.sh" "$RR/scripts/testing/update_readme_doc_links.sh"
 
 # ---------------------------------------------------------------------------------------------
 printf '\ntotal: PASS=%d FAIL=%d\n' "$pass" "$fail"

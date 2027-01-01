@@ -24,8 +24,14 @@
 #
 # Inputs:   README.md and the documents enumerated below; nothing else is read.
 # Outputs:  the README section between <!-- doc-link-section:begin --> and ...:end -->
-# Side-effects: rewrites README.md unless --check. No other file is touched.
-# Dependencies: bash, awk, sed, coreutils; documents must be readable.
+# Side-effects: rewrites README.md unless --check (under an exclusive flock on the README's directory,
+#           bounded wait README_LOCK_WAIT seconds, default 60; written via a same-directory temp file and an
+#           atomic rename that keeps the README's mode; a README that is not writable, or a failed write,
+#           exits 1 and prints no success). README.html / README.pdf / README.docx are NOT touched: after a
+#           README change re-render the governed twins with
+#           `DOCS=README bash scripts/render/render-governance-twins.sh` (never the plain-template exporter,
+#           which drops the governance theme and the PDF seal). No other file is touched.
+# Dependencies: bash, awk, sed, flock, coreutils; documents must be readable.
 # Cross-references: docs/scripts/update_readme_doc_links.md, §11.4.44, §11.4.57, §11.4.59,
 #                   §11.4.60, §11.4.212; tests/testing/test_update_readme_doc_links.sh
 set -uo pipefail
@@ -52,6 +58,14 @@ END_MARK='<!-- doc-link-section:end -->'
 HEADING='## Tracked-Items + Status Documents'
 
 [ -f "$README" ] || { printf 'update_readme_doc_links: README not found: %s\n' "$README" >&2; exit 2; }
+
+# --- serialise writers ---------------------------------------------------------
+# Two parallel runs (e.g. two doc_revision_bump.sh --force) used to interleave `cat >README` and
+# truncate or double the table. Lock the README's directory for the whole read+render+write, so no
+# lock file is left in the tree. Fail loud when the lock cannot be had within the bound.
+README_DIR="$(dirname -- "$README")"
+exec 9<"$README_DIR" || { printf 'update_readme_doc_links: cannot open %s for locking\n' "$README_DIR" >&2; exit 2; }
+flock -w "${README_LOCK_WAIT:-60}" 9 || { printf 'update_readme_doc_links: timed out waiting for the README lock (%ss)\n' "${README_LOCK_WAIT:-60}" >&2; exit 2; }
 
 # --- document enumeration ---------------------------------------------------
 # The fixed set is §11.4.57's; the Status pair is discovered per §11.4.212 so a new integration
@@ -171,8 +185,17 @@ if [ "$CHECK" -eq 1 ]; then
     exit 1
 fi
 
-cp "$README" "$TMPD/README.orig"
-cat "$NEW" >"$README"
+if [ ! -w "$README" ]; then
+    printf 'update_readme_doc_links: %s is not writable — nothing written\n' "$README" >&2
+    exit 1
+fi
+# Temp file in the same directory + rename = readers never see a truncated README; mode is preserved.
+OUT="$(mktemp "$README_DIR/.README.new.XXXXXX")" || { printf 'update_readme_doc_links: cannot create a temp file in %s\n' "$README_DIR" >&2; exit 1; }
+trap 'rm -f "${OUT:-}"; rm -rf "${TMPD:?}"' EXIT
+if ! { cat "$NEW" >"$OUT" && chmod --reference="$README" "$OUT" && mv -f "$OUT" "$README"; }; then
+    printf 'update_readme_doc_links: writing %s failed — README unchanged\n' "$README" >&2
+    exit 1
+fi
 say "wrote $ROWS row(s) into $README"
 if [ "$MISSING" -gt 0 ]; then
     printf 'update_readme_doc_links: %d document(s) lack a §11.4.44 header and were rendered as "—"\n' "$MISSING" >&2
