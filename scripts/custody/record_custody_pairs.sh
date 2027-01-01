@@ -268,6 +268,10 @@ declare -A ITEM_SUBJECT=(
     [CON-673]="scripts/gates/cm_closure.sh"
     [CON-674]="scripts/hooks/guard-destructive-paths.py"
     [CON-675]="scripts/hooks/guard-destructive-paths.py"
+    [CON-008]="docs/scripts/cm_killpg_pgid_guard.md"
+    [CON-271]="docs/guides/pr_delivery_task_guide.md"
+    [CON-399]="docs/qa/engine_created_at_2026_11_13/round2/follow_up_register.md"
+    [CON-496]="config/delivery.conf"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -336,6 +340,10 @@ declare -A ITEM_GUARD=(
     [CON-673]="scripts/custody/guards/con673_gate_env_reads_routed_live.sh"
     [CON-674]="scripts/custody/guards/con674_destructive_guard_home_guarded_expansion_live.sh"
     [CON-675]="scripts/custody/guards/con675_destructive_guard_stdin_device_live.sh"
+    [CON-008]="scripts/custody/guards/con008_killpg_unrecorded_gitlink_limit_live.sh"
+    [CON-271]="scripts/custody/guards/con271_roadmap_item_token_rule_live.sh"
+    [CON-399]="scripts/custody/guards/con399_restore_plan_decision_recorded_live.sh"
+    [CON-496]="scripts/custody/guards/con496_pr_delivery_declared_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -404,6 +412,10 @@ declare -A ITEM_ORIGIN=(
     [CON-673]="prefix_ref:0c27ed16"
     [CON-674]="prefix_ref:1aabae51"
     [CON-675]="prefix_ref:73599eba"
+    [CON-008]="prefix_ref:ff5f6e16"
+    [CON-271]="prefix_ref:ff5f6e16"
+    [CON-399]="prefix_ref:ff5f6e16"
+    [CON-496]="mutant:CON496-mode-direct"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -861,6 +873,28 @@ PY
             cp "${ROOT}/scripts/fastcycle/tests/test_consumer_section_con092_mutations.sh" "$(dirname "${sb}/${subj487}")/" || return 1
             cp "${ROOT}/${ITEM_GUARD[$item]}" "${sb}/guard.sh" || return 1
             ;;
+        CON-496)
+            # The fix LANDED the declaration file itself (5e7046823 added
+            # config/delivery.conf; its parent has none), so there is no pre-fix
+            # blob to read. The artifact is the catalogued §1.1 mutant
+            # CON496-mode-direct: the declaration with `mode=pr` put back to the
+            # §11.4.297(A) default `direct`, i.e. exactly what "not declared"
+            # means to every consumer of the file. Applied verbatim to a copy.
+            mkdir -p "${sb}/$(dirname "${ITEM_SUBJECT[$item]}")" || return 1
+            if [ "$mode" = red ]; then
+                python3 -I - "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" <<'PY' || return 1
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+old, new = "\nmode=pr\n", "\nmode=direct\n"
+if src.count(old) != 1:
+    sys.exit("mutant anchor count %d (want 1): the catalogued mutant no longer applies" % src.count(old))
+open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, new, 1))
+PY
+            else
+                cp "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" || return 1
+            fi
+            cp "${ROOT}/${ITEM_GUARD[$item]}" "${sb}/guard.sh" || return 1
+            ;;
         *)
             # GENERIC source/artifact-class sandbox. A declared item needs no
             # bespoke case here when its guard observes nothing but the subject
@@ -898,7 +932,7 @@ sandbox_run() { # $1 item, $2 sandbox
         CON-256) bash "${sb}/scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh" 2>&1 ;;
         CON-260) bash "${sb}/scripts/fastcycle/tokens/test_dispatch_stamp_class.sh" 2>&1 ;;
         CON-176|CON-647|CON-443|CON-009) CUSTODY_GUARD_REPO="$ROOT" bash "${sb}/guard.sh" --artifact "${sb}/${ITEM_SUBJECT[$item]}" 2>&1 ;;
-        CON-487)
+        CON-487|CON-008|CON-271|CON-399)
             # The guard resolves its own repository (guard_paths.sh, safe_rm) from
             # $CUSTODY_GUARD_REPO: the sandbox holds only the artifact and its
             # fixture inputs, so the resolver is pointed at the real tree and the
