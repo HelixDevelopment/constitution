@@ -8,7 +8,8 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           that is missing is reported and is BLIND -- 1 of 7 present never passes)
 # Exit:     0 PASS (every PDF readable, none has a file: target) | 1 FAIL (offenders listed, first 5 per PDF)
 #           | 2 BLIND (no PDF to inspect, a default PDF is missing, or a PDF is unreadable: header-only,
-#           truncated, encrypted, no page object -- never a pass)
+#           truncated, encrypted, no page object, an undecodable or unsupported-filter stream, /Launch /GoToR
+#           /JavaScript /JS /XFA /Base or an indirect /URI -- never a pass; rules in docs/scripts/pdf_link_targets.md)
 # Reader:   scripts/render/pdf_link_targets.py (decompresses object streams; a raw byte search sees nothing).
 # Cross-references: §11.4.65, §11.4.201, scripts/render/rebase_pdf_links.py, tests/test_pdf_no_file_links.sh
 set -uo pipefail

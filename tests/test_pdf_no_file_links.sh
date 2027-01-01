@@ -44,6 +44,20 @@ chk "unquoted href is rewritten" "href=\"$B/docs/guides/uq.md\""
 chk "href split over lines with spaces around = is rewritten" "href=\"$B/docs/guides/sp.md\""
 chk "data-href is resolved too" "href=\"$B/docs/guides/ok.md\""
 case "$out" in *'../../../esc.md'*|*'/../'*|*file:*|*'/abs.md'*|*'data-href'*) bad "escaping / file: / entity-encoded file: / absolute / data-href survived: $out";; *) pass "escaping (../../../), file:, entity-encoded file:, <area>, data-href and absolute hrefs lose their href";; esac
+# R2-2/R2-5: attribute values are unescaped ONCE (by html.parser) and escaped ONCE on output; uppercase FILE: is dropped
+cat >"$tmp/ent.html" <<'H'
+<a href="https://h.example/?a=1&amp;copy=2&amp;section=3&amp;reg=4" title="use &amp;lt;b&amp;gt;">e</a>
+<a href="docs/x.md?a=1&amp;copy=2&amp;section=3#f" class="q&quot;r&lt;s">r</a>
+<a href="FILE:///up" title="t">u</a> <a href="File:///mix">m</a> <a href=" file:///lead">l</a> <a href="keep.md" title="&amp;copy;&amp;x">k</a>
+H
+out="$(python3 -I "$R/rebase_pdf_links.py" --dir . --base "$B" "$tmp/ent.html")"
+chk "external link: &amp;copy=&amp;section=&amp;reg= survive (no second unescape)" 'href="https://h.example/?a=1&amp;copy=2&amp;section=3&amp;reg=4"'
+chk "relative link: &amp;copy=&amp;section= survive in the query" "href=\"$B/docs/x.md?a=1&amp;copy=2&amp;section=3#f\""
+chk "attribute title: a double-escaped &amp;lt;b&amp;gt; stays double-escaped" 'title="use &amp;lt;b&amp;gt;"'
+chk "attribute values are escaped on output (quote and angle bracket)" 'class="q&quot;r&lt;s"'
+chk "a title written &amp;copy;&amp;x is unescaped once and re-escaped once (stays &amp;copy;&amp;x)" 'title="&amp;copy;&amp;x"'
+case "$out" in *'©'*|*'§'*|*'®'*|*'<b>'*) bad "a second unescape turned an entity-like query or title into a character: $out";; *) pass "no entity-like text was turned into a character";; esac
+case "$out" in *'FILE:'*|*'File:'*|*'file:'*) bad "uppercase / mixed-case / space-led file: href survived: $out";; *) pass "FILE:, File: and ' file:' hrefs lose their href (case-insensitive scheme)";; esac
 out="$(python3 -I "$R/rebase_pdf_links.py" --dir . --root "$tmp" "$tmp/in.html" 2>"$tmp/warn.txt")"   # no git remote: no base
 case "$out" in *'href="docs/'*) bad "no base: relative href kept";; *) pass "no derivable base: relative hrefs dropped, never emitted raw";; esac
 grep -q 'WARNING no usable link base.*[1-9][0-9]* link' "$tmp/warn.txt" && pass "no base: a warning with the stripped-link count goes to stderr (F7)" || bad "no base: no warning ($(cat "$tmp/warn.txt"))"
@@ -104,6 +118,69 @@ if [ "${PDFLINKS_TEST_QUICK:-0}" != 1 ]; then
         && pass "the sentinel repository (remote.origin.url and config hash) is untouched" || bad "the sentinel repository was modified by a run under GIT_DIR"
 fi
 [ "${PDFLINKS_TEST_QUICK:-0}" = 1 ] && fin
+
+# --- 2c. reader fails closed on what it cannot decode or cannot read (R2-3, R2-5) ----------
+python3 -I - "$tmp/fx" <<'PY'
+import os, sys, zlib
+d = sys.argv[1]; os.makedirs(d)
+HEAD = (b"%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n"
+        b"3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 10 10]>>\nendobj\n")
+TAIL = b"trailer\n<</Root 1 0 R>>\nstartxref\n0\n%%EOF\n"
+URI = b"<</S/URI/URI (file:///hidden.md)>>"
+def w(name, body, head=HEAD):
+    open(os.path.join(d, name + ".pdf"), "wb").write(head + body + TAIL)
+def obj(dictx, data, sep=b"\n", end=b"\nendstream"):
+    return b"9 0 obj\n<<" + dictx + b"/Length " + str(len(data)).encode() + b">>\nstream" + sep + data + end + b"\nendobj\n"
+z = zlib.compress(URI)
+w("ok_flate", obj(b"/Filter/FlateDecode", z))
+w("ok_flate_arr", obj(b"/Filter[/FlateDecode]", z))
+w("ok_plain", obj(b"", URI))
+w("ok_basefont", b"8 0 obj\n<</Type/Font/BaseFont/Helvetica/BaseEncoding/WinAnsiEncoding>>\nendobj\n5 0 obj\n<</S/URI/URI (https://x.example/ok)>>\nendobj\n")
+w("ok_uri_words", b"5 0 obj\n<</Type/Annot/A<</S/URI/URI (https://x.example/Launch/JS/Base/stream/GoToR/JavaScript/XFA)>>>>\nendobj\n")
+w("ok_image", obj(b"/Subtype/Image/Filter/DCTDecode/Width 1/Height 1", b"\xff\xd8not-really-a-jpeg\xff\xd9"))
+w("scheme", b"5 0 obj\n<</S/URI/URI (FILE:///up.md)>>\nendobj\n6 0 obj\n<</S/URI/URI ( file:///lead.md)>>\nendobj\n7 0 obj\n<</S/URI/URI (fi\tle:///tab.md)>>\nendobj\n")
+w("bad_trunc", obj(b"/Filter/FlateDecode", z[:-6]))
+w("bad_adler", obj(b"/Filter/FlateDecode", z[:-1] + bytes([z[-1] ^ 0xFF])))
+w("bad_garbage", obj(b"/Filter/FlateDecode", b"garbagegarbagegarbage"))
+w("bad_asciihex", obj(b"/Filter/ASCIIHexDecode", URI.hex().encode() + b">"))
+w("bad_ascii85", obj(b"/Filter/ASCII85Decode", b"87cURD]j7BEbo80~>"))
+w("bad_runlength", obj(b"/Filter/RunLengthDecode", bytes([len(URI) - 1]) + URI + b"\x80"))
+w("bad_hex_flate", obj(b"/Filter[/ASCIIHexDecode/FlateDecode]", z.hex().encode() + b">"))
+w("bad_flate_flate", obj(b"/Filter[/FlateDecode/FlateDecode]", zlib.compress(z)))
+w("bad_filter_indirect", obj(b"/Filter 12 0 R", z))
+w("bad_filter_obfuscated", obj(b"/Fil#74er/ASCIIHexDecode", URI.hex().encode() + b">"))
+w("bad_stream_space", obj(b"/Filter/FlateDecode", z, sep=b" "))
+w("bad_stream_cr", obj(b"/Filter/FlateDecode", z, sep=b"\r"))
+w("bad_unterminated", b"9 0 obj\n<</Filter/FlateDecode>>\nstream\n" + z + b"\n")
+w("bad_image_no_subtype", obj(b"/Filter/DCTDecode", b"\xff\xd8x\xff\xd9"))
+w("nopage_z", obj(b"/Filter/FlateDecode", zlib.compress(b"hello world")), head=b"%PDF-1.4\n1 0 obj\n<</Type/Catalog>>\nendobj\n")
+for name, key in (("launch", b"/Launch"), ("gotor", b"/GoToR"), ("javascript", b"/JavaScript"), ("js", b"/JS"), ("xfa", b"/XFA"), ("base", b"/Base"),
+                  ("launch_obf", b"/Laun#63h"), ("js_obf", b"/J#53"), ("uri_obf", b"/U#52I")):
+    w("bad_" + name, b"5 0 obj\n<</S/Action/K " + key + b" (x)>>\nendobj\n")
+    w("bad_z_" + name, obj(b"/Filter/FlateDecode", zlib.compress(b"<</S/Action/K " + key + b" (x)>>")))
+w("bad_uri_indirect", b"5 0 obj\n<</S/URI/URI 7 0 R>>\nendobj\n7 0 obj\n(file:///indirect.md)\nendobj\n")
+w("bad_z_uri_indirect", obj(b"/Filter/FlateDecode", zlib.compress(b"<</S/URI/URI 7 0 R>>")))
+PY
+fx="$tmp/fx"
+rr() { python3 -I "$R/pdf_link_targets.py" "${@}" >"$tmp/rr.out" 2>"$tmp/rr.err"; echo $?; }
+for n in ok_flate ok_flate_arr ok_plain ok_basefont ok_uri_words ok_image; do
+    rc="$(rr "$fx/$n.pdf")"; [ "$rc" -eq 0 ] && pass "reader golden-FALSE: $n reads (rc 0)" || bad "reader refused the valid fixture $n (rc=$rc): $(cat "$tmp/rr.err")"
+done
+rc="$(rr --scheme file "$fx/ok_flate.pdf")"; grep -q $'\tfile:///hidden.md$' "$tmp/rr.out" && pass "reader control: the file: link inside a single-Flate stream is listed" || bad "flate control needle missing (rc=$rc)"
+rc="$(rr --scheme file "$fx/ok_flate_arr.pdf")"; grep -q $'\tfile:///hidden.md$' "$tmp/rr.out" && pass "reader control: /Filter [/FlateDecode] is decoded" || bad "flate array control needle missing"
+rc="$(rr "$fx/ok_uri_words.pdf")"; grep -q 'x.example/Launch/JS/Base/stream/GoToR/JavaScript/XFA$' "$tmp/rr.out" && pass "a URL that merely contains Launch/JS/Base/stream words is read, not refused" || bad "URL with action words refused or lost"
+rc="$(rr --scheme file "$fx/scheme.pdf")"; n3="$(grep -c $'\tfile:' "$tmp/rr.out")"; n3b="$(grep -c $'\t[Ff][Ii][Ll][Ee]:' "$tmp/rr.out")"
+[ "$rc" -eq 0 ] && [ "$(wc -l <"$tmp/rr.out")" -eq 3 ] && pass "scheme match is case-insensitive and tolerant of a leading space and an inner tab (3 of 3 listed)" || bad "scheme matching: rc=$rc listed=$(wc -l <"$tmp/rr.out") (want 3): $(cat "$tmp/rr.out")"
+for n in bad_trunc bad_adler bad_garbage bad_asciihex bad_ascii85 bad_runlength bad_hex_flate bad_flate_flate bad_filter_indirect bad_filter_obfuscated \
+         bad_stream_space bad_stream_cr bad_unterminated bad_image_no_subtype nopage_z \
+         bad_launch bad_gotor bad_javascript bad_js bad_xfa bad_base bad_launch_obf bad_js_obf bad_uri_obf \
+         bad_z_launch bad_z_gotor bad_z_javascript bad_z_js bad_z_xfa bad_z_base bad_z_launch_obf bad_z_js_obf bad_z_uri_obf \
+         bad_uri_indirect bad_z_uri_indirect; do
+    rc="$(rr --scheme file "$fx/$n.pdf")"
+    [ "$rc" -eq 2 ] && [ ! -s "$tmp/rr.out" ] && pass "reader BLIND (2) on $n: $(head -c 90 "$tmp/rr.err" | sed "s#$fx/##")" || bad "reader did not go blind on $n (rc=$rc out=$(head -c 80 "$tmp/rr.out"))"
+    bash "$G" "$fx/$n.pdf" >/dev/null 2>&1; grc=$?
+    [ "$grc" -eq 2 ] && pass "gate BLIND (2) on $n" || bad "gate on $n: rc=$grc (want 2, a skipped stream must never PASS)"
+done
 
 # --- 2. reader control needles ----------------------------------------------
 if ! command -v pandoc >/dev/null 2>&1 || ! command -v weasyprint >/dev/null 2>&1; then
@@ -199,7 +276,15 @@ cat >"$tw/Doc.md" <<'M'
 # Doc
 
 See [guide](docs/guides/g.md#top), [home](README.md) and [site](https://example.org/page).
+
+![pic](pic.png)
 M
+python3 -I - "$tw/pic.png" <<'PY'
+import struct, sys, zlib
+def ch(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+raw = b"".join(b"\x00" + bytes([200, 30, 30]) * 4 for _ in range(4))
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw)) + ch(b"IEND", b""))
+PY
 ( cd "$tw" && git init -q . && git remote add origin git@github.com:Org/Repo.git )
 if DOCS=Doc DOCS_EXPORT=1 bash "$tw/scripts/render/render-governance-twins.sh" >"$tmp/tw.log" 2>&1 </dev/null; then
     python3 -I "$R/pdf_link_targets.py" "$tw/Doc.pdf" >"$tmp/tw.t" 2>&1
@@ -208,6 +293,7 @@ if DOCS=Doc DOCS_EXPORT=1 bash "$tw/scripts/render/render-governance-twins.sh" >
     grep -q $'\t'"$B/docs/guides/g.md#top" "$tmp/tw.t" && pass "twins: the guide link maps to the repository URL" || bad "twins: guide link not rebased"
     grep -q 'href="docs/guides/g.md#top"' "$tw/Doc.html" && pass "twins: the .html sibling keeps its relative link" || bad "twins: .html sibling rewritten"
     [ ! -e "$tw/Doc.pdf.partial" ] && pass "twins: no .partial file is left behind" || bad "twins: .partial left behind"
+    [ "$(grep -a -c -E '/Subtype ?/Image' "$tw/Doc.pdf")" -ge 1 ] && pass "twins: the page image resolves against the repository root (-u \"\$ROOT/\" kept)" || bad "twins: the image is missing from the PDF (resource base lost)"
 else
     bad "render-governance-twins.sh failed on the scratch fixture"; sed 's/^/    /' "$tmp/tw.log" | head -8
 fi
@@ -220,6 +306,10 @@ printf '%s\n' 'import sys' 'sys.stdout.write(open(sys.argv[-1], encoding="utf-8"
 cp "$tw/Doc.md" "$fc/Doc.md"; ( cd "$fc" && git init -q . && git remote add origin git@github.com:Org/Repo.git )
 DOCS=Doc DOCS_EXPORT=1 bash "$fc/scripts/render/render-governance-twins.sh" >"$tmp/fc1.log" 2>&1 </dev/null; rc=$?
 if [ "$rc" -ne 0 ] && [ ! -e "$fc/Doc.pdf" ] && [ ! -e "$fc/Doc.pdf.partial" ] && grep -q "would carry file: link targets" "$tmp/fc1.log"; then pass "twins: a pass-through rebaser is refused (rc=$rc) and no PDF or .partial is installed"; else bad "twins shipped a PDF despite file: targets (rc=$rc)"; fi
+cp "$fc/scripts/render/rebase_pdf_links.py" "$tmp/passthrough.py"; printf '%s\n' 'import sys' 'sys.exit(7)' >"$fc/scripts/render/rebase_pdf_links.py"   # a rebaser that fails outright
+DOCS=Doc DOCS_EXPORT=1 bash "$fc/scripts/render/render-governance-twins.sh" >"$tmp/fc3.log" 2>&1 </dev/null; rc=$?
+if [ "$rc" -ne 0 ] && [ ! -e "$fc/Doc.pdf" ] && grep -q 'rebase_pdf_links.py failed' "$tmp/fc3.log" && ! grep -q 'weasyprint failed' "$tmp/fc3.log"; then pass "twins: a failing rebaser is reported as the rebaser (rc=$rc), not as 'weasyprint failed', and no PDF is installed"; else bad "twins: failing-rebaser message wrong (rc=$rc): $(head -3 "$tmp/fc3.log")"; fi
+cp "$tmp/passthrough.py" "$fc/scripts/render/rebase_pdf_links.py"
 mkdir -p "$fc/docs/context"; printf 'enabled=1\n' >"$fc/docs/context/doc_export.policy"; cp "$tmp/r/docs/CONT.md" "$fc/docs/CONTINUATION.md"
 "$fc/scripts/testing/export_docs_formats.sh" --root "$fc" --quiet >"$tmp/fc2.log" 2>&1; rc=$?
 if [ "$rc" -ne 0 ] && [ ! -e "$fc/docs/CONTINUATION.pdf" ] && grep -q "pdf link check FAILED" "$tmp/fc2.log"; then pass "export_docs_formats.sh: a pass-through rebaser is refused (rc=$rc) and no PDF is installed"; else bad "export_docs_formats.sh shipped a PDF despite file: targets (rc=$rc)"; fi

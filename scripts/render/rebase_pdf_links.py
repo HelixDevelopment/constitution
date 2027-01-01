@@ -24,7 +24,7 @@ Rules:   fragment-only links (#x) are kept; links with a scheme other than file 
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form git_env_class_census.py detects via AST
     _ge_os.environ.pop(_ge_v, None)
-import html
+import html  # escape only: html.parser has already unescaped every attribute value once
 import html.parser
 import os
 import posixpath
@@ -160,14 +160,12 @@ def rewrite(html_text, rel_dir, base, stats=None):
         parts = []
         for k, v in attrs:
             if k in _LINK_ATTRS:
-                new = resolve(html.unescape(v or ""), rel_dir, base)
+                new = resolve(v or "", rel_dir, base)
                 if new is None:
                     if stats is not None:
                         stats["stripped"] = stats.get("stripped", 0) + 1
                     continue
                 v = new
-            else:
-                v = html.unescape(v) if v is not None else None
             parts.append(k if v is None else f'{k}="{html.escape(v, quote=True)}"')
         out.append(html_text[pos:a])
         out.append("<" + " ".join([tag] + parts) + (" />" if selfclose else ">"))

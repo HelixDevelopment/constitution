@@ -49,8 +49,10 @@ for d in $DOCS; do
     # Relative links were resolved against the repo root (the html's directory); -u keeps that resource base.
     pdfsrc="$(mktemp "${TMPDIR:-/tmp}/twins-pdfsrc.XXXXXX")" || { echo "FATAL: mktemp failed" >&2; exit 1; }
     pdfout="$d.pdf.partial"
-    if python3 -I "$ROOT/scripts/render/rebase_pdf_links.py" --dir . --root "$ROOT" "$d.html" >"$pdfsrc" \
-       && weasyprint -u "$ROOT/" "$pdfsrc" "$pdfout" 2>/dev/null; then
+    if ! python3 -I "$ROOT/scripts/render/rebase_pdf_links.py" --dir . --root "$ROOT" "$d.html" >"$pdfsrc"; then
+      echo "FATAL: rebase_pdf_links.py failed for $d; $d.pdf not installed" >&2
+      rm -f "${pdfsrc:?}"; exit 1
+    elif weasyprint -u "$ROOT/" "$pdfsrc" "$pdfout" 2>/dev/null; then
       # fail closed: the rendered PDF is read back; a file: target (or an unreadable PDF) refuses the install
       if fl="$(python3 -I "$ROOT/scripts/render/pdf_link_targets.py" --scheme file "$pdfout" 2>&1)" && [ -z "$fl" ]; then
         mv -f "$pdfout" "$d.pdf"

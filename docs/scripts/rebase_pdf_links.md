@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2027-01-01 |
-| Last modified | 2027-01-01T02:15:00Z |
+| Last modified | 2027-01-01T03:00:00Z (revision 2: PR 196 round 3: attribute values unescaped once only; README reachability); 2027-01-01T02:15:00Z |
 | Status | active |
 
 ## Table of contents
@@ -17,6 +17,9 @@
 - [Related scripts](#related-scripts)
 
 ## Overview
+
+This guide is reachable from the README through `docs/scripts/render-governance-twins.md` and
+`docs/scripts/export_docs_formats.md`.
 
 WeasyPrint resolves a relative `href` against the directory of the HTML it renders, so `[x](docs/y.md)` became a
 `file://<render directory>/docs/y.md` link annotation in the PDF: it leaked the path of the rendering machine and was
@@ -32,7 +35,9 @@ python3 -I scripts/render/rebase_pdf_links.py --dir docs/guides [--base URL] [--
 `--dir` is the repository-relative directory of the source document. Links are found with `html.parser` (single,
 double or no quotes, entity-encoded values, any spacing; `<a>` and `<area>`; `href` and `data-href`). Fragment-only
 links and links with a scheme other than `file` are kept; a relative link becomes `<base>/<path>`; a link that cannot
-be resolved loses its `href` and keeps its text.
+be resolved loses its `href` and keeps its text. The `file:` test is case-insensitive (`FILE:`, ` File:` are dropped too).
+Attribute values are unescaped once, by `html.parser`, and escaped once on output: `?a=1&amp;copy=2&amp;section=3` stays
+intact (it is not turned into `©` or `§`) and `title="use &amp;lt;b&amp;gt;"` stays double-escaped.
 
 ## Base and its validation
 

@@ -6,7 +6,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           scripts/testing/export_docs_formats.sh in a SCRATCH copy and re-runs tests/test_pdf_no_file_links.sh
 #           from that copy; the test MUST FAIL for each (a surviving mutant = a leg that guards nothing).
 #           A control run of the unmutated copy must PASS first, so a broken scratch tree cannot fake a kill.
-# Usage:    bash tests/test_pdf_no_file_links_mutations.sh      (about 25 runs of the test; heavy tier)
+# Usage:    bash tests/test_pdf_no_file_links_mutations.sh      (about 45 runs of the test; heavy tier)
 # Exit:     0 every mutant killed, control green | 1 a mutant survived, a mutation did not apply, or control failed.
 # Side effects: one temp dir (removed on exit); the repository is never modified.  Needs pandoc + weasyprint on PATH
 #           (absent => SKIP, exit 0, printed loudly: nothing was verified).
@@ -82,5 +82,36 @@ mutate M22 $RD 'if len(argv) < 2:' 'if False:' "--scheme without value raises in
 mutate M25 $RB 'or "@" in u.netloc or u.username is not None or u.password is not None:' ':' "both userinfo layers removed (M15+M23 together: a credential remote must leak)" 'if "@" in netloc or not m:' 'if not m:'
 mutate M26 $RD 'if b"startxref" not in data[-2048:] or b"%%EOF" not in tail:' 'if b"startxref" not in data[-2048:]:' "a PDF without %%EOF no longer blind"
 mutate M24 $TW 'if fl="$(python3 -I "$ROOT/scripts/render/pdf_link_targets.py" --scheme file "$pdfout" 2>&1)" && [ -z "$fl" ]; then' 'if true; then' "twins fail-closed post-render check removed"
+# --- round 3 (PR 196): reviewer mutants V04/V11/V13/V14/V17 and the fail-closed reader (R2-2, R2-3, R2-5, R2-6)
+mutate M27 $RB 'return None if h.lower().startswith("file:") else href' 'return None if h.startswith("file:") else href' "uppercase FILE: href kept (V04)"
+mutate M28 $RD '.lower().startswith(scheme + ":")' '.startswith(scheme + ":")' "scheme match case-sensitive (V11)"
+mutate M29 $TW 'weasyprint -u "$ROOT/" "$pdfsrc" "$pdfout"' 'weasyprint "$pdfsrc" "$pdfout"' "twins resource base -u dropped (V13)"
+mutate M30 $RB 'f'"'"'{k}="{html.escape(v, quote=True)}"'"'"'' 'f'"'"'{k}="{v}"'"'"'' "attribute values not escaped on output (V14)"
+mutate M31 $RD '        pages += len(_PAGE.findall(blob))' '        pages += 1' "any decoded stream counts as a page (V17)"
+mutate M32 $RB 'new = resolve(v or "", rel_dir, base)' 'new = resolve(html.unescape(v or ""), rel_dir, base)' "second html.unescape of href (R2-2)"
+mutate M33 $RD 'if not d.eof or d.unused_data.strip(b"\r\n \t\x00"):' 'if False:' "a truncated Flate stream is accepted"
+mutate M34 $RD '    raise Blind("unreadable: unsupported stream filter (" + "+".join(names) + "); only one FlateDecode is read")' '    return None' "unsupported stream filters are skipped"
+mutate M35 $RD 'if len(_KEYWORD.findall(data)) != len(streams):' 'if False:' "stream keyword / stream match count not compared"
+mutate M36 $RD 'if m:
+        raise Blind("unreadable: action' 'if False:
+        raise Blind("unreadable: action' "/Launch /GoToR /JS ... not refused"
+mutate M37 $RD 'if _URI_REF.search(bare):' 'if False:' "indirect /URI n n R not refused"
+mutate M38 $RD '    norm = _norm(blob)
+    bare' '    norm = blob
+    bare' "#xx name escapes not decoded"
+mutate M39 $RD 'if len(list(_targets(norm))) != len(list(_targets(blob))):' 'if False:' "/URI hidden by a name escape not refused"
+mutate M40 $RD 't.lstrip(_SCHEME_SKIP)' 't' "leading space before the scheme not skipped"
+mutate M41 $TW 'echo "FATAL: rebase_pdf_links.py failed for $d; $d.pdf not installed" >&2' 'echo "[twins] weasyprint failed for $d (pdf skipped)" >&2' "a failing rebaser is reported as weasyprint (R2-6)"
+mutate M42 $RD ' and re.search(rb"/Subtype\s*/Image\b", hdr):' ':' "an image filter is accepted on a non-image stream"
+mutate M43 $RD 'bare = _STR.sub(b"", norm)' 'bare = norm' "action words inside a URL string are refused"
+mutate M44 $RD '        d = zlib.decompressobj()
+        try:
+            out = d.decompress(m.group(1))
+        except zlib.error as e:
+            raise Blind(f"unreadable: a FlateDecode stream does not decode ({e})")' '        d = zlib.decompressobj()
+        try:
+            out = d.decompress(m.group(1))
+        except zlib.error as e:
+            return None' "an undecodable Flate stream is skipped (the round-2 defect)"
 echo "killed=$killed survived=$survived broken=$broken"
 [ "$survived" -eq 0 ] && [ "$broken" -eq 0 ]

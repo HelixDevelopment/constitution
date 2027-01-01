@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-04 |
-| Last modified | 2027-01-01T02:17:43Z |
+| Last modified | 2027-01-01T03:00:00Z (revision 7: PR 196 round 3: links to the three PDF link guides); 2027-01-01T02:17:43Z |
 | Status | active |
 
 ## Table of contents
@@ -139,6 +139,9 @@ command are recorded in `docs/notes/export-toolchain.md`.
   two independent HTML oracles: `validate_export_html.py` and `xmllint`).
 * `docs/notes/export-toolchain.md` — measured toolchain availability, the
   before/after validator counts, and what remains owed.
+* [rebase_pdf_links.md](rebase_pdf_links.md), [pdf_link_targets.md](pdf_link_targets.md),
+  [cm_pdf_no_file_links.md](cm_pdf_no_file_links.md) — the PDF link rewriter, the reader that checks the finished PDF,
+  and the gate over the PDFs.
 
 ## Last verified
 

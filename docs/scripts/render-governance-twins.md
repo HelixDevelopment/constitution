@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-05 |
-| Last modified | 2027-01-01T02:17:37Z |
+| Last modified | 2027-01-01T03:00:00Z (revision 4: PR 196 round 3: links to the three PDF link guides; a failing rebaser is reported as the rebaser); 2027-01-01T02:17:37Z |
 | Status | active |
 
 ## Table of contents
@@ -44,6 +44,8 @@ bash scripts/render/render-governance-twins.sh
 ```
 
 ## Edge cases
+
+- PDF link rebasing: if `rebase_pdf_links.py` itself fails the script stops with `FATAL: rebase_pdf_links.py failed for <doc>` and installs no PDF (it is not reported as a weasyprint failure).
 
 **The formats-export switch gates the whole run, and when it is off the script exits `0` having
 rendered nothing.** The switch (`config/formats_export.conf`, default `false`) is the operator order
@@ -86,6 +88,10 @@ pipeline (HEAD diff, round-trip checks, the quoted-escaping deviation) is record
 `scripts/formats_export_lib.sh` (the switch) · `scripts/testing/sync_all_markdown_exports.sh` (the
 export seam that calls this) · `test_twins_badge_formats_switch.sh` (proves the switch's badge
 consequences) · `docs/design/` renders that depend on this pipeline.
+
+[rebase_pdf_links.md](rebase_pdf_links.md) (the PDF-only link rewriter this script calls) ·
+[pdf_link_targets.md](pdf_link_targets.md) (the reader it runs after rendering) ·
+[cm_pdf_no_file_links.md](cm_pdf_no_file_links.md) (the gate over the finished PDFs).
 
 ## Last verified
 
