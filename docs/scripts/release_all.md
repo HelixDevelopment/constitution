@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 35 |
+| Revision | 36 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-24T18:00:00Z (revision 35: garbled `--qa-after-tag` row sentence repaired); 2026-12-24T16:00:00Z (revision 34: `--qa-after-tag` also gates the gaps changelog, PR 133 round 2 B1); 2026-12-24T14:00:00Z (revision 33: PR 133 review F1/F3/F5); 2026-12-23T19:02:31Z (revision 32: tests for an inherited note and a non-regular passthrough path; revision 31: `HELIX_RETEST_ENV_PASSTHROUGH` documented) |
+| Last modified | 2027-01-01T13:11:00Z (revision 36: the docs-only allow-list names the CHANGELOG.html/pdf/docx twins); 2026-12-24T18:00:00Z (revision 35: garbled `--qa-after-tag` row sentence repaired); 2026-12-24T16:00:00Z (revision 34: `--qa-after-tag` also gates the gaps changelog, PR 133 round 2 B1); 2026-12-24T14:00:00Z (revision 33: PR 133 review F1/F3/F5); 2026-12-23T19:02:31Z (revision 32: tests for an inherited note and a non-regular passthrough path; revision 31: `HELIX_RETEST_ENV_PASSTHROUGH` documented) |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -831,7 +831,7 @@ the release object exists on the service.
   - `manual-qa-latest.confirmed` — written **by a human**, never by the engine, because §11.4.185 is a human
     judgement and a script that writes it would be certifying itself.
   Both name a commit that must be an ancestor of HEAD, and the diff since then must touch only generated
-  documents (`docs/`, `CHANGELOG.md`, `README.*`, `VERSION`, `Stats.*`, `LICENSE`). A change to code makes the
+  documents (`docs/`, `CHANGELOG.md` and its twins `CHANGELOG.html`/`.pdf`/`.docx`, `README.*`, `VERSION`, `Stats.*`, `LICENSE`). A change to code makes the
   evidence **stale**, and the refusal names the offending file. The keys are commit ids, not tree ids, because
   phase 2 commits pending work *before* phase 4 validates — a pre-run tree id cannot survive a run.
   When you cannot prove it, use `--prerelease`: a PROVISIONAL tag is honest, and it is what those four

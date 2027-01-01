@@ -64,7 +64,11 @@ scripts/sync/verify_upstream_parity.sh                     # exit 0 = every upst
 
 ## 6. Preserved branches
 
-At time of writing (2027-01-01) `git ls-remote github 'refs/heads/preserve/*'` returned **zero** refs; the preservation agent had not yet pushed any. Branches that already exist on `github` and look like preservation: `task/v74-jev-wp9-preserve`, `wip/preserve-20261115/agentlabel_r7`, `wip/preserve-20261115/issuerule_r7`, `wip/preserve-20261115/stash2_anchors_11_4_205_206`. Re-run the command in section 1; a `preserve/*` set produced by another agent may appear later and may be incomplete. Local-only work at risk (clones under `~/.cache/helix-work/`, not pushed at time of writing): custody guards in `custody-b1` (`task/v74-custody-b1` at `f0bfaf0d6`), `custody-b3` (`d6e208fa2`), `custody-b5` (`200711668`), `custody-b6` (`f62f24734`), plus `custody-b2`/`custody-b2b`/`custody-b4` (detached or no branch); `preservation/raw.txt` there is an inventory of local-only branches. Pushing them (branch names as above) is the first safe action if the host is still reachable.
+**Updated (later on 2027-01-01).** The earlier "zero refs" statement is obsolete: `git ls-remote github 'refs/heads/preserve/*'` now returns **132** refs (full list, sha and name only: [`preservation/INVENTORY.md`](preservation/INVENTORY.md)). Priority refs: `preserve/task/v74-custody-b1` to `preserve/task/v74-custody-b6` (including `b2b`), `preserve/b7/merge-dry`, `preserve/task/v74-custody-unit2-followups`, `preserve/task/v74-tmpchain-n1`. Bundles of 4 deleted clones are under `/home/milosvasic/.cache/helix-work/storage/bundles/` (`3d238ae2`, `74ce2b36`, `ea8542ec`, `s_227234861411`, with `MANIFEST_SHA256.txt`); they are LOCAL ONLY and NOT preserved on github. Re-run the command in section 1 to confirm.
+
+**State update (later on 2027-01-01).** MERGED: PR #199 (`4613f6ccb`) and PR #200 (`967f05131`). In flight: #205 in review round 5 (fix for R4-1, a 5th round granted by the operator); #206 round 2 fixing (NO-GO, finding F1 security); #207 GO-with-follow-ups; #208 round 2 fixing (NO-GO, finding F1); #203 review pending; #196 being landed; a mutation-harness batch B1 PR in progress; a gate-env-allowlist drift PR in progress. Operator decisions of 2027-01-01: custody for both units plus a green harness before the tag; CON-252 extends the recorder; tag within 2027-01-15; #205 gets its 5th round. Follow-up CON-PENDING-V74-README-CONTINUATION-ROW-STALE (README row shows CONTINUATION rev 25 vs 30) is registered.
+
+Other branches on `github` that look like preservation: `task/v74-jev-wp9-preserve`, `wip/preserve-20261115/agentlabel_r7`, `wip/preserve-20261115/issuerule_r7`, `wip/preserve-20261115/stash2_anchors_11_4_205_206`.
 
 ## 7. Custody batch plan B1 to B7
 
@@ -107,6 +111,7 @@ Everything marked "agent" in the logs is an agent claim, not verified here. The 
 ## 13. File index
 
 - [`DECISIONS.md`](DECISIONS.md)
+- [`preservation/INVENTORY.md`](preservation/INVENTORY.md)
 - [`followup-register/REGISTER.md`](followup-register/REGISTER.md)
 - [`followup-register/S11-FINDINGS.md`](followup-register/S11-FINDINGS.md)
 - [`helix-terminator-plan/ADR-DRAFTS.md`](helix-terminator-plan/ADR-DRAFTS.md)

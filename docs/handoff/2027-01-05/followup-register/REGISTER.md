@@ -1,8 +1,5 @@
 # Consolidated follow-up register — constitution PRs #179–#189
 
-**Revision:** 1
-**Last modified:** 2027-01-01T15:36:14Z
-
 Source: PR bodies only (gh read-only). No CON ids minted; placeholders as written in the bodies. Effort level: not readable by the author.
 Severity / finding_layer are NOT recorded in the bodies except where noted; "n/r" = not recorded (UNCONFIRMED, not guessed).
 
@@ -237,3 +234,11 @@ Owed before landing: refresh the PR body status line (it says round-3).
 - CON-PENDING-V74-JUDGE-MUTANT-CAUGHT-N3 (minor, process-doc): PR 199 N3: guide bullet 'Checker-mutation final line' in docs/guides/full_suite_runner_guide.md is incomplete.
 - CON-PENDING-V74-JUDGE-MUTANT-CAUGHT-N4 (minor, process-doc): PR 199 N4: commits ac2812d55 and 0dfadb823 lack the Roadmap-Item/Co-Authored-By trailers (disclosed in the landing merge message).
 - CON-PENDING-V74-JUDGE-MUTANT-CAUGHT-N5 (minor, process-doc): PR 199 N5: guide history rev-57 timestamp 13:38:51Z is listed above rev-56 (14:00Z).
+- CON-PENDING-V74-ALLOWLIST-README-TWINS (minor, process-doc; owner=conductor; deadline=before V74 tag): PR 200 F1: main README.md R35 summary still says CHANGELOG.html/pdf are outside the docs-only allow-list, false once #200 landed (merge 967f05131); needs a real tracked item and a README.md+html+pdf edit together.
+- CON-PENDING-V74-ALLOWLIST-CITATIONS (nit, process-doc; owner=conductor; deadline=before V74 tag): PR 200 F2: release_pipeline.md function range :443-448 should be :443-447; cite by function name. (F3: no action.)
+- CON-PENDING-V74-README-CONTINUATION-ROW-STALE (minor, process-doc; owner=conductor; deadline=before V74 tag): cm_readme_doc_link_freshness fails on main, pre-existing: README CONTINUATION row says rev 25, CONTINUATION is rev 30.
+- CON-PENDING-V74-GATE-ENV-ALLOWLIST-DRIFT (minor, test-instrumentation; owner=conductor; deadline=before V74 tag): cm_gate_env_reads_allowlisted fails on main for cm_context_delivery.sh / cm_context_router.sh lines 21-22; fix PR in progress (2027-01-01 stretch 5).
+- CON-PENDING-V74-CHECKDEPS-RMWRAPPER-N1 (minor; owner=conductor; deadline=before V74 tag): PR 207 round-1: same defect in sibling scripts/fastcycle/tests/fixtures/triple_harness/f5_check.sh:7-13 (leaks 9 scratch dirs under wrapper-first PATH); fix = same skip or a shared builder.
+- CON-PENDING-V74-CHECKDEPS-RMWRAPPER-N2 (minor; owner=conductor; deadline=before V74 tag): PR 207 round-1: false failure when the only `rm` on PATH is a script; fall back to the first script rm.
+- CON-PENDING-V74-CHECKDEPS-RMWRAPPER-N3 (nit; owner=conductor; deadline=before V74 tag): PR 207 round-1: template check at line 41 should include rm.
+- CON-PENDING-V74-CHECKDEPS-RMWRAPPER-N4 (nit, process-doc; owner=conductor; deadline=before V74 tag): PR 207 round-1: placeholder id needs a real id at intake.
