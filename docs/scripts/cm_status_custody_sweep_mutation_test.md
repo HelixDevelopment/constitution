@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-06 |
-| Last modified | 2027-01-01T12:00:00Z |
+| Last modified | 2027-01-01T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -32,18 +32,37 @@ mutant runs the **real gate** on a sandbox copy of the tree it reads
 (`--root`/`--config` point into the sandbox) and is asserted to change bytes and to
 apply exactly once. A BLIND run of a mutant is an instrument failure, never a kill.
 
-Cases: `control` (sandbox verdict, `CUSTODY:` line and finding set equal the real
+Revision 3 (follow-up to review of revision 2) makes the sandbox faithful and the
+cases robust to legitimate data states:
+
+- **Faithful sandbox.** `git clone --shared --no-checkout` of the repository at the
+  real tree's HEAD (so `git show HEAD:…`, commit proofs and ref containment work as
+  on the real tree), overlaid with the real tree's working-tree files, including
+  every `evidence_closures` evidence and subject file. An evidence-only closure or
+  an uncommitted ratchet widening therefore gives the sandbox the same result as
+  the real tree. Without git the sandbox has no history and a `NOTE` says so.
+- **Exit codes asserted.** The control requires the sandbox exit code to equal the
+  real tree's and each exit code to agree with its verdict (PASS 0, FAIL 1); D1
+  requires exit 1. An engine that exits 0 while printing `VERDICT: FAIL` is caught.
+- **Legitimate data states.** D1 SKIPs (with a reason) when the ratchet has no data
+  rows or there is no non-exited incomplete item; expected counts exclude ids in
+  `config/custody_ratchet_exited.tsv` (reported `EXITED-RE-ENTRY`, never growth).
+
+Cases: `control` (exit code, verdict, `CUSTODY:` line and finding set equal the real
 tree's, and a second run is byte-identical), `blind-detect` (engine removed must
-classify BLIND), `D1` (ratchet rows deleted: every incomplete item becomes
-`RATCHET-GROWTH`), `D2` (current growth ids added to the ratchet: `new=0`), `C1`
-(engine growth computation neutralised: growth findings lost), `G1` (gate no longer
-invokes the engine: `VERDICT` line lost). D2 and C1 report `SKIP` with a reason when
-the control has no growth to hide. The baseline verdict is compared with the real
+classify BLIND), `D1` (ratchet rows deleted: every non-exited incomplete item
+becomes `RATCHET-GROWTH`, verdict FAIL, exit 1), `D2a` (current growth ids added to
+the ratchet but left uncommitted: no `RATCHET-GROWTH`, `new` = exited re-entries
+only, one `RATCHET-WIDENED-UNCOMMITTED` per id), `D2b` (the same widening committed
+in the sandbox repository: no widening finding), `C1` (engine growth computation
+neutralised: growth findings lost), `G1` (gate no longer invokes the engine:
+`VERDICT` line lost). D1, D2 and C1 report `SKIP` with a reason when there is
+nothing for the mutation to act on. The baseline verdict is compared with the real
 tree, never assumed PASS.
 
 ## Prerequisites
 
-- `bash`, `python3`.
+- `bash`, `python3`, `git` (for the faithful sandbox).
 - The gate under test (`scripts/gates/cm_status_custody_sweep.sh`) and the engine
   it wraps (`scripts/custody/custody_sweep.py`).
 
@@ -59,21 +78,27 @@ bash scripts/gates/cm_status_custody_sweep_mutation_test.sh; echo "rc=$?"
 
 ## Edge cases
 
+- **`CUSTODY_MUT_ROOT`** (optional, self-test seam): when set, the unit runs against
+  that tree instead of the repository it lives in and prints a visible `NOTE:` line.
+  A leftover value in the environment therefore cannot silently redirect the unit.
+
 - **A BLIND mutant run** (rc 2 / `VERDICT: BLIND`) → that case FAILs as an
   instrument failure.
 - **A mutation pattern that no longer applies exactly once** (engine or gate source
   changed) → FAIL telling the maintainer to update the unit; never a silent no-op.
 - **Control differs from the real tree** → FAIL: the sandbox copy is unfaithful, so
   no mutant result can be trusted.
-- **Known limit**: a synthetic new done-claim (fresh tracker row) is not built;
-  owed (needs a faithful tracker-row writer).
+- **Known limits**: a synthetic new done-claim (fresh tracker row) is not built;
+  owed (needs a faithful tracker-row writer). The evidence-only closure path is
+  carried faithfully into the sandbox but no mutant targets it; owed.
 - Hermetic: no network, no tracker write; the sandbox is a `mktemp` directory
   removed on exit; never reassigns `HOME` (§11.4.287).
 
 ## Internal behaviour
 
-1. Build `base`: the gate, `scripts/custody`, `config/custody*`, both databases and
-   every guard/evidence file `docs/custody.db` names (copied with modes).
+1. Build `base`: a shared-object git clone at the real HEAD, then the gate,
+   `scripts/custody`, `config/custody*`, both databases and every guard, evidence
+   and `evidence_closures` file `docs/custody.db` names (copied with modes).
 2. Run the real gate on the real tree and on `base`; compare (control).
 3. Copy `base` per mutant, apply one mutation, assert bytes changed, run the real
    gate with `--root`/`--config` in the sandbox, assert the guilty-direction change.
@@ -89,7 +114,7 @@ bash scripts/gates/cm_status_custody_sweep_mutation_test.sh; echo "rc=$?"
 ## Related scripts
 
 - `scripts/gates/cm_status_custody_sweep.sh` — the gate under test.
-- `scripts/gates/cm_status_custody_sweep.py` / `scripts/custody/custody_sweep.py` — the engine.
+- `scripts/custody/custody_sweep.py` — the engine.
 - `docs/scripts/cm_status_custody_sweep.md` — the gate's own guide.
 - `docs/scripts/custody_sweep.md`, `docs/scripts/record_custody_pairs.md` — the harness that writes real chains.
 
