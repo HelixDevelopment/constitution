@@ -2065,6 +2065,12 @@ it to a curated section — never edit this block.
 | [`con235_excl_lock_symlink_live`](con235_excl_lock_symlink_live.md) | LIVE regression guard for **CON-235**: `--accept-excluded-change` REPLACED a symlinked excluded-set lock (`config/full_suite_excluded.lock`) instead of … |
 | [`con269_doc_reachability_index_live`](con269_doc_reachability_index_live.md) | The LIVE regression guard for CON-269. |
 | [`con272_readme_fixed_cell_revisions_live`](con272_readme_fixed_cell_revisions_live.md) | The LIVE regression guard for CON-272. |
+| [`con008_killpg_unrecorded_gitlink_limit_live`](con008_killpg_unrecorded_gitlink_limit_live.md) | The LIVE regression guard for CON-008. |
+| [`con252_mermaid_assets_complete_live`](con252_mermaid_assets_complete_live.md) | The LIVE regression guard for CON-252. |
+| [`con271_roadmap_item_token_rule_live`](con271_roadmap_item_token_rule_live.md) | The LIVE regression guard for CON-271. |
+| [`con399_restore_plan_decision_recorded_live`](con399_restore_plan_decision_recorded_live.md) | The LIVE regression guard for CON-399. |
+| [`con496_pr_delivery_declared_live`](con496_pr_delivery_declared_live.md) | The LIVE regression guard for CON-496. |
+| [`docs_lane_item`](docs_lane_item.md) | Library behind the docs-lane custody guards (CON-008, CON-252, CON-271, CON-399): stages the artifact and reads one item's assertions from the docs-lane check. |
 | [`con425_replace_ref_hides_secret_live`](con425_replace_ref_hides_secret_live.md) | The LIVE regression guard for **CON-425**: `scripts/security/history_secret_scan.sh` honoured `refs/replace/*`, so a repository carrying … |
 | [`con428_secscan_readme_red_note_live`](con428_secscan_readme_red_note_live.md) | The LIVE regression guard for CON-428. |
 | [`con438_caller_config_redirect_live`](con438_caller_config_redirect_live.md) | A **LIVE regression guard** for CON-438. |
