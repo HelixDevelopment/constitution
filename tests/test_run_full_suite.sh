@@ -221,6 +221,15 @@ J = [
  ("progress 1/3\rprogress 3/3\npassed=3 failed=0", "PASS", "", "summary"),
  # F9 TAP `# TODO` / `# SKIP` exemption also for the bare fail-signal scan
  ("1..2\nok 1 a\nnot ok 2 b # TODO later", "PASS", "", "summary"),
+ # CON-PENDING-V74-JUDGE-FOUR-UNITS: the counter-free wording of four units that exit 0 (an expected-refusal line on a PASS line, a mutation line that names the tripped assertions, a RESULT line whose second count is a group count)
+ ("PASS mutation S5-no-bash-guard is caught: the mutated copy tripped 2 assertion(s) (want >= 2)\nPASS mutation S7-no-double-source-guard is caught: the mutated copy tripped 1 assertion(s) (want >= 1)\nRESULT: test_tmp_run_dir pass=77 fail=0", "PASS", "", "summary"),
+ ("PASS mutation S5-no-bash-guard is caught: the mutated copy tripped 2 assertion(s) (want >= 2)\nRESULT: test_tmp_run_dir pass=77 fail=1", "FAIL", "summary_reports_failures", "summary"),
+ ("PASS T2 (rc=1, gate verdict: refused)\nPASS T3 (rc=2, gate verdict: undetermined)\nPASS T7 (rc=0, gate verdict: accepted)\nSUMMARY pass=10 fail=0", "PASS", "", "summary"),
+ ("PASS T2 (rc=1, gate verdict: refused)\nFAIL T4 (want rc=1 FAIL, got rc=0)\nSUMMARY pass=9 fail=1", "FAIL", "summary_reports_failures", "summary"),
+ ("PASS: mutant QK quoted or explicit-key aliases ignored killed by 'Q1 quoted key double' (rc=1 got='' err=)\nPASS: identity control: an unmutated copy passes all 47 cases\nRESULT: pass=85 fail=0 groups=47", "PASS", "", "summary"),
+ ("PASS: mutant QK quoted or explicit-key aliases ignored killed by 'Q1 quoted key double' (rc=1 got='' err=)\nRESULT: pass=85 fail=2 groups=47", "FAIL", "summary_reports_failures", "summary"),
+ # the superseded form of the same line is still refused: assertions counted against a case total is an inconsistent count
+ ("PASS: identity control: an unmutated copy passes all 47 cases\nRESULT: pass=85 fail=0 cases=47", "ERROR", "inconsistent_counts", "summary"),
 # CON-PENDING-V74-JUDGE-SUCCESS-FORMS: a CLOSED set of explicit final success lines (rc 0, last line only)
  # golden-TRUE: every recognised form, preceded by an expected-FAIL description line, is PASS
  ("KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))\nMUTATION-TEST: PASS \u2014 golden-good PASSes; absent cases each FAIL citing their own reason", "PASS", "", "summary"),
