@@ -4114,7 +4114,7 @@ ESC = re.compile(
     r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P^_][^\x1b]*(?:\x1b\\)?|\x1b[@-Z\\-_]"
 )
 CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-FAILV = r"fail|fails|failed|failure|failures|failing|error|errors|errored|survivor|survivors|survived|broken"
+FAILV = r"fail|fails|failed|failure|failures|failing|error|errors|errored|survivor|survivors|survived|broken|blind"
 PASSV = (
     r"pass|passes|passed|passing|ok|killed|succeeded|success|successes|green|pass-lines"
 )
@@ -4436,6 +4436,70 @@ def summary_verdict(info):
     return "PASS", ""
 
 
+# CON-PENDING-V74-JUDGE-SUCCESS-FORMS: a CLOSED set of explicit final success lines. Mutation and meta-test
+# scripts print a long description of every planted defect (each one a fail-word line) and then one line that
+# says, in words, that every arm behaved as required; that line is not a counter line, so the summary grammar
+# cannot read it and the fail words above it made the unit ERROR unparsed_fail_signal although it exited 0.
+# A line is accepted only when ALL hold (see final_success()): it is the LAST non-empty line, the unit exited 0
+# (this function only runs then), no summary line was recognised (a recognised summary always decides), no
+# crash signal or CR-painted-over fail word is in the window, the line matches one family below exactly, its
+# counts are non-zero and consistent, and it carries no survivor / mismatch / blind / failure count. A line that
+# starts like a family but fails the exact form (a partial kill, a zero count, a survivor) is ERROR, never PASS.
+_FD = "\u2014"
+_FINAL_HEAD = re.compile(
+    r"^(?:MUTATION-TEST:|=== MUTATION PAIR|META:|MUT-SUMMARY\b|(?:[\w./-]+: )?\d+/\d+ mutants killed|"
+    r"\[mutation:[\w-]+\]|oracle-test:|=== SUB-SUITE WIRING PAIR|PASS: \u00a71\.1 paired mutation)"
+)
+_FINAL_BAD = re.compile(
+    r"survivor|survived|mismatch|not load-bearing|did not behave"
+    r"|(?<![\w/])[1-9]\d*\s+(?:blind|failed|failures?|errors?)(?![\w-])"
+    r"|(?<![\w-])(?:blind|failed|failures?|errors?)\s*[=:]\s*[1-9]",
+    re.IGNORECASE,
+)
+_FINAL_FORMS = (
+    re.compile(r"^MUTATION-TEST: PASS " + _FD + r" \S"),
+    re.compile(r"^MUTATION-TEST: RESULT: every sub-case behaved as required\b"),
+    re.compile(r"^=== MUTATION PAIR VALID(?:(?: " + _FD + r" |: ).+)? ===$"),
+    re.compile(r"^META: PASS " + _FD + r" \S"),
+    re.compile(r"^MUT-SUMMARY\s+bad=0\s+baseline_rc=0\s+mutated_rc=[1-9]\d*$"),
+    re.compile(r"^oracle-test: PASS " + _FD + r" every row agrees\b"),
+    re.compile(r"^PASS: \u00a71\.1 paired mutation " + _FD + r" \S"),
+    re.compile(
+        r"^\[mutation:[\w-]+\] PASS: \S+ genuinely discriminates \(GREEN genuine / RED mutated\)$"
+    ),
+)
+_FINAL_KILLED = re.compile(r"^(?:[\w./-]+: )?(\d+)/(\d+) mutants killed$")
+_FINAL_CASES = re.compile(
+    r"^\[mutation:[\w-]+\] PASS: (\d+) RED/BLIND cases and (\d+) GREEN cases\b.* behaved as required\b"
+)
+_FINAL_SUBSUITE = re.compile(
+    r"^=== SUB-SUITE WIRING PAIR VALID: (\d+) directions demonstrated\b.* ===$"
+)
+
+
+def final_success(line):
+    """None when `line` does not start like a final-success family; True for an exact, consistent success
+    form; False for a family line that is not an exact success (partial kill, zero count, survivor, ...)."""
+    line = line.strip()
+    if not _FINAL_HEAD.match(line):
+        return None
+    if _FINAL_BAD.search(line):
+        return False
+    for pat in _FINAL_FORMS:
+        if pat.match(line):
+            return True
+    m = _FINAL_KILLED.match(line)
+    if m:
+        return m.group(1) == m.group(2) and int(m.group(1)) > 0
+    m = _FINAL_CASES.match(line)
+    if m:
+        return int(m.group(1)) > 0 and int(m.group(2)) > 0
+    m = _FINAL_SUBSUITE.match(line)
+    if m:
+        return int(m.group(1)) > 0
+    return False
+
+
 def judge_exit0(text, kind):
     """Return (verdict, reason, source, counts) for a unit that exited 0."""
     resid = set()
@@ -4476,6 +4540,11 @@ def judge_exit0(text, kind):
         if lv == "SKIP" and any(v == "PASS" for _i, _inf, (v, _r) in sums[:-1]):
             return "ERROR", "conflicting_summary", "summary", counts
         return lv, lr, "summary", counts
+    fin = final_success(win[-1]) if win else None
+    if fin is False:
+        return "ERROR", "unparsed_fail_signal", "summary", None
+    if fin and not rw and not any(_CRASH_I.search(e) or _CRASH_K.search(e) for e in win[:-1]):
+        return "PASS", "", "summary", None
     if fails:
         return "ERROR", "unparsed_fail_signal", "summary", None
     if cls and cls[-1][0] == "skiphead":
