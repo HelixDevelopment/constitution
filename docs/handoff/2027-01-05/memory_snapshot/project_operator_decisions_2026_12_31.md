@@ -21,7 +21,7 @@ Answers via the question tool, 2026-12-31, about 19:40-20:10 CET.
 
 **Cut inputs:** operator ticked platform tokens, Jev live checkout path, `claude auth login`, cut authorisation + CON-574/645 and said "do it all fully autonomously". Agents still cannot supply tokens, the Jev path or the auth login; a missing platform is a SKIP.
 
-**LLM Catalog:** product = movie catalog (`/mnt/DATA1TB/projects/llm_catalog`); commercial/public class (TMDB commercial terms); surface "all of it" (UI + Firebase + release gate in scope); PRIVATE secrets submodule; pr mode, author agent merges; credential rotation: see the operator's private list; tests may read the data dir and real SMB hosts read-only (variable names only); phase 2 waits for the V74 tag.
+**LLM Catalog:** product = movie catalog (`/mnt/DATA1TB/projects/llm_catalog`); commercial/public class (metadata-provider commercial terms); surface "all of it" (UI + Firebase + release gate in scope); PRIVATE secrets submodule; pr mode, author agent merges; credential rotation: see the operator's private list; tests may read the data dir and real SMB hosts read-only (variable names only); phase 2 waits for the V74 tag.
 
 **Helix Terminator:** = `/mnt/DATA7TB/projects/helix_terminator`; products = server stack (Go) + Flutter clients; repo PRIVATE + private secrets submodule; drop the unpushed open-design commit (after backup); merge authoritative branches, retire merged ones, ask per ref; production target later; GDPR only; provisional pre-release class allowed; operator supplies test credentials via the private submodule (by variable name).
 

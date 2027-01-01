@@ -1,7 +1,7 @@
 # Consolidated follow-up register — constitution PRs #179–#189
 
-**Revision:** 2
-**Last modified:** 2027-01-01T17:46:13Z
+**Revision:** 3
+**Last modified:** 2027-01-01T20:15:15Z
 
 Source: PR bodies only (gh read-only). No CON ids minted; placeholders as written in the bodies. Effort level: not readable by the author.
 Severity / finding_layer are NOT recorded in the bodies except where noted; "n/r" = not recorded (UNCONFIRMED, not guessed).
@@ -262,3 +262,33 @@ Owed before landing: refresh the PR body status line (it says round-3).
 - CON-PENDING-V74-TMPCHAIN-N1-PRMETA (F6, process-doc, nit; owner=conductor; deadline=before V74 tag): PR 210 had no reviewer request/assignee/self-review per §11.4.297 config; the author's '2 listed EQUIVALENT' claim is wrong: ledger has 321 KILLED and 24 SURVIVED, review_record_equivalent_subclauses.tsv has 24 non-comment lines.
 - CON-PENDING-V74-EVIDENCE-NO-RENAMES-R3-2 (nit, process-doc; owner=conductor; deadline=before V74 tag): PR 203 round-3 R3-2: the evidence text of the tests/release/test_release_all.sh row in config/full_suite_unit_timeouts.tsv says the reviewer's 2427 s run was "of the same tree"; it was the round-2 head f3c732734. Reword the row evidence (value 3700 s stays).
 - CON-PENDING-V74-FOLLOWUP-REGISTER-NOT-TRACKED (nit, process-doc; owner=conductor; deadline=before V74 tag): follow-up ids live only in the host-local REGISTER.md; `git grep` finds none of them. Import into the tracked store so they survive loss of the host. The handoff docs PR copies this register into docs/handoff/2027-01-05/.
+
+## PR 208 (task/v74-con252-recorder-dirs, head 73c5a27f) — Opus round-4 GO-with-follow-ups (registered at landing; owner=conductor; deadline=before V74 tag)
+- CON-PENDING-V74-CON252-R4-F1 (process-doc, minor; owner=conductor; deadline=before V74 tag): docstring/comment say "nothing above it is touched/created" but os.makedirs(real_root) creates missing parents of the root; fix the wording.
+- CON-PENDING-V74-CON252-R4-F2 (test-instrumentation, minor; owner=conductor; deadline=before V74 tag): no test for a symlink-to-regular-file in a mirror source (mutant os.stat->os.lstat survives); add the case and adopt the mutant.
+- CON-PENDING-V74-CON252-R4-F3 (source-defect, nit; owner=conductor; deadline=before V74 tag): mirror dest `./` on a MISSING root is refused with EEXIST and the root is left created; normpath the dest.
+- CON-PENDING-V74-CON252-R4-F4 (test-instrumentation, nit; owner=conductor; deadline=before V74 tag): nothing pins `_make_real_dirs` itself refusing outside paths (mutant D widening the root branch survives).
+- B7 MERGE NOTE (PR 208, already in PR body): when B7 lands, task/v74-custody-b3 (d6e208fa2) gives add/add conflicts in the CON-252 guard header, docs_lane_item.md and con252_mermaid_assets_complete_live.md; resolve by keeping PR 208's versions.
+
+## PR 206 (task/v74-ldc-sandbox-home, head ee487079b) — Opus round-4 GO (nits only) (registered at landing; owner=conductor; deadline=before V74 tag)
+- CON-PENDING-V74-LDC-SANDBOX-R4-N1 (process-doc, nit; owner=conductor; deadline=before V74 tag): the pack/loose-<hash> allow-list accepts 7 extensions, but only pack/idx/rev were observed from real git; document or narrow the list.
+- CON-PENDING-V74-LDC-SANDBOX-R4-N2 (process-doc, nit; owner=conductor; deadline=before V74 tag): the check validates names and types, not file content; documented behaviour, keep the wording explicit.
+
+## PR 213 (task/v74-gate-env-allowlist-drift) — Opus round-1 NO-GO (registered by the round-2 fix; owner=conductor; deadline=before V74 tag)
+- CON-PENDING-V74-GATE-ENV-GUARDED-TEST-5FAIL (test-instrumentation; owner=conductor; deadline=before V74 tag): tests/gates/test_gate_env_overrides_guarded.sh reports 112 passed / 5 failed on main and on the merged tree: 4 cases "lib: ... honoured" got the default, plus "library mutant L2 equivalent". The symptom resembles PR 213 finding F1 (CM_GATE_SELF unresolved outside */scripts/gates/). NOT root-caused at registration; see the round-2 report for any root-cause finding.
+- ROOT CAUSE (found by the round-2 fix, measured): the library unit cases in tests/gates/test_gate_env_overrides_guarded.sh source scripts/lib/gate_env_override.sh from a bare bash -c with no gate identity, so CM_GATE_SELF is empty and the default-deny CM_GATE_TM_SEAMS allowlist denies every test-mode honour ("_ has no CM_GATE_TM_SEAMS row for V"); the 112-case test predates the allowlist. Fix direction (not done): run those cases through a fake gate under */scripts/gates/ with a seam row, or set CM_GATE_SELF and CM_GATE_TM_SEAMS in the harness. Distinct from F1 (mutant layout), same family (gate identity unresolved).
+
+## PR 215 (task/v74-readme-continuation-row) — Opus round-1 (registered by the round-2 fix; owner=conductor; deadline=before V74 tag)
+- CON-PENDING-V74-README-ROW-F5 (process-doc/minor): doc_revision_bump.sh refreshes the README row only when a real bump wrote a docs/ document of THIS clone; a no-op-window retry (no write) never refreshes a row that an earlier failed refresh left stale, and a bump run from another clone (different gen_root) leaves that clone's README row stale. Workaround: run scripts/testing/update_readme_doc_links.sh, then `DOCS=README bash scripts/render/render-governance-twins.sh`.
+
+## PR 216 (task/v74-evidence-sh-commit-checks) — Opus round-1 GO-with-follow-ups at head 2141db695f85 (registered at landing; owner=conductor; deadline=before V74 tag unless stated)
+- CON-PENDING-V74-EVIDENCE-MUTANTS-SEPARATOR (important-for-wiring): the evidence mutants file splits rows on '|' but rows contain '||', so stale-symlink-mode-ignored and stale-gitlink-mode-ignored are false kills (the mutated script fails bash -n, rc 2). Five older rows share the defect: inherited-RUN_START_HEAD-kept-at-source, rsh-readonly-check-reads-declare-p-value-glob, preset-RUN_START_HEAD-kept-by-ev_init, rsh-source-site-unguarded-under-set-u, rsh-ev_init-site-unguarded-under-set-u. Fix: use a separator that cannot occur in a row, and count a bash -n failure as NOT-APPLIED, never as a kill.
+- CON-PENDING-V74-EVIDENCE-ANCESTOR-UNTESTED (minor, F2): disabling the `merge-base --is-ancestor` check leaves the suite at 268/0. Add a case with a non-ancestor commit that has the same tree.
+- CON-PENDING-V74-EVIDENCE-QA-STALE-UNTESTED (minor, F3): the stc cases probe only the retest record, not qa-record-latest. Add a stale-QA-record case.
+- CON-PENDING-V74-EVIDENCE-MKTEMP-FAILOPEN-UNTESTED (nit, F4): the mktemp failure path fails open and is not tested.
+- CON-PENDING-V74-EVIDENCE-SHORTSHA-ENGINE (must be tracked before wiring): the engine accepts a stale short sha that has a same-named branch, a 41-hex string, and `<sha>~0`. Closes when evidence.sh is wired into release_all.sh; this item must be tracked before that wiring lands.
+- CON-PENDING-V74-README-ROW-F5 (restated, round 3; see above): no-op-window retry never refreshes the row; cross-clone run leaves that clone's row stale.
+- CON-PENDING-V74-README-ROW-D5 (minor, pre-existing): update_readme_doc_links.sh does not preserve CRLF line endings of README (awk print normalises); README is LF today.
+- CON-PENDING-V74-README-ROW-D6 (process-doc, minor): F5 follow-up registered in REGISTER.md and the PR body (this line).
+- CON-PENDING-V74-README-ROW-R4-EQUIV (SUPERSEDED by CON-PENDING-V74-README-ROW-R4-1; the equivalence claim is wrong) (test-instrumentation, nit): the generator mutant "section-write status ignored" is not separately killable: a dying command in the && chain always drops the END marker, so the marker-count and line-count checks catch the same case (defence in depth). Documented, not a gap.
+- CON-PENDING-V74-README-ROW-R4-1 (test-instrumentation, minor; Opus round-4 GO-with-follow-ups at head 1e2f96f064ce; owner=conductor; deadline=before V74 tag): the generator mutant "section-write status ignored" is NOT equivalent. Counterexample: a README with a whole-line END marker and no BEGIN marker makes `cat rows` die; the mutant exits rc=0 and writes a table with no rows, while the shipped code exits rc=1. Add that fixture to tests/testing/test_update_readme_doc_links_concurrency.sh (RED against the mutant, GREEN on shipped code) and correct the PR #215 body sentence that claimed equivalence.

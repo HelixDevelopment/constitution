@@ -1,11 +1,11 @@
 # Preservation inventory (2027-01-01)
 
-**Revision:** 1
-**Last modified:** 2027-01-01T18:00:00Z
+**Revision:** 2
+**Last modified:** 2027-01-01T20:15:26Z
 
 Hub (bare, scratch): /home/milosvasic/.cache/helix-work/preservation/hub.git ; all clone heads staged under refs/stage/*. Method: every clone's local heads + HEAD fetched into hub, compared with github/* after fetch; unique shas pushed as github refs/heads/preserve/<name>.
 
-## Pushed refs (sha -> ref), 132 refs
+## Pushed refs (sha -> ref), 142 refs
 ```
 fd60cc53d0ab351d3f347baba5022754fe6b2bc2 preserve/b7/merge-dry
 af486de6dc55f50a578b002f36e77e4924e71c36 preserve/backup/alloc-r3-pre
@@ -71,6 +71,16 @@ e226e0e56ba369f45d472a3ea5a236f102e763fc preserve/backup/prechk-r5-pre
 edef05ada4433daa11a225a62750b7d0908aabd6 preserve/backup/symfix-r2-pre
 eb6968e281d1510183a8310cfdf74ed2bfa67de3 preserve/backup/symfix-r3-pre
 cc3c2e3c6549d1b24edd01dfb91aac69b556cd49 preserve/backup/symfix-r4-pre
+225bd2568169df5eda6f9e291179413b6db4870d preserve/bundle-74ce2b36-225bd2568
+241b5d2fcb65d8177f812ee0c13a7cae0742d7a3 preserve/bundle-74ce2b36-241b5d2fc
+3466086e6fbabc54ab52242374a94e3bb2e34864 preserve/bundle-74ce2b36-3466086e6
+37269925d9091a066fc8e1884993b72936e2da98 preserve/bundle-74ce2b36-37269925d
+4adcc6b04a76cf383e2a85f898ded388d7e010b3 preserve/bundle-74ce2b36-4adcc6b04
+9a9e77a07ae494322f56fa1654ffdc7cde69d717 preserve/bundle-74ce2b36-9a9e77a07
+c7b8f6995dba3fb76af6183e85cfa21e5f52b428 preserve/bundle-74ce2b36-c7b8f6995
+dd095a3fb8e3932bc31b775be269dd4e13fa7702 preserve/bundle-74ce2b36-dd095a3fb
+e7bf4d413a1e6c5632c12a6e93a8707bac3fadbc preserve/bundle-74ce2b36-e7bf4d413
+fed933c0936b90d212100cc8d22765264bc8c678 preserve/bundle-74ce2b36-fed933c09
 0168e21285de9f6c63d1a7135b882969f7e965b8 preserve/detached-rev192b_m
 773049e411355c6796171c3a41355021fff2b948 preserve/detached-rev193m
 b9398ffd317ff95dede24e6b35e006326ea21698 preserve/detached-rev200r2_b
@@ -278,6 +288,12 @@ ff588d5816fdb98267cb4babd2bf3ba22d07ce2f docs(findings): park the scanner exit p
 ./rev208/c modified+untracked=2 untracked=1
 ./s9r3/c modified+untracked=1 untracked=1
 ```
+
+## Bundle refs (added 2027-01-01, later)
+The 10 `preserve/bundle-74ce2b36-*` refs come from the local bundle-preservation job (report: [`BUNDLE_PRESERVATION_REPORT.md`](BUNDLE_PRESERVATION_REPORT.md)); each is a head found only in a local bundle of a deleted clone and not reachable from any github ref. Names (suffix = abbreviated head) and content:
+- `4adcc6b04` vehicle/fix227-r13, CON-234 round 13 (27 unique commits; contains r11 and r12); `dd095a3fb` round 12 (25); `fed933c09` round 11 (24)
+- `c7b8f6995` git identity guard round 6 (11); `e7bf4d413` round 5 (8); `9a9e77a07` git identity guard feature (1)
+- `225bd2568` guard PE-1/PE-5 alternative states + G1 round 3 (5); `241b5d2fc` timed bypass checks, guard round 3 (4, ancestor of 225bd2568); `37269925d` pre-rebase WIP snapshot of pe-g1 (3); `3466086e6` case-pattern alternation fix (1, ancestor of 37269925d)
 
 ## Non-repo state files to carry (paths only)
 /home/milosvasic/.cache/helix-work/handoff

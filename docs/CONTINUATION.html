@@ -456,7 +456,7 @@ id="continuation--resume-point-for-a-fresh-session-type-just-continue">CONTINUAT
 <tbody>
 <tr>
 <td>Revision</td>
-<td>30</td>
+<td>31</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -464,7 +464,7 @@ id="continuation--resume-point-for-a-fresh-session-type-just-continue">CONTINUAT
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2027-01-01T18:42:16Z</td>
+<td>2027-01-01T20:16:14Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -615,14 +615,22 @@ tool); this note carries the same number. The open PR #179 also claims
 revision 30 for its own note; whichever lands second merges keeping both
 notes and bumps once more.</p>
 <p><strong>State at writing:</strong> remote <code>main</code> was
-<code>dbd0f594ef69a2c986cd9a721e25e8844d1ab233</code> (merge of PR
-#208), read with <code>git ls-remote origin refs/heads/main</code> on
-2027-01-01. V74 is <strong>NOT tagged</strong> (only
-<code>helixconstitution-v74-pre-1</code> and <code>-pre-2</code> exist).
-The recent-work validation and the guarded retest must be re-run on the
-final head (non-docs merges void earlier evidence). The release cut and
-the manual-QA confirm are operator-only. Re-read everything live before
-acting.</p>
+<code>af2055693368f76483110cb24ae0e61c503e8047</code> (merge of PR #215;
+#216 merged as <code>b976324b2</code>, #206 as <code>4af72ca22</code>),
+read with <code>git ls-remote origin refs/heads/main</code> on
+2027-01-01. Open PRs then: #213 (gate env allowlist), the
+mutation-harness batches #209, #211, #212 and #218 (to land
+sequentially), #201, docs-only #179 and #180, the speed PRs #181 to #189
+(after the tag) and the handoff PR #217. The bundle preservation is
+done: 142 <code>preserve/*</code> branches on the remote, including 10
+<code>preserve/bundle-74ce2b36-*</code> refs; 3,678 heads of other
+repositories exist only in local bundles and 485 bundles are
+unrecoverable (see the handoff README). V74 is <strong>NOT
+tagged</strong> (only <code>helixconstitution-v74-pre-1</code> and
+<code>-pre-2</code> exist). The recent-work validation and the guarded
+retest must be re-run on the final head (non-docs merges void earlier
+evidence). The release cut and the manual-QA confirm are operator-only.
+Re-read everything live before acting.</p>
 <h2
 id="rev-28-note--2026-12-30-final-resume-point-wins-over-the-rev-27-text-and-older">REV
 28 note — 2026-12-30 (final resume point, wins over the REV 27 text and
