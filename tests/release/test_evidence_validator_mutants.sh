@@ -22,8 +22,15 @@ MUTANTS=(
 'read-HEAD-not-RUN_START_HEAD|rsh="${RUN_START_HEAD:-}" e h mode|rsh="HEAD" e h mode'
 'drop-HEAD-entry-change-check|if [ "$h" != "$e" ]; then _EVR_OUT=INVALID|if false; then _EVR_OUT=INVALID'
 # staleness diff of the hand records: a pure rename must list its source path, a non-ASCII docs path must not be quoted into a false stale
-'stale-diff-renames-detected-again|diff --name-only --no-renames "$_EV_SHA..HEAD"|diff --name-only "$_EV_SHA..HEAD"'
-'stale-diff-quotepath-on-again|-c core.quotepath=false diff --name-only|diff --name-only'
+# (the staleness diff is the engine's rule: --raw -z --no-renames --ignore-submodules=none + the mode rules; CON-PENDING-V74-EVIDENCE-SH-COMMIT-CHECKS-WEAKER)
+'stale-diff-renames-detected-again|diff --raw -z --no-renames --ignore-submodules=none "$_EV_SHA|diff --raw -z --ignore-submodules=none "$_EV_SHA'
+'stale-diff-submodules-ignored-again|diff --raw -z --no-renames --ignore-submodules=none "$_EV_SHA|diff --raw -z --no-renames "$_EV_SHA'
+'stale-diff-not-z-again|diff --raw -z --no-renames --ignore-submodules=none "$_EV_SHA|diff --raw --no-renames --ignore-submodules=none "$_EV_SHA'
+'stale-symlink-mode-ignored|elif [ "$nm" = 120000 ] || [ "$nm" = 160000 ]; then hit=1|elif [ "$nm" = 160000 ]; then hit=1'
+'stale-gitlink-mode-ignored|elif [ "$nm" = 120000 ] || [ "$nm" = 160000 ]; then hit=1|elif [ "$nm" = 120000 ]; then hit=1'
+'stale-mode-change-ignored|elif [ "$om" != 000000 ] && [ "$nm" != 000000 ] && [ "$nm" != 100644 ] && [ "$om" != "$nm" ]; then hit=1|elif false; then hit=1'
+'stale-new-file-mode-counts|elif [ "$om" != 000000 ] && [ "$nm" != 000000 ] && [ "$nm" != 100644 ] && [ "$om" != "$nm" ]; then hit=1|elif [ "$nm" != 000000 ] && [ "$nm" != 100644 ] && [ "$om" != "$nm" ]; then hit=1'
+'stale-diff-failure-read-as-clean|rm -f -- "${tmp:?}"; _ev_set UNREADABLE "git diff failed"; return 1|rm -f -- "${tmp:?}"'
 'drop-worktree-diff-check|if [ "$hs" -eq 1 ]; then _EVR_OUT=INVALID|if [ "$hs" -eq 99 ]; then _EVR_OUT=INVALID'
 'parity-accept-RESULT-only|    if cur < 1: bad("no CURRENT or AHEAD line carries the sha")|    pass'
 'parity-accept-BEHIND|if v in FAILW: bad("upstream line %d reports %s" % (i, v))|if v in FAILW: cur += 0'

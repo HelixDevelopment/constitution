@@ -118,7 +118,13 @@
 #   atomic replace or, when that cannot keep it, an in-place write; docs/scripts/pi_frontmatter.md
 #   states what it guarantees and what not. No other byte changes: the test suite compares whole
 #   files against expected text and checks the line count and final-newline state before
-#   writing. Refused and failed files are never opened for write. No network, no git, no lock.
+#   writing. Refused and failed files are never opened for write. No network, no git, no lock of
+#   its own. ONE further side effect: after a real (non dry-run) bump of a document under this
+#   repository's docs/, it runs update_readme_doc_links.sh, which REWRITES README.md (the §11.4.57
+#   doc-link row; that generator serialises writers with a flock and replaces README atomically,
+#   and a failed refresh is a WARN plus exit 1 here). README.html / README.pdf are NOT re-rendered
+#   by it: after a README change run `DOCS=README bash scripts/render/render-governance-twins.sh`
+#   (never the plain-template exporter, which drops the governance theme and the PDF seal).
 #
 # Dependencies
 #   bash >= 4 (BASH_REMATCH, parameter expansion), awk, sed, date (GNU `date -d` for the window),
@@ -553,11 +559,34 @@ bump_one() {
     fi
     say "BUMP $base: revision ${rev_val} -> ${new_rev}; last modified '${mod_val}' -> '${new_val}'"
     n_bump=$((n_bump+1))
+    BUMPED_TARGETS+=("$target")
 }
 
+BUMPED_TARGETS=()
 for arg in "$@"; do
     bump_one "$arg"
 done
+
+# README doc-link row refresh (§11.4.57 / §11.4.212). The README table quotes each tracked document's
+# own revision; it used to be regenerated only by sync_issues_docs.sh, so a direct bump of e.g.
+# docs/CONTINUATION.md left the row stale and cm_readme_doc_link_freshness FAILed. Regenerate it here,
+# but only when a document of THIS repository was written (never a document elsewhere, never dry-run).
+README_GEN="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/update_readme_doc_links.sh"
+if [ "${#BUMPED_TARGETS[@]}" -gt 0 ] && [ -f "$README_GEN" ]; then
+    gen_root="$(cd -- "$(dirname -- "$README_GEN")/../.." && pwd -P)"
+    refresh=0
+    for t in "${BUMPED_TARGETS[@]}"; do
+        case "$t" in "$gen_root"/docs/*) refresh=1 ;; esac
+    done
+    if [ "$refresh" -eq 1 ]; then
+        bash "$README_GEN" --quiet >/dev/null 2>&1; gen_rc=$?
+        case "$gen_rc" in
+            0) say "README doc-link rows refreshed" ;;
+            3) say "README doc-link rows refreshed; some document lacks a §11.4.44 header (run update_readme_doc_links.sh)" ;;
+            *) shout "WARN: README doc-link refresh failed (rc=${gen_rc}); run scripts/testing/update_readme_doc_links.sh"; n_error=$((n_error+1)) ;;
+        esac
+    fi
+fi
 
 say "summary: bumped=${n_bump} noop=${n_noop} refused=${n_refuse} error=${n_error}"
 [ $((n_refuse + n_error)) -gt 0 ] && exit 1
