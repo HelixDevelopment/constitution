@@ -57,6 +57,7 @@ want "suite missing -> BLIND" 2 "$GATE" "$T/nosuite" X=1
 want "agent type naming an unknown anchor -> FAIL" 1 "$GATE" "$T/badtype" X=1
 want "suite that crashes before its summary -> BLIND" 2 "$GATE" "$T/crashsuite" X=1
 want "non-deterministic suite output (2 runs) -> FAIL" 1 "$GATE" "$T/flaky" CM_CONTEXT_DELIVERY_RUNS=2
+want "same non-deterministic suite with 1 run -> PASS (the RUNS seam is honoured; no comparison possible)" 0 "$GATE" "$T/flaky" CM_CONTEXT_DELIVERY_RUNS=1
 want "hook missing -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_DELIVERY_ENGINE="$T/absent.py"
 printf 'raise SystemExit(7)\n' > "$T/crash.py"
 want "hook crash (exit 7) -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_DELIVERY_ENGINE="$T/crash.py"
@@ -65,6 +66,7 @@ want "hook that never blocks (blind instrument) -> not PASS" 2 "$GATE" "$T/good"
 printf 'import sys\nsys.stderr.write("no")\nsys.stdout.write("x")\nsys.exit(2 if "--check-data" not in sys.argv else 0)\n' > "$T/all.py"
 want "hook that blocks everything -> FAIL" 1 "$GATE" "$T/good" CM_CONTEXT_DELIVERY_ENGINE="$T/all.py"
 mutant() { # name old new [expect killed|survived] [lib: edit the library copy instead of the gate]
+  [ -z "${MUTANT_ONLY:-}" ] || [[ "$1" == *"$MUTANT_ONLY"* ]] || return 0  # MUTANT_ONLY=<substring> runs only matching mutants (debug aid)
   local n="${1:?}" exp="${4:-killed}" tgt="scripts/gates/cm_context_delivery.sh";
   [ "${5:-}" = lib ] && tgt="scripts/lib/gate_env_override.sh"; mkdir -p "$T/m/$n/scripts/gates" "$T/m/$n/scripts/lib"; cp "$G/../lib/gate_env_override.sh" "$T/m/$n/scripts/lib/"; cp "$GATE" "$T/m/$n/scripts/gates/cm_context_delivery.sh"
   python3 -I - "$T/m/$n/$tgt" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
@@ -83,6 +85,7 @@ PY
   CM_CONTEXT_DELIVERY_ENGINE="$T/allow.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   CM_CONTEXT_DELIVERY_ENGINE="$T/all.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_CONTEXT_DELIVERY_RUNS=2 bash "$g" "$T/flaky" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_CONTEXT_DELIVERY_RUNS=1 bash "$g" "$T/flaky" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1
   local res=SURVIVED; [ "$bad" = 1 ] && res=KILLED
   if [ "$exp" = "${res,,}" ]; then echo "$res $n (expected $exp)"; else echo "$res $n (expected $exp)"; fail=$((fail+1)); fi; }
 # (check-data-fail-ignored was tried and survives: hook_cases.py runs --check-data on the same root, so a table disagreement also fails the suite; the gate's own check-data is redundant with it, not load-bearing, and stays as the named report of the cause)

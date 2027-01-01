@@ -57,6 +57,7 @@ except ValueError:
 sys.stdout.write(out); sys.stderr.write(r.stderr); sys.exit(r.returncode)
 FLAKY
 want "non-deterministic engine with 3 runs -> FAIL" 1 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=3
+want "same non-deterministic engine with 1 run -> PASS (the RUNS seam is honoured)" 0 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=1
 want "router missing -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/absent.py"
 printf 'raise SystemExit(7)\n' > "$T/crash.py"
 want "router crash (exit 7) -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/crash.py"
@@ -79,6 +80,7 @@ WRAP
 want "engine that matches the fabricated needle -> FAIL" 1 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/wrap.py"
 want "router that selects nothing (blind instrument) -> not PASS" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/mute.py"
 mutant() { # name old new [expect killed|survived] [lib: edit the library copy instead of the gate]
+  [ -z "${MUTANT_ONLY:-}" ] || [[ "$1" == *"$MUTANT_ONLY"* ]] || return 0  # MUTANT_ONLY=<substring> runs only matching mutants (debug aid)
   local n="${1:?}" exp="${4:-killed}" tgt="scripts/gates/cm_context_router.sh";
   [ "${5:-}" = lib ] && tgt="scripts/lib/gate_env_override.sh"; mkdir -p "$T/m/$n/scripts/gates" "$T/m/$n/scripts/lib"; cp "$G/../lib/gate_env_override.sh" "$T/m/$n/scripts/lib/"; cp "$GATE" "$T/m/$n/scripts/gates/cm_context_router.sh"
   python3 -I - "$T/m/$n/$tgt" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
@@ -96,6 +98,7 @@ PY
   bash "$g" "$T/fewfix" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/badind" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=3 bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=1 bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1
   CM_CONTEXT_ROUTER_ENGINE="$T/wrap.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   local res=SURVIVED; [ "$bad" = 1 ] && res=KILLED
   if [ "$exp" = "${res,,}" ]; then echo "$res $n (expected $exp)"; else echo "$res $n (expected $exp)"; fail=$((fail+1)); fi; }
