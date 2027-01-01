@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-12-06 |
 | Last modified | 2027-01-01T23:59:00Z |
 | Status | active |
@@ -119,7 +119,8 @@ Revision 7 (follow-up to the round-4 review of revision 6, findings R4-1, R4-2, 
   longer turn a partial fetch into a pass.
 - **Honest limit.** An enumeration that returns status 0 and no output cannot be told
   from a repository with no refs. The unit catches it only when HEAD is a symbolic ref
-  whose target is missing from the list (FAIL `HEAD points at ...`). A detached HEAD with
+  and the list is empty (FAIL `HEAD points at ...`). A HEAD switched once after the
+  enumeration (`checkout -b`, `branch -m`) leaves a non-empty list and is retried, not refused. A detached HEAD with
   refs and a silently empty listing from the source is not caught.
 - **Committed test (covers R3-2).** `scripts/gates/cm_status_custody_sweep_sandbox_refs_test.sh`
   (its own guide: `cm_status_custody_sweep_sandbox_refs_test.md`) extracts this unit's
@@ -129,6 +130,10 @@ Revision 7 (follow-up to the round-4 review of revision 6, findings R4-1, R4-2, 
   FAIL; partial fetch plus a failing second listing FAIL; `show-ref` 128 and 129 FAIL; a
   ref deleted or added once after the fetch PASS. Replayed on revision 6 it reports two
   BAD cases (zero refs, second listing); on revision 7 all 11 are as expected.
+- R5-1..R5-3 (revision 8): HEAD switched once after the enumeration (`checkout -b`,
+  `branch -m`) PASS; a failing enumeration beside a detached HEAD FAIL; the shim now fails
+  any listing beyond the three retry tries, so a restored unchecked second listing in
+  `comm` turns `partial-fetch-2nd-list-fails` BAD. The test has 14 cases.
 - R4-3: the revision 6 sentence above ("no longer pass") was too broad; it applies to the
   cases listed there, and the zero-ref and empty-enumeration behaviour is stated here.
 

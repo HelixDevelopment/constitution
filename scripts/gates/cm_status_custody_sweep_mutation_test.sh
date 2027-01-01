@@ -135,11 +135,12 @@ if [ -n "$HEADSHA" ]; then
     REAL_REFS="$(sgit -C "$ROOT" for-each-ref --format='%(refname)')" \
       || { echo "FAIL sandbox: could not enumerate the real refs"; exit 1; }
     REAL_NREFS="$(printf '%s\n' "$REAL_REFS" | sed '/^$/d' | wc -l)"
-    # An empty list beside a symbolic HEAD whose target ref is absent from it is a silent
-    # enumeration failure, not a ref-less repository.
+    # An EMPTY list beside a symbolic HEAD is a silent enumeration failure, not a ref-less
+    # repository. A non-empty list that lacks HEAD's target is a HEAD switched (checkout -b,
+    # branch -m) after the enumeration: a race, retried like any ref created mid-run.
     _hd="$(sgit -C "$ROOT" symbolic-ref -q HEAD 2>/dev/null)" || _hd=""
-    if [ -n "$_hd" ] && ! grep -qxF -- "$_hd" <<<"$REAL_REFS"; then
-      echo "FAIL sandbox: HEAD points at $_hd but the enumeration of the real refs does not list it"; exit 1
+    if [ -n "$_hd" ] && [ -z "$REAL_REFS" ]; then
+      echo "FAIL sandbox: HEAD points at $_hd but the enumeration of the real refs is empty"; exit 1
     fi
     SB_NREFS="$(sgit -C "$BASE" for-each-ref --format=x refs/real | wc -l)"
     if [ "$REAL_NREFS" = "$SB_NREFS" ]; then SB_OK=1; break; fi

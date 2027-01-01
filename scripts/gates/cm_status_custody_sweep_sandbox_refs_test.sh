@@ -59,7 +59,9 @@ case "$a" in
      enum128) exit 128;;
      trunc128) $REAL "$@" | head -n 2; exit 128;;
      empty0) exit 0;;
-     list2fail) [ -e "$SHIM_STATE.cnt" ] && exit 128;;
+     list2fail) [ "$n" -ge 3 ] && exit 128;;  # the 3 retry tries list once each (n=0..2); any further listing (e.g. inside comm) fails
+     headsw_b) if [ "$n" = 0 ]; then $REAL "$@"; $REAL -C "$SHIM_ROOT" checkout -q -b switched; exit 0; fi;;
+     headsw_m) if [ "$n" = 0 ]; then $REAL "$@"; $REAL -C "$SHIM_ROOT" branch -q -m main renamed; exit 0; fi;;
      delafter) if [ "$n" = 0 ]; then $REAL -C "$SHIM_ROOT" update-ref -d refs/heads/b; fi;;
      addafter) if [ "$n" = 0 ]; then $REAL -C "$SHIM_ROOT" update-ref refs/heads/late HEAD; fi;;
     esac; fi;;
@@ -105,5 +107,8 @@ run showref-128              FAIL showref128 many
 run showref-129              FAIL showref129 many
 run ref-deleted-after-fetch  PASS delafter  many
 run ref-added-once-after-fetch PASS addafter many
+run head-switched-once-checkout-b PASS headsw_b many
+run head-switched-once-branch-m   PASS headsw_m many
+run enum-rc128-detached-HEAD  FAIL enum128 zero
 
 if [ "$bad" -eq 0 ]; then echo "summary: all cases as expected"; else echo "summary: $bad case(s) BAD"; exit 1; fi
