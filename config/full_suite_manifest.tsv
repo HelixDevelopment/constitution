@@ -1510,6 +1510,7 @@ tests/release/test_evidence_validator.sh	sh	entry	default	bash	-	auto
 tests/release/test_evidence_validator_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_fact_value_guard.sh	sh	entry	default	bash	-	auto
 tests/release/test_land_vehicle.sh	sh	entry	default	bash	-	auto
+tests/release/test_ldc_sandbox_home.sh	sh	entry	default	bash	-	auto
 tests/release/test_partial_providers.sh	sh	entry	default	bash	-	auto
 tests/release/test_pr_landing_check.sh	sh	entry	default	bash	-	auto
 tests/release/test_provisional_verification_lines.sh	sh	entry	default	bash	-	auto
