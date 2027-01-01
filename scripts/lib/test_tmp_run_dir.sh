@@ -460,7 +460,7 @@ open(sys.argv[2], "w").write(s.replace(o, n))' "$HERE/tmp_run_dir.sh" "$mut/tmp_
       S:*) s_suite "$mut/tmp_run_dir.sh" "$label" "${suite#S:}";;
     esac; mbad=$?
     QUIET=0
-    [ "$mbad" -ge "$want" ] && ok "mutation $label is caught: $mbad assertion(s) fail (want >= $want)" || no "mutation $label SURVIVED ($mbad failing assertions, want >= $want)"
+    [ "$mbad" -ge "$want" ] && ok "mutation $label is caught: the mutated copy tripped $mbad assertion(s) (want >= $want)" || no "mutation $label SURVIVED ($mbad failing assertions, want >= $want)"
   fi
   safe_rm_rf "${mut:?}" >/dev/null 2>&1
 }
