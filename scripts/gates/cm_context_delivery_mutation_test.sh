@@ -64,15 +64,16 @@ printf 'import sys\nsys.exit(0)\n' > "$T/allow.py"
 want "hook that never blocks (blind instrument) -> not PASS" 2 "$GATE" "$T/good" CM_CONTEXT_DELIVERY_ENGINE="$T/allow.py"
 printf 'import sys\nsys.stderr.write("no")\nsys.stdout.write("x")\nsys.exit(2 if "--check-data" not in sys.argv else 0)\n' > "$T/all.py"
 want "hook that blocks everything -> FAIL" 1 "$GATE" "$T/good" CM_CONTEXT_DELIVERY_ENGINE="$T/all.py"
-mutant() { # name old new
-  local n="${1:?}"; mkdir -p "$T/m/$n" "$T/m/lib"; cp "$G/../lib/gate_env_override.sh" "$T/m/lib/"; cp "$GATE" "$T/m/$n/cm_context_delivery.sh"
-  python3 -I - "$T/m/$n/cm_context_delivery.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
+mutant() { # name old new [expect killed|survived] [lib: edit the library copy instead of the gate]
+  local n="${1:?}" exp="${4:-killed}" tgt="scripts/gates/cm_context_delivery.sh";
+  [ "${5:-}" = lib ] && tgt="scripts/lib/gate_env_override.sh"; mkdir -p "$T/m/$n/scripts/gates" "$T/m/$n/scripts/lib"; cp "$G/../lib/gate_env_override.sh" "$T/m/$n/scripts/lib/"; cp "$GATE" "$T/m/$n/scripts/gates/cm_context_delivery.sh"
+  python3 -I - "$T/m/$n/$tgt" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
 import sys
 p,o,n=sys.argv[1:4]; s=open(p).read()
 if s.count(o)!=1: sys.exit(3)
 open(p,"w").write(s.replace(o,n))
 PY
-  local g="$T/m/$n/cm_context_delivery.sh" bad=0 rc
+  local g="$T/m/$n/scripts/gates/cm_context_delivery.sh" bad=0 rc
   bash "$g" "$T/cardok" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/norow" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/nosuite" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
@@ -82,13 +83,20 @@ PY
   CM_CONTEXT_DELIVERY_ENGINE="$T/allow.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   CM_CONTEXT_DELIVERY_ENGINE="$T/all.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_CONTEXT_DELIVERY_RUNS=2 bash "$g" "$T/flaky" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
-  if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
+  local res=SURVIVED; [ "$bad" = 1 ] && res=KILLED
+  if [ "$exp" = "${res,,}" ]; then echo "$res $n (expected $exp)"; else echo "$res $n (expected $exp)"; fail=$((fail+1)); fi; }
 # (check-data-fail-ignored was tried and survives: hook_cases.py runs --check-data on the same root, so a table disagreement also fails the suite; the gate's own check-data is redundant with it, not load-bearing, and stays as the named report of the cause)
+# permanent controls (F1): the unmutated copy in the mutant layout must behave like the shipped gate (an identity edit SURVIVES).
+# Before the layout fix every mutant was KILLED because CM_GATE_SELF could not resolve outside */scripts/gates/ and every seam was denied.
+mutant control-unmutated 'set -uo pipefail' 'set -uo pipefail' survived
 mutant suite-failure-ignored '*" 0 failed") ;; *) bad=1;' '*" 0 failed") ;; *) bad=0;'
 mutant unfinished-suite-not-blind 'case "$last" in *" passed, "*" failed") ;; *) blind' 'case "$last" in *" passed, "*" failed") ;; *) true'
 mutant determinism-not-compared 'if [ -n "$prev" ] && ! cmp -s' 'if false && ! cmp -s'
 mutant runs-forced-to-one 'cm_gate_env_set RUNS CM_CONTEXT_DELIVERY_RUNS 3 value' 'RUNS=1'
 mutant positive-needle-dropped '[ "$pos" = 2 ] ||' 'true ||'
 mutant negative-needle-dropped 'if [ "$neg" != 0 ] || [ -s "$T/n.out" ]; then' 'if false; then'
+# F4: the library rows this gate's two seams depend on. Dropping one makes the seam denied, so the case that needs it fails.
+mutant seam-row-ENGINE-dropped $'cm_context_delivery.sh\tCM_CONTEXT_DELIVERY_ENGINE\n' '' killed lib
+mutant seam-row-RUNS-dropped $'cm_context_delivery.sh\tCM_CONTEXT_DELIVERY_RUNS\n' '' killed lib
 printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

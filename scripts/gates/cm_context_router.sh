@@ -11,7 +11,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #               fabricated word selects nothing (it does not match everything); a null is never read without them.
 #           Verdicts: 0 PASS   1 FAIL   2 BLIND (router, tables or fixtures unreadable: the router was NOT checked).
 # Usage   : cm_context_router.sh [PROJECT_ROOT]      (default: the repository root)
-# Env     : CM_CONTEXT_ROUTER_RUNS (default 3) runs per fixture; CM_CONTEXT_ROUTER_ENGINE overrides the router path.
+# Env     : CM_CONTEXT_ROUTER_RUNS (default 3) runs per fixture; CM_CONTEXT_ROUTER_ENGINE overrides the router path. Both are honoured only under HELIX_TEST_MODE=1 (engine path also only under the temp root); otherwise ignored with a note.
 # Output  : the checks' reports, then one `VERDICT<TAB><word>` line.
 # Side-effects: none outside a mktemp directory it removes (fake HOME so the shadow log never touches the real one).
 # See also: docs/scripts/cm_context_router.md, cm_context_router_mutation_test.sh, scripts/context/router.py

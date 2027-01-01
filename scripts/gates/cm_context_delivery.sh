@@ -11,7 +11,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #               see) and a read-only command is allowed with no output (it does not block everything).
 #           Verdicts: 0 PASS   1 FAIL   2 BLIND (hook, tables or suite unreadable or crashing: the hook was NOT checked).
 # Usage   : cm_context_delivery.sh [PROJECT_ROOT]      (default: the repository root)
-# Env     : CM_CONTEXT_DELIVERY_RUNS (default 3); CM_CONTEXT_DELIVERY_ENGINE overrides the hook path (needles and --check-data).
+# Env     : CM_CONTEXT_DELIVERY_RUNS (default 3); CM_CONTEXT_DELIVERY_ENGINE overrides the hook path (needles and --check-data). Both are honoured only under HELIX_TEST_MODE=1 (engine path also only under the temp root); otherwise ignored with a note.
 # Output  : the checks' reports, then one `VERDICT<TAB><word>` line.
 # Side-effects: none outside a mktemp directory it removes (fake HOME and state directory; nothing real is read or written).
 # See also: docs/scripts/cm_context_delivery.md, cm_context_delivery_mutation_test.sh, scripts/context/context_hook.py

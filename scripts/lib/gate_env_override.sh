@@ -31,7 +31,8 @@
 #       again 2026-12-20 after the row for cm_exported_doc_visually_validated.sh / CMXDVV_HTML_PYTHON was added: 82 pairs
 #       across 49 gates (the 81 / 48 above is the measurement at the time of the change, kept as recorded). Counted again 2026-12-27 after the five rows
 #       for cm_context_footprint_budget.sh (two), cm_context_layers.sh, cm_skill_surface_budget.sh and cm_live_ab_harness.sh were added: 87 pairs across
-#       53 gates (the earlier counts are kept as recorded). What this
+#       53 gates. Counted again 2027-01-01 after the four rows for cm_context_delivery.sh (ENGINE, RUNS) and
+#       cm_context_router.sh (ENGINE, RUNS) were added: 91 pairs across 55 gates (the earlier counts are kept as recorded). What this
 #       does NOT do: HELIX_TEST_MODE is still itself an ambient variable, so an actor who sets the test switch on purpose can
 #       re-open the seams that ARE listed. The allowlist bounds the blast radius and makes growth a reviewed edit of this
 #       library; it does not make the switch safe against a deliberate actor. The remaining R-06 remedies -- a distinct
@@ -66,10 +67,10 @@ CM_GATE_TM_SEAMS='
 cm_anchor_block_integrity.sh	CM_ANCHOR_BLOCK_SCAN
 cm_canonical_root_clarity.sh	CANONICAL_ROOT_DIR
 cm_codegraph_mcp_health.sh	CG_HEALTH_TOOL
-cm_context_footprint_budget.sh	CM_CONTEXT_FOOTPRINT_BUILDER
-cm_context_footprint_budget.sh	CM_CONTEXT_FOOTPRINT_ENGINE
 cm_context_delivery.sh	CM_CONTEXT_DELIVERY_ENGINE
 cm_context_delivery.sh	CM_CONTEXT_DELIVERY_RUNS
+cm_context_footprint_budget.sh	CM_CONTEXT_FOOTPRINT_BUILDER
+cm_context_footprint_budget.sh	CM_CONTEXT_FOOTPRINT_ENGINE
 cm_context_layers.sh	CM_CONTEXT_LAYERS_ENGINE
 cm_context_router.sh	CM_CONTEXT_ROUTER_ENGINE
 cm_context_router.sh	CM_CONTEXT_ROUTER_RUNS
