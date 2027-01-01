@@ -118,6 +118,16 @@ M32	        hrec(h, b"I", f)\n        hrec(h, b"D", file_digest(os.path.join(os.
 M33	                     "git status --porcelain=v1 -z --untracked-files=all; git diff HEAD	                     "true; git status --porcelain=v1 -z --untracked-files=all >/dev/null; git diff HEAD >/dev/null
 M34	        flip = len(set(r["verdict"] for r in mine)) > 1	        flip = False
 M35	        if o["log"] in logs:	        if False:
+J1	    if fin is False:\n        return "ERROR", "unparsed_fail_signal", "summary", None	    if False:\n        pass
+J2	and not any(_CRASH_I.search(e) or _CRASH_K.search(e) or _CRASH_T.search(e) for e in win[:-1])	and True
+J4	        return int(m.group(1)) > 0 and int(m.group(2)) > 0	        return True
+J5	    if _FINAL_BAD.search(line) or _FINAL_TAIL_BAD.search(line):\n        return False	    if False:\n        return False
+J6	|broken|blind"	|broken"
+J7	    if fin and not rw and not any(	    if fin and not any(
+J8	    fin = final_success(win[-1]) if win else None	    fin = final_success(win[0]) if win else None
+J10	    if _FINAL_BAD.search(line) or _FINAL_TAIL_BAD.search(line):	    if _FINAL_BAD.search(line):
+J11	        if km.group(1) != km.group(2) or int(km.group(1)) == 0:	        if False:
+J12	 or _CRASH_K.search(e) or _CRASH_T.search(e) for e in win[:-1])	 or _CRASH_K.search(e) for e in win[:-1])
 R1	 and o["runner_hash"] == rhash	
 R2	    if tree_end != tree:\n        out("RESULT: FAIL	    if False:\n        out("RESULT: FAIL
 R3	    census_needle(scratch)\n	    pass\n
