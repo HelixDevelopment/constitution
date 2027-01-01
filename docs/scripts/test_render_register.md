@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T22:00:00Z |
+| Last modified | 2027-01-01T00:18:25Z |
 | Status | active |
 
 ## Table of contents
@@ -46,8 +46,10 @@ RENDERER_UNDER_TEST=/path/to/render_register.py python3 scripts/upstream_forks/t
 - Parse: the rendered register table is parsed by markdown-it-py (a third-party parser) and each cell's
   text must give back the source value.
 - Real: `render()` of this repository's data, parsed by markdown-it-py, equals the cell text of the
-  round-5 register table read with `git show 4b9cd97f:<register>`, except eight recorded cell rewrites
-  (six for the citation grammar of T15, two for the prose word grammar of review round 2). Skipped, with
+  round-5 register table read with `git show 4b9cd97f:<register>`, except eight recorded cell rewrites (six for the citation
+  grammar of T15, two for the prose word grammar of review round 2) and two re-minted
+  line ranges (`docs/jev/troubleshooting.md:198-213` to `:199-214`, `:151-180` to `:152-181`), which are
+  mapped in the round-5 text before parsing (a wrong range still fails). Skipped, with
   a printed reason, when that commit is not in the object store.
 
 ## Exit codes
