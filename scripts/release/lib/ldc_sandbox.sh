@@ -173,8 +173,8 @@ ldc_sb_home_dirs() {
   done
 }
 
-# The names git itself writes in an object directory (PR 206 round 2, R2-1 / R2-4). Derivation, none of it guessed: strace -f (openat, mkdir, rename, unlink) of git
-# 2.53.0 running commit, add with core.fsyncMethod=batch, gc, maintenance run (gc, commit-graph, loose-objects, incremental-repack), commit-graph write
+# The names git itself writes in an object directory (PR 206 round 2, R2-1 / R2-4; round 4, R3-1 / R3-2). Derivation, none of it guessed: strace -f (openat, mkdir,
+# rename, unlink) of git 2.53.0 running commit, add with core.fsyncMethod=batch, gc, maintenance run (gc, commit-graph, loose-objects, incremental-repack), commit-graph write
 # (split and not), repack -adb / --cruft / --geometric --write-midx, multi-pack-index write (--bitmap, --incremental), update-server-info, push to a bare
 # repository (the quarantine directory), index-pack --rev-index, and the name templates compiled into the git binary (strings): tmp_obj_XXXXXX,
 # pack/tmp_{pack,idx,rev,bitmap,mtimes}_XXXXXX, .tmp-%d-pack, info/commit-graphs/tmp_graph_XXXXXX, pack/multi-pack-index.d/tmp_midx_XXXXXX,
@@ -184,6 +184,10 @@ ldc_sb_home_dirs() {
 # and every non-regular file. A quarantine directory (tmp_objdir-<name>-XXXXXX, or the older incoming-XXXXXX) is itself an object directory and is held to
 # the same set. Two families are taken from the compiled-in templates only and were not produced by the battery above: loose-object-idx(.lock) and
 # pack/multi-pack-index.d/ with its tmp_midx_ (the multi-pack-index chain file itself was produced).
+# Correction (round 4, R3-5): the strace battery above did NOT contain pack/loose-<hash>.{pack,idx,rev}; those names were found by a REAL run, not in the original
+# strace: two 'git maintenance run --schedule=daily' under maintenance.strategy=incremental (what 'git maintenance start' sets up) write and keep them (the
+# loose-objects task). pack/.tmp-<pid>-pack-<hash>.promisor was likewise added after being seen in a real run, not from the first strace. objects/schedule.lock
+# was NOT observed (strace of daily, hourly and weekly maintenance runs, twice each: no schedule lock is opened), so it is still refused.
 LDC_SB_OD_TX='[A-Za-z0-9]{6}'
 LDC_SB_OD_HASH='([0-9a-f]{40}|[0-9a-f]{64})'
 LDC_SB_OD_DIRS='pack|info|info/commit-graphs|pack/multi-pack-index\.d|[0-9a-f]{2}'
@@ -191,8 +195,8 @@ LDC_SB_OD_FILES="[0-9a-f]{2}/([0-9a-f]{38}|[0-9a-f]{62}|tmp_obj_$LDC_SB_OD_TX)"
 LDC_SB_OD_FILES+="|tmp_obj_$LDC_SB_OD_TX|bulk_fsync_$LDC_SB_OD_TX|bitmap-ref-tips_$LDC_SB_OD_TX"
 LDC_SB_OD_FILES+="|info/(alternates|packs|commit-graph)(\\.lock)?|info/packs_$LDC_SB_OD_TX"
 LDC_SB_OD_FILES+="|info/commit-graphs/(commit-graph-chain(\\.lock)?|graph-$LDC_SB_OD_HASH\\.graph|tmp_graph_$LDC_SB_OD_TX)"
-LDC_SB_OD_FILES+="|pack/(pack-$LDC_SB_OD_HASH\\.(pack|idx|rev|bitmap|keep|promisor|mtimes)|tmp_(pack|idx|rev|bitmap|mtimes)_$LDC_SB_OD_TX"
-LDC_SB_OD_FILES+="|\\.tmp-[0-9]+-pack-$LDC_SB_OD_HASH\\.(pack|idx|rev|bitmap|mtimes)|multi-pack-index(\\.lock)?|multi-pack-index-$LDC_SB_OD_HASH\\.(bitmap|rev))"
+LDC_SB_OD_FILES+="|pack/((pack|loose)-$LDC_SB_OD_HASH\\.(pack|idx|rev|bitmap|keep|promisor|mtimes)|tmp_(pack|idx|rev|bitmap|mtimes)_$LDC_SB_OD_TX"
+LDC_SB_OD_FILES+="|\\.tmp-[0-9]+-pack-$LDC_SB_OD_HASH\\.(pack|idx|rev|bitmap|mtimes|promisor)|multi-pack-index(\\.lock)?|multi-pack-index-$LDC_SB_OD_HASH\\.(bitmap|rev))"
 LDC_SB_OD_FILES+="|pack/multi-pack-index\\.d/(multi-pack-index-chain(\\.lock)?|multi-pack-index-$LDC_SB_OD_HASH\\.(midx|bitmap|rev)|tmp_midx_$LDC_SB_OD_TX)"
 LDC_SB_OD_QUAR="(tmp_objdir-[a-z-]+-$LDC_SB_OD_TX|incoming-$LDC_SB_OD_TX)"
 # top-level only: a lock the maintenance command holds, the compat-hash loose-object index
@@ -215,12 +219,18 @@ ldc_sb_objdir_check() {
   if [ -n "$SB_CUR_S" ]; then ldc_sb_covers "$d" "$SB_CUR_S" && { ldc_sb_fail "object dir '$d' is, or contains, the staging dir: refused"; return 1; }; fi
   # one listing of the whole tree: find | tr (a newline in a name becomes \001, so it can match nothing) | grep -zv (drops every record in the allowed set, so only
   # offenders are left) | tr. The exit status of every stage is read: a failing find (unreadable directory, no find) or a failing grep refuses.
-  out=$(PATH=$LDC_SB_PATH find "$d" -mindepth 1 -printf '%y%P\0' 2>/dev/null | PATH=$LDC_SB_PATH tr '\n' '\001' | PATH=$LDC_SB_PATH grep -zvE -- "$LDC_SB_OD_RE" | PATH=$LDC_SB_PATH tr '\0' '\n'
-        printf '\n#RC=%s' "${PIPESTATUS[*]}")
-  rcs=${out##*$'\n#RC='}; bad=${out%$'\n#RC='*}
+  # A concurrent git gc can remove a directory between find's readdir and its descent (measured: 1 of 234 samples), which makes find fail once; the listing is
+  # therefore tried up to 3 times and refused when no attempt completes (fail closed: a persistent failure, e.g. an unreadable directory, refuses as before).
+  local attempt
+  for attempt in 1 2 3; do
+    out=$(PATH=$LDC_SB_PATH find "$d" -mindepth 1 -printf '%y%P\0' 2>/dev/null | PATH=$LDC_SB_PATH tr '\n' '\001' | PATH=$LDC_SB_PATH grep -zvE -- "$LDC_SB_OD_RE" | PATH=$LDC_SB_PATH tr '\0' '\n'
+          printf '\n#RC=%s' "${PIPESTATUS[*]}")
+    rcs=${out##*$'\n#RC='}; bad=${out%$'\n#RC='*}
+    case "$rcs" in "0 0 0 0"|"0 0 1 0") break ;; esac
+  done
   case "$rcs" in
     "0 0 0 0"|"0 0 1 0") : ;;
-    *) ldc_sb_fail "object dir '$d' could not be listed completely (stage status '$rcs'): refused"; return 1 ;;
+    *) ldc_sb_fail "object dir '$d' could not be listed completely after 3 attempts (stage status '$rcs'): refused"; return 1 ;;
   esac
   if [ -n "$bad" ]; then
     bad=$(printf '%s' "$bad" | head -n 3 | tr '\001\n' '?,')

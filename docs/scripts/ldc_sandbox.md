@@ -2,13 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-21 |
-| Last modified | 2027-01-01T18:00:00Z |
+| Last modified | 2027-01-01T19:00:00Z |
 | Status | active |
 
 ## Revision history
 
+- 6 (2027-01-01): `pack/loose-<hash>.{pack,idx,rev,...}` (written and kept by the `loose-objects` task of `maintenance.strategy=incremental`, i.e. what `git maintenance start` sets up) and `pack/.tmp-<pid>-pack-<hash>.promisor` are accepted; the object dir listing is retried up to 3 times before it refuses (a directory that vanishes during a concurrent gc); the derivation claim is corrected (below); `objects/schedule.lock` stays refused (PR 206 round 4, R3-1..R3-5).
 - 5 (2027-01-01): object dirs are content-checked at every depth against the names git itself writes (locks, temp files, quarantine dirs included), a failed listing and a missing `find` refuse (fail closed), measured TOCTOU window, measured case counts (PR 206 round 2).
 - 4 (2027-01-01): alternates object dirs shape-checked and re-checked at launch, `/home/sandbox` asserted empty tmpfs, stated TOCTOU remainder (PR 206 round 1).
 - 3 (2027-01-01): `/home` stub layout check (CON-PENDING-V74-LDC-SANDBOX-HOME-BLIND).
@@ -51,8 +52,12 @@ The expected `/home` layout is computed from the paths the sandbox binds, and th
 | `<2 hex>/` | 38 hex (62 for sha256), `tmp_obj_XXXXXX` | strace |
 | `info/` | `alternates`, `packs`, `commit-graph`, each also with `.lock`; `packs_XXXXXX`; `commit-graphs/` | strace |
 | `info/commit-graphs/` | `commit-graph-chain`, `commit-graph-chain.lock`, `graph-H.graph`, `tmp_graph_XXXXXX` | strace (chain, graph), `strings` (`tmp_graph_XXXXXX`; the `.lock` is git's lockfile API name) |
-| `pack/` | `pack-H.{pack,idx,rev,bitmap,keep,promisor,mtimes}`, `tmp_{pack,idx,rev,bitmap,mtimes}_XXXXXX`, `.tmp-<pid>-pack-H.{pack,idx,rev,bitmap,mtimes}`, `multi-pack-index`, `multi-pack-index.lock`, `multi-pack-index-H.{bitmap,rev}`, `multi-pack-index.d/` | strace (pack, idx, rev, bitmap, `.tmp-`, midx, midx lock), `strings` (keep, promisor, mtimes names, `tmp_*`) |
+| `pack/` | `pack-H.{pack,idx,rev,bitmap,keep,promisor,mtimes}`, `loose-H.{pack,idx,rev,bitmap,keep,promisor,mtimes}`, `tmp_{pack,idx,rev,bitmap,mtimes}_XXXXXX`, `.tmp-<pid>-pack-H.{pack,idx,rev,bitmap,mtimes,promisor}`, `multi-pack-index`, `multi-pack-index.lock`, `multi-pack-index-H.{bitmap,rev}`, `multi-pack-index.d/` | strace (pack, idx, rev, bitmap, `.tmp-`, midx, midx lock), `strings` (keep, promisor, mtimes names, `tmp_*`), a REAL run, not the strace (`loose-H.*` and `.tmp-<pid>-pack-H.promisor`, see the correction below) |
 | `pack/multi-pack-index.d/` | `multi-pack-index-chain`, `multi-pack-index-chain.lock`, `multi-pack-index-H.{midx,bitmap,rev}`, `tmp_midx_XXXXXX` | strace (chain), `strings` (the rest) |
+
+**Correction of the derivation claim (round 4, R3-5).** The strace battery above did NOT contain `pack/loose-<hash>.*`. Those names were found by a real run: two `git maintenance run --schedule=daily` under `maintenance.strategy=incremental` (git 2.53.0) write `pack/loose-<hash>.{pack,idx,rev}` and keep them; the library refused them in rounds 2 and 3 (a legitimate repository that had run maintenance was refused, fail closed: an availability problem, not a hole). `pack/.tmp-<pid>-pack-<hash>.promisor` was added as a reviewer-observed name, not from the first strace. `objects/schedule.lock` was looked for (strace of daily, hourly and weekly runs, twice each, openat/rename/unlink) and git did not open it, so it is NOT accepted. Tests: `P R3-1` (a real incremental maintenance, the source dir and the `--shared` clone through `ldc_sb_build_gitdir`), `loose-pack-family`, `tmp-promisor`, and the refusals (`loose-x.pack`, short hash, foreign extension, a directory or a symlink named `loose-<hash>.pack`, `.tmp-<pid>-loose-`, `schedule.lock`).
+
+**Listing retry (round 4, R3-3).** A concurrent `git gc` can remove a directory between `find`'s readdir and its descent (1 of 234 samples in the round-3 review), which made `find` fail once and the check refuse. The listing is now tried up to 3 times; a listing that fails all 3 times (an unreadable directory, a missing `find`) still refuses, and a bad entry is still refused on a successful attempt (`-ignore_readdir_race` is not used). Tests `P R3-3`.
 
 Why this list exists: the judge's candidate clone is made by `pr_landing_check.sh` with `git clone --shared`, so the source repository's `.git/objects` is an alternate of the clone and is bound into the sandbox. An earlier shape check (round 1) accepted only top-level `incoming-*`, `tmp_*`, 2-hex dirs, `pack`, `info`, and in `info/` only `alternates packs commit-graph commit-graphs`, and so refused (judge BLIND, a false refusal) while git itself held `objects/maintenance.lock` or `info/commit-graph.lock`, including during a real `git maintenance run --auto --task=gc` (test `A14`). The contents are now checked too: a foreign file in `ab/`, `pack/`, `info/commit-graphs/` or a quarantine dir is refused (R2-4). The listing is one `find ... -printf '%y%P\0'` of the whole tree filtered by `grep -zvE` against the allowed set; the exit status of every stage of that pipeline is read, so an unlistable directory (mode 0311), a failing `grep` or a missing `find` refuses instead of passing (R2-3); `find`, `tr`, `grep`, `cut` and `getent` are in the tools list of `ldc_sb_tools`.
 

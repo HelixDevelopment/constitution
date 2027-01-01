@@ -124,7 +124,7 @@ chk "O11 an object dir that equals HOME is refused" "$( ( HOME=$WT/hh/objects; o
 chk "O12 the same dir is accepted when HOME is elsewhere" "$( ( HOME=$WT/o/good; oc "$WT/hh/objects" ) )" 0
 
 # ---- P: the classes of files git itself writes in an object dir, and what is still refused (PR 206 round 2: R2-1, R2-2, R2-3, R2-4)
-# Derivation of the accepted set: strace -f (openat, mkdir, rename, unlink) of git 2.53.0 running commit, add with core.fsyncMethod=batch, gc, maintenance
+# Derivation of the accepted set (NOT all of it from the strace: pack/loose-<hash>.* and pack/.tmp-<pid>-pack-<hash>.promisor were found by a REAL maintenance run, round 3 R3-1/R3-2, see the library comment): strace -f (openat, mkdir, rename, unlink) of git 2.53.0 running commit, add with core.fsyncMethod=batch, gc, maintenance
 # run --task=gc/commit-graph/loose-objects/incremental-repack, commit-graph write (split and not), repack -adb, --cruft, --geometric --write-midx,
 # multi-pack-index write (--bitmap, --incremental), update-server-info, push to a bare repo (quarantine dir), index-pack --rev-index, plus the name templates
 # in the git binary (strings): tmp_obj_XXXXXX, pack/tmp_{pack,idx,rev,bitmap,mtimes}_XXXXXX, .tmp-%d-pack, info/commit-graphs/tmp_graph_XXXXXX,
@@ -154,6 +154,16 @@ RG="$WT/p/realgit"; mkdir -p "$RG"; "${G[@]}" init -q "$RG/r" && (
   "${G[@]}" update-server-info; "${G[@]}" push -q "$RG/bare" HEAD:refs/heads/x ) >/dev/null 2>&1
 chk "P real-git-battery an object dir after gc, commit-graph, repack -adb, cruft, geometric midx, update-server-info is accepted" "$(oc "$RG/r/.git/objects")" 0
 chk "P real-git-bare a bare repository that received a push is accepted" "$(oc "$RG/bare/objects")" 0
+# R3-1 (PR 206 round 3): what `git maintenance start` sets up (maintenance.strategy=incremental) writes pack/loose-<hash>.{pack,idx,rev} and keeps them
+MT="$WT/p/maint"; mkdir -p "$MT"; "${G[@]}" init -q "$MT/src" && (
+  cd "$MT/src" && for i in 1 2 3; do echo $i > f$i; "${G[@]}" add -A; "${G[@]}" commit -q -m c$i; done; "${G[@]}" gc -q
+  echo n > n; "${G[@]}" add -A; "${G[@]}" commit -q -m n; "${G[@]}" config maintenance.strategy incremental
+  "${G[@]}" clone -q --shared "$MT/src" "$MT/c"; "${G[@]}" maintenance run --schedule=daily --quiet; "${G[@]}" maintenance run --schedule=daily --quiet ) >/dev/null 2>&1
+ls "$MT/src/.git/objects/pack" | grep -q '^loose-' && ok "P R3-1 precondition: the real incremental maintenance wrote pack/loose-<hash> files" || bad "P R3-1 precondition: the real incremental maintenance wrote pack/loose-<hash> files"
+chk "P R3-1 an object dir after two real 'git maintenance run --schedule=daily' (incremental strategy) is accepted" "$(oc "$MT/src/.git/objects")" 0
+chk "P R3-1 a --shared clone of that repository (alternates to the maintained dir) is accepted by ldc_sb_build_gitdir" "$( ( . "$LIB"; SB_UID=$(id -u); SB_CUR_S=; SB_C=$MT/c; mkdir -p "$MT/G"; ldc_sb_build_gitdir "$MT/c" "$MT/G" >/dev/null 2>&1; echo $? ) )" 0
+pacc loose-pack-family "pack/loose-$H40.pack" "pack/loose-$H40.idx" "pack/loose-$H40.rev" "pack/loose-$H64.idx"
+pacc tmp-promisor "pack/.tmp-4242-pack-$H40.promisor"
 # refusals: dotfiles, foreign names, wrong depth, symlinks, special files, newline names
 PN=0
 pref() { local desc=$1; shift; PN=$((PN+1)); chk "P refuse: $desc" "$(oc "$(pod "pr$PN" "$@")")" 1; }
@@ -162,6 +172,12 @@ pref "an empty .ssh directory at the top level" .ssh/
 pref "a dotfile at the top level" .hidden
 pref "a dotfile in a loose-object dir" ab/.hidden
 pref "a dotfile in pack" pack/.hidden
+pref "objects/schedule.lock (not observed from git, R3-4)" schedule.lock
+pref "a loose- pack file with a non-hash name (R3-1)" pack/loose-x.pack
+pref "a loose- pack file with a short hash" pack/loose-abc.idx
+pref "a loose- pack file with a foreign extension" "pack/loose-$H40.sh"
+pref "a directory named loose-<hash>.pack" "pack/loose-$H40.pack/"
+pref "a .tmp-<pid>-pack- file with the loose- prefix" "pack/.tmp-4242-loose-$H40.pack"
 pref "a .tmp-<pid>-pack- file with a foreign extension" "pack/.tmp-4242-pack-$H40.sh"
 pref "a foreign file in a loose-object dir (R2-4)" ab/id_rsa
 pref "a 37-hex name in a loose-object dir" "ab/${L38%?}"
@@ -187,6 +203,7 @@ chk "P refuse: a symlink named tmp_obj_* in a loose-object dir (m6)" "$(oc "$(ps
 chk "P refuse: a symlink named incoming-* (m6)" "$(oc "$(psym sym3 incoming-$TX)")" 1
 chk "P refuse: a symlink named tmp_objdir-* (m6)" "$(oc "$(psym sym4 tmp_objdir-incoming-$TX)")" 1
 chk "P refuse: a symlink named maintenance.lock" "$(oc "$(psym sym5 maintenance.lock)")" 1
+chk "P refuse: a symlink named loose-<hash>.pack (R3-1)" "$(oc "$(psym sym6b pack/loose-$H40.pack pack/)")" 1
 chk "P refuse: a symlink named pack-<hash>.pack" "$(oc "$(psym sym6 pack/pack-$H40.pack pack/)")" 1
 chk "P refuse: a symlink named info/alternates" "$(oc "$(psym sym7 info/alternates info/)")" 1
 chk "P refuse: a symlink inside a quarantine dir" "$(oc "$(psym sym8 tmp_objdir-incoming-$TX/ab/$L38 tmp_objdir-incoming-$TX/ab/)")" 1
@@ -204,6 +221,16 @@ chk "P refuse: a missing find makes the object dir check fail closed (R2-3)" "$(
 FAKEG="$WT/fakegrep"; mkdir -p "$FAKEG"; for t in id cut tr sed awk stat ps sha256sum timeout getent bwrap python3 find; do tp=$(command -v "$t") && ln -s "$tp" "$FAKEG/$t"; done
 printf '#!/bin/sh\nwhile IFS= read -r _; do :; done; exit 2\n' > "$FAKEG/grep"; chmod +x "$FAKEG/grep"
 chk "P refuse: a grep that fails (status 2) makes the object dir check fail closed" "$( ( . "$LIB"; LDC_SB_PATH=$FAKEG; SB_C=$WT/c; SB_UID=$(id -u); ldc_sb_objdir_check "$WT/o/good/objects" >/dev/null 2>&1; echo $? ) )" 1
+# R3-3: a find that fails once (a directory vanished during a concurrent gc) is retried; one that fails every time still refuses
+FLK="$WT/flaky"; mkdir -p "$FLK"; for t in id cut tr grep sed awk stat ps sha256sum timeout getent bwrap python3; do tp=$(command -v "$t") && ln -s "$tp" "$FLK/$t"; done
+REALFIND=$(command -v find)
+printf '#!/bin/sh\nn=0; [ -r "%s/n" ] && read -r n < "%s/n"; n=$((n+1)); echo $n > "%s/n"\nif [ "$n" -le "$FAILN" ]; then echo "find: vanished" >&2; exit 1; fi\nexec "%s" "$@"\n' "$FLK" "$FLK" "$FLK" "$REALFIND" > "$FLK/find"; chmod +x "$FLK/find"
+flk() { rm -f "$FLK/n"; ( . "$LIB"; LDC_SB_PATH=$FLK; FAILN=$1; export FAILN; SB_C=$WT/c; SB_UID=$(id -u); ldc_sb_objdir_check "$2" >/dev/null 2>&1; echo $? ); }
+chk "P R3-3 a find that fails once is retried and the shaped dir is accepted" "$(flk 1 "$WT/o/good/objects")" 0
+chk "P R3-3 a find that fails twice is still retried (third attempt)" "$(flk 2 "$WT/o/good/objects")" 0
+chk "P R3-3 a find that fails three times refuses (bounded, fail closed)" "$(flk 3 "$WT/o/good/objects")" 1
+chk "P R3-3 a find that always fails refuses" "$(flk 99 "$WT/o/good/objects")" 1
+chk "P R3-3 a transient find failure does not hide a bad entry (retry then refuse)" "$(flk 1 "$WT/o/bad1/objects")" 1
 chk "P control: ldc_sb_tools with every tool present succeeds" "$( ( . "$LIB"; LDC_SB_PATH=$ALLT; ldc_sb_tools >/dev/null 2>&1; echo $? ) )" 0
 chk "P refuse: ldc_sb_tools names a missing find (R2-3)" "$( ( . "$LIB"; LDC_SB_PATH=$NOFIND; ldc_sb_tools >/dev/null 2>&1; echo $? ) )" 1
 case "$( . "$LIB"; LDC_SB_PATH=$NOFIND; ldc_sb_tools >/dev/null 2>&1; echo "$SB_WHY" )" in *find*) ok "P the missing-find refusal names find" ;; *) bad "P the missing-find refusal names find" ;; esac
