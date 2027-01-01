@@ -1708,6 +1708,7 @@ tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_readme_export.sh	sh	entry	default	bash	-	auto
 tests/testing/test_update_readme_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_update_readme_doc_links.sh	sh	entry	default	bash	-	auto
+tests/testing/test_update_readme_doc_links_concurrency.sh	sh	entry	default	bash	-	auto
 tests/testing/test_verify_readme_badge_images.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/meta_test_token_efficiency.sh	sh	entry	heavy	bash	-	auto
 tests/token_efficiency/test_token_efficiency_integration.sh	sh	entry	default	bash	-	auto
