@@ -4454,7 +4454,7 @@ def summary_verdict(info):
 # that starts like a family but is refused or does not match is ERROR, never PASS.
 _FD = "\u2014"
 _FINAL_HEAD = re.compile(
-    r"^(?:MUTATION-TEST:|=== MUTATION PAIR|META:|MUT-SUMMARY\b|(?:[\w./-]+: )?\d+/\d+ mutants killed|"
+    r"^(?:MUTATION-TEST:|=== MUTATION PAIR|META:|MUT-SUMMARY\b|RESULT: caught\b|(?:[\w./-]+: )?\d+/\d+ mutants killed|"
     r"\[mutation:[\w-]+\]|oracle-test:|=== SUB-SUITE WIRING PAIR|PASS: \u00a71\.1 paired mutation)"
 )
 _FINAL_BAD = re.compile(
@@ -4497,6 +4497,15 @@ _FINAL_CASES = re.compile(
     r"^\[mutation:[\w-]+\] PASS: ([0-9]+) RED/BLIND cases and ([0-9]+) GREEN cases\b.* behaved as required\b",
     re.ASCII,
 )
+# CON-PENDING-V74-JUDGE-MUTANT-CAUGHT: the checker-mutation runner prints one CAUGHT line per generated mutant
+# ("... CAUGHT targeted run ...: SUMMARY: passed 0 failed 1 ...", an EXPECTED result, each a fail-word line) and
+# an "unmutated: ... failed 0" control line, then ends with this one line. Accepted only when caught == applied
+# and > 0, stale is exactly 0 and every needle-absent case is reported ported; anything else is refused.
+_FINAL_CAUGHT = re.compile(
+    r"^RESULT: caught ([0-9]+) of ([0-9]+) applied; needle-absent [0-9]+ \(every one ported: yes\); "
+    r"stale 0 \(control exit 0, renderer control exit 0\)$",
+    re.ASCII,
+)
 _FINAL_SUBSUITE = re.compile(
     r"^=== SUB-SUITE WIRING PAIR VALID: ([0-9]+) directions demonstrated\b.* ===$", re.ASCII
 )
@@ -4522,6 +4531,9 @@ def final_success(line):
     m = _FINAL_CASES.match(line)
     if m:
         return int(m.group(1)) > 0 and int(m.group(2)) > 0
+    m = _FINAL_CAUGHT.match(line)
+    if m:
+        return m.group(1) == m.group(2) and int(m.group(1)) > 0
     m = _FINAL_SUBSUITE.match(line)
     if m:
         dm = re.search(r"demonstrated of ([0-9]+)", line, re.ASCII)
