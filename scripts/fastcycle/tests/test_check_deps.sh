@@ -25,6 +25,10 @@ mkpath_build() { # dir : shim EVERY executable from the real PATH (so tool wrapp
     [ -d "$d" ] || continue
     for f in "$d"/*; do
       b=${f##*/}
+      # An `rm` that is a script (shebang), not a binary, is a wrapper such as Claude Code's rm safety guard: it runs the NEXT
+      # rm on PATH, which in a shim dir is this very shim -> the wrapper loops until it refuses (rc 126, stderr noise, leaked
+      # scratch dirs). Skip it so the first real rm is shimmed instead; a binary rm is unaffected (no wrapper = no change).
+      [ "$b" = rm ] && [ "$(head -c2 "$f" 2>/dev/null)" = '#!' ] && continue
       # exec-shim (not a symlink): wrappers that resolve their own dirname via $0 keep working
       [ -x "$f" ] && [ ! -e "$1/$b" ] && { printf '#!/bin/sh\nexec "%s" "$@"\n' "$f" >"$1/$b"; chmod +x "$1/$b"; }
     done
