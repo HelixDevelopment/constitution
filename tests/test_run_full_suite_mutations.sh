@@ -104,7 +104,7 @@ M17	        run = heavy_mode or not eff_heavy(r)\n        add(path, runner, [], 
 M18	        return 4\n    if cats	        return 0\n    if cats
 M19	        return 5\n    topo_gaps = bool(cats["SKIP"])	        return 0\n    topo_gaps = bool(cats["SKIP"])
 M20	        return "ERROR", "killed_by_signal_%d" % -rc, "exit-code", None	        return "TIMEOUT", "killed_by_signal_%d" % -rc, "exit-code", None
-M21	            raise Fatal(2, f"--out {outdir} is inside the repository root")	            pass
+M21	            raise Fatal(2, "--out %s is inside the repository root; suites	            pass  # raise Fatal(2, "--out %s is inside the repository root; suites
 M22	if not re.match(r"^[1-9][0-9]{0,5}$", v):	if not re.match(r"^[0-9]{1,6}$", v):
 M24	            if needle in env.split(b"\\0"):	            if False:
 M25	        if HEAVY_NAME.search(b) and tier != "heavy" and not o:	        if False:
@@ -267,7 +267,7 @@ RW6	    return (rec_key(o) == u["key"] and	    return (rec_key(o)[0] == u["key"]
 G1	    return QuickIdent(tuple(heads), status, gen_fingerprint(root))	    return QuickIdent(tuple(heads), status, "g")
 G2	                hrec(h, b"i", b"%d" % st.st_ino)	                hrec(h, b"i", b"%d" % 0)
 G3	                hrec(h, b"m", b"%d" % st.st_mtime_ns)	                hrec(h, b"m", b"%d" % 0)
-G4	        if qid != qid0 or ident_unknown(qid):	        if False:
+G4	            if qid != qid0 or ident_unknown(qid):  # review r4 K5	            if False:  # review r4 K5
 RMb	    for pre in ("", "constitution"):	    for pre in ("",):
 F47a	                if ids != {tid}:	                if tid not in ids:
 F47b	        elif r[1] != "Issues":	        elif False:
