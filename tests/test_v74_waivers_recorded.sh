@@ -1,51 +1,66 @@
 #!/usr/bin/env bash
-# tests/test_v74_waivers_recorded.sh -- validates the two V74 operator-decided allowances recorded on 2027-01-01:
-#   (a) the section 11.4.271 custody waiver W-v74-01 (docs/operator_decisions/waivers/), and
-#   (b) the known-failures row for tests/test_run_full_suite_mutations.sh (config/full_suite_known_failures.tsv).
-# Checks are made against the REAL tracked files (no test doubles): the waiver gate classifier is run on the
-# repository's own register, once at the present time (must be VALID) and once after the expiry (must be
-# REFUSED expiry-elapsed), so the expiry is load-bearing; the owed list must name exactly the 36 ids of the
-# P4 proposal; the ratchet file must not name them (no ratchet change); the known-failures row must carry a
-# reason code, an unelapsed expiry and its tracked item.
-# Exit 0 = all checks hold, 1 = a check failed, 2 = environment error.
+# tests/test_v74_waivers_recorded.sh -- validates what the 2027-01-01 V74 record (FALLBACK record, round 2) adds:
+#   (a) the section 11.4.271 custody waiver W-v74-01 (docs/operator_decisions/waivers/): the WHOLE register, the whole roster
+#       (equal to config/full_suite_operators.roster), the whole binding (no tracked-item pattern override, no private
+#       tracked-item store) and the honest verdict of the real classifier on the real register: REFUSED tracked-item-malformed,
+#       because the tracked id is still a placeholder. The other legs (roster, expiry) are measured on a TEST-ONLY binding
+#       built in a temp dir, which is labelled as such and never a substitute for the real verdict;
+#   (b) config/full_suite_known_failures.tsv holds exactly the two CON-047 rows; no row excuses the stale mutation harness
+#       (its real verdict is TIMEOUT per_unit_timeout_reached, which no row may honestly match).
+# Checks run against the REAL tracked files. Exit 0 = all hold, 1 = a check failed, 2 = environment error.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GATE="$ROOT/scripts/gates/cm_waiver_rostered_expiry_tracked.sh"
 WD="$ROOT/docs/operator_decisions/waivers"
 DEC="$ROOT/docs/operator_decisions/2027-01-01_v74_custody_harness_waivers.md"
 KF="$ROOT/config/full_suite_known_failures.tsv"
+OPS="$ROOT/config/full_suite_operators.roster"
 P4="$ROOT/docs/mission/v74/P4_done_claims_proposal.md"
 RAT="$ROOT/config/custody_ratchet.tsv"
-[ -x "$GATE" ] || [ -f "$GATE" ] || { echo "ENV: gate missing"; exit 2; }
+[ -f "$GATE" ] || { echo "ENV: gate missing"; exit 2; }
+T="$(mktemp -d)" || exit 2
+# shellcheck source=/dev/null
+. "$ROOT/scripts/lib/safe_rm.sh" || exit 2
+trap 'safe_rm_rf "${T:?}"' EXIT
 PASS=0; FAIL=0
 chk() { if [ "$2" = "$3" ]; then PASS=$((PASS+1)); echo "PASS $1"; else FAIL=$((FAIL+1)); echo "FAIL $1 (got '$2', want '$3')"; fi; }
-has() { if grep -Eq -- "$2" "$3" 2>/dev/null; then PASS=$((PASS+1)); echo "PASS $1"; else FAIL=$((FAIL+1)); echo "FAIL $1 (no match for $2 in $3)"; fi; }
 
-# --- (a) the custody waiver, judged by the real classifier on the real register ---
+# --- (a) the register, roster and binding, compared whole ---
+exp_hdr="$(printf 'waiver_id\tgate\tauthoriser\texpiry\ttracked_item\tproducer\treason')"
+exp_row="$(printf 'W-v74-01\tscripts/custody/custody_sweep_mutation_test.sh (CM-STATUS-CUSTODY-SWEEP), helixconstitution-v74 only\ti@mvasic.ru\t2027-01-15\tCON-PENDING-V74-CUSTODY-RATCHET\tagent sessions (Claude)\t36 done-claims have no guard chain; operator decided 2027-01-01 (chat): waiver now, real guards later. Owed guard chains listed in docs/operator_decisions/2027-01-01_v74_custody_harness_waivers.md. No ratchet change.')"
+chk "a1 register is exactly the header plus the one W-v74-01 row (whole-file compare: scope, authoriser, expiry, item, producer, reason)" "$(cat "$WD/waivers.tsv")" "$exp_hdr
+$exp_row"
+# roster: data ids must equal the operators roster ids exactly (no agent identity added)
+awk -F'\t' 'NR>1&&NF>0{print $1}' "$WD/roster.tsv" | sort > "$T/roster_ids"
+awk -F'\t' '!/^#/&&NF>=1&&$1!=""{print $1}' "$OPS" | sort > "$T/ops_ids"
+chk "a2 waiver roster ids equal config/full_suite_operators.roster ids" "$(cat "$T/roster_ids")" "$(cat "$T/ops_ids")"
+chk "a3 roster has exactly one data row" "$(wc -l < "$T/roster_ids" | tr -d ' ')" "1"
+chk "a4 roster ids are not an agent identity" "$(grep -ci -E 'claude|agent' "$T/roster_ids")" "0"
+# binding: exactly the two keys, no override of the tracked-id shape, no private store
+chk "a5 binding holds exactly waiver_register + authoriser_roster (no pattern override, no tracked_items key)" "$(grep -v -E '^[[:space:]]*(#|$)' "$WD/binding.conf" | tr -d ' ' | sort | tr '\n' ' ')" "authoriser_roster=roster.tsv waiver_register=waivers.tsv "
+chk "a6 no private tracked-item store file" "$([ -e "$WD/tracked_items.tsv" ] && echo present || echo absent)" "absent"
+chk "a7 the waiver directory holds exactly binding, roster, register" "$(ls "$WD" | tr '\n' ' ')" "binding.conf roster.tsv waivers.tsv "
+
+# --- the real classifier on the real register: HONEST verdict (placeholder id refused), both before and after expiry ---
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 out="$(bash "$GATE" --root "$ROOT" --at "$NOW" --waiver W-v74-01 2>&1)"; rc=$?
-chk "a1 waiver gate rc on the real register" "$rc" "0"
+chk "a8 the real register is judged (not SKIP): rc 1" "$rc" "1"
+echo "$out" | grep -q '^WAIVER: W-v74-01 REFUSED tracked-item-malformed' && v=yes || v=no
+chk "a9 refusal reason is tracked-item-malformed (placeholder id, no artificial pass)" "$v" "yes"
+
+# --- the other legs, on a TEST-ONLY binding (pattern override + item store live only in $T) ---
+cp "$WD/waivers.tsv" "$WD/roster.tsv" "$T/"
+printf 'item_id\ttype\tstatus\nCON-PENDING-V74-CUSTODY-RATCHET\tTask\tQueued\n' > "$T/items.tsv"
+printf 'waiver_register = waivers.tsv\nauthoriser_roster = roster.tsv\ntracked_items = items.tsv\ntracked_item_pattern = ^CON-PENDING-V74-[A-Z0-9-]+$\n' > "$T/binding.conf"
+out="$(bash "$GATE" --root "$ROOT" --config "$T/binding.conf" --at 2027-01-02T00:00:00Z --waiver W-v74-01 2>&1)"; rc=$?
 echo "$out" | grep -q '^WAIVER: W-v74-01 VALID' && v=yes || v=no
-chk "a2 W-v74-01 judged VALID now" "$v" "yes"
-out2="$(bash "$GATE" --root "$ROOT" --at 2027-01-16T00:00:00Z --waiver W-v74-01 2>&1)"; rc2=$?
-chk "a3 after the expiry the same waiver is refused (rc 1)" "$rc2" "1"
+chk "a10 test-only binding: roster + expiry legs hold before the expiry (VALID)" "$v.$rc" "yes.0"
+out2="$(bash "$GATE" --root "$ROOT" --config "$T/binding.conf" --at 2027-01-16T00:00:00Z --waiver W-v74-01 2>&1)"; rc2=$?
 echo "$out2" | grep -q '^WAIVER: W-v74-01 REFUSED expiry-elapsed' && v=yes || v=no
-chk "a4 refusal reason is expiry-elapsed" "$v" "yes"
-has "a5 expiry is 2027-01-15" $'\tW-v74-01\t|^W-v74-01\t' "$WD/waivers.tsv"
-awk -F'\t' '$1=="W-v74-01"{print $4}' "$WD/waivers.tsv" | grep -qx '2027-01-15' && v=yes || v=no
-chk "a6 register expiry column is 2027-01-15" "$v" "yes"
-awk -F'\t' '$1=="W-v74-01"{print $5}' "$WD/waivers.tsv" | grep -qx 'CON-PENDING-V74-CUSTODY-RATCHET' && v=yes || v=no
-chk "a7 register names the tracked item" "$v" "yes"
-awk -F'\t' '$1=="W-v74-01"{print $3}' "$WD/waivers.tsv" | grep -qx 'i@mvasic.ru' && v=yes || v=no
-chk "a8 authoriser is the rostered operator identity" "$v" "yes"
-awk -F'\t' '$1=="W-v74-01"{print $2}' "$WD/waivers.tsv" | grep -q 'scripts/custody/custody_sweep_mutation_test.sh' && v=yes || v=no
-chk "a9 scope names the one unit" "$v" "yes"
-chk "a10 exactly one waiver row" "$(awk -F'\t' 'NR>1&&NF>0' "$WD/waivers.tsv" | wc -l | tr -d ' ')" "1"
-# golden-FALSE: a past-dated copy of the register must be refused by the same gate (the check can fail)
-T="$(mktemp -d)"; trap 'rm -rf -- "${T:?}"' EXIT
-cp "$WD"/*.tsv "$WD/binding.conf" "$T/"
-sed -i 's/2027-01-15/2026-12-31/' "$T/waivers.tsv"
-bash "$GATE" --root "$ROOT" --config "$T/binding.conf" --at "$NOW" --waiver W-v74-01 >/dev/null 2>&1; chk "a11 golden-bad: elapsed copy is refused" "$?" "1"
+chk "a11 test-only binding: after 2027-01-15 the waiver is refused expiry-elapsed" "$v.$rc2" "yes.1"
+sed 's/i@mvasic.ru/claude-agent/' "$T/waivers.tsv" > "$T/w2" && mv "$T/w2" "$T/waivers.tsv"
+out3="$(bash "$GATE" --root "$ROOT" --config "$T/binding.conf" --at 2027-01-02T00:00:00Z --waiver W-v74-01 2>&1)"; rc3=$?
+chk "a12 golden-bad: an unrostered authoriser is refused (rc 1)" "$rc3" "1"
 
 # --- the owed list: exactly the 36 ids of the P4 proposal, as owed guard chains ---
 awk -F'|' '$2 ~ /CON-[0-9]+/ {gsub(/ /,"",$2); print $2}' "$P4" | sort -u > "$T/p4"
@@ -57,22 +72,20 @@ grep -qi 'owed guard chains' "$DEC" && v=yes || v=no; chk "b3 the list says 'owe
 n=0; while read -r id; do grep -Eq "^${id}([^0-9]|\$)" "$RAT" && n=$((n+1)); done < "$T/owed"
 chk "b4 none of the 36 is in the custody ratchet (no ratchet change)" "$n" "0"
 
-# --- (b) the known-failures row for the stale-anchor mutation harness ---
-row="$(awk -F'\t' '$1=="tests/test_run_full_suite_mutations.sh"' "$KF")"
-chk "c1 exactly one row for the harness" "$(printf '%s\n' "$row" | grep -c .)" "1"
-chk "c2 signature is a reason code" "$(printf '%s' "$row" | cut -f2 | grep -Ec '^reason:[a-z0-9_]+$')" "1"
-chk "c3 tracked item named" "$(printf '%s' "$row" | cut -f3)" "CON-PENDING-V74-MUTATION-HARNESS-STALE-ANCHORS"
-note="$(printf '%s' "$row" | cut -f4)"
-exp="$(printf '%s' "$note" | grep -oE 'expiry 20[0-9]{2}-[0-9]{2}-[0-9]{2}' | head -1 | cut -d' ' -f2)"
-chk "c4 note carries an expiry" "$([ -n "$exp" ] && echo yes || echo no)" "yes"
-chk "c5 expiry is not elapsed" "$([ -n "$exp" ] && [ ! "$exp" \< "$(date -u +%F)" ] && echo yes || echo no)" "yes"
-for w in "63 of 211" "M32" "repair"; do
-  printf '%s' "$note" | grep -q -- "$w" && v=yes || v=no; chk "c6 note mentions '$w'" "$v" "yes"
+# --- (b) known failures: exactly the two CON-047 rows; nothing excuses the stale mutation harness ---
+awk -F'\t' '!/^#/&&NF>=3{print $1}' "$KF" | sort > "$T/kf_paths"
+printf 'tests/gates/test_gate_env_census_closure.sh\ntests/gates/test_gate_env_census_jq_regions.sh\n' | sort > "$T/kf_want"
+chk "c1 known-failures path set is exactly the two CON-047 paths" "$(cat "$T/kf_paths")" "$(cat "$T/kf_want")"
+chk "c2 no known-failures row for the stale mutation harness" "$(awk -F'\t' '$1=="tests/test_run_full_suite_mutations.sh"' "$KF" | grep -c .)" "0"
+chk "c3 both remaining rows are tracked under CON-047" "$(awk -F'\t' '!/^#/&&NF>=3{print $3}' "$KF" | sort -u | tr '\n' ' ')" "CON-047 "
+# the reason the row was refused is pinned: the engine gives the unit's timeout a reason no row may honestly match
+grep -q 'return "TIMEOUT", "per_unit_timeout_reached"' "$ROOT/scripts/full_suite/run_full_suite.py" && v=yes || v=no
+chk "c4 engine still judges a unit timeout as per_unit_timeout_reached (why no honest row exists)" "$v" "yes"
+
+# --- the decision record states the limits (F5, F10, F2, F7) ---
+for w in "PASS-FULL-WITH-TOPOLOGY-GAPS" "PASS-FULL-WITH-KNOWN" "2026-12-30" "FINAL answer" "needs operator confirmation\|Needs operator confirmation" "cm_status_custody_sweep_mutation_test.sh" "all 211 ids unique"; do
+  grep -q -- "$w" "$DEC" && v=yes || v=no; chk "d1 record mentions '$w'" "$v" "yes"
 done
-# golden-FALSE: the exact-path rule -- no row matches a different unit
-chk "c7 no row for the sibling mutations_table unit" "$(awk -F'\t' '$1=="tests/test_run_full_suite_mutations_table.sh"' "$KF" | grep -c .)" "0"
-# the two pre-existing rows are kept
-chk "c8 the two CON-047 rows are kept" "$(awk -F'\t' '$3=="CON-047"' "$KF" | grep -c .)" "2"
 
 echo "RESULT: passed=$PASS failed=$FAIL"
 [ "$FAIL" -eq 0 ]

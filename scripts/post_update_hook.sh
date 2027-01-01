@@ -1373,7 +1373,7 @@ validate_hub_structure() {
     # elapsed, or which names no tracked item; cm_firebase_review_cadence.sh (§11.4.47) runs the hub's own
     # review pass in `--mode check` to answer the consumer's freshness question and asserts that pass exists,
     # is complete and is behaviourally proven. Both SKIP with a closed reason code when the consumer has bound
-    # nothing (this hub has no waiver register and no Firebase project), and a SKIP is reported as SKIP — never
+    # nothing (this hub had no waiver register until 2027-01-01, when docs/operator_decisions/waivers/ was added; it has no Firebase project), and a SKIP is reported as SKIP — never
     # as a PASS.
     for gate in cm_hub_engine_no_ownorg_nesting.sh cm_llmctl_submodule_nonrecursive.sh cm_helix_deps_manifest_present.sh cm_provisional_done_anchor_wired.sh cm_repro_first_anchor_wired.sh cm_scope_and_image_noworse_anchor_wired.sh cm_state_fields_anchor_wired.sh cm_geo_substitute_anchor_wired.sh cm_github_issues_source_anchor_wired.sh cm_pr_delivery_anchor_wired.sh cm_pr_delivery_account_name_free.sh cm_release_gate_anchor_wired.sh cm_agent_extension_surface_complete.sh cm_full_suite_manifest_complete.sh cm_waiver_rostered_expiry_tracked.sh cm_firebase_review_cadence.sh; do
         groot="$CONST_DIR"

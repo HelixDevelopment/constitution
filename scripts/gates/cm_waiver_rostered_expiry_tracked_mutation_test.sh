@@ -235,6 +235,28 @@ else
     printf '%s\n' "$out" | sed 's/^/      | /'
 fi
 
+# ── Default-binding discovery via --root (the 2027-01-01 fix: a DISCOVERED binding must reach the classifier) ──
+# Reverting the gate fix makes the discovered binding be printed and then ignored: the run degrades to exit 4 (SKIP)
+# instead of judging the register. Two arms so both directions are measured (a gate that refuses every waiver fails the first).
+d="$TMP/rootdefault"; mkdir -p "$d/docs/operator_decisions/waivers"
+mkbase "$d/docs/operator_decisions/waivers"
+mkw "$d/docs/operator_decisions/waivers" release-manager 2026-12-31 CON-381 agent-producer
+out="$(bash "$GATE" --root "$d" --at "$AT" 2>&1)"; got=$?
+if [ "$got" -eq 0 ] && printf '%s' "$out" | grep -q '^WAIVER: WV-001 VALID' && printf '%s' "$out" | grep -q 'VERDICT: PASS'; then
+    pass "root-default-binding-judges-a-valid-waiver (exit 0, WV-001 VALID)"
+else
+    fail "root-default-binding-judges-a-valid-waiver — expected exit 0 and WV-001 VALID, got ${got}"
+    printf '%s\n' "$out" | sed 's/^/      | /'
+fi
+mkw "$d/docs/operator_decisions/waivers" "trust me" 2026-12-31 CON-381 agent-producer
+out="$(bash "$GATE" --root "$d" --at "$AT" 2>&1)"; got=$?
+if [ "$got" -eq 1 ] && printf '%s' "$out" | grep -q '^WAIVER: WV-001 REFUSED'; then
+    pass "root-default-binding-refuses-a-bad-waiver (exit 1)"
+else
+    fail "root-default-binding-refuses-a-bad-waiver — expected exit 1 and REFUSED, got ${got}"
+    printf '%s\n' "$out" | sed 's/^/      | /'
+fi
+
 # ── The classifier's own 19-arm corpus ─────────────────────────────────────
 out="$(bash "$LIB" --selftest 2>&1)"; got=$?
 summary="$(printf '%s\n' "$out" | grep -E '^SELFTEST: [0-9]+ arm' | tail -1)"
