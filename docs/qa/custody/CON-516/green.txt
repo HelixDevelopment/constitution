@@ -1,0 +1,46 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-516
+guard_id:              CG-CON-516-1
+guard_path:            scripts/custody/guards/con516_pushurl_readback_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:b675bd8038377351b27990e7e41f40ce5b4b7a0474dff9a0ab08836b9bc2c285
+subject:               scripts/release/tag_and_release.sh
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2499897 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-516 artifact=/tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-516 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:57:42Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con516_pushurl_readback_live.sh --artifact /tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:b675bd8038377351b27990e7e41f40ce5b4b7a0474dff9a0ab08836b9bc2c285
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-516 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con516_pushurl_readback_live.sh --artifact /tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh
+redeployed_from:       runtime:db083f540fe4353a99eb4863f9076a4a52b4fd2c898d9bb0bbdb26e1752fe718 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=5962280dd5c418a93929c530a3eca4891e0d1e71f1b567cafa38f072156a3c4e
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=5962280dd5c418a93929c530a3eca4891e0d1e71f1b567cafa38f072156a3c4e
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=5962280dd5c418a93929c530a3eca4891e0d1e71f1b567cafa38f072156a3c4e
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: b675bd8038377351b27990e7e41f40ce5b4b7a0474dff9a0ab08836b9bc2c285
+PASS C1: control -- fetch and push url are one repository: the release completes (rc 0)
+PASS C1: control -- the tag landed on the repository
+PASS R1: the push url accepted, the fetch url lags: the read-back follows the push url (rc 0) -- pre-fix read F and failed
+PASS R1: the tag landed on the PUSH repository
+PASS R1: the fetch repository was left untouched
+PASS R2: the push url refused main while the fetch url looks done: the release FAILS (rc 1) -- pre-fix read F and reported success
+PASS R2: r1 is not reported already OK from the fetch url
+PASS R2: the push repository holds no tag
+PASS D0: the R2 observation is repeatable (rc 1)
+
+VERDICT: PASS (9 assertions; deployed tag_and_release.sh observed through a real bash process over real git repositories)

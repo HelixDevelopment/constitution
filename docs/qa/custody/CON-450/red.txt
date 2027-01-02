@@ -1,0 +1,59 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-450
+guard_id:              CG-CON-450-1
+guard_path:            scripts/custody/guards/con450_safepath_census_summary_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:ddf0d38033196c5989c8a01af4a7076cc2c0b14137859100382fcc39530a2899
+subject:               scripts/fastcycle/tests/check_safepath_census.py
+pre-fix origin:        prefix_ref:7464676bc
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2347172 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-450 artifact=/tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-450 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:52:13Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con450_safepath_census_summary_live.sh --artifact /tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py (the command the live RED observation returned)
+target_fingerprint:    runtime:ddf0d38033196c5989c8a01af4a7076cc2c0b14137859100382fcc39530a2899
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-450 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con450_safepath_census_summary_live.sh --artifact /tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: a1abc912f7bc38cd3bb59ed20c56a600f67c556a1b9d2822880a32b9c7711fe7
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2347172 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-450 artifact=/tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py nproc_soft=123701
+fingerprint=ddf0d38033196c5989c8a01af4a7076cc2c0b14137859100382fcc39530a2899
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con450_safepath_census_summary_live.sh --artifact /tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:e3f942dda99aa0d00e5829d6d4e604087e0d68759c54c8f9e7f2d2e516a0b037
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2347172 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-450 artifact=/tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con450_safepath_census_summary_live.sh --artifact /tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py
+
+## RED output
+ARTIFACT_SHA256: ddf0d38033196c5989c8a01af4a7076cc2c0b14137859100382fcc39530a2899
+FAIL A0: the census did not pass on the real tree (exit 1; 6 VIOLATION row(s); traceback: 1) | the CON-450 defect: tagged f-string procfs rows rejected and/or SUMMARY raises TypeError
+FAIL A1: a tagged f-string /proc/ path was reported as a violation | VIOLATION sup_ok.py:2710 _con450_fixture builtin open -- tagged procfs but the path is not a literal /proc/... (f'/proc/{int(pid)}/stat')
+PASS N0: positive needle -- a raw os.listdir in the supervisor is reported as a VIOLATION
+PASS N2: golden-FALSE carrier -- a substitution-led f-string tagged procfs is still a VIOLATION
+PASS N3: the real-tree observation is repeatable (identical output twice, no SUMMARY either time)
+
+VERDICT: FAIL (2 of 5 assertions failed)
+
+## control output
+ARTIFACT_SHA256: e3f942dda99aa0d00e5829d6d4e604087e0d68759c54c8f9e7f2d2e516a0b037
+PASS A0: the census passes on the real supervisor and replay script (exit 0, SUMMARY violations=0, no traceback)
+PASS A1: a tagged f-string /proc/ path in the supervisor is not a violation
+PASS N0: positive needle -- a raw os.listdir in the supervisor is reported as a VIOLATION
+PASS N2: golden-FALSE carrier -- a substitution-led f-string tagged procfs is still a VIOLATION
+PASS N3: the real-tree observation is repeatable (identical SUMMARY twice)
+
+VERDICT: PASS (5 assertions; the deployed safepath census ran as a real python3 process over the real tree)

@@ -1,0 +1,61 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-313
+guard_id:              CG-CON-313-1
+guard_path:            scripts/custody/guards/con313_engine_created_at_preserved_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:bd999e8f0b95fa5137b2a7482f24b2fe06ec5b209c8e6d11d9de78890fabe02e
+subject:               scripts/workable-items/cmd/workable-items/crud.go
+pre-fix origin:        prefix_ref:5da395081
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2357436 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-313 artifact=/tmp/constitution-custody-live/CON-313/scripts/workable-items/cmd/workable-items/crud.go nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-313 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:52:39Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con313_engine_created_at_preserved_live.sh --artifact /tmp/constitution-custody-live/CON-313/scripts/workable-items/cmd/workable-items/crud.go (the command the live RED observation returned)
+target_fingerprint:    runtime:bd999e8f0b95fa5137b2a7482f24b2fe06ec5b209c8e6d11d9de78890fabe02e
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-313 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con313_engine_created_at_preserved_live.sh --artifact /tmp/constitution-custody-live/CON-313/scripts/workable-items/cmd/workable-items/crud.go
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 6f37670231dbccf5e2520eceb79f090c633d11f1fda805c783e39f5c1465e0e9
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2357436 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-313 artifact=/tmp/constitution-custody-live/CON-313/scripts/workable-items/cmd/workable-items/crud.go nproc_soft=123701
+fingerprint=bd999e8f0b95fa5137b2a7482f24b2fe06ec5b209c8e6d11d9de78890fabe02e
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con313_engine_created_at_preserved_live.sh --artifact /tmp/constitution-custody-live/CON-313/scripts/workable-items/cmd/workable-items/crud.go
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:3a93dde3be070ed5b92bd1928f01f1dcd591d6f71b8fd627d44b9b6a87b5dbed
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2357436 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-313 artifact=/tmp/constitution-custody-live/CON-313/scripts/workable-items/cmd/workable-items/crud.go nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con313_engine_created_at_preserved_live.sh --artifact /tmp/constitution-custody-live/CON-313/scripts/workable-items/cmd/workable-items/crud.go
+
+## RED output
+ARTIFACT_SHA256: bd999e8f0b95fa5137b2a7482f24b2fe06ec5b209c8e6d11d9de78890fabe02e
+PACKAGE: commit d0a6832f4
+PASS N0: control -- the instrument reads the known creation time and finds no row for an id that cannot exist
+PASS C0: control -- an in-place update keeps the row and its created_at
+FAIL A0: close did not keep items.created_at | C1 REWRITTEN Fixed@2027-01-02 00:52:27
+FAIL A1: the sync round trip rewrote items.created_at | S1 REWRITTEN WIT-001@2027-01-02 00:52:28 WIT-002@2027-01-02 00:52:28 
+PASS N1: the observation is repeatable in a second fresh database
+
+VERDICT: FAIL (2 of 5 assertions failed)
+
+## control output
+ARTIFACT_SHA256: 3a93dde3be070ed5b92bd1928f01f1dcd591d6f71b8fd627d44b9b6a87b5dbed
+PACKAGE: working tree
+PASS N0: control -- the instrument reads the known creation time and finds no row for an id that cannot exist
+PASS C0: control -- an in-place update keeps the row and its created_at
+PASS A0: close keeps items.created_at (the closed row still carries the known creation time)
+PASS A1: a db-to-md / md-to-db round trip keeps every items.created_at
+PASS N1: the observation is repeatable in a second fresh database
+
+VERDICT: PASS (5 assertions; the built engine binary was driven against real SQLite databases)

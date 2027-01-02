@@ -1,0 +1,37 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-271
+guard_id:              CG-CON-271-1
+guard_path:            scripts/custody/guards/con271_roadmap_item_token_rule_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  72b3e074271537dff043b5cf553438a2632b9a0b73e0d16efab36957183c76a7
+subject:               docs/guides/pr_delivery_task_guide.md
+target_identity:       git:cb3a197bb35ca258f9a5498ed41bea175a72aa07 + clean working tree of the subject (source-class artefact, §11.4.226(2))
+iterations:            3
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:56:07Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash scripts/custody/guards/con271_roadmap_item_token_rule_live.sh
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=2759357f50fa0cde55b7205dc3fa5ee3b1610e8f00112dd545132a6cce9e636a
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=2759357f50fa0cde55b7205dc3fa5ee3b1610e8f00112dd545132a6cce9e636a
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=2759357f50fa0cde55b7205dc3fa5ee3b1610e8f00112dd545132a6cce9e636a
+
+## GREEN output (iteration 1)
+PASS E0: identity needle -- the artifact is a non-empty file
+PASS N0: instrument needle -- the docs-lane check reported 3 assertion line(s) for CON-271
+PASS con271-rule-stated
+PASS con271-token-named
+PASS con271-doc-only-rule
+PASS N2: the observation is repeatable (3 line(s) both times)
+
+VERDICT: PASS (6 assertions; the docs-lane check graded the handed artifact)

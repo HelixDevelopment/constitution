@@ -1,0 +1,59 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-653
+guard_id:              CG-CON-653-1
+guard_path:            scripts/custody/guards/con653_git_env_census_member_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:5c755ad2a284b4d4b1cd0e4e28e57a202e4e4f08e08d7e39d92e9b6543404dff
+subject:               scripts/release/lib/evidence_census.py
+pre-fix origin:        prefix_ref:5996ae61e
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2469807 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-653 artifact=/tmp/constitution-custody-live/CON-653/scripts/release/lib/evidence_census.py nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-653 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:56:44Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con653_git_env_census_member_live.sh --artifact /tmp/constitution-custody-live/CON-653/scripts/release/lib/evidence_census.py (the command the live RED observation returned)
+target_fingerprint:    runtime:5c755ad2a284b4d4b1cd0e4e28e57a202e4e4f08e08d7e39d92e9b6543404dff
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-653 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con653_git_env_census_member_live.sh --artifact /tmp/constitution-custody-live/CON-653/scripts/release/lib/evidence_census.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: c0a8cb292b6ea3da23053e7a9c01a33329ed4a365746e31ee6ac880d49c7b16a
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2469807 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-653 artifact=/tmp/constitution-custody-live/CON-653/scripts/release/lib/evidence_census.py nproc_soft=123701
+fingerprint=5c755ad2a284b4d4b1cd0e4e28e57a202e4e4f08e08d7e39d92e9b6543404dff
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con653_git_env_census_member_live.sh --artifact /tmp/constitution-custody-live/CON-653/scripts/release/lib/evidence_census.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:7f5cdd80d85ac4b87d5e19e74eb7bc1eea2368da45dc75d6b0505cee2e4999fa
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2469807 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-653 artifact=/tmp/constitution-custody-live/CON-653/scripts/release/lib/evidence_census.py nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con653_git_env_census_member_live.sh --artifact /tmp/constitution-custody-live/CON-653/scripts/release/lib/evidence_census.py
+
+## RED output
+ARTIFACT_SHA256: 5c755ad2a284b4d4b1cd0e4e28e57a202e4e4f08e08d7e39d92e9b6543404dff
+PASS E0: identity needle -- the artifact names git, so it is a member of the class the census judges
+PASS N0: positive needle -- a file that runs git with no scrub is reported UNSCRUBBED
+PASS N1: class needle -- a file carrying the canonical scrub is reported HERMETIC, so that verdict is a reachable class
+FAIL A0: the deployed census reports the artifact UNSCRUBBED | it runs git with no effective file-level scrub (the CON-653 defect)
+PASS N2: the live observation is repeatable
+
+VERDICT: FAIL (1 of 5 assertions failed)
+
+## control output
+ARTIFACT_SHA256: 7f5cdd80d85ac4b87d5e19e74eb7bc1eea2368da45dc75d6b0505cee2e4999fa
+PASS E0: identity needle -- the artifact names git, so it is a member of the class the census judges
+PASS N0: positive needle -- a file that runs git with no scrub is reported UNSCRUBBED
+PASS N1: class needle -- a file carrying the canonical scrub is reported HERMETIC, so that verdict is a reachable class
+PASS A0: the deployed census reports the artifact HERMETIC (the CON-653 defect is absent)
+PASS N2: the live observation is repeatable
+
+VERDICT: PASS (5 assertions; the deployed git-env census judged the deployed artifact through a real python3 process)

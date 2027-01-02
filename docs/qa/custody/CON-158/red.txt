@@ -1,0 +1,63 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-158
+guard_id:              CG-CON-158-1
+guard_path:            scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:5586ac56a8d4a7bb7d6f7172f830ebaa88dcbf13cf09a96e6eb2578974121a47
+subject:               scripts/validation/meta_test_verification.sh
+pre-fix origin:        prefix_ref:5b34751b0
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2459154 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-158 artifact=/tmp/constitution-custody-live/CON-158/scripts/validation/meta_test_verification.sh nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-158 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:56:33Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh --artifact /tmp/constitution-custody-live/CON-158/scripts/validation/meta_test_verification.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:5586ac56a8d4a7bb7d6f7172f830ebaa88dcbf13cf09a96e6eb2578974121a47
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-158 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh --artifact /tmp/constitution-custody-live/CON-158/scripts/validation/meta_test_verification.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 1b16de64832d8d49004eeb80bd2b0ab751d50f526e7d3b696969b4a7e2c274dd
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2459154 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-158 artifact=/tmp/constitution-custody-live/CON-158/scripts/validation/meta_test_verification.sh nproc_soft=123701
+fingerprint=5586ac56a8d4a7bb7d6f7172f830ebaa88dcbf13cf09a96e6eb2578974121a47
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh --artifact /tmp/constitution-custody-live/CON-158/scripts/validation/meta_test_verification.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:fd3d73a3d6dd33a6e8dd4323ec9ccafc26b0a1f9484cb7476a41c9c4573033f2
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2459154 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-158 artifact=/tmp/constitution-custody-live/CON-158/scripts/validation/meta_test_verification.sh nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh --artifact /tmp/constitution-custody-live/CON-158/scripts/validation/meta_test_verification.sh
+
+## RED output
+ARTIFACT_SHA256: 5586ac56a8d4a7bb7d6f7172f830ebaa88dcbf13cf09a96e6eb2578974121a47
+PASS E0: identity needle -- the artifact names run_verification.sh and the submodules directory, so it is the CON-158 subject
+PASS C0: control -- the fake tree's real gate passes before any mutation
+PASS N1: golden-FALSE carrier -- an untouched tree is called pristine, so the watcher does not arm everything
+PASS N0: positive needle -- a tree whose submodule was renamed is called not pristine
+PASS A0a: the meta-test exits 0 on the fake tree
+FAIL A0b: the checked tree was seen NOT pristine while the meta-test ran | the CON-158 defect: it renamed a submodule or edited the tracked gate in place
+PASS N2: the live observation is repeatable
+
+VERDICT: FAIL (1 of 7 assertions failed)
+
+## control output
+ARTIFACT_SHA256: fd3d73a3d6dd33a6e8dd4323ec9ccafc26b0a1f9484cb7476a41c9c4573033f2
+PASS E0: identity needle -- the artifact names run_verification.sh and the submodules directory, so it is the CON-158 subject
+PASS C0: control -- the fake tree's real gate passes before any mutation
+PASS N1: golden-FALSE carrier -- an untouched tree is called pristine, so the watcher does not arm everything
+PASS N0: positive needle -- a tree whose submodule was renamed is called not pristine
+PASS A0a: the meta-test exits 0 on the fake tree
+PASS A0b: the checked tree was pristine at every moment of the run (no rename, no in-place edit, no .mut.bak)
+PASS N2: the live observation is repeatable
+
+VERDICT: PASS (7 assertions; the deployed meta-test left the checked tree pristine at every moment of a live run)

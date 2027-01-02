@@ -1,0 +1,44 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-647
+guard_id:              CG-CON-647-1
+guard_path:            scripts/custody/guards/con647_prtracker_absent_fails_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  c67e8599beaa5b67da06b8b289089d0f4569acc07143219ce246a1315e698b4f
+subject:               scripts/gates/cm_production_readiness_tracker_present.sh
+pre-fix origin:        mutant:CON647-GM3
+target_identity:       mutant:CON647-GM3 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:52:44Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       8906529768817916fc06c7b6ff79caa36b73c68399ed62f87c200aa1ffc10b7a
+ctl_equals_green_fp:   yes
+
+## RED output
+ARTIFACT_SHA256: d20925ef127a7270f4b2c589bb94c9fe78646532505b89896c65883f56022fd9
+FAIL A0: a root with NO tracker makes the gate exit 1 (got exit 0)
+PASS A1: the refusal names check C1 (the missing tracker), not another check
+PASS N0: positive needle -- a present, tracked, complete tracker makes the same gate exit 0 (got exit 0), so exit 1 above is a measurement
+PASS N1: the absent-tracker observation is repeatable (exit 0 vs 0)
+
+VERDICT: FAIL (1 of 4 assertions failed)
+
+## control output
+ARTIFACT_SHA256: cdca2ceadf5693747a033f4aa3d7918fd8fbdf73062d7c34e3ef94e9091f7217
+PASS A0: a root with NO tracker makes the gate exit 1 (got exit 1)
+PASS A1: the refusal names check C1 (the missing tracker), not another check
+PASS N0: positive needle -- a present, tracked, complete tracker makes the same gate exit 0 (got exit 0), so exit 1 above is a measurement
+PASS N1: the absent-tracker observation is repeatable (exit 1 vs 1)
+
+VERDICT: PASS (4 assertions; the deployed gate ran as a real process against real git work trees)

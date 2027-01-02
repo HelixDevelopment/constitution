@@ -1,0 +1,36 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-443
+guard_id:              CG-CON-443-1
+guard_path:            scripts/custody/guards/con443_pr_landing_drift_check_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  62c9a15f85bdd86e93c830fd4d300bc3f16248a841e7af3cfdcf439c2eb340fb
+subject:               scripts/release/land_vehicle.sh
+target_identity:       git:cb3a197bb35ca258f9a5498ed41bea175a72aa07 + clean working tree of the subject (source-class artefact, §11.4.226(2))
+iterations:            3
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:56:01Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash scripts/custody/guards/con443_pr_landing_drift_check_live.sh
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=8129582380b213bb2518310fb6187844e866ce1a3dc0777bb833c76d134c0d36
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=8129582380b213bb2518310fb6187844e866ce1a3dc0777bb833c76d134c0d36
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=8129582380b213bb2518310fb6187844e866ce1a3dc0777bb833c76d134c0d36
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: 2ec624e5408c4fd1594363812d7a6ad739b2808245605869ccde8a45c0c1072f
+PASS A0: the PR-side landing check entry point is present beside the artifact
+PASS A1: a PR head whose candidate fails the base's badge check is REFUSED (exit 1, badges row 'FAIL')
+PASS N0: positive needle -- a clean PR head is ACCEPTED by the same entry point (exit 0), so the refusal above is the check's verdict
+PASS N1: the stale observation is repeatable (exit 1 vs 1)
+
+VERDICT: PASS (4 assertions; the deployed PR landing check ran as a real process against a real git repository)

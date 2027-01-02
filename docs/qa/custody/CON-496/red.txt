@@ -1,0 +1,78 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-496
+guard_id:              CG-CON-496-1
+guard_path:            scripts/custody/guards/con496_pr_delivery_declared_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  e6a3fe852a7f793e6e3236b0872e10faf244d52dccc5936c027aa350e3623d4e
+subject:               config/delivery.conf
+pre-fix origin:        mutant:CON496-mode-direct
+target_identity:       mutant:CON496-mode-direct (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:56:11Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       1d2c3324f863a619fa2e8a81b5b00a98aea7ff0876cb390e1d53ebe15dc0baf5
+ctl_equals_green_fp:   yes
+
+## RED output
+PASS E0: identity needle -- the artifact carries at least 10 key=value lines, so it is a declaration file
+PASS N0: instrument needle -- the known-present key `base` is read back
+PASS N1: negative needle -- the fabricated key `no_such_key` reads back as absent
+PASS A0: key mode is declared
+PASS A0: key base is declared
+PASS A0: key pr_remote is declared
+PASS A0: key branch_prefix is declared
+PASS A0: key pr_reviewers is declared
+PASS A0: key landing_form is declared
+PASS A0: key merger is declared
+PASS A0: key protected_branches is declared
+PASS A0: key direct_push_guard is declared
+PASS A0: key shared_single_files is declared
+PASS A0: key evidence_dir is declared
+PASS A0: key merge_window_hours is declared
+PASS A0: key tool_written_paths is declared (may be empty by decision)
+FAIL A1: mode is 'direct', not `pr` | the repository has not declared pull-request delivery; §11.4.288 direct landing applies
+PASS A2: landing_form is in the closed set
+PASS A3: merger is in the closed set
+PASS A4: direct_push_guard is in the closed set
+PASS A5: pr_reviewers lists at least one account
+PASS N2: the observation is repeatable (two parses agree)
+
+VERDICT: FAIL (1 of 22 assertions failed)
+
+## control output
+PASS E0: identity needle -- the artifact carries at least 10 key=value lines, so it is a declaration file
+PASS N0: instrument needle -- the known-present key `base` is read back
+PASS N1: negative needle -- the fabricated key `no_such_key` reads back as absent
+PASS A0: key mode is declared
+PASS A0: key base is declared
+PASS A0: key pr_remote is declared
+PASS A0: key branch_prefix is declared
+PASS A0: key pr_reviewers is declared
+PASS A0: key landing_form is declared
+PASS A0: key merger is declared
+PASS A0: key protected_branches is declared
+PASS A0: key direct_push_guard is declared
+PASS A0: key shared_single_files is declared
+PASS A0: key evidence_dir is declared
+PASS A0: key merge_window_hours is declared
+PASS A0: key tool_written_paths is declared (may be empty by decision)
+PASS A1: mode is exactly `pr` -- pull-request delivery is declared
+PASS A2: landing_form is in the closed set
+PASS A3: merger is in the closed set
+PASS A4: direct_push_guard is in the closed set
+PASS A5: pr_reviewers lists at least one account
+PASS N2: the observation is repeatable (two parses agree)
+
+VERDICT: PASS (22 assertions; the pull-request delivery declaration was graded)

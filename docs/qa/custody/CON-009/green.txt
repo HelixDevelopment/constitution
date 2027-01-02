@@ -1,0 +1,35 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-009
+guard_id:              CG-CON-009-1
+guard_path:            scripts/custody/guards/con009_replay_stop_mask_rows_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  eb09f3b0013969baaff68fd358d1ef59b04e64abc88348864dbed1c9e1737ca4
+subject:               scripts/fastcycle/cycle/baseline_replay.sh
+target_identity:       git:cb3a197bb35ca258f9a5498ed41bea175a72aa07 + clean working tree of the subject (source-class artefact, §11.4.226(2))
+iterations:            3
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:55:36Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash scripts/custody/guards/con009_replay_stop_mask_rows_live.sh
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=d626ef59e5b1cb67cd949b834ebf904caf30b281fd635cdf39c13bfa502f3163
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=d626ef59e5b1cb67cd949b834ebf904caf30b281fd635cdf39c13bfa502f3163
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=d626ef59e5b1cb67cd949b834ebf904caf30b281fd635cdf39c13bfa502f3163
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: 57b400719dc00596350fe5a1147166ac3fbc62dbfd45bcbccdf46e7080848d93
+PASS A0: no suite row failed (NOT ok rows: 0; suite exit 0)
+PASS N0: positive needle -- all 17 rows that kill reviewer mutants A, C, G, H, I ran and held (ok rows: 17); fewer means BLIND or failing, never a pass
+PASS N1: the suite's own summary agrees (SUMMARY pass=17 fail=0)
+
+VERDICT: PASS (3 assertions; 17 real-process signal rows held against the deployed baseline_replay.sh)

@@ -149,6 +149,7 @@ scripts/codegraph/tests/test_watch_startup_race.py	py	entry	default	python3	-	au
 scripts/codegraph/tests/test_watch_startup_race_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/credscan/tests/test_credscan.py	py	entry	default	python3	-	auto
 scripts/custody/custody_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/custody/guards/con158_meta_test_tree_unchanged_live.sh	sh	entry	heavy	bash	-	auto: live custody guard, GREEN direction on this tree (CON-158); it runs the deployed meta-test on a throwaway tree, about 15 s; the RED direction runs through scripts/custody/record_custody_pairs.sh
 scripts/custody/guards/lib/test_guard_paths.sh	sh	entry	default	bash	-	auto: measured 477ms (2026-12-05, one direct run, rc 0)
 scripts/custody/guards/lib/test_guard_paths_mutations.sh	sh	entry	heavy	bash	-	auto: measured 3.6s (2026-12-05, one direct run, rc 0)
 scripts/custody/record_custody_pairs_evidence_class_test.sh	sh	entry	heavy	bash	-	auto

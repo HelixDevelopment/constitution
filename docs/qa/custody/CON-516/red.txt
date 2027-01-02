@@ -1,0 +1,67 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-516
+guard_id:              CG-CON-516-1
+guard_path:            scripts/custody/guards/con516_pushurl_readback_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:db083f540fe4353a99eb4863f9076a4a52b4fd2c898d9bb0bbdb26e1752fe718
+subject:               scripts/release/tag_and_release.sh
+pre-fix origin:        prefix_ref:49d410e9
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2499897 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-516 artifact=/tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-516 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:57:42Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con516_pushurl_readback_live.sh --artifact /tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:db083f540fe4353a99eb4863f9076a4a52b4fd2c898d9bb0bbdb26e1752fe718
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-516 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con516_pushurl_readback_live.sh --artifact /tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 9bebf6098ff25a5d90116c8502232b5602a1d4944bd0135544677ddbd758b75c
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2499897 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-516 artifact=/tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh nproc_soft=123701
+fingerprint=db083f540fe4353a99eb4863f9076a4a52b4fd2c898d9bb0bbdb26e1752fe718
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con516_pushurl_readback_live.sh --artifact /tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:b675bd8038377351b27990e7e41f40ce5b4b7a0474dff9a0ab08836b9bc2c285
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2499897 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-516 artifact=/tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con516_pushurl_readback_live.sh --artifact /tmp/constitution-custody-live/CON-516/scripts/release/tag_and_release.sh
+
+## RED output
+ARTIFACT_SHA256: db083f540fe4353a99eb4863f9076a4a52b4fd2c898d9bb0bbdb26e1752fe718
+PASS C1: control -- fetch and push url are one repository: the release completes (rc 0)
+PASS C1: control -- the tag landed on the repository
+FAIL R1: the push url accepted, the fetch url lags: the read-back follows the push url (rc 0) -- pre-fix read F and failed (got '1', want '0') | == 2027-01-02T01:57:22+01:00 start tag=custody-v9.1 sha=6aa29633e2c7b21ba89b512a55057eab3b9910d6 dry_run=0 TAG created custody-v9.1 -> 6aa29633e2c7b21ba89b512a55057eab3b9910d6 PUSH r1 atomic ok == ls-remote verify FAIL VERIFY r1 MISMATCH main/tagobj/peeled=340ae9c9834627ade373dd636073fca47c89e2b5 - 
+PASS R1: the tag landed on the PUSH repository
+PASS R1: the fetch repository was left untouched
+FAIL R2: the push url refused main while the fetch url looks done: the release FAILS (rc 1) -- pre-fix read F and reported success (got '0', want '1') | == 2027-01-02T01:57:22+01:00 start tag=custody-v9.1 sha=0bef030fb562cf20faee857c4129360e1bdd23a2 dry_run=0 TAG reused custody-v9.1 -> 0bef030fb562cf20faee857c4129360e1bdd23a2 (resume) PUSH r1 already OK (skipped) == ls-remote verify VERIFY r1 OK main=0bef030fb562cf20faee857c4129360e1bdd23a2 tag=1924
+FAIL R2: r1 was reported already OK from the fetch url | == 2027-01-02T01:57:22+01:00 start tag=custody-v9.1 sha=0bef030fb562cf20faee857c4129360e1bdd23a2 dry_run=0 TAG reused custody-v9.1 -> 0bef030fb562cf20faee857c4129360e1bdd23a2 (resume) PUSH r1 already 
+PASS R2: the push repository holds no tag
+PASS D0: the R2 observation is repeatable (rc 0)
+
+VERDICT: FAIL (3 of 9 assertions failed)
+
+## control output
+ARTIFACT_SHA256: b675bd8038377351b27990e7e41f40ce5b4b7a0474dff9a0ab08836b9bc2c285
+PASS C1: control -- fetch and push url are one repository: the release completes (rc 0)
+PASS C1: control -- the tag landed on the repository
+PASS R1: the push url accepted, the fetch url lags: the read-back follows the push url (rc 0) -- pre-fix read F and failed
+PASS R1: the tag landed on the PUSH repository
+PASS R1: the fetch repository was left untouched
+PASS R2: the push url refused main while the fetch url looks done: the release FAILS (rc 1) -- pre-fix read F and reported success
+PASS R2: r1 is not reported already OK from the fetch url
+PASS R2: the push repository holds no tag
+PASS D0: the R2 observation is repeatable (rc 1)
+
+VERDICT: PASS (9 assertions; deployed tag_and_release.sh observed through a real bash process over real git repositories)

@@ -1,0 +1,44 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-176
+guard_id:              CG-CON-176-1
+guard_path:            scripts/custody/guards/con176_runner_manifest_pins_launcher_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  b526ceaef5e85baf9297d26bb0d9cf7ed6ec7dcb617fe1fe9befcec98507e62e
+subject:               scripts/codegraph/fk_index_patch.py
+pre-fix origin:        mutant:CON176-RP3
+target_identity:       mutant:CON176-RP3 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:52:24Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       5afac5a1e080074c6978d261dd431d7357afb9c5cb532e70521ca4de94c5fde5
+ctl_equals_green_fp:   yes
+
+## RED output
+ARTIFACT_SHA256: 24a95c8bf3b0ed84254c7d3b37e2a4c030c9fb9239c079e0940d9184d48d2ce1
+PASS C0: the fixture package builds a runner (exit/status (0, 'CREATED'))
+FAIL A0: a REWRITTEN (still executable) launcher is NOT reused: the runner is rebuilt and the source launcher restored (exit 0, status REUSED, restored=False)
+PASS N0: positive needle -- an untouched runner is REUSED, so a CREATED verdict above is caused by the tamper (exit 0, status REUSED)
+PASS N1: the tamper observation is repeatable in a fresh fixture
+
+VERDICT: FAIL (1 of 4 assertions failed)
+
+## control output
+ARTIFACT_SHA256: d15ae8f5c1fa0af4461d4c6a54605e8bffcff7fe788b9d36f4c1b1a1c8729c26
+PASS C0: the fixture package builds a runner (exit/status (0, 'CREATED'))
+PASS A0: a REWRITTEN (still executable) launcher is NOT reused: the runner is rebuilt and the source launcher restored (exit 0, status CREATED, restored=True)
+PASS N0: positive needle -- an untouched runner is REUSED, so a CREATED verdict above is caused by the tamper (exit 0, status REUSED)
+PASS N1: the tamper observation is repeatable in a fresh fixture
+
+VERDICT: PASS (4 assertions; the deployed runner patcher ran as a real python3 process against a rewritten launcher)

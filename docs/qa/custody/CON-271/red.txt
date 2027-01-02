@@ -1,0 +1,46 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-271
+guard_id:              CG-CON-271-1
+guard_path:            scripts/custody/guards/con271_roadmap_item_token_rule_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  c312f6dc6f9bbffe83c4d3048065d417559ea03f404c5a109761c3c4ba609ed3
+subject:               docs/guides/pr_delivery_task_guide.md
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       prefix_ref:ff5f6e16 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:56:07Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       72b3e074271537dff043b5cf553438a2632b9a0b73e0d16efab36957183c76a7
+ctl_equals_green_fp:   yes
+
+## RED output
+PASS E0: identity needle -- the artifact is a non-empty file
+PASS N0: instrument needle -- the docs-lane check reported 3 assertion line(s) for CON-271
+FAIL con271-rule-stated
+FAIL con271-token-named
+FAIL con271-doc-only-rule
+PASS N2: the observation is repeatable (3 line(s) both times)
+
+VERDICT: FAIL (3 of 6 assertions failed)
+
+## control output
+PASS E0: identity needle -- the artifact is a non-empty file
+PASS N0: instrument needle -- the docs-lane check reported 3 assertion line(s) for CON-271
+PASS con271-rule-stated
+PASS con271-token-named
+PASS con271-doc-only-rule
+PASS N2: the observation is repeatable (3 line(s) both times)
+
+VERDICT: PASS (6 assertions; the docs-lane check graded the handed artifact)

@@ -1,0 +1,59 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-589
+guard_id:              CG-CON-589-1
+guard_path:            scripts/custody/guards/con589_scanner_config_single_source_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:18bc16bafb515c2d501ae2d3ca628c788390eb5ecc0558c2a827d6be569a280c
+subject:               scripts/gitleaks/gitleaks_run_scan.sh
+pre-fix origin:        prefix_ref:fb57b414
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2884380 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-589 artifact=/tmp/constitution-custody-live/CON-589/scripts/gitleaks/gitleaks_run_scan.sh nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-589 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T01:51:49Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con589_scanner_config_single_source_live.sh --artifact /tmp/constitution-custody-live/CON-589/scripts/gitleaks/gitleaks_run_scan.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:18bc16bafb515c2d501ae2d3ca628c788390eb5ecc0558c2a827d6be569a280c
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-589 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con589_scanner_config_single_source_live.sh --artifact /tmp/constitution-custody-live/CON-589/scripts/gitleaks/gitleaks_run_scan.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 7c358352923c4cac77a965e280ce26af3028ed1934f17b371cac54c91a086c11
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2884380 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-589 artifact=/tmp/constitution-custody-live/CON-589/scripts/gitleaks/gitleaks_run_scan.sh nproc_soft=123701
+fingerprint=18bc16bafb515c2d501ae2d3ca628c788390eb5ecc0558c2a827d6be569a280c
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con589_scanner_config_single_source_live.sh --artifact /tmp/constitution-custody-live/CON-589/scripts/gitleaks/gitleaks_run_scan.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:9de199c901fc2665e94296a6e7b9c18e3452210e4bfe83a5540a142910c669a9
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2884380 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-589 artifact=/tmp/constitution-custody-live/CON-589/scripts/gitleaks/gitleaks_run_scan.sh nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con589_scanner_config_single_source_live.sh --artifact /tmp/constitution-custody-live/CON-589/scripts/gitleaks/gitleaks_run_scan.sh
+
+## RED output
+ARTIFACT_SHA256: 18bc16bafb515c2d501ae2d3ca628c788390eb5ecc0558c2a827d6be569a280c
+PASS L0: control needle -- no GITLEAKS_CONFIG, no secret: a clean scan (rc 0)
+PASS L1: positive needle -- no GITLEAKS_CONFIG, the secret in history is found (rc 1)
+FAIL L2a: GITLEAKS_CONFIG naming a missing file is refused, the scan does not fall back silently: the deployed scan ended rc 3, wanted 2 | [gitleaks] project root : /home/milosvasic/.cache/claude-tmp/con589-live.4HNaPe/r/hist [gitleaks] evidence dir : /home/milosvasic/.cache/claude-tmp/con589-live.4HNaPe/r/hist/qa-results/gitleaks/202701
+PASS L2b: a config blind to the secret never reads clean (rc 3)
+PASS L3: determinism -- the L2a verdict is identical on a second run (rc 3)
+CASES: pass=4 fail=1
+VERDICT: FAIL
+
+## control output
+ARTIFACT_SHA256: 9de199c901fc2665e94296a6e7b9c18e3452210e4bfe83a5540a142910c669a9
+PASS L0: control needle -- no GITLEAKS_CONFIG, no secret: a clean scan (rc 0)
+PASS L1: positive needle -- no GITLEAKS_CONFIG, the secret in history is found (rc 1)
+PASS L2a: GITLEAKS_CONFIG naming a missing file is refused, the scan does not fall back silently (rc 2)
+PASS L2b: a config blind to the secret never reads clean (rc 2)
+PASS L3: determinism -- the L2a verdict is identical on a second run (rc 2)
+CASES: pass=5 fail=0
+VERDICT: PASS

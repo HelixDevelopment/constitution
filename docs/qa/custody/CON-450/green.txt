@@ -1,0 +1,42 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-450
+guard_id:              CG-CON-450-1
+guard_path:            scripts/custody/guards/con450_safepath_census_summary_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:e3f942dda99aa0d00e5829d6d4e604087e0d68759c54c8f9e7f2d2e516a0b037
+subject:               scripts/fastcycle/tests/check_safepath_census.py
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2347172 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-450 artifact=/tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-450 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:52:13Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con450_safepath_census_summary_live.sh --artifact /tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py (the command the live GREEN observation returned)
+target_fingerprint:    runtime:e3f942dda99aa0d00e5829d6d4e604087e0d68759c54c8f9e7f2d2e516a0b037
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-450 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con450_safepath_census_summary_live.sh --artifact /tmp/constitution-custody-live/CON-450/scripts/fastcycle/tests/check_safepath_census.py
+redeployed_from:       runtime:ddf0d38033196c5989c8a01af4a7076cc2c0b14137859100382fcc39530a2899 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=b8e16d762e5ca9c603983f9f718d063fc09ee4437afa519cc021831c63de4aa7
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=b8e16d762e5ca9c603983f9f718d063fc09ee4437afa519cc021831c63de4aa7
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=b8e16d762e5ca9c603983f9f718d063fc09ee4437afa519cc021831c63de4aa7
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: e3f942dda99aa0d00e5829d6d4e604087e0d68759c54c8f9e7f2d2e516a0b037
+PASS A0: the census passes on the real supervisor and replay script (exit 0, SUMMARY violations=0, no traceback)
+PASS A1: a tagged f-string /proc/ path in the supervisor is not a violation
+PASS N0: positive needle -- a raw os.listdir in the supervisor is reported as a VIOLATION
+PASS N2: golden-FALSE carrier -- a substitution-led f-string tagged procfs is still a VIOLATION
+PASS N3: the real-tree observation is repeatable (identical SUMMARY twice)
+
+VERDICT: PASS (5 assertions; the deployed safepath census ran as a real python3 process over the real tree)

@@ -1,0 +1,67 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-446
+guard_id:              CG-CON-446-1
+guard_path:            scripts/custody/guards/con446_drift_checks_trusted_base_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:26ffbe8192cbcb1a709d4b2f90d9c28b4c3f3c669ef6d63441c014179d395760
+subject:               scripts/release/lib/landing_drift_checks.sh
+pre-fix origin:        prefix_ref:49d410e9
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2472683 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-446 artifact=/tmp/constitution-custody-live/CON-446/scripts/release/lib/landing_drift_checks.sh nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-446 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:57:19Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con446_drift_checks_trusted_base_live.sh --artifact /tmp/constitution-custody-live/CON-446/scripts/release/lib/landing_drift_checks.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:26ffbe8192cbcb1a709d4b2f90d9c28b4c3f3c669ef6d63441c014179d395760
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-446 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con446_drift_checks_trusted_base_live.sh --artifact /tmp/constitution-custody-live/CON-446/scripts/release/lib/landing_drift_checks.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 5ca193d70dd9b2c010582ea1ea7008ada25c0b17001ed312529403a21073bfb0
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2472683 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-446 artifact=/tmp/constitution-custody-live/CON-446/scripts/release/lib/landing_drift_checks.sh nproc_soft=123701
+fingerprint=26ffbe8192cbcb1a709d4b2f90d9c28b4c3f3c669ef6d63441c014179d395760
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con446_drift_checks_trusted_base_live.sh --artifact /tmp/constitution-custody-live/CON-446/scripts/release/lib/landing_drift_checks.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:12a6fb055e7c9b95c5a68b4045bc54b884b9e17765684c1261a4312a214e542c
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2472683 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-446 artifact=/tmp/constitution-custody-live/CON-446/scripts/release/lib/landing_drift_checks.sh nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con446_drift_checks_trusted_base_live.sh --artifact /tmp/constitution-custody-live/CON-446/scripts/release/lib/landing_drift_checks.sh
+
+## RED output
+ARTIFACT_SHA256: 26ffbe8192cbcb1a709d4b2f90d9c28b4c3f3c669ef6d63441c014179d395760
+PASS C1: control -- an honest candidate passes (rc 0)
+PASS C1: control -- its badges row is PASS
+PASS C2: control -- a stale candidate that keeps the strict check fails (rc 1)
+PASS C2: control -- its badges row is FAIL
+FAIL A1: a candidate that weakened the check script is still refused (rc 1) -- pre-fix the candidate copy judged itself (got '0', want '1') | 
+FAIL A1: the badges row says the check changed (pre-fix: PASS) (got 'PASS', want 'FAIL-check-changed') | 
+FAIL A2: a candidate that weakened a sourced library is still refused (rc 1) (got '0', want '1') | 
+FAIL A2: the badges row says the check changed (pre-fix: PASS) (got 'PASS', want 'FAIL-check-changed') | 
+PASS D0: the A1 observation is repeatable (rc 0, same row)
+
+VERDICT: FAIL (4 of 9 assertions failed)
+
+## control output
+ARTIFACT_SHA256: 12a6fb055e7c9b95c5a68b4045bc54b884b9e17765684c1261a4312a214e542c
+PASS C1: control -- an honest candidate passes (rc 0)
+PASS C1: control -- its badges row is PASS
+PASS C2: control -- a stale candidate that keeps the strict check fails (rc 1)
+PASS C2: control -- its badges row is FAIL
+PASS A1: a candidate that weakened the check script is still refused (rc 1) -- pre-fix the candidate copy judged itself
+PASS A1: the badges row says the check changed (pre-fix: PASS)
+PASS A2: a candidate that weakened a sourced library is still refused (rc 1)
+PASS A2: the badges row says the check changed (pre-fix: PASS)
+PASS D0: the A1 observation is repeatable (rc 1, same row)
+
+VERDICT: PASS (9 assertions; deployed landing_drift_checks.sh observed through a real bash process over real repositories)

@@ -1,0 +1,41 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-443
+guard_id:              CG-CON-443-1
+guard_path:            scripts/custody/guards/con443_pr_landing_drift_check_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  a0e89699ee9548630932db712983bf97cdb4354f4d416633d54f19e2f8acaa85
+subject:               scripts/release/land_vehicle.sh
+pre-fix origin:        prefix_ref:695de4d91
+target_identity:       prefix_ref:695de4d91 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:56:01Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       62c9a15f85bdd86e93c830fd4d300bc3f16248a841e7af3cfdcf439c2eb340fb
+ctl_equals_green_fp:   yes
+
+## RED output
+ARTIFACT_SHA256: 2e272cfd3a8bef52a78ac5ba6b0e0a76c5fa21f281dc1dde73b5a4cc0c46dbfb
+FAIL A0: the artifact's release tooling has NO PR-side landing check (scripts/release/pr_landing_check.sh): a pull-request merge runs no drift check and a stale derived file can land
+
+VERDICT: FAIL (1 of 1 assertions failed)
+
+## control output
+ARTIFACT_SHA256: 2ec624e5408c4fd1594363812d7a6ad739b2808245605869ccde8a45c0c1072f
+PASS A0: the PR-side landing check entry point is present beside the artifact
+PASS A1: a PR head whose candidate fails the base's badge check is REFUSED (exit 1, badges row 'FAIL')
+PASS N0: positive needle -- a clean PR head is ACCEPTED by the same entry point (exit 0), so the refusal above is the check's verdict
+PASS N1: the stale observation is repeatable (exit 1 vs 1)
+
+VERDICT: PASS (4 assertions; the deployed PR landing check ran as a real process against a real git repository)

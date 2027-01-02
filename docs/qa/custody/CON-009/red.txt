@@ -1,0 +1,44 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-009
+guard_id:              CG-CON-009-1
+guard_path:            scripts/custody/guards/con009_replay_stop_mask_rows_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  f57fcf493d24ee72697a4fb174599c472180210b8a93833c12fc5b8ee8f54abb
+subject:               scripts/fastcycle/cycle/baseline_replay.sh
+pre-fix origin:        mutant:CON009-A
+target_identity:       mutant:CON009-A (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:55:36Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       eb09f3b0013969baaff68fd358d1ef59b04e64abc88348864dbed1c9e1737ca4
+ctl_equals_green_fp:   yes
+
+## RED output
+ARTIFACT_SHA256: f6396f78b58c38c096e0f140afcdcc30a55db81282a68a5227a1311f6f51bc08
+    NOT ok [R7N6MASK-QUIT] a partial mask (all but QUIT) is treated as already blocked (premask all but QUIT; caller ['4003'] worker ['0', '0'] rc 0)
+    NOT ok [R7N6MASKQUIT] QUIT lost for a caller that blocked every stop but QUIT: rc 0 report=True
+FAIL A0: no suite row failed (NOT ok rows: 2; suite exit 1)
+FAIL N0: positive needle -- all 17 rows that kill reviewer mutants A, C, G, H, I ran and held (ok rows: 15); fewer means BLIND or failing, never a pass
+FAIL N1: the suite's own summary agrees (SUMMARY pass=15 fail=2)
+
+VERDICT: FAIL (3 of 3 assertions failed)
+
+## control output
+ARTIFACT_SHA256: 57b400719dc00596350fe5a1147166ac3fbc62dbfd45bcbccdf46e7080848d93
+PASS A0: no suite row failed (NOT ok rows: 0; suite exit 0)
+PASS N0: positive needle -- all 17 rows that kill reviewer mutants A, C, G, H, I ran and held (ok rows: 17); fewer means BLIND or failing, never a pass
+PASS N1: the suite's own summary agrees (SUMMARY pass=17 fail=0)
+
+VERDICT: PASS (3 assertions; 17 real-process signal rows held against the deployed baseline_replay.sh)

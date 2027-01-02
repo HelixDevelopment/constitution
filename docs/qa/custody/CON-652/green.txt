@@ -1,0 +1,42 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-652
+guard_id:              CG-CON-652-1
+guard_path:            scripts/custody/guards/con652_full_suite_tree_ident_submodule_argv_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:3f6dd6901025b928cf683a0c6c7a9b5b0d47771c0602a81d9757b040b57f1a12
+subject:               scripts/full_suite/run_full_suite.py
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2332901 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-652 artifact=/tmp/constitution-custody-live/CON-652/scripts/full_suite/run_full_suite.py nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-652 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:51:35Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con652_full_suite_tree_ident_submodule_argv_live.sh --artifact /tmp/constitution-custody-live/CON-652/scripts/full_suite/run_full_suite.py (the command the live GREEN observation returned)
+target_fingerprint:    runtime:3f6dd6901025b928cf683a0c6c7a9b5b0d47771c0602a81d9757b040b57f1a12
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-652 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con652_full_suite_tree_ident_submodule_argv_live.sh --artifact /tmp/constitution-custody-live/CON-652/scripts/full_suite/run_full_suite.py
+redeployed_from:       runtime:94385f22c4bc205357210ce219f325490b8e282707d95e6f9bd856c7cfbe8411 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=e0f029fb720823d280667d59c86e2ce2cc064fcac5206062ba3923d49a723a9d
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=e0f029fb720823d280667d59c86e2ce2cc064fcac5206062ba3923d49a723a9d
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=e0f029fb720823d280667d59c86e2ce2cc064fcac5206062ba3923d49a723a9d
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: 3f6dd6901025b928cf683a0c6c7a9b5b0d47771c0602a81d9757b040b57f1a12
+PASS E0: identity needle -- the artifact defines tree_ident, so it is the engine under test
+PASS N0: control needle -- the fixture has exactly one initialised submodule (the foreach body really runs)
+PASS A0: tree_ident on a clean checkout with an initialised submodule reads dirty=clean with no dirty path (the CON-652 defect is absent)
+PASS N2: the live observation is repeatable (identical reading both times)
+PASS N1: positive needle -- an untracked file makes the SAME engine report a dirty tree, so 'clean' above is a measurement
+
+VERDICT: PASS (5 assertions; the deployed engine's tree_ident read a real checkout with an initialised submodule through a real python3 process)

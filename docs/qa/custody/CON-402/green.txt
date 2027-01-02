@@ -1,0 +1,42 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-402
+guard_id:              CG-CON-402-1
+guard_path:            scripts/custody/guards/con402_release_tag_git_env_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:8a4a6b86b9c9498e021d80361a129aa82b5ea2c82e5e2e469beeaffc36ed0f79
+subject:               scripts/release_tag.sh
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2467502 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-402 artifact=/tmp/constitution-custody-live/CON-402/scripts/release_tag.sh nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-402 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:56:38Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con402_release_tag_git_env_live.sh --artifact /tmp/constitution-custody-live/CON-402/scripts/release_tag.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:8a4a6b86b9c9498e021d80361a129aa82b5ea2c82e5e2e469beeaffc36ed0f79
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-402 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con402_release_tag_git_env_live.sh --artifact /tmp/constitution-custody-live/CON-402/scripts/release_tag.sh
+redeployed_from:       runtime:79c3969b2d2de98b860a23c09b1a5792dd67c9f1b1d08f0a8c824847d70998cf (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=0933e297b2b0ad0eb5797a95c8f9a0141c233fcff50c11e8c335ead02910e235
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=0933e297b2b0ad0eb5797a95c8f9a0141c233fcff50c11e8c335ead02910e235
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=0933e297b2b0ad0eb5797a95c8f9a0141c233fcff50c11e8c335ead02910e235
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: 8a4a6b86b9c9498e021d80361a129aa82b5ea2c82e5e2e469beeaffc36ed0f79
+PASS E0: identity needle -- the artifact runs git tag -a and resolves its prefix from release_prefix.sh, so it is the CON-402 subject
+PASS C0: control -- with no ambient git variable the artifact tags the target and leaves the sentinel alone
+PASS N0: positive needle -- an unscrubbed git tag under GIT_DIR lands in the sentinel, so the station can see the redirect
+PASS A0: under an ambient GIT_DIR the release tag landed in the target repository and the sentinel gained no tag
+PASS N2: the live observation is repeatable
+
+VERDICT: PASS (5 assertions; the deployed release-tag script wrote only into the repository it was run in, under an ambient GIT_DIR)

@@ -1,0 +1,59 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-252
+guard_id:              CG-CON-252-1
+guard_path:            scripts/custody/guards/con252_mermaid_assets_complete_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:c22f0f1e0cf70675dc70601e44572a0340314f471061cc9b02e0a3c642d32165
+subject:               docs/optimization/.mermaid_assets
+pre-fix origin:        prefix_ref:85d5e3a0f
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2456780 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-252 artifact=/tmp/constitution-custody-live/CON-252/docs/optimization/.mermaid_assets nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-252 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:56:16Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con252_mermaid_assets_complete_live.sh --artifact /tmp/constitution-custody-live/CON-252/docs/optimization/.mermaid_assets (the command the live RED observation returned)
+target_fingerprint:    runtime:c22f0f1e0cf70675dc70601e44572a0340314f471061cc9b02e0a3c642d32165
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-252 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con252_mermaid_assets_complete_live.sh --artifact /tmp/constitution-custody-live/CON-252/docs/optimization/.mermaid_assets
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 60a7118081aecbcc106e9f23a8e26e732571df67b2cfecc841240ead6a980aa0
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2456780 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-252 artifact=/tmp/constitution-custody-live/CON-252/docs/optimization/.mermaid_assets nproc_soft=123701
+fingerprint=c22f0f1e0cf70675dc70601e44572a0340314f471061cc9b02e0a3c642d32165
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con252_mermaid_assets_complete_live.sh --artifact /tmp/constitution-custody-live/CON-252/docs/optimization/.mermaid_assets
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:76ad433a3b0fdbedd31557c46fe0d679926d78e3c5c3d894ff4e00139f083fc4
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2456780 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-252 artifact=/tmp/constitution-custody-live/CON-252/docs/optimization/.mermaid_assets nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con252_mermaid_assets_complete_live.sh --artifact /tmp/constitution-custody-live/CON-252/docs/optimization/.mermaid_assets
+
+## RED output
+PASS E0: identity needle -- the artifact directory holds files
+PASS N0: instrument needle -- the docs-lane check reported 3 assertion line(s) for CON-252
+PASS con252-blocks-present
+FAIL con252-one-image-per-block
+FAIL con252-images-non-degenerate
+PASS N2: the observation is repeatable (3 line(s) both times)
+
+VERDICT: FAIL (2 of 6 assertions failed)
+
+## control output
+PASS E0: identity needle -- the artifact directory holds files
+PASS N0: instrument needle -- the docs-lane check reported 3 assertion line(s) for CON-252
+PASS con252-blocks-present
+PASS con252-one-image-per-block
+PASS con252-images-non-degenerate
+PASS N2: the observation is repeatable (3 line(s) both times)
+
+VERDICT: PASS (6 assertions; the docs-lane check graded the handed artifact)

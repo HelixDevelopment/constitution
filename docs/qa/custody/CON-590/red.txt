@@ -1,0 +1,67 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-590
+guard_id:              CG-CON-590-1
+guard_path:            scripts/custody/guards/con590_secret_canon_unlisted_tail_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:49504e3beae128e1b06bebd215436aaac2b6e6207f1add42696c824707193daa
+subject:               scripts/workable-items/secret_canon.py
+pre-fix origin:        prefix_ref:a576b2c6
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2330700 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-590 artifact=/tmp/constitution-custody-live/CON-590/scripts/workable-items/secret_canon.py nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-590 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:51:23Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con590_secret_canon_unlisted_tail_live.sh --artifact /tmp/constitution-custody-live/CON-590/scripts/workable-items/secret_canon.py (the command the live RED observation returned)
+target_fingerprint:    runtime:49504e3beae128e1b06bebd215436aaac2b6e6207f1add42696c824707193daa
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-590 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con590_secret_canon_unlisted_tail_live.sh --artifact /tmp/constitution-custody-live/CON-590/scripts/workable-items/secret_canon.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 71ff925f32e02d18c6fc43179a199f5e704a7ee28e04b062a9dbf596a51a1822
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2330700 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-590 artifact=/tmp/constitution-custody-live/CON-590/scripts/workable-items/secret_canon.py nproc_soft=123701
+fingerprint=49504e3beae128e1b06bebd215436aaac2b6e6207f1add42696c824707193daa
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con590_secret_canon_unlisted_tail_live.sh --artifact /tmp/constitution-custody-live/CON-590/scripts/workable-items/secret_canon.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:640104caed6dee060311b357dc3d5d5d773fa24c8876ddd8bc40ae7e73d06379
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2330700 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-590 artifact=/tmp/constitution-custody-live/CON-590/scripts/workable-items/secret_canon.py nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con590_secret_canon_unlisted_tail_live.sh --artifact /tmp/constitution-custody-live/CON-590/scripts/workable-items/secret_canon.py
+
+## RED output
+ARTIFACT_SHA256: 49504e3beae128e1b06bebd215436aaac2b6e6207f1add42696c824707193daa
+PASS E0: identity needle -- the artifact defines hits(), so it is the shared credential primitive
+PASS N0: positive needle: a plain credential assignment is read (hit=yes)
+PASS N1: golden-FALSE: prose that only names the word is not read (hit=no)
+FAIL A0: an unlisted tail qualifier still carries a credential (password_test) | expected hit=yes, got hit=no
+FAIL A1: db_password_cluster still carries a credential | expected hit=yes, got hit=no
+FAIL A2: api_token_beta still carries a credential | expected hit=yes, got hit=no
+PASS A3: class control: a listed tail (password_value) is read (hit=yes)
+PASS A4: golden-FALSE: a property tail still cancels (password_name, password_expires) (hit=no)
+PASS N3: the live observation is repeatable (identical verdict lines both times)
+
+VERDICT: FAIL (3 runner case(s) failed or a control failed)
+
+## control output
+ARTIFACT_SHA256: 640104caed6dee060311b357dc3d5d5d773fa24c8876ddd8bc40ae7e73d06379
+PASS E0: identity needle -- the artifact defines hits(), so it is the shared credential primitive
+PASS N0: positive needle: a plain credential assignment is read (hit=yes)
+PASS N1: golden-FALSE: prose that only names the word is not read (hit=no)
+PASS A0: an unlisted tail qualifier still carries a credential (password_test) (hit=yes)
+PASS A1: db_password_cluster still carries a credential (hit=yes)
+PASS A2: api_token_beta still carries a credential (hit=yes)
+PASS A3: class control: a listed tail (password_value) is read (hit=yes)
+PASS A4: golden-FALSE: a property tail still cancels (password_name, password_expires) (hit=no)
+PASS N3: the live observation is repeatable (identical verdict lines both times)
+
+VERDICT: PASS (7 runner cases + identity + determinism; the deployed primitive answered every CON-590 case through a real python3 process)

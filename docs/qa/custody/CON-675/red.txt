@@ -1,0 +1,69 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a3a761b4a90a7cef9ed1daa14ee1d092f06fa5dffa20bf1ad7a2eb6ad56d6c22)
+item_id:               CON-675
+guard_id:              CG-CON-675-1
+guard_path:            scripts/custody/guards/con675_destructive_guard_stdin_device_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:07df46c85ce79ef5306afdea38170b02590d128bfd2e165cae97b2dd3e0474d9
+subject:               scripts/hooks/guard-destructive-paths.py
+pre-fix origin:        prefix_ref:73599eba
+target_identity:       live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2344642 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-675 artifact=/tmp/constitution-custody-live/CON-675/scripts/hooks/guard-destructive-paths.py nproc_soft=123701 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-675 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2027-01-02T00:52:02Z
+repo_head:             cb3a197bb35ca258f9a5498ed41bea175a72aa07
+command:               bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con675_destructive_guard_stdin_device_live.sh --artifact /tmp/constitution-custody-live/CON-675/scripts/hooks/guard-destructive-paths.py (the command the live RED observation returned)
+target_fingerprint:    runtime:07df46c85ce79ef5306afdea38170b02590d128bfd2e165cae97b2dd3e0474d9
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-675 bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con675_destructive_guard_stdin_device_live.sh --artifact /tmp/constitution-custody-live/CON-675/scripts/hooks/guard-destructive-paths.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 1fe27e5b6c024946a76d6dacab58ced3e1b752602abd35fa0f255dc00e998fb3
+## probe output (verbatim, phase red)
+target=host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2344642 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-675 artifact=/tmp/constitution-custody-live/CON-675/scripts/hooks/guard-destructive-paths.py nproc_soft=123701
+fingerprint=07df46c85ce79ef5306afdea38170b02590d128bfd2e165cae97b2dd3e0474d9
+guard_cmd=bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con675_destructive_guard_stdin_device_live.sh --artifact /tmp/constitution-custody-live/CON-675/scripts/hooks/guard-destructive-paths.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:737aeb053cb0804726f740956f8fe2d1b5704fe7924e82e4f0f99382f5f04f88
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=58d6afbf-c66d-4f81-90cc-2bc5586c0b43 pid=2344642 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 script_sha256=96c2a7b9faea576e86dacdfec81ec385d0c2fe2dc8099ea37e81249e363ba38c deploy_root=/tmp/constitution-custody-live/CON-675 artifact=/tmp/constitution-custody-live/CON-675/scripts/hooks/guard-destructive-paths.py nproc_soft=123701 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/.cache/helix-work/b7/scripts/custody/guards/con675_destructive_guard_stdin_device_live.sh --artifact /tmp/constitution-custody-live/CON-675/scripts/hooks/guard-destructive-paths.py
+
+## RED output
+ARTIFACT_SHA256: 07df46c85ce79ef5306afdea38170b02590d128bfd2e165cae97b2dd3e0474d9
+PASS E0: identity needle -- the artifact names section 11.4.287, so it is the destructive-path guard
+PASS N0: positive needle: a plain recursive delete of the home root is blocked (rc 2)
+PASS N1: golden-FALSE: a harmless command is allowed (rc 0)
+PASS N2: golden-FALSE carrier: text that only mentions the words is allowed (rc 0)
+FAIL A0: a destructive command piped into `sh /dev/stdin` (P08) is blocked | expected rc 2, got rc 0
+FAIL A1: `bash /dev/fd/0` is blocked | expected rc 2, got rc 0
+FAIL A2: `sh /proc/self/fd/0` is blocked | expected rc 2, got rc 0
+FAIL A3: `. /dev/stdin` (source) is blocked | expected rc 2, got rc 0
+PASS A4: class control: the bare piped shell (`sh`) is blocked (rc 2)
+PASS N3: the live observation is repeatable (identical verdict lines both times)
+
+VERDICT: FAIL (4 runner case(s) failed or a control failed)
+
+## control output
+ARTIFACT_SHA256: 737aeb053cb0804726f740956f8fe2d1b5704fe7924e82e4f0f99382f5f04f88
+PASS E0: identity needle -- the artifact names section 11.4.287, so it is the destructive-path guard
+PASS N0: positive needle: a plain recursive delete of the home root is blocked (rc 2)
+PASS N1: golden-FALSE: a harmless command is allowed (rc 0)
+PASS N2: golden-FALSE carrier: text that only mentions the words is allowed (rc 0)
+PASS A0: a destructive command piped into `sh /dev/stdin` (P08) is blocked (rc 2)
+PASS A1: `bash /dev/fd/0` is blocked (rc 2)
+PASS A2: `sh /proc/self/fd/0` is blocked (rc 2)
+PASS A3: `. /dev/stdin` (source) is blocked (rc 2)
+PASS A4: class control: the bare piped shell (`sh`) is blocked (rc 2)
+PASS N3: the live observation is repeatable (identical verdict lines both times)
+
+VERDICT: PASS (8 runner cases + identity + determinism; the deployed guard decided every CON-675 payload through a real python3 process)

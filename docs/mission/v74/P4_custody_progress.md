@@ -2,10 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T09:32:34Z |
+| Last modified | 2027-01-02T01:54:46Z |
 | Status | active |
+
+> **SUPERSEDED IN PART (2027-01-02, custody batch B7, operator decision D4).** The "structural verdict on the remaining 61 rows" of section 4 (Blockers A, B and C) and the forecast of section 4.4 describe the state of 2026-12-06 and no longer hold. Since then the recorder gained the `runtime` evidence class and a live-target probe (`scripts/custody/probes/live_artifact_probe.sh`), per-item guard and origin declarations, and 31 guards were recorded through `scripts/custody/record_custody_pairs.sh` with harness-written RED/GREEN pairs (batch B7). Measured on 2027-01-02 with `python3 scripts/custody/custody_sweep.py --config config/custody.conf`: done=127, complete=81, evidence_only=1, incomplete=45, ratchet=45 (it was 65), new=0. Sections 1 to 3 (the contract, the CON-260 completion and the writer defect) remain accurate. Read `docs/scripts/record_custody_pairs.md` and `docs/scripts/custody_sweep.md` for the current mechanism.
 
 ## Table of contents
 

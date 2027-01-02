@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 47
-**Last modified:** 2026-12-30T00:00:00Z
+**Revision:** 48
+**Last modified:** 2027-01-02T01:54:47Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -2063,18 +2063,37 @@ it to a curated section — never edit this block.
 | [`con269_doc_reachability_index_live`](con269_doc_reachability_index_live.md) | The LIVE regression guard for CON-269. |
 | [`con272_readme_fixed_cell_revisions_live`](con272_readme_fixed_cell_revisions_live.md) | The LIVE regression guard for CON-272. |
 | [`con008_killpg_unrecorded_gitlink_limit_live`](con008_killpg_unrecorded_gitlink_limit_live.md) | The LIVE regression guard for CON-008. |
-| [`con252_mermaid_assets_complete_live`](con252_mermaid_assets_complete_live.md) | The LIVE regression guard for CON-252. |
 | [`con271_roadmap_item_token_rule_live`](con271_roadmap_item_token_rule_live.md) | The LIVE regression guard for CON-271. |
 | [`con399_restore_plan_decision_recorded_live`](con399_restore_plan_decision_recorded_live.md) | The LIVE regression guard for CON-399. |
 | [`con496_pr_delivery_declared_live`](con496_pr_delivery_declared_live.md) | The LIVE regression guard for CON-496. |
-| [`docs_lane_item`](docs_lane_item.md) | Library behind the docs-lane custody guards (CON-008, CON-252, CON-271, CON-399): stages the artifact and reads one item's assertions from the docs-lane check. |
+| [`docs_lane_item`](docs_lane_item.md) | `scripts/custody/guards/lib/docs_lane_item.sh` is the one implementation behind the docs-lane custody guards of CON-008, CON-252, CON-271 and CON-399. |
 | [`con425_replace_ref_hides_secret_live`](con425_replace_ref_hides_secret_live.md) | The LIVE regression guard for **CON-425**: `scripts/security/history_secret_scan.sh` honoured `refs/replace/*`, so a repository carrying … |
 | [`con428_secscan_readme_red_note_live`](con428_secscan_readme_red_note_live.md) | The LIVE regression guard for CON-428. |
 | [`con438_caller_config_redirect_live`](con438_caller_config_redirect_live.md) | A **LIVE regression guard** for CON-438. |
 | [`con488_consumer_section_counter_owned_live`](con488_consumer_section_counter_owned_live.md) | The LIVE regression guard for CON-488. |
 | [`con497_selfconsumer_root_config_live`](con497_selfconsumer_root_config_live.md) | The LIVE regression guard for **CON-497**: `scripts/gates/cm_pr_delivery_account_name_free.sh` could not serve a repository that is its **own** consumer. |
 | [`con631_env_census_ambient_read_live`](con631_env_census_ambient_read_live.md) | The LIVE regression guard for CON-631. |
-| [`docs_lane_item`](docs_lane_item.md) | `scripts/custody/guards/lib/docs_lane_item.sh` is the one implementation behind the docs-lane custody guards of CON-008, CON-252, CON-271 and CON-399. |
+| [`secret_canon_cases`](secret_canon_cases.md) | The shared case runner of the credential-primitive custody guards (CON-590, CON-591). |
+| [`destructive_guard_payloads`](destructive_guard_payloads.md) | The shared payload runner of the destructive-path custody guards (CON-373, CON-674, CON-675). |
+| [`con675_destructive_guard_stdin_device_live`](con675_destructive_guard_stdin_device_live.md) | The LIVE regression guard for CON-675: the §11.4.287 destructive-path guard allowed a shell whose script word names the stdin stream (`sh /dev/stdin`, P08). |
+| [`con674_destructive_guard_home_guarded_expansion_live`](con674_destructive_guard_home_guarded_expansion_live.md) | The LIVE regression guard for CON-674: the §11.4.287 destructive-path guard allowed class H not firing when the delete uses `${HOME:?}`. |
+| [`con673_gate_env_reads_routed_live`](con673_gate_env_reads_routed_live.md) | The LIVE regression guard for CON-673: the verdict-steering ambient environment reads of the gates were not routed through `cm_gate_env_set`, and CM-GATE-ENV-READS-ALLOWLISTED reported `uncovered=136`. |
+| [`con653_git_env_census_member_live`](con653_git_env_census_member_live.md) | The LIVE regression guard for CON-653. |
+| [`con652_full_suite_tree_ident_submodule_argv_live`](con652_full_suite_tree_ident_submodule_argv_live.md) | The LIVE regression guard for CON-652: `tree_ident` in `scripts/full_suite/run_full_suite.py` passed the `git submodule foreach` command as two argv entries, so every checkout with an initialised submodule read… |
+| [`con591_secret_canon_identified_by_leet_heredoc_live`](con591_secret_canon_identified_by_leet_heredoc_live.md) | The LIVE regression guard for CON-591: the shared credential primitive `scripts/workable-items/secret_canon.py` missed secrets because an unquoted `IDENTIFIED BY` value, heredoc values and leet or rot13 key names… |
+| [`con590_secret_canon_unlisted_tail_live`](con590_secret_canon_unlisted_tail_live.md) | The LIVE regression guard for CON-590: the shared credential primitive `scripts/workable-items/secret_canon.py` missed secrets because a credential key with an unlisted tail qualifier (`password_test`,… |
+| [`con517_dryrun_id_dedup_unconfirmed_live`](con517_dryrun_id_dedup_unconfirmed_live.md) | The LIVE regression guard for CON-517. |
+| [`con516_pushurl_readback_live`](con516_pushurl_readback_live.md) | The LIVE regression guard for CON-516. |
+| [`con446_drift_checks_trusted_base_live`](con446_drift_checks_trusted_base_live.md) | The LIVE regression guard for CON-446. |
+| [`con402_release_tag_git_env_live`](con402_release_tag_git_env_live.md) | The LIVE regression guard for CON-402. |
+| [`con373_destructive_guard_sh_s_stdin_live`](con373_destructive_guard_sh_s_stdin_live.md) | The LIVE regression guard for CON-373: the §11.4.287 destructive-path guard allowed `sh -s foo` (code from stdin, P07). |
+| [`con158_meta_test_tree_unchanged_live`](con158_meta_test_tree_unchanged_live.md) | The LIVE regression guard for CON-158. |
+| [`con423_exact_match_deadlock_live`](con423_exact_match_deadlock_live.md) | The LIVE regression guard for CON-423. |
+| [`con453_scanner_git_read_time_hiding_live`](con453_scanner_git_read_time_hiding_live.md) | The LIVE regression guard for CON-453 (the `S` half). |
+| [`con585_scanner_noncommit_ref_live`](con585_scanner_noncommit_ref_live.md) | The LIVE regression guard for CON-585. |
+| [`con586_scanner_logopts_narrowing_live`](con586_scanner_logopts_narrowing_live.md) | The LIVE regression guard for CON-586. |
+| [`con589_scanner_config_single_source_live`](con589_scanner_config_single_source_live.md) | The LIVE regression guard for CON-589. |
+| [`scanner_s_live`](scanner_s_live.md) | The one shared harness of the LIVE custody guards that drive `scripts/gitleaks/gitleaks_run_scan.sh` ("S") as a real bash process with the real pinned gitleaks against real throwaway git repositories (CON-453,… |
 | [`gate_mutation_class_hint`](gate_mutation_class_hint.md) | Given one gate script and its paired `_mutation_test.sh`, report **what the mutation test's write targets are** and **whether they land on files the gate … |
 | [`gate_name_boundary`](gate_name_boundary.md) | The one definition of where a `CM-*` gate name begins and ends (§11.4.227(A), §11.4.273). |
 | [`gate_timing_report`](gate_timing_report.md) | A read-only report over the JSONL timing store the sweep (`scripts/verify-all-constitution-rules.sh`) writes. |
