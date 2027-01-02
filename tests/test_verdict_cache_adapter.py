@@ -914,5 +914,238 @@ class Robustness(Base):
         self.assertIn("unavailable", vf.verify_failure())
 
 
+class Affected(Base):  # S12: affected-set prediction, observation only (CON-PENDING-SPEED-S12)
+    def predict(self, changed, rel="tests/test_a.sh", verdict="PASS", mode="shadow"):
+        a = self.ad(mode)
+        if changed is not None:
+            a.set_changed(changed)
+        self.run_unit(a, rel, verdict)
+        return a, self.report(a)[0]
+
+    def test_no_base_means_would_run(self):
+        a, r = self.predict(None)
+        self.assertNotIn("affected", r)  # feature not engaged without a base
+        self.assertEqual(a.affected_prediction(self.unit("tests/test_a.sh")), ("would-run", "no-base"))
+
+    def test_unrelated_change_is_would_skip(self):
+        a, r = self.predict(["other.txt"])
+        self.assertEqual(r["affected"], "would-skip")
+        self.assertIs(r["affected_agree"], True)
+
+    def test_change_inside_declared_dir_is_would_run(self):
+        self.assertEqual(self.predict(["data/in1.txt"])[1]["affected"], "would-run")
+
+    def test_prefix_lookalike_dir_is_not_inside(self):
+        self.assertEqual(self.predict(["data2/x.txt"])[1]["affected"], "would-skip")
+
+    def test_unit_script_change_is_would_run(self):
+        r = self.predict(["tests/test_a.sh"])[1]
+        self.assertEqual((r["affected"], r["affected_basis"]), ("would-run", "self-change"))
+
+    def test_unit_without_map_entry_is_would_run(self):
+        r = self.predict(["other.txt"], rel="tests/test_b.sh")[1]
+        self.assertEqual((r["affected"], r["affected_basis"]), ("would-run", "inputs-unknown"))
+
+    def test_undeclared_inputs_is_would_run(self):
+        self.assertEqual(self.predict(["other.txt"], rel="tests/test_unk.sh")[1]["affected"], "would-run")
+
+    def test_unreadable_map_is_would_run(self):
+        a = self.ad("shadow", imap={"schema": 1, "units": {}})
+        a.imap = None
+        a.set_changed(["other.txt"])
+        self.run_unit(a, "tests/test_a.sh")
+        self.assertEqual(self.report(a)[0]["affected"], "would-run")
+
+    def test_would_skip_with_fresh_fail_is_a_disagreement_shadow_keeps_rc(self):
+        a, r = self.predict(["other.txt"], verdict="FAIL")
+        self.assertIs(r["affected_agree"], False)
+        self.assertEqual(a.affected_disagree, 1)
+        self.assertIsNone(a.verify_failure())
+        self.assertEqual(a.fail_rc(0), 0)
+
+    def test_would_skip_with_fresh_fail_fails_verify(self):
+        a, r = self.predict(["other.txt"], verdict="FAIL", mode="verify")
+        self.assertIn("affected-set", a.verify_failure())
+        self.assertEqual(a.fail_rc(0), 1)
+
+    def test_would_run_with_fresh_fail_is_no_disagreement(self):
+        a, r = self.predict(["data/in1.txt"], verdict="FAIL", mode="verify")
+        self.assertEqual(a.affected_disagree, 0)
+        self.assertIsNone(a.verify_failure())
+
+    def test_skip_verdict_on_would_skip_is_incomparable(self):
+        a, r = self.predict(["other.txt"], verdict="SKIP", mode="verify")
+        self.assertIsNone(r["affected_agree"])
+        self.assertEqual(a.fail_rc(0), 0)
+
+    def test_summary_has_its_own_affected_line_only_with_a_base(self):
+        a = self.ad(); a.set_changed(["other.txt"]); self.run_unit(a, "tests/test_a.sh")
+        out = []; a.finish(out.append)
+        self.assertEqual(len(out), 2)
+        self.assertIn("affected[shadow]: units=1 would-run=0 would-skip=1 affected-disagreements=0", out[1])
+        self.assertIn("nothing was skipped", out[1])
+        b = self.ad(); self.run_unit(b, "tests/test_a.sh")
+        out = []; b.finish(out.append)
+        self.assertEqual(len(out), 1)
+
+    # ---- review F187-1/2/4: shapes of a false would-skip, each its own test (RED before the fix)
+    def pred(self, inputs, changed, mutants=None, extra=None, create=True):
+        ent = {"inputs": inputs}
+        if mutants is not None:
+            ent["mutants"] = mutants
+        ent.update(extra or {})
+        m = {"schema": 1, "units": {"tests/test_a.sh": ent}}
+        for x in (list(inputs or []) + list(mutants if isinstance(mutants, list) else []) if create else []):
+            if isinstance(x, str) and x and not os.path.isabs(x) and ".." not in x.split("/") and not os.path.lexists(os.path.join(self.root, x)):
+                if x.endswith("/"):
+                    os.makedirs(os.path.join(self.root, x))
+                else:
+                    self.w(x, "x")  # an absent declared input is would-run (R2-4); these tests are about the other shapes
+        a = self.ad("shadow", imap=m)
+        a.set_changed(changed)
+        return a, a.affected_prediction(self.unit("tests/test_a.sh"))
+
+    def test_whole_repo_input_dot_any_change_is_would_run(self):
+        self.assertEqual(self.pred(["."], ["other.txt"])[1][0], "would-run")
+
+    def test_whole_repo_input_dot_slash_any_change_is_would_run(self):
+        self.assertEqual(self.pred(["./"], ["other.txt"])[1][0], "would-run")
+
+    def test_changed_ancestor_of_declared_input_is_would_run(self):  # submodule pointer bump
+        self.assertEqual(self.pred(["submodules/x/lib"], ["submodules/x"])[1][0], "would-run")
+
+    def test_changed_sibling_of_declared_input_stays_would_skip(self):
+        self.assertEqual(self.pred(["submodules/x/lib"], ["submodules/xy"])[1][0], "would-skip")
+
+    def test_input_escaping_root_is_would_run(self):
+        self.assertEqual(self.pred(["../out"], ["other.txt"])[1][0], "would-run")
+
+    def test_absolute_input_is_would_run(self):
+        self.assertEqual(self.pred(["/etc/passwd"], ["other.txt"])[1][0], "would-run")
+
+    def test_exact_file_input_changed_is_would_run(self):  # kills: dropping the exact-file match in _covers
+        self.assertEqual(self.pred(["data/in1.txt"], ["data/in1.txt"])[1], ("would-run", "input-changed"))
+
+    def test_mutant_changed_is_would_run(self):  # kills: ignoring mutants
+        self.assertEqual(self.pred(["data/"], ["mut/m.txt"], mutants=["mut/m.txt"])[1], ("would-run", "input-changed"))
+
+    def test_uncacheable_entry_is_would_run(self):  # kills: ignoring uncacheable
+        self.assertEqual(self.pred(["data/"], ["other.txt"], extra={"uncacheable": True})[1], ("would-run", "inputs-unknown"))
+
+    def test_non_string_input_is_would_run(self):  # kills: dropping the non-string input check
+        self.assertEqual(self.pred(["data/", 7], ["other.txt"])[1], ("would-run", "inputs-unknown"))
+
+    def test_string_mutants_value_is_would_run_and_record_is_appended(self):
+        a, p = self.pred(["data/"], ["other.txt"], mutants="mut/m.txt")
+        self.assertEqual(p[0], "would-run")
+        self.run_unit(a, "tests/test_a.sh")
+        self.assertEqual(a.errors, 0)
+        self.assertEqual(self.report(a)[0]["affected"], "would-run")
+
+    def test_non_list_mutants_of_other_types_are_would_run(self):
+        for bad in ({"a": 1}, 5, True):
+            self.assertEqual(self.pred(["data/"], ["other.txt"], mutants=bad)[1][0], "would-run", bad)
+
+    # ---- round-2 follow-ups of the review (R2-1 / R2-4 / R2-5): each shape of a false would-skip, RED before the fix
+    def link(self, rel, target):
+        os.makedirs(os.path.dirname(os.path.join(self.root, rel)) or self.root, exist_ok=True)
+        os.symlink(target, os.path.join(self.root, rel))
+
+    def test_symlinked_input_file_target_edited_is_would_run(self):
+        self.w("real/x.txt", "x"); self.link("lnk.txt", "real/x.txt")
+        self.assertEqual(self.pred(["lnk.txt"], ["real/x.txt"])[1], ("would-run", "input-changed"))
+
+    def test_symlinked_input_dir_target_edited_is_would_run(self):
+        self.w("realdir/f.txt", "x"); self.link("lnkdir", "realdir")
+        self.assertEqual(self.pred(["lnkdir"], ["realdir/f.txt"])[1], ("would-run", "input-changed"))
+
+    def test_input_inside_a_symlinked_dir_is_would_run_when_the_target_file_changes(self):
+        self.w("realdir/f.txt", "x"); self.link("lnkdir", "realdir")
+        self.assertEqual(self.pred(["lnkdir/f.txt"], ["realdir/f.txt"])[1], ("would-run", "input-changed"))
+
+    def test_symlink_chain_middle_hop_changed_is_would_run(self):
+        self.w("real/x.txt", "x"); self.link("hop2", "real/x.txt"); self.link("hop1", "hop2")
+        self.assertEqual(self.pred(["hop1"], ["hop2"])[1], ("would-run", "input-changed"))
+
+    def test_symlinked_input_with_an_unrelated_change_stays_would_skip(self):  # control: the fix is not a would-run-always
+        self.w("real/x.txt", "x"); self.link("lnk.txt", "real/x.txt")
+        self.assertEqual(self.pred(["lnk.txt"], ["other.txt"])[1][0], "would-skip")
+
+    def test_symlink_leaving_the_root_is_would_run(self):
+        out = os.path.join(self.tmp, "outside.txt")
+        with open(out, "w") as fh:
+            fh.write("x")
+        self.link("esc.txt", out)
+        self.assertEqual(self.pred(["esc.txt"], ["other.txt"])[1][0], "would-run")
+        self.link("esc2.txt", "../outside.txt")
+        self.assertEqual(self.pred(["esc2.txt"], ["other.txt"])[1][0], "would-run")
+
+    def test_dangling_symlink_input_is_would_run(self):
+        self.link("dang.txt", "nowhere.txt")
+        self.assertEqual(self.pred(["dang.txt"], ["other.txt"])[1], ("would-run", "input-missing"))
+
+    def test_absent_input_is_would_run(self):  # R2-4
+        a, p = self.pred(["data/"], ["other.txt"], mutants=["no/such/mutant.sh"], create=False)
+        self.assertEqual(p, ("would-run", "input-missing"))
+
+    def test_wrongly_cased_input_is_would_run(self):  # R2-4: on a case-sensitive file system `Data/` is not `data/`
+        if os.path.exists(os.path.join(self.root, "DATA")):
+            self.skipTest("case-insensitive file system")
+        a = self.ad("shadow", imap={"schema": 1, "units": {"tests/test_a.sh": {"inputs": ["DATA/"]}}})
+        a.set_changed(["other.txt"])
+        self.assertEqual(a.affected_prediction(self.unit("tests/test_a.sh")), ("would-run", "input-missing"))
+
+    def test_empty_inputs_list_is_would_run(self):  # R2-5
+        self.assertEqual(self.pred([], ["other.txt"])[1], ("would-run", "inputs-empty"))
+        self.assertEqual(self.pred([], ["other.txt"], mutants=["data/in1.txt"])[1], ("would-run", "inputs-empty"))
+
+    def test_unit_script_under_a_changed_submodule_pointer_is_would_run(self):
+        self.w("submodules/s/tests/t.sh", "#!/bin/sh\n")
+        a = self.ad("shadow", imap={"schema": 1, "units": {"submodules/s/tests/t.sh": {"inputs": ["data/"]}}})
+        a.set_changed(["submodules/s"])
+        self.assertEqual(a.affected_prediction(self.unit("submodules/s/tests/t.sh")), ("would-run", "self-change"))
+
+    def test_unit_script_symlink_target_edited_is_would_run(self):
+        self.w("real/t.sh", "#!/bin/sh\n"); self.link("tests/t_link.sh", "../real/t.sh")
+        a = self.ad("shadow", imap={"schema": 1, "units": {"tests/t_link.sh": {"inputs": ["data/"]}}})
+        a.set_changed(["real/t.sh"])
+        self.assertEqual(a.affected_prediction(self.unit("tests/t_link.sh")), ("would-run", "self-change"))
+
+    def test_absent_unit_script_is_would_run(self):
+        a = self.ad("shadow", imap={"schema": 1, "units": {"tests/gone.sh": {"inputs": ["data/"]}}})
+        a.set_changed(["other.txt"])
+        self.assertEqual(a.affected_prediction(self.unit("tests/gone.sh")), ("would-run", "inputs-unknown"))
+
+    def test_symlink_loop_is_would_run_not_a_crash(self):
+        self.link("loop1", "loop2"); self.link("loop2", "loop1")
+        self.assertEqual(self.pred(["loop1"], ["other.txt"])[1][0], "would-run")
+
+    def test_prediction_fault_never_prevents_the_record(self):
+        a = self.ad()
+        a.set_changed(["other.txt"])
+        a.affected_prediction = lambda u: (_ for _ in ()).throw(RuntimeError("boom"))
+        self.run_unit(a, "tests/test_a.sh")
+        r = self.report(a)
+        self.assertEqual(len([x for x in r if x.get("unit")]), 1)
+        self.assertEqual(r[0]["affected"], "would-run")
+        self.assertEqual(r[0]["affected_basis"], "prediction-fault")
+
+    def test_poisoned_cache_entry_is_rejected_and_reported(self):
+        self.run_unit(self.ad(), "tests/test_a.sh", "FAIL")
+        cp = os.path.join(self.cache, "chain.jsonl")
+        with open(cp) as fh:
+            txt = fh.read()
+        self.assertIn('"verdict": "FAIL"', txt)
+        with open(cp, "w") as fh:
+            fh.write(txt.replace('"verdict": "FAIL"', '"verdict": "PASS"'))  # a cached false PASS
+        a = self.ad("verify"); self.run_unit(a, "tests/test_a.sh", "FAIL")
+        r = self.report(a)[0]
+        self.assertEqual(r["prediction"], "would-miss")
+        self.assertIsNone(r["cached_verdict"])
+        out = []; a.finish(out.append)
+        self.assertIn("store=TAMPERED", out[0])
+        self.assertEqual(a.fail_rc(0), 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

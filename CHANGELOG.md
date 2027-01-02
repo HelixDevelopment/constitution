@@ -1,5 +1,13 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+## Unreleased — 2026-12-31 — S12 shadow wiring round-2 follow-ups (draft PR #187, `CON-PENDING-SPEED-S12`)
+
+**Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic only (§11.4.289); not independently reviewed after the round-2 fixes (§11.4.142). Shadow only: the input map stays empty and nothing is skipped.**
+
+- Affected-set prediction (`scripts/full_suite/verdict_cache_adapter.py`): symlink hops and root-escaping, dangling or looping links, an absent or wrongly cased input, an empty `inputs` list and an absent unit script are now would-run; the unit script is checked like an input (a submodule pointer bump over it counts) (R2-1, R2-4, R2-5).
+- Engine changed set (`scripts/full_suite/run_full_suite.py`): read with `-c core.fileMode=true` and `--ignore-submodules=none`, so `submodule.<name>.ignore=all`, `core.fileMode=false` and a new untracked file in a submodule no longer hide a change (R2-1).
+- Guide limits stated (R2-2); new tests and 11 new or changed mutants (R2-3). See `docs/guides/full_suite_verdict_cache_adapter.md` revision 9.
+
 ## helixconstitution-v74 — release entry prepared 2026-12-31 (production release; the tag is not cut by this change)
 
 **Status of this entry: prepared before the cut, by documentation only. It is a changelog entry, not evidence: it adds no test, gate or tracker change. V74 is a production release of a governance repository (no flashed hardware); the operator decided that §11.4.298 does not apply to it, so no hardware live run or `NO-WORSE-PROVEN` record exists or is claimed. Items below that this entry could not read from the tracker or the documents are marked UNCONFIRMED (§11.4.6), never filled in.**

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 9 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-29T12:00:00Z (revision 6: review r1 follow-up, forged-batch limit stated, lock timeout bounded, head hash always compared; revision 5: crash-consistent batch append, a batch of N entries stopped in the window is a recoverable partial append (review r4 Q1-Q5); revision 4: seal writes one batch under one lock and stops cleanly on an interrupt, restored-file limit stated; revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
+| Last modified | 2026-12-31T20:35:00Z (revision 9: round-2 review follow-ups R2-1..R2-5: symlink hops and root-escaping links, unit script covered like an input, changed set read with `-c core.fileMode=true` and `--ignore-submodules=none`, absent or empty inputs would-run, limits stated; revision 8: review F187 fixes: rename, whole-repo input, ancestor path, root escape, string mutants, refusals at argument parsing, `--snapshot` refused with `--affected-base`; revision 7: S12 `--affected-base` affected-set shadow, release path refuses cache and affected-base; revision 6: review r1 follow-up, forged-batch limit stated, lock timeout bounded, head hash always compared; revision 5: crash-consistent batch append, a batch of N entries stopped in the window is a recoverable partial append (review r4 Q1-Q5); revision 4: seal writes one batch under one lock and stops cleanly on an interrupt, restored-file limit stated; revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
 | Status | draft; independent review owed (section 11.4.142); Roadmap-Item CON-PENDING-CACHE-ADAPTER |
 | Module | `scripts/full_suite/verdict_cache_adapter.py` |
 | Hook | `scripts/full_suite/run_full_suite.py` (marked `CACHE-ADAPTER hook`) |
@@ -163,6 +163,40 @@ cache record and nothing is appended to the store. A forked worker never touches
 Tests: `tests/test_run_full_suite_cache_adapter.sh` (shadow and verify under `--jobs 2` and serial on synthetic roots with a lane table,
 and a tainted window). Reuse of a verdict stays unbuilt and needs an operator decision.
 
+## Affected-set shadow (`--affected-base REF`, S12)
+
+Needs `--cache shadow` or `--cache verify` (alone it is refused, exit 2); an unresolvable REF is refused, exit 2. The engine reads the changed
+paths (`git diff --name-only REF` read with `-c core.fileMode=true` and `--ignore-submodules=none`, plus untracked files) and, per unit, records `affected` = `would-run` or `would-skip` with `affected_basis`
+in `cache_adapter.jsonl` (changed paths are read with `--no-renames`, so a rename lists both its old and new path), and one extra summary line `affected[mode]: units=N would-run=A would-skip=B affected-disagreements=D -- nothing was skipped`.
+
+| Basis | Prediction |
+| --- | --- |
+| no base, unreadable map | would-run |
+| the unit's own script, or a symlink hop on the way to it, equals, lies under, or is an ANCESTOR of a changed path (`self-change`; a submodule pointer bump over the script counts) | would-run |
+| the unit script is absent or dangling (`inputs-unknown`) | would-run |
+| no map entry, `uncacheable`, or no `inputs` list (`inputs-unknown`) | would-run |
+| a changed path equals, lies under, or is an ANCESTOR of a declared input or mutant path or of any symlink hop on its way to the real target (a submodule pointer bump, an edited link target), or an input is the whole repository (`.`, `./`) (`input-changed`) | would-run |
+| an input or mutant is not a root-relative string, escapes the root (`../out`, absolute), or `mutants` is not a list (`inputs-unknown`) | would-run |
+| a declared input or mutant is absent, dangling, wrongly cased on a case-sensitive file system, or a symlink that leaves the root (`input-missing`) | would-run |
+| `inputs` is an empty list (`inputs-empty`) | would-run |
+| the prediction itself faults (`prediction-fault`; the unit's record is still written) | would-run |
+| otherwise (`declared-inputs-unchanged`) | would-skip |
+
+Anything the predictor cannot classify runs, but the observation is NOT proof of safety: git-ignored files inside a declared input are INVISIBLE (the untracked listing uses `--exclude-standard`), so an ignored file that changes will not make a unit would-run. With the shipped empty map every unit is `would-run`, so the observation is only informative once the map is
+populated. Further limits (round-2 review, R2-2), stated so nobody reads would-skip as proof: (1) the changed set is `git diff REF` and untracked files, so an edit that git does not report (an ignored file, a file changed and changed back, a change under a path git does not track, the content of a submodule that is not checked out) is invisible; a modified or untracked file INSIDE a submodule is reported only as the submodule path, which is why an ANCESTOR of a declared path counts as a change; (2) a symlink is resolved by its hops inside the root only: a link that leaves the root, is dangling, or loops is would-run, and a file created in a directory that a link points at is seen only through that directory's own path; (3) an input that does not exist now is would-run, so a map that declares a file the unit creates itself never predicts would-skip; (4) the exec bit counts only because the engine passes `-c core.fileMode=true`; a file system that cannot hold the bit shows no change; (5) a unit's undeclared inputs (the interpreter, the environment, files the script reads without the map knowing) are invisible, which is exactly what the owed traced input map is for. The traced input map does not exist and is not invented here; it is owed as `CON-PENDING-SPEED-S12-INPUTMAP`.
+A would-skip unit is presumed PASS: a fresh PASS is `affected_agree: true`, a fresh FAIL is `false` and counts as a disagreement (the finding that
+a real selector would have hidden a failure); SKIP, ERROR and the like are incomparable (`null`). In `verify` mode a disagreement fails the run
+(exit 1, RESULT line FAIL); in `shadow` it never changes the result.
+
+`--affected-base` together with the wrapper's `--snapshot` is refused with exit 2: the ref would resolve inside the fresh one-commit snapshot repository, not the source repository, so the comparison would be meaningless. Run the observation on the live tree.
+
+**The release path refuses it.** `--include-heavy` (the section 11.4.40 retest that `release_all.sh` launches) together with `--cache` or
+`--affected-base` is refused with exit 2 before any unit runs. A poisoned store entry (a cached FAIL rewritten to PASS) breaks the hash chain: the
+store answers no lookups, is reported `store=TAMPERED`, and fails a `verify` run.
+
+Tests: `tests/test_verdict_cache_adapter.py` (class `Affected`), `tests/test_run_full_suite_cache_adapter.sh` (S12 block), mutants in
+`tests/test_verdict_cache_adapter_mutation.sh`.
+
 ## What is not verified
 
 - No run of the real full suite was made: all evidence is on synthetic units under a temporary root.
@@ -170,7 +204,7 @@ and a tainted window). Reuse of a verdict stays unbuilt and needs an operator de
 - Undeclared inputs of real units are not yet traced; `verify` against the real suite is the way to find them.
 - The head file sits beside the chain: an actor who rewrites both consistently is not caught here (anchoring in a separate append-only
   location is the section 11.4.268 pattern, owed).
-- Not a `CACHED` verdict class, not a `use` mode, not affected-set selection, not mutation reuse, not per-anchor-block inputs.
+- Not a `CACHED` verdict class, not a `use` mode, not affected-set SELECTION (only its shadow observation), not mutation reuse, not per-anchor-block inputs.
 
 ## Related
 

@@ -4,9 +4,9 @@ verdict-cache key formula (scripts/fastcycle/gates/verdict_cache.py, VC-001).  C
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-29T12:00:00Z |
+| Last modified | 2026-12-31T20:35:00Z (revision 4: round-2 follow-ups R2-1..R2-5, symlink hops, unit script covered, absent or empty inputs would-run) |
 | Status | draft; independent review owed (section 11.4.142) |
 | Guide | docs/guides/full_suite_verdict_cache_adapter.md |
 | Tests | tests/test_verdict_cache_adapter.py, tests/test_verdict_cache_adapter_mutation.sh, tests/test_run_full_suite_cache_adapter.sh |
@@ -436,6 +436,8 @@ class CacheAdapter:
         self.records = []
         self.errors = 0
         self.disagree = 0
+        self.changed = None  # S12: root-relative changed paths (frozenset) or None = no base, every unit would run
+        self.affected_disagree = 0
         self.write_faults = 0
         self._report = os.path.join(out_dir, "cache_adapter.jsonl")
         try:
@@ -527,7 +529,104 @@ class CacheAdapter:
         }
         return self.vc.compute_key(env, script_digest), basis
 
-    # -- hooks (all guarded: a fault is counted and recorded, never raised)
+    # -- S12 affected-set prediction (observation only: no unit is ever skipped)
+    def set_changed(self, paths):
+        """paths: root-relative changed paths (git diff --name-only BASE plus untracked), or None for 'no base'."""
+        self.changed = None if paths is None else frozenset(os.path.normpath(p) for p in paths if p)
+
+    @staticmethod
+    def _covers(inp, changed):
+        """True when a changed path affects a declared input: equal, inside it, or an ANCESTOR of it (a submodule pointer bump
+        changes `submodules/x` while the declared input is `submodules/x/lib`). The whole repository (`.`, `./`) is affected by any change."""
+        n = os.path.normpath(inp)
+        if n == ".":
+            return True
+        return changed == n or changed.startswith(n + os.sep) or n.startswith(changed + os.sep)
+
+    @staticmethod
+    def _inside_root(rel):
+        n = os.path.normpath(rel)
+        return not (os.path.isabs(rel) or n == ".." or n.startswith(".." + os.sep))
+
+    def _touch_set(self, rel):
+        """-> frozenset of root-relative paths whose change affects `rel`: its own normalised path plus every symlink hop on the way
+        to its real target (a changed link target, a changed link, a changed file inside a linked directory). None (= cannot tell:
+        absent, dangling, unreadable, or a link that leaves the root) is would-run for the caller. Existence uses a following stat, so
+        an absent or wrongly-cased path is None, never a silent would-skip (review R2-1, R2-4)."""
+        try:
+            if not isinstance(rel, str) or not rel or not self._inside_root(rel):
+                return None
+            lex = os.path.normpath(rel)
+            if not os.path.exists(os.path.join(self.root, lex)):
+                return None
+            rroot = os.path.realpath(self.root)
+            out, seen, stack = set(), set(), [lex]
+            while stack:
+                p = stack.pop()
+                if p in seen:
+                    continue
+                if len(seen) > 64:
+                    return None
+                seen.add(p)
+                out.add(p)
+                parts = [x for x in p.split(os.sep) if x and x != "."]
+                cur = ""
+                for i, part in enumerate(parts):
+                    cur = os.path.join(cur, part) if cur else part
+                    full = os.path.join(self.root, cur)
+                    if os.path.islink(full):
+                        tgt = os.readlink(full)
+                        if os.path.isabs(tgt):
+                            new = os.path.relpath(os.path.normpath(tgt), rroot)
+                        else:
+                            new = os.path.normpath(os.path.join(os.path.dirname(cur), tgt))
+                        stack.append(os.path.normpath(os.path.join(new, *parts[i + 1:])))
+                        break
+            real = os.path.realpath(os.path.join(self.root, lex))
+            if real != rroot and not real.startswith(rroot + os.sep):
+                return None
+            return frozenset(out)
+        except OSError:
+            return None
+
+    def affected_prediction(self, u):
+        """-> (prediction, basis). Would-skip ONLY for a unit with a non-empty declared input list of root-relative string paths that
+        all exist, a list-typed mutants value, whose own script and declared inputs/mutants (each with its symlink hops) are all
+        untouched by the changed paths (equal, inside, or an ancestor of one counts as touched; the unit script is checked the same
+        way, so a submodule pointer bump over it counts). Anything this function cannot classify is would-run. Limits: the changed
+        set omits git-ignored files, so an ignored file inside a declared input is invisible; a file created inside a symlinked
+        directory that git does not track is only seen through the link target's own path; the traced input map is owed
+        (CON-PENDING-SPEED-S12-INPUTMAP), so with the shipped empty map every unit would run."""
+        if self.changed is None:
+            return "would-run", "no-base"
+        if self.imap is None:
+            return "would-run", "map-unreadable"
+        script = self._touch_set(u["path"])
+        if script is None:
+            return "would-run", "inputs-unknown"
+        if any(self._covers(i, c) for i in script for c in self.changed):
+            return "would-run", "self-change"
+        ent = self.imap.get("units", {}).get(u["path"])
+        if not isinstance(ent, dict) or ent.get("uncacheable") or not isinstance(ent.get("inputs"), list):
+            return "would-run", "inputs-unknown"
+        muts = ent.get("mutants") or []
+        if not isinstance(muts, list):
+            return "would-run", "inputs-unknown"
+        paths = list(ent["inputs"]) + muts
+        if not all(isinstance(x, str) and x and self._inside_root(x) for x in paths):
+            return "would-run", "inputs-unknown"
+        if not ent["inputs"]:
+            return "would-run", "inputs-empty"
+        touch = set()
+        for x in paths:
+            t = self._touch_set(x)
+            if t is None:
+                return "would-run", "input-missing"
+            touch |= t
+        if any(self._covers(i, c) for i in touch for c in self.changed):
+            return "would-run", "input-changed"
+        return "would-skip", "declared-inputs-unchanged"
+
     def _guard(self, what, fn):
         try:
             return fn()
@@ -569,6 +668,17 @@ class CacheAdapter:
                 if not rec["agree"]:
                     with self._lock:
                         self.disagree += 1
+            if self.changed is not None:
+                try:
+                    pred, why = self.affected_prediction(u)
+                except Exception:  # noqa: BLE001 -- a prediction fault must never drop the unit's record
+                    pred, why = "would-run", "prediction-fault"
+                rec["affected"], rec["affected_basis"], rec["affected_agree"] = pred, why, None
+                if pred == "would-skip" and verdict in STORED:
+                    rec["affected_agree"] = verdict == "PASS"  # a skipped unit is presumed PASS; a fresh FAIL is the finding
+                    if not rec["affected_agree"]:
+                        with self._lock:
+                            self.affected_disagree += 1
             if key and verdict in STORED and not (hit and rec["agree"] is False):
                 with self._lock:
                     self._buffer.append((key, u["id"], verdict, log_sha))  # N1: appended by seal(True), never here
@@ -624,6 +734,13 @@ class CacheAdapter:
                     + " -- no verdict was reused; the results above are all fresh (section 11.4.40)")
             self._write({"summary": line})
             out(line)
+            if self.changed is not None:
+                run = sum(1 for r in self.records if r.get("affected") == "would-run")
+                skp = sum(1 for r in self.records if r.get("affected") == "would-skip")
+                aline = (f"affected[{self.mode}]: units={n} would-run={run} would-skip={skp} "
+                         f"affected-disagreements={self.affected_disagree} -- nothing was skipped; every unit above ran and its result is fresh")
+                self._write({"summary": aline})
+                out(aline)
         except Exception as ex:  # noqa: BLE001
             self.errors += 1
             try:
@@ -638,6 +755,8 @@ class CacheAdapter:
         why = []
         if self.disagree:
             why.append(f"{self.disagree} cached result(s) differ from the fresh result")
+        if self.affected_disagree:
+            why.append(f"{self.affected_disagree} unit(s) the affected-set would have skipped FAILED fresh")
         if not self.store.ok:
             why.append("store tampered or unreadable: " + self.store.why)
         if self.errors or self.write_faults or self.store.fault:
@@ -654,6 +773,9 @@ class NullAdapter:
 
     def __init__(self, why=None, strict=False):
         self.why, self.strict = why, strict
+
+    def set_changed(self, paths):
+        pass
 
     def before_unit(self, u):
         pass

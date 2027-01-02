@@ -60,6 +60,9 @@
 # CACHE  --cache {off,shadow,verify} [--cache-dir DIR] (default off). shadow records, next to each REAL result, whether the unit's input-hash key
 #   would have been a verdict-cache hit; verify also fails the run (exit 1) when a would-hit's cached result differs from the fresh one
 #   or the store is tampered. NO verdict is ever reused (section 11.4.40); `--cache use` is refused. docs/guides/full_suite_verdict_cache_adapter.md.
+#   --affected-base REF (needs --cache shadow|verify) adds a second observation: per unit, whether an affected-set selector would have skipped it
+#   (declared inputs, own script and mutants all untouched since REF); a would-skip unit that FAILs fresh is a disagreement. Nothing is skipped.
+#   The release path (--include-heavy) refuses --cache and --affected-base (exit 2); --affected-base with --snapshot is refused too (exit 2).
 # SNAPSHOT  --snapshot runs the SAME suite against a FROZEN COPY of the tracked tree instead of the
 #   live checkout, so a concurrent writer can no longer invalidate the run mid-flight. The freeze is
 #   `git archive HEAD` extracted into
@@ -211,7 +214,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 2
 #   * THE TREE THAT IS VALIDATED IS THE TREE THAT RUNS. Under --snapshot both are the freeze, because
 #     the validator is invoked with --root <snapshot>: the artefact binds to the snapshot's own HEAD and
 #     tree state, which no concurrent writer can move.
-rws_run=1 root_opt="" allow_rw=0 snap_mode=0 snap_refresh=0 snap_keep=0 help_opt=0 preflight=0
+affected_opt=0 rws_run=1 root_opt="" allow_rw=0 snap_mode=0 snap_refresh=0 snap_keep=0 help_opt=0 preflight=0
 rws_prev=""
 for a in "$@"; do
     case "$a" in
@@ -222,6 +225,7 @@ for a in "$@"; do
         --preflight) preflight=1 ;;
         --snapshot-refresh) snap_refresh=1 ;;
         --snapshot-keep) snap_keep=1 ;;
+        --affected-base|--affected-base=*) affected_opt=1 ;;
     esac
     [ "$rws_prev" = "--root" ] && root_opt="$a"
     rws_prev="$a"
@@ -245,6 +249,10 @@ fi
 # to the snapshot's fingerprint because the validator runs with --root <snapshot>.
 if [ "$preflight" -eq 1 ] && [ "$snap_mode" -eq 1 ]; then
     printf 'run_full_suite: --preflight inspects the live tree and cannot be combined with --snapshot (the snapshot validates its own freeze).\n' >&2
+    exit 2
+fi
+if [ "$affected_opt" -eq 1 ] && [ "$snap_mode" -eq 1 ]; then
+    printf 'run_full_suite: --affected-base cannot be combined with --snapshot (the ref would resolve inside the fresh one-commit snapshot repository, not the source repository).\n' >&2
     exit 2
 fi
 if [ "$snap_refresh" -eq 1 ] && [ "$snap_mode" -eq 0 ]; then
