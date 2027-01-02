@@ -173,3 +173,10 @@ CON-269	docs/scripts/README.md	scripts/custody/guards/con269_doc_reachability_in
 CON-144	scripts/gates/cm_release_gate_anchor_wired.sh	scripts/custody/guards/con144_env_census_blk_read_order_live.sh	77553d02	/tmp/constitution-custody-live/CON-144
 CON-631	scripts/gates/cm_issues_sync_pipeline_proof.sh	scripts/custody/guards/con631_env_census_ambient_read_live.sh	e324a532	/tmp/constitution-custody-live/CON-631
 CON-252	docs/optimization/.mermaid_assets	scripts/custody/guards/con252_mermaid_assets_complete_live.sh	85d5e3a0f	/tmp/constitution-custody-live/CON-252
+CON-373	scripts/hooks/guard-destructive-paths.py	scripts/custody/guards/con373_destructive_guard_sh_s_stdin_live.sh	9c78ecab	/tmp/constitution-custody-live/CON-373
+CON-590	scripts/workable-items/secret_canon.py	scripts/custody/guards/con590_secret_canon_unlisted_tail_live.sh	a576b2c6	/tmp/constitution-custody-live/CON-590
+CON-591	scripts/workable-items/secret_canon.py	scripts/custody/guards/con591_secret_canon_identified_by_leet_heredoc_live.sh	a576b2c6	/tmp/constitution-custody-live/CON-591
+CON-652	scripts/full_suite/run_full_suite.py	scripts/custody/guards/con652_full_suite_tree_ident_submodule_argv_live.sh	1ea5e59c	/tmp/constitution-custody-live/CON-652
+CON-673	scripts/gates/cm_closure.sh	scripts/custody/guards/con673_gate_env_reads_routed_live.sh	0c27ed16	/tmp/constitution-custody-live/CON-673
+CON-674	scripts/hooks/guard-destructive-paths.py	scripts/custody/guards/con674_destructive_guard_home_guarded_expansion_live.sh	1aabae51	/tmp/constitution-custody-live/CON-674
+CON-675	scripts/hooks/guard-destructive-paths.py	scripts/custody/guards/con675_destructive_guard_stdin_device_live.sh	73599eba	/tmp/constitution-custody-live/CON-675
