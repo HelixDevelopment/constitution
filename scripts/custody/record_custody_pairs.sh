@@ -255,6 +255,13 @@ declare -A ITEM_SUBJECT=(
     [CON-104]="scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh"
     [CON-269]="docs/scripts/README.md"
     [CON-144]="scripts/gates/cm_release_gate_anchor_wired.sh"
+    [CON-450]="scripts/fastcycle/tests/check_safepath_census.py"
+    [CON-171]="scripts/codegraph/fk_index_patch.py"
+    [CON-176]="scripts/codegraph/fk_index_patch.py"
+    [CON-313]="scripts/workable-items/cmd/workable-items/crud.go"
+    [CON-647]="scripts/gates/cm_production_readiness_tracker_present.sh"
+    [CON-443]="scripts/release/land_vehicle.sh"
+    [CON-009]="scripts/fastcycle/cycle/baseline_replay.sh"
     [CON-631]="scripts/gates/cm_issues_sync_pipeline_proof.sh"
     [CON-373]="scripts/hooks/guard-destructive-paths.py"
     [CON-590]="scripts/workable-items/secret_canon.py"
@@ -317,6 +324,13 @@ declare -A ITEM_GUARD=(
     [CON-104]="scripts/custody/guards/con104_balance_autoselect_mock_override_live.sh"
     [CON-269]="scripts/custody/guards/con269_doc_reachability_index_live.sh"
     [CON-144]="scripts/custody/guards/con144_env_census_blk_read_order_live.sh"
+    [CON-450]="scripts/custody/guards/con450_safepath_census_summary_live.sh"
+    [CON-171]="scripts/custody/guards/con171_runner_reused_partial_lock_live.sh"
+    [CON-176]="scripts/custody/guards/con176_runner_manifest_pins_launcher_live.sh"
+    [CON-313]="scripts/custody/guards/con313_engine_created_at_preserved_live.sh"
+    [CON-647]="scripts/custody/guards/con647_prtracker_absent_fails_live.sh"
+    [CON-443]="scripts/custody/guards/con443_pr_landing_drift_check_live.sh"
+    [CON-009]="scripts/custody/guards/con009_replay_stop_mask_rows_live.sh"
     [CON-631]="scripts/custody/guards/con631_env_census_ambient_read_live.sh"
     [CON-373]="scripts/custody/guards/con373_destructive_guard_sh_s_stdin_live.sh"
     [CON-590]="scripts/custody/guards/con590_secret_canon_unlisted_tail_live.sh"
@@ -379,6 +393,13 @@ declare -A ITEM_ORIGIN=(
     [CON-104]="prefix_ref:ff5f6e16"
     [CON-269]="prefix_ref:94770bb6"
     [CON-144]="prefix_ref:77553d02"
+    [CON-450]="prefix_ref:7464676bc"
+    [CON-171]="prefix_ref:85d5e3a0f"
+    [CON-176]="mutant:CON176-RP3"
+    [CON-313]="prefix_ref:5da395081"
+    [CON-647]="mutant:CON647-GM3"
+    [CON-443]="prefix_ref:695de4d91"
+    [CON-009]="mutant:CON009-A"
     [CON-631]="prefix_ref:e324a532"
     [CON-373]="prefix_ref:9c78ecab"
     [CON-590]="prefix_ref:a576b2c6"
@@ -445,6 +466,9 @@ declare -A ITEM_RUNTIME_ONLY=(
     [CON-015]=1
     [CON-043]=1
     [CON-144]=1
+    [CON-450]=1
+    [CON-171]=1
+    [CON-313]=1
     [CON-631]=1
     [CON-373]=1 [CON-590]=1 [CON-591]=1 [CON-652]=1 [CON-673]=1 [CON-674]=1 [CON-675]=1
 )
@@ -745,6 +769,78 @@ PY
                 cp "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" || return 1
             fi
             ;;
+        CON-176)
+            # The artifact is the catalogued §1.1 mutant RP3 (manifest excludes
+            # the launcher as well as the receipt), applied verbatim to a copy;
+            # the guard resolves runner_patches from the real tree.
+            mkdir -p "${sb}/$(dirname "${ITEM_SUBJECT[$item]}")" || return 1
+            cp "${ROOT}/${ITEM_GUARD[$item]}" "${sb}/guard.sh" || return 1
+            if [ "$mode" = red ]; then
+                python3 -I - "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" <<'PY2' || return 1
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+old = "            if rel == RECEIPT_NAME:"
+new = '            if rel in (RECEIPT_NAME, "bin/codegraph"):'
+if src.count(old) != 1:
+    sys.exit("mutant anchor count %d (want 1): RP3 no longer applies" % src.count(old))
+open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, new, 1))
+PY2
+            else
+                cp "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" || return 1
+            fi
+            ;;
+        CON-647)
+            # The artifact is the catalogued §1.1 mutant GM3 (an absent tracker is
+            # reported as a pass), applied verbatim to a copy; the guard resolves
+            # its repository from $CUSTODY_GUARD_REPO.
+            mkdir -p "${sb}/$(dirname "${ITEM_SUBJECT[$item]}")" || return 1
+            cp "${ROOT}/${ITEM_GUARD[$item]}" "${sb}/guard.sh" || return 1
+            if [ "$mode" = red ]; then
+                python3 -I - "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" <<'PY3' || return 1
+import sys
+# verbatim from scripts/gates/cm_production_readiness_tracker_present_mutation_test.sh: GM3_C1_absence_returns_pass
+old = '    echo "❌ ${GATE}: FAIL -- $FAILN check(s) failed"\n    exit 1\nfi\npass "C1 tracker present at ${RELPATH}"'
+new = '    echo "✅ ${GATE}: PASS -- (mutant: an absent tracker is reported as a pass)"\n    exit 0\nfi\npass "C1 tracker present at ${RELPATH}"'
+src = open(sys.argv[1], encoding="utf-8").read()
+if src.count(old) != 1:
+    sys.exit("mutant anchor count %d (want 1): GM3 no longer applies" % src.count(old))
+open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, new, 1))
+PY3
+            else
+                cp "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" || return 1
+            fi
+            ;;
+        CON-009)
+            # The artifact is reviewer mutant A of the ATM-1220 r4 review (the
+            # stop-signal test mask drops QUIT: 0x4007 -> 0x4003), applied verbatim
+            # to a copy; the guard deploys it into a copy of the real fastcycle tree.
+            mkdir -p "${sb}/$(dirname "${ITEM_SUBJECT[$item]}")" || return 1
+            cp "${ROOT}/${ITEM_GUARD[$item]}" "${sb}/guard.sh" || return 1
+            if [ "$mode" = red ]; then
+                python3 -I - "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" <<'PY4' || return 1
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+old = "if [ $((16#$_fc_blk & 16#4007)) -ne $((16#4007)) ]; then"
+new = "if [ $((16#$_fc_blk & 16#4003)) -ne $((16#4003)) ]; then"
+if src.count(old) != 1:
+    sys.exit("mutant anchor count %d (want 1): reviewer mutant A no longer applies" % src.count(old))
+open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, new, 1))
+PY4
+            else
+                cp "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" || return 1
+            fi
+            ;;
+        CON-443)
+            # The artifact is the release-tooling directory: the pre-fix tree of
+            # `scripts/release` (no PR-side landing check) against the current one.
+            mkdir -p "${sb}/scripts" || return 1
+            cp "${ROOT}/${ITEM_GUARD[$item]}" "${sb}/guard.sh" || return 1
+            if [ "$mode" = red ]; then
+                git -C "$ROOT" archive "695de4d91^" scripts/release 2>/dev/null | tar -x -C "$sb" || return 1
+            else
+                cp -R "${ROOT}/scripts/release" "${sb}/scripts/release" || return 1
+            fi
+            ;;
         CON-256)
             # The artifact is the catalogued §1.1 mutant the item names, applied
             # verbatim to a copy: the guard resolves `$HERE/../review/…`.
@@ -821,6 +917,7 @@ sandbox_run() { # $1 item, $2 sandbox
         CON-236) bash "${sb}/tests/test_run_full_suite_mutations_table.sh" 2>&1 ;;
         CON-256) bash "${sb}/scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh" 2>&1 ;;
         CON-260) bash "${sb}/scripts/fastcycle/tokens/test_dispatch_stamp_class.sh" 2>&1 ;;
+        CON-176|CON-647|CON-443|CON-009) CUSTODY_GUARD_REPO="$ROOT" bash "${sb}/guard.sh" --artifact "${sb}/${ITEM_SUBJECT[$item]}" 2>&1 ;;
         CON-487)
             # The guard resolves its own repository (guard_paths.sh, safe_rm) from
             # $CUSTODY_GUARD_REPO: the sandbox holds only the artifact and its
